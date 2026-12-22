@@ -11,7 +11,7 @@ The portfolio of Tim Thieffenat: games, apps, tools, and AIs trained on simple g
 | Snake | An AI that learns Snake from scratch | One big game to play or to leave to the AI, with the network you choose lighting up at every move |
 | Pong | The two-paddle classic | Playable against an AI at ten points in its training, with its network lighting up live |
 | Racer | A racing game with random tracks | A race against up to ten AIs of different sizes, with the network of one of them lighting up live |
-| Walker | An AI that learns to walk with the body you build | Three bodies, three leg shapes, 2 to 6 legs and three weights, each at five points of its training |
+| Walker | An AI that learns to walk with the body you build | Four bodies, four leg shapes and 2 to 8 legs, trained to never fall or to win a 100 metres, each at five points of its training |
 | NeuroTrain | A deep learning library written in Python | A small animation for each kind of model in the library |
 | RiffFinder | A guitar companion for Android | An animated guitar neck, then a neck and musical patterns to try, with sound |
 | RiffFinder Bass | The same for the bass, with 4, 5 or 6 strings | An animated bass neck, then a neck and musical patterns to try, with sound |
@@ -126,11 +126,13 @@ The page reads its choices from the file names in `site/src/data/timelines/snake
 `games/walker.py` holds the physics and `train_walker.py` the training, which is not the same as for the other games: there are no moves to choose from, but an angle for each joint, and the networks evolve without any gradient. NeuroTrain is not needed, only its file format.
 
 ```bash
-python train_walker.py person-human-2   # one shape, a few minutes
-python train_walker.py                  # all 27, about an hour on 4 cores
+python train_walker.py endless                  # to never fall: all 52 shapes, more than an hour on 4 cores
+python train_walker.py 100m                     # to be the first at 100 metres
+python train_walker.py 100m person-human-2      # only one shape, a few minutes
+python train_walker.py 100m 5 person-human-2    # trained 5 times, to keep the best
 ```
 
-It writes the rewards and distances of the whole training to `history/walker/`, the networks straight to the website, in `site/src/data/timelines/walker/<body>-<legs>-<count>.json`, and the walks replayed by `site/tests/walker.test.js`. Walker has no window in `play.py`: watch it on the website.
+It writes the rewards and distances of the whole training to `history/walker/` (and `100m/`), the networks straight to the website, in `site/src/data/timelines/walker/<body>-<legs>-<count>.json` (in `100m/` for the races), and the walks replayed by `site/tests/walker.test.js`. Walker has no window in `play.py`: watch it on the website.
 
 After any change to the physics, change `site/src/demos/walker/game.js` in the same way, then train every shape again.
 
