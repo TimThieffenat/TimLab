@@ -146,7 +146,7 @@ function create(stage, { open, thick, wound, frets: [first, last], deep, disc, b
     // The ball leaves at the last moment and lands on time, whatever the length of the note.
     const share = Math.max(0, (t - at - lasts + 0.28) / 0.28);
     const height = 0.35 + 4 * HOP * share * (1 - share);
-    ball.scale.setScalar(share ? 1 : Math.exp(-(t - at) * 14)); // it melts into the note, whose name must stay readable
+    ball.scale.setScalar(share ? 1 : Math.exp(-(t - at) * 24)); // it melts into the note, whose name must stay readable
     ball.visible = ball.scale.x > 0.2;
     ball.position.set(mix(place.x, after.x, share), mix(place.y, after.y, share) + height, mix(place.z, after.z, share));
 

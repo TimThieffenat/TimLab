@@ -10,6 +10,6 @@ link: https://github.com/TimThieffenat/NeuroTrain
 
 NeuroTrain is a way to understand machine learning by rebuilding it piece by piece: tensors, automatic gradients, layers, optimizers and the training loop, then trees, nearest neighbors, clustering and PCA. NumPy is all it uses for the math.
 
-It trained the AI in [Snake](../snake/).
+It trained the AI in [Snake](../snake/), [Pong](../pong/) and [Racer](../racer/).
 
 The animations on this page are not videos. The models are small versions rewritten in JavaScript, computed in your browser on new points each time.

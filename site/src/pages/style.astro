@@ -79,7 +79,7 @@ const rules = [
   <section class="part" aria-labelledby="string">
     <GuitarString gauge={7} />
     <h2 id="string">The string</h2>
-    <p class="note">One above each part, and it vibrates when the pointer crosses it. On a page they get thinner from top to bottom, like the strings of a guitar.</p>
+    <p class="note">One above each part. It vibrates when the pointer crosses it, and a click plays it: the closer to an end, the brighter the sound. On a page they get thinner from top to bottom, like the strings of a guitar.</p>
     {[10, 8, 6, 4].map((gauge) => <GuitarString gauge={gauge} />)}
   </section>
 
@@ -102,8 +102,8 @@ const rules = [
 <style>
   .note { max-width: 62ch; margin-top: var(--space-m); font-size: var(--size-lead); line-height: 1.45; }
   .buttons { margin-top: var(--space-l); }
-  .colors { --across: 6; }
-  .colors li { min-height: 18rem; padding: var(--space-m) var(--space-m) var(--space-l); }
+  .colors { --across: 3; }
+  .colors li { min-height: 13rem; padding: var(--space-m) var(--space-m) var(--space-l) var(--gutter); }
   .colors h3 { padding: 0; }
   dl { margin: var(--space-l) 0 0; }
   dl div { display: grid; grid-template-columns: var(--columns); gap: 0 var(--gap); align-items: baseline; margin-top: var(--space-m); }

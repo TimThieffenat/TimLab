@@ -219,21 +219,24 @@ function buildGlasses() {
   return { glasses, lens, led };
 }
 
-// A hand that pinches something running along z at its origin: the fingers come over it, the thumb stays inside.
+// A hand that pinches something running along z at its origin: the fingers come over it from outside, the thumb stays
+// inside. The palms face each other, so the thumb and the index are on the side of the face (-z), the little finger in front.
 // [from, to, thickness at each end] of each bone, melted together into one skin.
+const FINGERS = [-0.15, -0.045, 0.06, 0.165]; // from the index to the little finger
+const LOWER = [0.01, 0, 0.012, 0.05];
 const BONES = [
-  [[0.15, -0.5, -0.05], [0.16, -0.72, -0.06], 0.1, 0.105], // wrist
-  [[0.17, -0.28, 0.1], [0.15, -0.46, 0.0], 0.075, 0.09], [[0.18, -0.28, -0.02], [0.16, -0.48, -0.04], 0.075, 0.09], [[0.17, -0.29, -0.14], [0.16, -0.48, -0.09], 0.07, 0.09],
-  ...[0.15, 0.045, -0.06, -0.165].flatMap((z, n) => {
-    const low = [0.01, 0, 0.012, 0.05][n];
+  [[0.15, -0.5, 0.05], [0.16, -0.72, 0.06], 0.1, 0.105], // wrist
+  [[0.17, -0.28, -0.1], [0.15, -0.46, 0], 0.075, 0.09], [[0.18, -0.28, 0.02], [0.16, -0.48, 0.04], 0.075, 0.09], [[0.17, -0.29, 0.14], [0.16, -0.48, 0.09], 0.07, 0.09],
+  ...FINGERS.flatMap((z, n) => {
+    const low = LOWER[n];
     const wide = [0.05, 0.052, 0.05, 0.044][n];
     return [
       [[0.18, -0.27, z * 0.85], [0.185, -0.08 - low, z], wide + 0.008, wide],
-      [[0.185, -0.08 - low, z], [0.12, 0.055 - low, z + 0.004], wide, wide - 0.003],
-      [[0.12, 0.055 - low, z + 0.004], [0.02, 0.075 - low, z + 0.008], wide - 0.004, wide - 0.012],
+      [[0.185, -0.08 - low, z], [0.12, 0.055 - low, z], wide, wide - 0.003],
+      [[0.12, 0.055 - low, z], [0.02, 0.075 - low, z], wide - 0.004, wide - 0.012],
     ];
   }),
-  [[0.12, -0.45, 0.06], [0.03, -0.3, 0.13], 0.08, 0.062], [[0.03, -0.3, 0.13], [-0.03, -0.13, 0.13], 0.058, 0.05], [[-0.03, -0.13, 0.13], [-0.035, -0.02, 0.12], 0.05, 0.042], // thumb
+  [[0.12, -0.45, -0.06], [0.03, -0.3, -0.13], 0.08, 0.062], [[0.03, -0.3, -0.13], [-0.03, -0.13, -0.13], 0.058, 0.05], [[-0.03, -0.13, -0.13], [-0.035, -0.02, -0.12], 0.05, 0.042], // thumb
 ];
 
 function handSkin(material) {
@@ -277,8 +280,8 @@ function buildHands() {
     const shape = new Group(); // the left hand is the right one in a mirror
     shape.scale.x = side;
     add(shape, right, skin);
-    [0.158, 0.053, -0.052, -0.157].forEach((z, n) => {
-      const tip = add(shape, new SphereGeometry(1, 20, 14), nail, 0.03, 0.107 - [0.01, 0, 0.012, 0.055][n], z);
+    FINGERS.forEach((z, n) => {
+      const tip = add(shape, new SphereGeometry(1, 20, 14), nail, 0.03, 0.107 - LOWER[n], z);
       tip.scale.set(0.032, 0.011, 0.025);
       tip.rotation.z = -0.15;
     });
@@ -362,7 +365,7 @@ export function create({ scene, sun, look }) {
       hand.position.lerpVectors(grip, rest, free);
       hand.quaternion.copy(glasses.quaternion);
       // The forearm goes from the elbow to the wrist.
-      wrist.set(side * 0.165, -0.74, -0.06).applyQuaternion(hand.quaternion).add(hand.position);
+      wrist.set(side * 0.165, -0.74, 0.06).applyQuaternion(hand.quaternion).add(hand.position);
       way.subVectors(wrist, elbow);
       arm.position.copy(elbow).addScaledVector(way, 0.5);
       arm.scale.y = way.length() / 2;

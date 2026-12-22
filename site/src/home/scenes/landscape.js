@@ -14,6 +14,7 @@ const [UNIT, TALL, BASE] = [2.05, 6.5, 1.3]; // size of 1 on the ground, of 1 in
 const RADIUS = 0.42;
 const MARK = 3; // steps between two marks
 const LABEL = 1.25; // height of a name
+const TILT = 0.72;
 
 export const still = WAIT + 170 / PACE;
 export const size = 44;
@@ -75,7 +76,7 @@ function sign(name) {
 
 export function create({ scene, look }) {
   stand(scene);
-  look(size / 2, size / 2 - 1.2, 47, 0.72);
+  look(size / 2, size / 2 - 1.2, 47, TILT);
   const side = paint(low);
   scene.add(new Mesh(relief(), [side, side, paint(0xffffff, { map: map(), roughness: 0.85 }), side, side, side]));
   const ground = scene.children.at(-1);
@@ -90,7 +91,7 @@ export function create({ scene, look }) {
   const paths = NAMES.map((name) => roam(WALKERS[name], STEPS));
   const signs = NAMES.map((name) => sign(name));
   signs.forEach((label) => scene.add(label));
-  const floors = NAMES.map((_, n) => n); // the names of balls close together are stacked
+  const lifts = NAMES.map((_, n) => n * LABEL); // the names of balls close together are stacked
   const count = Math.floor(STEPS / MARK);
   const marks = copies(scene, new SphereGeometry(0.13, 8, 6), NAMES.length * count);
   const dots = copies(scene, new SphereGeometry(RADIUS, 20, 14), NAMES.length, { roughness: 0.3 });
@@ -107,12 +108,18 @@ export function create({ scene, look }) {
       return [along(x), up(x, y) + RADIUS, down(y)];
     });
     const follow = Math.min(1, elapsed * 6);
+    const placed = []; // each name as low as it can be without covering those before it, as seen on the picture
     spots.forEach(([x, y, z], n) => {
       dots.put(n, x, y, z, open, tints[n]);
-      const under = spots.filter(([ox, , oz], o) => o < n && Math.abs(ox - x) < 5 && Math.abs(oz - z) < 3).length;
-      floors[n] = mix(floors[n], under, follow);
-      signs[n].position.set(x, y + 1.3 + floors[n] * LABEL * 1.65, z);
-      signs[n].material.opacity = open * ease(t, WAIT + 1.2, WAIT + 1.9); // once they part ways
+      const start = y * Math.sin(TILT) - z * Math.cos(TILT);
+      let seen = start;
+      for (const [ox, other] of placed) if (Math.abs(ox - x) < 5.5 && Math.abs(other - seen) < LABEL * 1.25) seen = other + LABEL * 1.25;
+      placed.push([x, seen]);
+      placed.sort((a, b) => a[1] - b[1]);
+      lifts[n] = mix(lifts[n], (seen - start) / Math.sin(TILT), follow);
+      signs[n].position.set(x, y + 1.3 + lifts[n], z);
+      // Once they part ways, and never far from its ball.
+      signs[n].material.opacity = open * ease(t, WAIT + 1.7, WAIT + 2.4) * (1 - ease(lifts[n], LABEL * 3.2, LABEL * 4.2));
       for (let k = 0; k < count; k++) {
         const [mx, my] = paths[n][k * MARK];
         marks.put(n * count + k, along(mx), up(mx, my) + 0.05, down(my), k * MARK <= step ? open : 0, tints[n]);

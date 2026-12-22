@@ -1,12 +1,12 @@
 // Draws Racer in 3D. The rules are in game.js: nothing here changes them.
 import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DodecahedronGeometry, DoubleSide,
+  AdditiveBlending, BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DodecahedronGeometry, DoubleSide,
   ExtrudeGeometry, Float32BufferAttribute, Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, NormalBlending,
   Object3D, PlaneGeometry, Shape, ShapeGeometry, SpotLight, Sprite, SpriteMaterial, Vector2,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { color, createStage, drawnTexture, floatingLights, glow, grain, haloTexture, metal, neon, paint } from '../scene.js';
-import { oak, pine, shaded } from '../trees.js';
+import { blades, breeze, bush, foliage, lawn, oak, patches, pine, tuft } from '../trees.js';
 import { oval, ROAD, SIZE } from './game.js';
 
 const RAYS_MAX = 32;
@@ -70,27 +70,6 @@ function band(points, left, right, height, pick, { fade, map } = {}) {
   }));
   mesh.receiveShadow = true;
   return mesh;
-}
-
-// Bends whatever is drawn with this material in the wind, more at the top. time is shared by all.
-const time = { value: 0 };
-function inTheWind(material, strength) {
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.time = time;
-    shader.vertexShader = `uniform float time;\n${shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      vec3 root = instanceMatrix[3].xyz;
-      transformed.xz += position.y * ${strength} * vec2(sin(time * 1.6 + root.x * 0.9 + root.z * 0.6), sin(time * 1.1 + root.z)) ;`)}`;
-  };
-  return material;
-}
-
-// Smooth random heights between 0 and 1, for the patches of the grass.
-function patches(x, z) {
-  const dice = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
-  const [a, b] = [Math.floor(x), Math.floor(z)];
-  const ease = (t) => t * t * (3 - 2 * t);
-  const [u, v] = [ease(x - a), ease(z - b)];
-  return (dice(a, b) * (1 - u) + dice(a + 1, b) * u) * (1 - v) + (dice(a, b + 1) * (1 - u) + dice(a + 1, b + 1) * u) * v;
 }
 
 // A dark pillar with a line of light, as in the tombs of old machines.
@@ -209,23 +188,11 @@ export function createRacerView(canvas) {
   sun.color.set(0xfff1de); // late in the day
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const ground = new Mesh(
-    new PlaneGeometry(60, 60, 100, 100).rotateX(-Math.PI / 2),
-    paint(0xffffff, { roughness: 1, map: grain(24, 0.4), vertexColors: true }),
-  );
-  const [dry, lush] = [color('--night').lerp(color('--green'), 0.08), color('--night').lerp(color('--green'), 0.34)];
-  const spots = ground.geometry.getAttribute('position');
-  const greens = [];
-  for (let n = 0; n < spots.count; n++) {
-    const [x, z] = [spots.getX(n), spots.getZ(n)];
-    const shade = dry.clone().lerp(lush, 0.65 * patches(x * 0.45, z * 0.45) + 0.35 * patches(x * 1.3 + 40, z * 1.3));
-    greens.push(shade.r, shade.g, shade.b);
-  }
-  ground.geometry.setAttribute('color', new Float32BufferAttribute(greens, 3));
+  const ground = lawn(60, 60, 2.2);
   ground.position.set(SIZE / 2, 0, SIZE / 2);
-  ground.receiveShadow = true;
   scene.add(ground);
 
+  const whole = { x: SIZE / 2, z: SIZE / 2, width: SIZE + 1 }; // what the camera shows of the track from far away
   const float = floatingLights(scene, SIZE, 60, color('--sun'), 0.16, 0.8);
   const tar = grain(1.6, 0.5);
 
@@ -386,6 +353,13 @@ export function createRacerView(canvas) {
     finish.rotation.y = -Math.atan2(dy, dx);
     scenery.add(finish);
 
+    // The view from far away shows the track as large as it can.
+    const [[left, right], [top, bottom]] = [0, 1].map((axis) => {
+      const line = track.tiles.map((tile) => tile[axis]);
+      return [Math.min(...line), Math.max(...line) + 1];
+    });
+    Object.assign(whole, { x: (left + right) / 2, z: (top + bottom) / 2, width: Math.max(right - left, bottom - top) + 1 });
+
     // Trees, rocks and grass everywhere but on the track, and around the field so the camera never sees its edge.
     const free = [];
     for (let x = -5; x < SIZE + 5; x++) {
@@ -400,10 +374,9 @@ export function createRacerView(canvas) {
       Array.from({ length: Math.floor(Math.random() * (count + 1)) }, () => (
         [x + 0.15 + Math.random() * 0.7, y + 0.15 + Math.random() * 0.7, lowest + Math.random() * spread]
       )));
-    const [from, to] = [0.12, 0.5].map((share) => color('--night').lerp(color('--green'), share));
-    const crop = (geometry, spots, height, { shade = () => from.clone().lerp(to, Math.random()), wind = 0 } = {}) => {
-      const material = paint(0xffffff, { flatShading: true, roughness: 0.9, vertexColors: geometry.hasAttribute('color') });
-      const mesh = new InstancedMesh(geometry, wind ? inTheWind(material, wind) : material, spots.length);
+    const [from, to] = [0.25, 0.65].map((share) => color('--night').lerp(color('--green'), share));
+    const crop = (geometry, material, spots, { shade = () => from.clone().lerp(to, Math.random()), shadow = true, height = 0 } = {}) => {
+      const mesh = new InstancedMesh(geometry, material, spots.length);
       spots.forEach(([x, z, scale], n) => {
         pose.rotation.set(0, x * 40, 0);
         pose.scale.setScalar(scale);
@@ -412,17 +385,21 @@ export function createRacerView(canvas) {
         mesh.setMatrixAt(n, pose.matrix);
         mesh.setColorAt(n, shade());
       });
-      mesh.castShadow = geometry.type !== 'ConeGeometry'; // the grass is too thin for one
+      mesh.castShadow = shadow;
       mesh.receiveShadow = true;
       scenery.add(mesh);
     };
     const trees = scatter(2, 0.6, 0.7);
     // Woods of pines, with rounder trees between them.
     const isPine = ([x, z]) => patches(x * 0.35 + 9, z * 0.35) > 0.42;
-    crop(pine(), trees.filter(isPine), 0, { wind: 0.05 });
-    crop(oak(), trees.filter((tree) => !isPine(tree)), 0, { wind: 0.04 });
-    crop(new DodecahedronGeometry(0.09), scatter(1, 0.4, 0.9), 0.05, { shade: () => color('--night').lerp(color('--steel'), 0.3 + Math.random() * 0.4) });
-    crop(new ConeGeometry(0.014, 0.1, 3), scatter(18, 0.6, 0.8), 0.045, { wind: 0.25 });
+    crop(pine(), foliage(0.05), trees.filter(isPine));
+    crop(oak(), foliage(0.04), trees.filter((tree) => !isPine(tree)));
+    crop(bush(), foliage(0.05), scatter(1, 0.4, 0.5), { shadow: false });
+    crop(new DodecahedronGeometry(0.09), paint(0xffffff, { flatShading: true, roughness: 0.9 }), scatter(1, 0.4, 0.9), { height: 0.05, shade: () => color('--night').lerp(color('--steel'), 0.3 + Math.random() * 0.4) });
+    // Grass grows in patches, like the greener spots of the ground. Bushes and grass cast no shadow: too small to miss it.
+    const thick = ([x, z]) => patches((x - SIZE / 2) / 2.2, (z - SIZE / 2) / 2.2) > Math.random() * 0.8;
+    const fresh = color('--night').lerp(color('--green'), 0.75);
+    crop(tuft(), blades(0.25), scatter(44, 0.09, 0.09).filter((spot) => spot.every((value) => value > -3 && value < SIZE + 3) && thick(spot)), { shadow: false, shade: () => to.clone().lerp(fresh, Math.random()) });
     // The ground is darker at the foot of the trees.
     const shades = new InstancedMesh(
       new PlaneGeometry(0.75, 0.75).rotateX(-Math.PI / 2),
@@ -465,7 +442,7 @@ export function createRacerView(canvas) {
     marks.instanceMatrix.needsUpdate = true;
   }
 
-  const eye = { x: SIZE / 2, z: SIZE / 2, width: SIZE + 0.6 };
+  const eye = { ...whole };
 
   // before and game are the last two steps, progress goes from 0 to 1 between them, elapsed is in ms.
   // seen lists the cars to draw with their sight: 0 for the visitor's, then 1 for the first rival, and so on.
@@ -512,9 +489,9 @@ export function createRacerView(canvas) {
     // Close to the car and a little ahead of it while driving, over the whole track otherwise.
     const wanted = close
       ? { x: x + hx, z: z + hy, width: CLOSE * (1 + 1.2 * target.game.speed) }
-      : { x: SIZE / 2, z: SIZE / 2, width: SIZE + 0.6 };
+      : whole;
     for (const key in eye) eye[key] += (wanted[key] - eye[key]) * ease(close ? 260 : 500);
-    time.value = calm ? 0 : performance.now() / 1000;
+    breeze.value = calm ? 0 : performance.now() / 1000;
     float();
     look(eye.x, eye.z, eye.width, TILT);
     render(canvas);

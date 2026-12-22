@@ -144,6 +144,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
     playing = value;
     button.textContent = playing ? 'Pause' : game.done ? 'Play again' : 'Resume';
     if (!playing) held.clear();
+    canvas.style.touchAction = playing ? 'none' : ''; // a finger on the field scrolls the page the rest of the time
   }
 
   function step() {
@@ -248,7 +249,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
   .duel { grid-area: duel; justify-self: end; }
   .figures.left { grid-area: you; }
   .figures.right { grid-area: ai; }
-  .field { grid-area: field; touch-action: none; }
+  .field { grid-area: field; }
   .controls { grid-area: controls; display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: center; }
   .mind.left { grid-area: mind-l; }
   .mind.right { grid-area: mind-r; }

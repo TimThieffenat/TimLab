@@ -1,0 +1,40 @@
+---
+// The way from one page to the next: the browser does the animation (see global.css), this says what travels.
+// Written in the head, not in a file or a module, because the browser asks before the first image of the page.
+---
+<style is:inline>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+<script is:inline>
+  {
+    // What stands for the other page here, a tile or the way to the next project. Otherwise, the top of this page.
+    const name = (other, transition) => {
+      const link = [...document.querySelectorAll('main a')].find((a) => a.pathname === new URL(other).pathname && a.querySelector('h3, strong'));
+      const place = link ?? document;
+      const parts = { title: place.querySelector(link ? 'h3, strong' : 'h1'), drawing: place.querySelector('canvas:not([hidden])') };
+      for (const [key, part] of Object.entries(parts)) {
+        const box = part?.getBoundingClientRect();
+        if (!box?.height || box.bottom < 0 || box.top > innerHeight) continue; // out of sight, it would come from nowhere
+        part.style.viewTransitionName = key;
+        transition.finished.finally(() => (part.style.viewTransitionName = ''));
+      }
+    };
+    const point = 'passage'; // where the visitor clicked, kept for the page that opens
+    addEventListener('click', ({ clientX, clientY, target }) => {
+      const box = target.closest?.('a')?.getBoundingClientRect();
+      if (!box) return;
+      // The Enter key clicks at 0, 0.
+      const [x, y] = clientX || clientY ? [clientX, clientY] : [box.x + box.width / 2, box.y + box.height / 2];
+      try { sessionStorage.setItem(point, JSON.stringify([x / innerWidth, y / innerHeight])); } catch {} // storage can be off
+    });
+    addEventListener('pageswap', ({ viewTransition, activation }) => viewTransition && name(activation.entry.url, viewTransition));
+    addEventListener('pagereveal', ({ viewTransition }) => {
+      if (!viewTransition) return;
+      name(navigation.activation.from.url, viewTransition);
+      try {
+        const [x, y] = JSON.parse(sessionStorage.getItem(point)) ?? [0.5, 0.5];
+        sessionStorage.removeItem(point);
+        document.documentElement.style.setProperty('--from-x', `${x * 100}%`);
+        document.documentElement.style.setProperty('--from-y', `${y * 100}%`);
+      } catch {}
+    });
+  }
+</script>

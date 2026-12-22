@@ -11,8 +11,8 @@
 - [ ] Walker: two events, endless and 100 metres, each with its own training and top 10
 - [x] Pong and Racer: drop-down menus in the style of the website
 - [x] Pong: richer graphics
-- [ ] Racer and Walker: the same trees and grass, light enough to stay smooth
-- [ ] Racer: top 10 of the AIs, with their times on the track shown
+- [x] Racer and Walker: the same trees and grass, light enough to stay smooth
+- [x] Racer: top 10 of the AIs, with their times on the track shown
 - [x] Style guide: its page, `/style/`, and a test that keeps colors and text sizes in one place
 - [ ] Style guide: check every page against it, on a computer and on a phone
 - [x] NeuroTrain page: a 3D landscape that all seven optimizers explore together

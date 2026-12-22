@@ -246,16 +246,23 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
 
   // Nothing is drawn until the graphics card is ready for it.
   let ready = false;
+  let gone = false;
   let warmed;
   function warm() {
     return (warmed ??= (async () => {
       scene.environment = await (reflections ??= drawReflections());
       const target = composer?.renderTarget1 ?? null;
       await Promise.all([learn(scene, camera, target), learn(touches, camera, target)]);
+      if (gone) return;
+      // A first picture of one pixel sends the shapes and textures now, not when the visitor scrolls to the scene.
+      renderer.setViewport(0, 0, 1, 1);
+      draw();
       ready = true;
     })());
   }
   setTimeout(() => (warming = warming.then(warm)));
+
+  const draw = () => (composer ? composer.render() : renderer.render(scene, camera));
 
   function render(canvas) {
     if (!ready) return void warm();
@@ -278,12 +285,8 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
     renderer.setViewport(0, 0, width, height);
     renderer.setScissor(0, 0, width, height);
     renderer.setScissorTest(true);
-    if (composer) {
-      if (drawn !== (drawn = `${width} ${height}`)) composer.setSize(width, height);
-      composer.render();
-    } else {
-      renderer.render(scene, camera);
-    }
+    if (composer && drawn !== (drawn = `${width} ${height}`)) composer.setSize(width, height);
+    draw();
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, width, height);
     ctx.drawImage(area, 0, area.height - height, width, height, 0, 0, width, height);
@@ -291,7 +294,7 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
 
   // Frees the memory of a scene that will not be drawn again.
   function dispose() {
-    warmed ??= Promise.resolve();
+    gone = true;
     scene.traverse((part) => {
       part.geometry?.dispose();
       part.shadow?.dispose();

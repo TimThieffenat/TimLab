@@ -110,6 +110,23 @@ a:is(:hover, :focus-visible) .cube, .cube:is(:hover, :focus-visible) { color: va
 a:is(:hover, :focus-visible) .cube::before, .cube:is(:hover, :focus-visible)::before { clip-path: inset(0); }
 @media (prefers-reduced-motion: reduce) { .button, .cube, .button::before, .cube::before { transition: none; } }
 
+/* From one page to the next, the cube again: the new page opens as a square, from where the visitor clicked (Passage.astro).
+   The title and the drawing travel to their new place. Browsers that cannot do it just change page. */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-group(*) { animation-duration: 0.55s; animation-timing-function: cubic-bezier(0.6, 0, 0.2, 1); }
+  ::view-transition-old(root) { animation: none; }
+  ::view-transition-new(root) { animation: open 0.55s cubic-bezier(0.6, 0, 0.2, 1) both; mix-blend-mode: normal; }
+  ::view-transition-group(drawing) { overflow: clip; }
+  :is(::view-transition-old(drawing), ::view-transition-new(drawing)) { height: 100%; object-fit: cover; }
+  :is(::view-transition-old(title), ::view-transition-new(title)) { width: auto; height: 100%; }
+  /* A large drawing opens the same way when it comes on screen. */
+  @supports (animation-timeline: view()) {
+    .half > figure { animation: grow linear both; animation-timeline: var(--timeline, view()); animation-range: entry 0% entry 75%; } /* var: the build would write a line that browsers refuse */
+  }
+}
+@keyframes open { from { clip-path: inset(var(--from-y, 50%) calc(100% - var(--from-x, 50%)) calc(100% - var(--from-y, 50%)) var(--from-x, 50%)); } to { clip-path: inset(0); } }
+@keyframes grow { from { clip-path: inset(38%); } to { clip-path: inset(0); } }
+
 main { display: flex; flex: 1; flex-direction: column; padding: 0 var(--gutter) var(--space-xl); }
 
 /* A part of a page: a guitar string, a title, its content. */
@@ -141,7 +158,7 @@ main { display: flex; flex: 1; flex-direction: column; padding: 0 var(--gutter) 
 }
 .tiles a { display: flex; flex-direction: column; height: 100%; text-decoration: none; }
 .tiles canvas:not([hidden]) { display: block; width: 100%; aspect-ratio: var(--shape, 1); background: var(--ink); }
-.tiles .cube { --half: 0.4rem; --left: var(--space-m); --high: calc(var(--space-m) + 0.6 * var(--size-part)); flex: 1; padding: var(--space-m) var(--space-m) var(--space-l); }
+.tiles .cube { --half: 0.4rem; --left: var(--gutter); --high: calc(var(--space-m) + 0.6 * var(--size-part)); flex: 1; padding: var(--space-m) var(--space-m) var(--space-l) var(--gutter); }
 .tiles h3 { padding-left: 1.4rem; }
 .tiles span { display: block; margin-top: var(--space-s); }
 .tiles :focus-visible { outline-color: var(--ink); outline-offset: -5px; }
@@ -191,5 +208,8 @@ main > .pieces:has(+ .next) { margin-bottom: 0; }
   .half:nth-of-type(even) > figure { order: -1; }
   .half:nth-of-type(even) > div { padding: var(--space-l) var(--gutter) var(--space-l) var(--gap); }
 }
-@media (max-width: 64rem) { .tiles { grid-template-columns: repeat(min(var(--across, 4), 2), minmax(0, 1fr)); } }
+@media (max-width: 64rem) {
+  .tiles { grid-template-columns: repeat(min(var(--across, 4), 2), minmax(0, 1fr)); }
+  .tiles > :last-child:nth-child(odd) { grid-column: 1 / -1; } /* never a hole at the end of a row */
+}
 @media (max-width: 34rem) { .tiles { grid-template-columns: minmax(0, 1fr); } }

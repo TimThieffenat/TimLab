@@ -365,7 +365,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
 
 <style>
   .watching :is(.pedals, .keys, .touch) { display: none; }
-  .menus { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.75rem; margin-top: 1rem; }
+  .menus { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.75rem; align-items: end; margin-top: 1rem; }
   .menus > * > span { display: block; margin-bottom: 0.25rem; }
   summary, select { width: 100%; }
   fieldset {
@@ -403,6 +403,12 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   .hold { color: var(--apple); font-weight: 700; }
   @media (max-width: 48rem) {
     fieldset { inset: calc(100% + 0.25rem) 0 auto; }
+    /* The start buttons right below the track, before the menus and the network. */
+    .racer > div { display: contents; }
+    .menus { order: 1; margin-top: 0; }
+    .network, .network ~ p { order: 2; }
+    summary, select { padding-left: 0.6rem; }
+    summary { gap: 0.3rem; }
   }
   .number {
     width: 1.6rem;

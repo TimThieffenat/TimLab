@@ -1,6 +1,7 @@
 ---
 import '@fontsource-variable/tektur';
 import '@fontsource-variable/atkinson-hyperlegible-next';
+import Passage from './Passage.astro';
 import { url } from '../url.js';
 import '../styles/global.css';
 
@@ -33,6 +34,7 @@ const contacts = [
     {Astro.site && <meta property="og:image" content={new URL(url('/share.png'), Astro.site)} />}
     {Astro.site && <meta name="twitter:card" content="summary_large_image" />}
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-3 -3 16 16'><path fill='%2318201d' d='M-3-3h16v16H-3z'/><path fill='%23e3e8e5' d='M0 0h10v2.6H0z'/><path fill='%232fb56c' d='M3.7 3.4h2.6v4H10V10H3.7z'/></svg>" />
+    <Passage />
   </head>
   <body>
     <div class:list={['top', { dark: Astro.slots.has('hero') }]}>

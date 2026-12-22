@@ -1,12 +1,12 @@
 // Draws Walker in 3D, seen from the side: a robot on a running track, at dusk. The rules are in game.js: nothing here
 // changes them.
 import {
-  AdditiveBlending, CapsuleGeometry, CircleGeometry, CylinderGeometry, DirectionalLight, Fog, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry, Mesh,
+  AdditiveBlending, CapsuleGeometry, CircleGeometry, CylinderGeometry, DirectionalLight, Fog, Group, InstancedMesh, LatheGeometry, Mesh,
   MeshBasicMaterial, Object3D, PlaneGeometry, RingGeometry, Shape, ShapeGeometry, SphereGeometry, TorusGeometry, Vector2,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { color, createStage, drawnTexture, glow, grain, haloTexture, metal, neon, paint } from '../scene.js';
-import { oak, pine } from '../trees.js';
+import { blades, breeze, bush, foliage, lawn, oak, pine, tuft } from '../trees.js';
 
 const FIELD = 6; // metres seen across a square view
 const MARK = 5; // metres between two signs
@@ -161,9 +161,7 @@ function buildScenery() {
     return mesh;
   };
   const wide = 3 * REPEAT;
-  const lawn = grain(1, 0.35);
-  lawn.repeat.set(wide / 2, 30);
-  place(new Mesh(flat(wide, 60), paint(green.clone().lerp(night, 0.8), { roughness: 1, map: lawn, envMapIntensity: 0.4 })), 0, -0.05, -24);
+  place(lawn(wide, 60, 3, REPEAT), 0, -0.05, -24);
   const rubber = grain(1, 0.3);
   rubber.repeat.set(wide / 1.25, (2 * LANES) / 1.25);
   place(new Mesh(flat(wide, 2 * LANES), paint(night.clone().lerp(color('--steel'), 0.16), { roughness: 0.95, map: rubber, bumpMap: rubber, bumpScale: 1.5, envMapIntensity: 0.4 })), 0, 0, 0);
@@ -197,23 +195,20 @@ function buildScenery() {
     return { x: ((n + Math.random()) / count) * REPEAT, z, turn: Math.random() * 7, ...make(z) };
   });
   const leaf = (dark) => green.clone().lerp(night, dark + Math.random() * 0.3);
-  const leaves = paint(0xffffff, { vertexColors: true, roughness: 0.95, flatShading: true });
-  many(pine(), leaves, everywhere([
+  many(pine(), foliage(0.03), everywhere([
     ...scatter(3, -8, -11, () => ({ size: 3.4 + Math.random() * 1.4, shade: leaf(0.4) })),
     ...scatter(18, -13, -36, () => ({ size: 4.5 + Math.random() * 3, shade: leaf(0.45) })),
   ]), false);
-  many(oak(), leaves, everywhere([
+  many(oak(), foliage(0.03), everywhere([
     ...scatter(2, -7, -10, () => ({ size: 3.6 + Math.random() * 1.2, shade: leaf(0.35) })),
     ...scatter(8, -12, -32, () => ({ size: 4.5 + Math.random() * 2.5, shade: leaf(0.4) })),
   ]), false);
   // Bushes and tufts along the track.
-  many(new IcosahedronGeometry(0.5, 1), paint(0xffffff, { roughness: 1, flatShading: true }), everywhere(
-    scatter(9, -2.9, -4.6, () => ({ y: 0.02, size: 0.3 + Math.random() * 0.45, shade: leaf(0.4) })),
-  ), false);
-  const tuft = new CylinderGeometry(0, 0.018, 0.16, 3).translate(0, 0.05, 0);
-  many(tuft, paint(0xffffff, { roughness: 1 }), everywhere([
-    ...scatter(150, -LANES - 0.2, -3.6, () => ({ size: 0.6 + Math.random(), shade: leaf(0.25) })),
-    ...scatter(110, LANES + 0.08, 2.6, () => ({ size: 0.6 + Math.random(), shade: leaf(0.3) })),
+  many(bush(), foliage(0.05), everywhere(scatter(10, -3.2, -6, () => ({ y: -0.05, size: 1.8 + Math.random() * 2, shade: leaf(0.4) }))), false);
+  many(tuft(), blades(0.12), everywhere([
+    ...scatter(420, -LANES - 0.25, -3.4, () => ({ y: -0.05, size: 0.1 + Math.random() * 0.13, shade: leaf(0.05) })),
+    ...scatter(320, -3.4, -9, () => ({ y: -0.05, size: 0.14 + Math.random() * 0.16, shade: leaf(0.2) })),
+    ...scatter(260, LANES + 0.12, 2.7, () => ({ y: -0.05, size: 0.09 + Math.random() * 0.1, shade: leaf(0.1) })),
   ]), false);
   // Lamps, between two signs.
   const posts = everywhere([2.5, 12.5].map((x) => ({ x, z: -2.35 })));
@@ -345,6 +340,7 @@ export function createWalkerView(canvas) {
     print.ring.position.set(x, 0.012, z);
   }
 
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let walker = null; // the drawing of the one that walks
   function setWalker(game, body) {
     if (walker) {
@@ -403,6 +399,7 @@ export function createWalkerView(canvas) {
   // before holds the points one step earlier, as { x, y }; progress goes from 0 to 1 between the two.
   function draw({ before, game, progress, elapsed }) {
     clock += elapsed;
+    breeze.value = calm ? 0 : clock / 1000;
     const x = (i) => before.x[i] + (game.x[i] - before.x[i]) * progress;
     const y = (i) => before.y[i] + (game.y[i] - before.y[i]) * progress;
     const angle = (a, b) => Math.atan2(y(b) - y(a), x(b) - x(a));

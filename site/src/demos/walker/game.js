@@ -22,6 +22,7 @@ export const STEP_MS = 1000 / STEPS_PER_SECOND;
 const SUBSTEPS = 16; // physics between two decisions
 export const GOAL = 100; // metres of a race
 export const RACE_LIMIT = 90 * STEPS_PER_SECOND; // then it is stopped. An endless walk only stops at a fall
+export const MEASURED = 180; // seconds, to measure an endless walk in train_walker.py
 const H = 1 / (STEPS_PER_SECOND * SUBSTEPS);
 const GRAVITY = 9.81;
 const FRICTION = 0.9;
@@ -73,7 +74,7 @@ export class Walker {
     this.vx = x.map(() => 0);
     this.vy = x.map(() => 0);
     this.down = x.map(() => false);
-    this.#start(rng);
+    this.#start(() => 0.35 + 0.3 * rng()); // the training starts from more varied positions, some of them hopeless
   }
 
   hip(n) {

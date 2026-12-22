@@ -19,7 +19,7 @@ const parts = [
       },
       {
         name: 'Recurrent network (GRU)', scene: 'memory',
-        text: 'Made for signals. It reads one step at a time and carries a memory along. Gates choose what goes in: here only strong signals open them, and the memory keeps the last one until the next.',
+        text: 'Made for signals. It reads the signal, in front, one step at a time and carries a memory along, at the back. Gates between the two choose what goes in: here only strong signals open them, and the memory keeps the last one until the next.',
         label: 'A signal is read step by step. A gate opens for strong values only, and a row of bars above keeps the last one.',
       },
     ],
@@ -46,7 +46,7 @@ const parts = [
       },
       {
         name: 'All seven on a landscape', scene: 'landscape',
-        text: 'With two settings to adjust, the hill becomes a landscape. All seven leave from the same point. Momentum and Nesterov build up speed, and Lion keeps its pace: here they reach the deepest hollow, marked by the ring. AdaGrad, RMSProp and Adam adapt their steps to each direction and take another way. A real network has thousands of directions.',
+        text: 'With two settings to adjust, the hill becomes a landscape. All seven leave from the same point. Momentum and Nesterov build up speed, and Lion keeps its pace: here they reach the deepest hollow, marked by the ring. AdaGrad, RMSProp and Adam, in yellow, adapt their steps to each direction and take another way. A real network has thousands of directions.',
         label: 'Seven balls with their names leave the same hilltop and leave trails behind them. Three reach the deepest hollow, the others stop in smaller ones.',
       },
     ],
@@ -63,7 +63,7 @@ const parts = [
       },
       {
         name: 'Random forest', scene: 'forest',
-        text: 'A single tree tends to learn its examples by heart. Here nine trees, on the left, each learn from a different random draw of the points. The forest, on the right, averages their answers.',
+        text: 'A single tree tends to learn its examples by heart. Here nine trees, on the left, each learn from a different random draw of the points. The forest, on the right, averages their answers. When the data has many columns, each tree also gets only some of them.',
         label: 'Nine small maps, one for each tree, appear one after another and blend into a large one.',
       },
       {

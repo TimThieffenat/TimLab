@@ -18,7 +18,7 @@ The weight is one of the things it feels, so the same network carries 20, 40 or 
 
 By evolution. At each generation, 128 slightly different copies of the network try to walk, and the next one moves towards the copies that did best. There is no example to imitate and no gradient to compute.
 
-In the endless mode, the reward is highest at a walking pace, 1.2 metres per second: going faster earns less, and a fall ends everything. The number under each generation is the average distance in 3 minutes, over 20 attempts with the weight you chose.
+In the endless mode, the reward is highest at a walking pace, 1.2 metres per second: going faster earns less, and a fall ends everything. The number under each generation is the average speed over 3 minutes, in metres per second, over 20 attempts with the weight you chose. After a fall, it counts as standing still. To enter the ranking, a walker has to cover 10 000 metres five times out of five.
 
 Over 100 metres, the reward grows with the speed. The number is the average time, or the distance when it falls too often to arrive.
 

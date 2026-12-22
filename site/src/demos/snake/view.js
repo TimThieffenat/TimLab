@@ -194,7 +194,11 @@ export function createSnakeView(canvas, snakeColor, size = SIZE) {
       });
     }
     tube.setDrawRange(0, (count - 1) * SIDES * 6);
-    for (const values of [spots, normals, tints]) values.needsUpdate = true;
+    for (const values of [spots, normals, tints]) {
+      values.clearUpdateRanges();
+      values.addUpdateRange(0, count * SIDES * 3); // only what the snake uses is sent to the graphics card
+      values.needsUpdate = true;
+    }
 
     const [hx, hz] = along(path, start);
     const [nx, nz] = along(path, start + 0.1);
