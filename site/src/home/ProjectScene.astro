@@ -5,9 +5,9 @@ import Motion from './Motion.astro';
 import Scene from './Scene.astro';
 
 const scenes = {
-  rifffinder: ['tuner', 'Guitar strings are tuned one after another, until the light of the tuner reaches the middle.'],
-  'rifffinder-bass': ['bass', 'Bass strings are tuned one after another, until the light of the tuner reaches the middle.'],
-  perfectpitch: ['ear', 'A note sounds, then a piano key answers. The right key turns green.'],
+  rifffinder: ['guitar', 'On a guitar neck, a ball hops from note to note. Each one lights up with its name, on the right string and at the right fret, while the next ones wait.'],
+  'rifffinder-bass': ['bass', 'On a bass neck with four thick strings, a ball hops along a bass line. Each note lights up with its name, while the next ones wait.'],
+  perfectpitch: ['ear', 'Sounds roll in like hills towards a piano. When one arrives, the keys that play it turn green and show its notes.'],
 } as const;
 
 const scene = scenes[Astro.props.id];

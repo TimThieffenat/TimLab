@@ -1,13 +1,21 @@
-// Draws Walker in 3D, seen from the side. The rules are in game.js: nothing here changes them.
+// Draws Walker in 3D, seen from the side: a robot on a running track, at dusk. The rules are in game.js: nothing here
+// changes them.
 import {
-  BoxGeometry, CapsuleGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SphereGeometry,
+  AdditiveBlending, CapsuleGeometry, CircleGeometry, CylinderGeometry, DirectionalLight, Fog, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry, Mesh,
+  MeshBasicMaterial, Object3D, PlaneGeometry, RingGeometry, Shape, ShapeGeometry, SphereGeometry, TorusGeometry, Vector2,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { color, createStage, drawnTexture, glow, metal, neon, paint } from '../scene.js';
+import { color, createStage, drawnTexture, glow, grain, haloTexture, metal, neon, paint } from '../scene.js';
+import { oak, pine } from '../trees.js';
 
 const FIELD = 6; // metres seen across a square view
 const MARK = 5; // metres between two signs
+const FINISH = 100; // metres, as GOAL in game.js
 const EYE = 0.95; // height the camera looks at
+const LANES = 1.7; // half the width of the track
+const REPEAT = 20; // metres after which the scenery starts again
+const STEPS = 16; // footprints kept on the track
+const PRINT = 2600; // ms before a footprint goes out
 
 function solid(geometry, material, x = 0, y = 0, z = 0) {
   const mesh = new Mesh(geometry, material);
@@ -16,11 +24,13 @@ function solid(geometry, material, x = 0, y = 0, z = 0) {
   return mesh;
 }
 
+const flat = (width, depth) => new PlaneGeometry(width, depth).rotateX(-Math.PI / 2);
+
 // Text on a flat rectangle that faces the camera.
 function sign(text, size, value) {
   const map = drawnTexture(256, (ctx) => {
     ctx.fillStyle = `#${value.getHexString()}`;
-    ctx.font = `800 ${text.length > 3 ? 84 : 110}px ${getComputedStyle(document.documentElement).getPropertyValue('--text')}`;
+    ctx.font = `800 ${Math.min(104, 390 / text.length)}px ${getComputedStyle(document.documentElement).getPropertyValue('--display')}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, 128, 134);
@@ -28,98 +38,311 @@ function sign(text, size, value) {
   return new Mesh(new PlaneGeometry(size, size), new MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
 }
 
-// A rounded bar from one point to another, laid along y so that it can be turned.
-function limb(length, radius, material) {
+// A piece of armour from one joint to the next, laid along y so that it can be turned: wide at the top, thin at the end.
+function limb(length, radius, end, material, dark) {
   const group = new Group();
-  group.add(solid(new CapsuleGeometry(radius, length, 6, 16), material, 0, -length / 2));
+  const outline = [[0, 0.02], [0.75, 0.05], [1, 0.22], [0.95, 0.42], [0, 1]].map(([share, down], n) =>
+    new Vector2(n === 4 ? end : radius * share, -length * (n === 4 ? 0.88 : down)));
+  outline.push(new Vector2(0, -length * 0.9));
+  group.add(
+    solid(new LatheGeometry(outline.reverse(), 28), material),
+    solid(new CylinderGeometry(end * 0.7, end * 0.7, length, 12), dark, 0, -length / 2),
+  );
+  return group;
+}
+
+// A joint that the AI moves: a dark hub across the leg, with a ring of light on the side we see. Only the hips and the
+// knees get one: ankles and arms do not bend by themselves.
+function hub(radius, width, dark, light) {
+  const group = new Group();
+  group.add(solid(new CylinderGeometry(radius, radius, width, 28).rotateX(Math.PI / 2), dark));
+  const ring = new Mesh(new TorusGeometry(radius * 0.62, radius * 0.16, 10, 32), light);
+  ring.position.z = width / 2;
+  group.add(ring);
   return group;
 }
 
 // The body around its frame: x forwards, y up, 0 being the middle of the hips.
 function buildBody(body, weight, hips) {
   const group = new Group();
-  const shell = metal(color('--steel'), { metalness: 0.45, roughness: 0.4 });
-  const dark = metal(color('--night'));
-  const eye = neon(color('--sun'), 2.2);
-  const face = (x, y, radius) => {
-    const visor = solid(new RoundedBoxGeometry(radius * 0.5, radius * 0.42, radius * 1.5, 3, radius * 0.18), eye, x + radius * 0.75, y + radius * 0.1);
-    group.add(solid(new SphereGeometry(radius, 32, 24), shell, x, y), visor);
+  const shell = metal(color('--mist').lerp(color('--steel'), 0.35), { metalness: 0.25, roughness: 0.38 });
+  const dark = metal(color('--night').multiplyScalar(0.7), { roughness: 0.45 });
+  const glass = metal(color('--ink').multiplyScalar(0.5), { metalness: 0.9, roughness: 0.12 });
+  const light = neon(color('--sun'), 2);
+  const eyes = [];
+  const wagging = [];
+  // A face on a ball, turned a little towards us.
+  const addFace = (head, radius) => {
+    const visor = solid(new SphereGeometry(radius * 0.95, 40, 28), glass, radius * 0.2, radius * 0.04);
+    visor.scale.set(0.95, 0.72, 0.88);
+    head.add(visor);
+    for (const side of [1, -1]) {
+      const eye = new Mesh(new SphereGeometry(radius * 0.17, 20, 16), light);
+      eye.position.set(radius * 1.07, radius * 0.08, side * radius * 0.31);
+      eye.scale.set(0.35, 1.25, 0.8);
+      head.add(eye);
+      eyes.push(eye);
+    }
+    head.rotation.y = -0.9;
   };
-  let middle;
+  const addHead = (x, y, radius) => {
+    const head = new Group();
+    head.position.set(x, y, 0);
+    const skull = solid(new SphereGeometry(radius, 40, 28), shell);
+    skull.scale.set(1.04, 0.96, 1);
+    head.add(skull);
+    addFace(head, radius);
+    for (const side of [1, -1]) head.add(solid(new CylinderGeometry(radius * 0.3, radius * 0.36, radius * 0.24, 24).rotateX(Math.PI / 2), dark, -radius * 0.1, 0, side * radius * 0.98));
+    const stem = solid(new CylinderGeometry(0.007, 0.009, radius * 0.7, 8), dark, -radius * 0.25, radius * 1.2);
+    head.add(stem, solid(new SphereGeometry(radius * 0.13, 16, 12), light, -radius * 0.25, radius * 1.6));
+    group.add(head);
+    return head;
+  };
+
+  const size = 0.075 + weight / 1300; // the load it carries, larger when heavier
+  const text = sign(String(weight), size * 1.75, color('--apple'));
+  let load; // middle of the load, on the side we see
   if (body === 'person') {
     group.add(
-      solid(new RoundedBoxGeometry(0.36, 0.48, 0.4, 5, 0.14), shell, 0, 0.36),
-      solid(new RoundedBoxGeometry(0.3, 0.2, 0.34, 5, 0.09), dark, 0, 0.05),
-      solid(new CylinderGeometry(0.05, 0.05, 0.14, 16), dark, 0, 0.62),
+      solid(new RoundedBoxGeometry(0.31, 0.38, 0.38, 6, 0.13), shell, 0.01, 0.4),
+      solid(new RoundedBoxGeometry(0.25, 0.3, 0.29, 5, 0.09), dark, 0, 0.17),
+      solid(new RoundedBoxGeometry(0.27, 0.13, 0.33, 5, 0.06), shell, 0, 0.03),
+      solid(new CylinderGeometry(0.045, 0.055, 0.14, 16), dark, 0, 0.62),
+      solid(new RoundedBoxGeometry(0.02, 0.035, 0.16, 3, 0.01), light, 0.165, 0.46),
     );
-    face(0, 0.78, 0.15);
-    middle = [0, 0.36];
+    addHead(0.01, 0.82, 0.185);
+    // On its back, where the arms never hide it.
+    load = [-0.17 - size * 0.8, 0.42, 0.12];
+    group.add(solid(new RoundedBoxGeometry(0.1, 0.24, 0.2, 4, 0.04), dark, -0.17, 0.42));
   } else if (body === 'animal') {
-    const trunk = solid(new CapsuleGeometry(0.21, 0.85, 8, 24).rotateZ(Math.PI / 2), shell, 0, 0.18);
-    const neck = solid(new CapsuleGeometry(0.09, 0.3, 6, 16), dark, 0.63, 0.38);
+    const trunk = solid(new CapsuleGeometry(0.21, 0.8, 10, 32).rotateZ(Math.PI / 2), shell, 0, 0.18);
+    trunk.scale.set(1, 1, 0.92);
+    const neck = solid(new CapsuleGeometry(0.085, 0.3, 6, 16), dark, 0.62, 0.38);
     neck.rotation.z = -0.8;
-    const tail = solid(new CapsuleGeometry(0.03, 0.32, 4, 12), dark, -0.74, 0.32);
+    const tail = new Group();
+    tail.position.set(-0.6, 0.25, 0);
+    tail.add(solid(new CapsuleGeometry(0.026, 0.3, 4, 12).translate(0, 0.17, 0), dark), solid(new SphereGeometry(0.042, 16, 12), light, 0, 0.36));
     tail.rotation.z = 0.8;
+    wagging.push(tail);
+    for (const x of [-0.3, 0.32]) group.add(solid(new TorusGeometry(0.205, 0.018, 10, 48).rotateY(Math.PI / 2), dark, x, 0.18));
     group.add(trunk, neck, tail);
-    face(0.8, 0.55, 0.15);
-    middle = [0, 0.18];
+    const head = addHead(0.8, 0.57, 0.185);
+    for (const side of [1, -1]) {
+      const ear = solid(new CapsuleGeometry(0.035, 0.12, 4, 12), shell, -0.06, 0.18, side * 0.11);
+      ear.rotation.set(side * 0.35, 0, 0.35);
+      head.add(ear);
+    }
+    load = [-0.12, 0.26, 0.17];
   } else {
-    group.add(solid(new SphereGeometry(0.38, 40, 28), shell, 0, 0.34));
-    group.add(solid(new RoundedBoxGeometry(0.1, 0.13, 0.4, 3, 0.05), eye, 0.32, 0.45));
-    middle = [0, 0.34];
+    const ball = new Group();
+    ball.position.y = 0.34;
+    ball.add(solid(new SphereGeometry(0.38, 56, 40), shell));
+    addFace(ball, 0.38);
+    const belt = solid(new TorusGeometry(0.375, 0.02, 10, 72).rotateX(Math.PI / 2), dark, 0, 0.17);
+    group.add(ball, belt);
+    load = [-0.22, 0.36, 0.3];
   }
-  // The weight: a disc on the side, as on a barbell, larger when heavier.
-  const radius = 0.075 + weight / 1300;
-  const side = body === 'ball' ? 0.4 : body === 'animal' ? 0.23 : 0.22;
-  const disc = (r, depth, material, z) => solid(new CylinderGeometry(r, r, depth, 40).rotateX(Math.PI / 2), material, middle[0], middle[1], z);
-  const text = sign(String(weight), radius * 1.75, color('--apple'));
-  text.position.set(middle[0], middle[1], side + 0.052);
-  group.add(disc(radius + 0.018, 0.05, eye, side), disc(radius, 0.08, dark, side + 0.005), text);
-  for (const [x, y] of hips) group.add(solid(new CylinderGeometry(0.075, 0.075, 0.4, 24).rotateX(Math.PI / 2), dark, x, y));
+  const disc = (r, depth, material, z) => solid(new CylinderGeometry(r, r, depth, 48).rotateX(Math.PI / 2), material, load[0], load[1], z);
+  text.position.set(load[0], load[1], load[2] + 0.062);
+  group.add(disc(size + 0.016, 0.06, light, load[2]), disc(size, 0.1, dark, load[2] + 0.005), text);
+  for (const [x, y] of hips) group.add(solid(new CylinderGeometry(0.07, 0.07, 0.36, 28).rotateX(Math.PI / 2), dark, x, y));
+  return { group, eyes, wagging };
+}
+
+// The track, the grass, the trees and the lamps. Everything comes back every REPEAT metres, so it never ends.
+function buildScenery() {
+  const group = new Group();
+  const night = color('--night');
+  const green = color('--green');
+  const place = (mesh, x, y, z) => {
+    mesh.position.set(x, y, z);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    return mesh;
+  };
+  const wide = 3 * REPEAT;
+  const lawn = grain(1, 0.35);
+  lawn.repeat.set(wide / 2, 30);
+  place(new Mesh(flat(wide, 60), paint(green.clone().lerp(night, 0.8), { roughness: 1, map: lawn, envMapIntensity: 0.4 })), 0, -0.05, -24);
+  const rubber = grain(1, 0.3);
+  rubber.repeat.set(wide / 1.25, (2 * LANES) / 1.25);
+  place(new Mesh(flat(wide, 2 * LANES), paint(night.clone().lerp(color('--steel'), 0.16), { roughness: 0.95, map: rubber, bumpMap: rubber, bumpScale: 1.5, envMapIntensity: 0.4 })), 0, 0, 0);
+  // Lines: one on each side, two between the lanes, and a short one every metre.
+  const white = paint(color('--mist'), { roughness: 0.9, envMapIntensity: 0.5 });
+  for (const [z, width] of [[-LANES, 0.06], [-0.6, 0.03], [0.6, 0.03], [LANES, 0.06]]) place(new Mesh(flat(wide, width), white), 0, 0.004, z);
+  const kerb = place(new Mesh(new RoundedBoxGeometry(wide, 0.07, 0.09, 2, 0.02), metal(color('--steel').multiplyScalar(0.6))), 0, 0.01, -LANES - 0.1);
+  kerb.castShadow = true;
+  place(new Mesh(new RoundedBoxGeometry(wide, 0.02, 0.025, 2, 0.008), neon(color('--sun'), 1.5)), 0, 0.055, -LANES - 0.1);
+
+  const many = (geometry, material, spots, shadow = true) => {
+    const mesh = new InstancedMesh(geometry, material, spots.length);
+    const spot = new Object3D();
+    spots.forEach(({ x, y = 0, z, size = 1, turn = 0, shade }, n) => {
+      spot.position.set(x, y, z);
+      spot.scale.setScalar(size);
+      spot.rotation.y = turn;
+      spot.updateMatrix();
+      mesh.setMatrixAt(n, spot.matrix);
+      if (shade) mesh.setColorAt(n, shade);
+    });
+    mesh.castShadow = shadow;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    group.add(mesh);
+  };
+  // The same places in each stretch of REPEAT metres.
+  const everywhere = (spots) => [-1, 0, 1].flatMap((n) => spots.map((spot) => ({ ...spot, x: spot.x + n * REPEAT })));
+  const scatter = (count, near, far, make) => Array.from({ length: count }, (_, n) => {
+    const z = near + (far - near) * Math.random();
+    return { x: ((n + Math.random()) / count) * REPEAT, z, turn: Math.random() * 7, ...make(z) };
+  });
+  const leaf = (dark) => green.clone().lerp(night, dark + Math.random() * 0.3);
+  const leaves = paint(0xffffff, { vertexColors: true, roughness: 0.95, flatShading: true });
+  many(pine(), leaves, everywhere([
+    ...scatter(3, -8, -11, () => ({ size: 3.4 + Math.random() * 1.4, shade: leaf(0.4) })),
+    ...scatter(18, -13, -36, () => ({ size: 4.5 + Math.random() * 3, shade: leaf(0.45) })),
+  ]), false);
+  many(oak(), leaves, everywhere([
+    ...scatter(2, -7, -10, () => ({ size: 3.6 + Math.random() * 1.2, shade: leaf(0.35) })),
+    ...scatter(8, -12, -32, () => ({ size: 4.5 + Math.random() * 2.5, shade: leaf(0.4) })),
+  ]), false);
+  // Bushes and tufts along the track.
+  many(new IcosahedronGeometry(0.5, 1), paint(0xffffff, { roughness: 1, flatShading: true }), everywhere(
+    scatter(9, -2.9, -4.6, () => ({ y: 0.02, size: 0.3 + Math.random() * 0.45, shade: leaf(0.4) })),
+  ), false);
+  const tuft = new CylinderGeometry(0, 0.018, 0.16, 3).translate(0, 0.05, 0);
+  many(tuft, paint(0xffffff, { roughness: 1 }), everywhere([
+    ...scatter(150, -LANES - 0.2, -3.6, () => ({ size: 0.6 + Math.random(), shade: leaf(0.25) })),
+    ...scatter(110, LANES + 0.08, 2.6, () => ({ size: 0.6 + Math.random(), shade: leaf(0.3) })),
+  ]), false);
+  // Lamps, between two signs.
+  const posts = everywhere([2.5, 12.5].map((x) => ({ x, z: -2.35 })));
+  many(new CylinderGeometry(0.022, 0.035, 2.5, 12).translate(0, 1.25, 0), metal(color('--night')), posts);
+  many(new RoundedBoxGeometry(0.1, 0.05, 0.62, 3, 0.02).translate(0, 2.5, 0.24), metal(color('--night')), posts);
+  many(new RoundedBoxGeometry(0.07, 0.02, 0.4, 2, 0.008).translate(0, 2.47, 0.3), neon(color('--mist'), 3), posts, false);
+  const pool = new MeshBasicMaterial({ map: haloTexture(), color: color('--mist'), opacity: 0.3, transparent: true, blending: AdditiveBlending, depthWrite: false });
+  many(flat(4.6, 3.2), pool, posts.map((post) => ({ ...post, y: 0.008, z: -1.1 })), false);
+  for (const { x } of posts) {
+    const halo = glow(color('--mist'), 1.3, 0.35);
+    halo.position.set(x, 2.45, -2);
+    group.add(halo);
+  }
   return group;
+}
+
+// Far hills, one behind the other. They hardly move: they are drawn once, around the camera.
+function hills(distance, height, value, waves) {
+  const shape = new Shape();
+  shape.moveTo(-60, -3);
+  for (let x = -60; x <= 60; x += 1.5) shape.lineTo(x, height + waves.reduce((sum, [size, length, start]) => sum + size * Math.sin(x / length + start), 0));
+  shape.lineTo(60, -3);
+  const mesh = new Mesh(new ShapeGeometry(shape), new MeshBasicMaterial({ color: value, fog: false }));
+  mesh.position.z = -distance;
+  return mesh;
 }
 
 // null without 3D support.
 export function createWalkerView(canvas) {
-  const stage = createStage(FIELD, 2048, { bloom: 0.3, daylight: 0.8 });
+  const stage = createStage(FIELD, 2048, { bloom: 0.35, daylight: 0.75, vignette: 0.4 });
   if (!stage) return null;
-  const { scene, look, render } = stage;
-  const world = new Group(); // moves back as the walker moves forwards
-  world.position.y = -EYE;
-  scene.add(world);
-
+  const { scene, sun, look, render } = stage;
   const night = color('--night');
-  const floor = new Mesh(new PlaneGeometry(80, 9).rotateX(-Math.PI / 2), paint(night.clone().lerp(color('--ink'), 0.75), { roughness: 1, envMapIntensity: 0.3 }));
-  floor.receiveShadow = true;
-  floor.position.y = -0.02;
-  const edge = new Mesh(new BoxGeometry(80, 0.03, 0.03), neon(color('--sun'), 1.6));
-  edge.position.set(0, -0.02, 0.9);
-  world.add(floor, edge);
+  const horizon = color('--green').lerp(color('--steel'), 0.5).lerp(night, 0.5);
+  scene.background = drawnTexture(256, (ctx) => {
+    const sky = ctx.createLinearGradient(0, 0, 0, 256);
+    const css = (value) => `#${value.getHexString()}`;
+    sky.addColorStop(0, css(color('--ink').multiplyScalar(0.8)));
+    sky.addColorStop(0.36, css(horizon));
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, 256, 256);
+  });
+  scene.background.colorSpace = 'srgb';
+  scene.fog = new Fog(horizon, 13, 48);
+  sun.color.lerp(color('--mist'), 0.5);
+  // A soft lamp behind the camera, or the side we see would stay dark.
+  const front = new DirectionalLight(color('--mist'), 0.9);
+  front.position.set(FIELD, 4, 14);
+  front.target.position.set(FIELD / 2, 0, FIELD / 2);
+  scene.add(front, front.target);
 
-  // Lines every metre, signs every five. They jump ahead by whole signs, so the ground never ends.
-  const track = new Group();
-  const line = paint(night.clone().lerp(color('--steel'), 0.35), { roughness: 1 });
-  for (let metre = -20; metre <= 20; metre++) {
-    const strong = metre % MARK === 0;
-    const mark = new Mesh(new PlaneGeometry(strong ? 0.06 : 0.025, 1.8).rotateX(-Math.PI / 2), line);
-    mark.position.set(metre, -0.012, 0);
-    mark.receiveShadow = true;
-    track.add(mark);
+  const world = new Group(); // moves back as the walker moves forwards
+  world.position.set(0, -EYE, FIELD / 2);
+  const scenery = buildScenery();
+  world.add(scenery);
+  scene.add(
+    world,
+    hills(52, 2.2, horizon.clone().lerp(night, 0.25), [[1.2, 9, 0], [0.6, 4, 2]]),
+    hills(46, 0.9, horizon.clone().lerp(night, 0.5), [[0.9, 7, 1], [0.4, 3, 0]]),
+  );
+
+  const posts = new Map(); // metre: its sign, kept while it is around
+  function remove(metre) {
+    const group = posts.get(metre);
+    posts.delete(metre);
+    world.remove(group);
+    group.traverse((part) => {
+      part.geometry?.dispose();
+      part.material?.map?.dispose();
+      part.material?.dispose();
+    });
   }
-  world.add(track);
-  const posts = new Map(); // metre: its sign, made the first time it comes into view
+
+  // The end of the race: squares across the track, and a wide lit sign.
+  function finish(group) {
+    const squares = drawnTexture(256, (ctx) => {
+      for (let n = 0; n < 128; n++) {
+        ctx.fillStyle = (n + (n >> 3)) % 2 ? '#111' : '#eee';
+        ctx.fillRect((n % 8) * 32, (n >> 3) * 16, 32, 16);
+      }
+    });
+    const strip = new Mesh(flat(0.8, 2 * LANES - 0.1), paint(0x7d8783, { map: squares, roughness: 0.9 }));
+    strip.position.set(0, 0.008, LANES + 0.55);
+    strip.receiveShadow = true;
+    const text = sign('FINISH', 1.9, color('--ink'));
+    text.position.set(0, 2.38, 0.06);
+    const beams = [-1.05, 1.05].map((x) => solid(new RoundedBoxGeometry(0.09, 2.75, 0.09, 3, 0.03), neon(color('--sun'), 2), x, 1.37));
+    const halos = beams.map(({ position }) => {
+      const halo = glow(color('--sun'), 2.4, 0.4);
+      halo.position.copy(position);
+      return halo;
+    });
+    group.add(strip, text, ...beams, ...halos, solid(new RoundedBoxGeometry(2.1, 0.6, 0.06, 3, 0.02), neon(color('--mist'), 0.9), 0, 2.36));
+  }
+
   function post(metre) {
     const group = new Group();
-    const text = sign(`${metre} m`, 0.8, color('--mist'));
-    text.position.set(0, 2.02, 0.04);
-    group.add(
-      solid(new CylinderGeometry(0.025, 0.025, 1.9, 12), metal(color('--steel')), 0, 0.95),
-      solid(new RoundedBoxGeometry(0.72, 0.36, 0.05, 3, 0.02), metal(color('--ink')), 0, 2.02),
-      text,
-    );
-    group.position.set(metre, 0, -1.3);
+    group.position.set(metre, 0, -LANES - 0.55);
     world.add(group);
     posts.set(metre, group);
+    if (walker.race && metre === FINISH) return finish(group);
+    const text = sign(`${metre} m`, 0.8, color('--mist'));
+    text.position.set(0, 2.02, 0.05);
+    const steel = metal(color('--night'));
+    const strip = new Mesh(flat(0.045, 2 * LANES - 0.1), neon(color('--sun'), 0.8));
+    strip.position.set(0, 0.006, LANES + 0.55);
+    group.add(
+      ...[-0.3, 0.3].map((x) => solid(new CylinderGeometry(0.022, 0.022, 1.9, 12), steel, x, 0.95)),
+      solid(new RoundedBoxGeometry(0.86, 0.42, 0.04, 3, 0.02), neon(color('--sun'), 1.3), 0, 2.02, -0.01),
+      solid(new RoundedBoxGeometry(0.82, 0.38, 0.06, 3, 0.02), metal(color('--ink')), 0, 2.02),
+      text, strip,
+    );
+  }
+
+  // Each foot that lands leaves a mark of light on the track, and a ring that spreads.
+  const prints = Array.from({ length: STEPS }, () => {
+    const material = () => new MeshBasicMaterial({ color: color('--sun'), transparent: true, blending: AdditiveBlending, depthWrite: false });
+    const mark = new Mesh(new CircleGeometry(0.5, 24).rotateX(-Math.PI / 2), material());
+    const ring = new Mesh(new RingGeometry(0.42, 0.5, 40).rotateX(-Math.PI / 2), material());
+    world.add(mark, ring);
+    return { mark, ring, age: Infinity };
+  });
+  let next = 0;
+  function land(x, z, length) {
+    const print = prints[next++ % STEPS];
+    print.age = 0;
+    print.mark.position.set(x, 0.01, z);
+    print.mark.scale.set(length, 1, 0.13);
+    print.ring.position.set(x, 0.012, z);
   }
 
   let walker = null; // the drawing of the one that walks
@@ -132,41 +355,54 @@ export function createWalkerView(canvas) {
         part.material?.dispose();
       });
     }
+    for (const print of prints) print.age = Infinity;
+    for (const metre of [...posts.keys()]) remove(metre);
     const group = new Group();
     const hips = Array.from({ length: game.first - 3 }, (_, n) => 3 + n);
     // Positions of the hips in the frame of the body, measured on the walker standing straight.
     const [cx, cy] = [(game.x[0] + game.x[1]) / 2, (game.y[0] + game.y[1]) / 2];
-    const trunk = buildBody(body, game.weight, hips.map((n) => [game.x[n] - cx, 0]));
+    const { group: trunk, eyes, wagging } = buildBody(body, game.weight, hips.map((n) => [game.x[n] - cx, 0]));
     group.add(trunk);
     const { thigh, shin, foot } = game.leg;
+    const dark = metal(night.clone().multiplyScalar(0.7), { roughness: 0.45 });
     const legs = Array.from({ length: game.count }, (_, n) => {
       const near = n % 2 === 0;
-      const skin = metal(near ? color('--mist') : color('--steel').lerp(night, 0.45), { metalness: 0.35, roughness: 0.4 });
-      const joint = near ? neon(color('--sun'), 1.5) : metal(color('--green'));
-      const parts = [limb(thigh, 0.062, skin), limb(shin, 0.047, skin), new Group()];
-      const ball = solid(new SphereGeometry(0.066, 20, 16), joint);
-      parts[1].add(ball);
-      parts[2].add(solid(new RoundedBoxGeometry(foot + 0.09, 0.07, 0.13, 4, 0.03), skin, foot / 2, 0.035));
+      const skin = metal(near ? color('--mist') : color('--steel').lerp(night, 0.35), { metalness: 0.25, roughness: 0.38 });
+      const light = near ? neon(color('--sun'), 2) : neon(color('--green'), 1);
+      const parts = [limb(thigh, 0.082, 0.05, skin, dark), limb(shin, 0.066, 0.036, skin, dark), new Group()];
+      parts[0].add(hub(0.074, 0.17, dark, light));
+      parts[1].add(hub(0.066, 0.15, dark, light));
+      const toe = solid(new SphereGeometry(0.062, 24, 16), skin, foot * 0.92, 0.045);
+      toe.scale.set(1.1, 0.75, 1.05);
+      parts[2].add(
+        solid(new SphereGeometry(0.04, 20, 16), skin, 0, 0.07),
+        solid(new RoundedBoxGeometry(foot + 0.12, 0.035, 0.14, 3, 0.015), dark, foot / 2, 0.018),
+        solid(new RoundedBoxGeometry(foot * 0.85, 0.07, 0.12, 4, 0.03), skin, foot * 0.42, 0.055),
+        toe,
+      );
       group.add(...parts);
-      return { parts, z: (near ? 1 : -1) * (body === 'ball' ? 0.2 : 0.14) };
+      return { parts, skin, z: (near ? 1 : -1) * (body === 'ball' ? 0.2 : 0.14), down: true };
     });
     // Arms are only for show: they swing with the opposite leg and weigh nothing.
-    const arms = body !== 'person' ? [] : legs.slice(0, 2).map(({ parts, z }) => {
-      const skin = parts[0].children[0].material;
-      const [upper, lower] = [limb(0.24, 0.045, skin), limb(0.22, 0.036, skin)];
-      upper.position.set(0, 0.52, z * 1.8);
-      lower.position.y = -0.24;
+    const arms = body !== 'person' ? [] : legs.slice(0, 2).map(({ skin, z }) => {
+      const [upper, lower] = [limb(0.25, 0.056, 0.034, skin, dark), limb(0.22, 0.05, 0.03, skin, dark)];
+      upper.position.set(0, 0.52, z * 1.75);
+      upper.add(solid(new SphereGeometry(0.062, 24, 18), skin));
+      lower.position.y = -0.25;
+      lower.add(solid(new SphereGeometry(0.044, 20, 16), skin), solid(new SphereGeometry(0.046, 20, 16), dark, 0, -0.24));
       upper.add(lower);
       trunk.add(upper);
       return { upper, lower };
     });
     world.add(group);
-    walker = { group, trunk, legs, arms, rise: cy - game.y[3] };
+    walker = { group, trunk, eyes, wagging, legs, arms, race: Boolean(game.race), rise: cy - game.y[3] };
   }
 
   let eye = null;
+  let clock = 0; // ms
   // before holds the points one step earlier, as { x, y }; progress goes from 0 to 1 between the two.
   function draw({ before, game, progress, elapsed }) {
+    clock += elapsed;
     const x = (i) => before.x[i] + (game.x[i] - before.x[i]) * progress;
     const y = (i) => before.y[i] + (game.y[i] - before.y[i]) * progress;
     const angle = (a, b) => Math.atan2(y(b) - y(a), x(b) - x(a));
@@ -175,7 +411,8 @@ export function createWalkerView(canvas) {
       (x(0) + x(1)) / 2 + Math.sin(lean) * walker.rise, (y(0) + y(1)) / 2 - Math.cos(lean) * walker.rise, 0,
     );
     walker.trunk.rotation.z = lean;
-    walker.legs.forEach(({ parts, z }, n) => {
+    walker.legs.forEach((leg, n) => {
+      const { parts, z } = leg;
       const knee = game.first + 3 * n;
       const [hip, heel, toe] = [game.hip(n), knee + 1, knee + 2];
       parts[0].position.set(x(hip), y(hip), z);
@@ -184,21 +421,40 @@ export function createWalkerView(canvas) {
       parts[1].rotation.z = angle(knee, heel) + Math.PI / 2;
       parts[2].position.set(x(heel), y(heel), z);
       parts[2].rotation.z = angle(heel, toe);
+      const down = game.down[heel] || game.down[toe];
+      if (down && !leg.down) land((game.x[heel] + game.x[toe]) / 2, z, game.leg.foot + 0.14);
+      leg.down = down;
     });
     walker.arms.forEach(({ upper, lower }, n) => {
       const swing = walker.legs[1 - n].parts[0].rotation.z - lean;
       upper.rotation.z = swing * 0.8;
       lower.rotation.z = 0.35 + Math.max(0, swing) * 0.6;
     });
+    // It blinks now and then, and shuts its eyes when it falls.
+    const open = game.fallen ? 0.15 : clock % 3400 < 130 ? 0.1 : 1;
+    for (const part of walker.eyes) part.scale.y = 1.25 * open;
+    for (const part of walker.wagging) part.rotation.x = game.fallen ? 0 : 0.5 * Math.sin(clock / 130);
+
+    for (const print of prints) {
+      print.age += elapsed;
+      const left = Math.max(0, 1 - print.age / PRINT);
+      const spread = Math.min(1, print.age / 450);
+      print.mark.visible = left > 0;
+      print.mark.material.opacity = 0.55 * left ** 1.5;
+      print.ring.visible = spread < 1;
+      print.ring.scale.setScalar(0.25 + 0.75 * spread);
+      print.ring.material.opacity = 0.7 * (1 - spread) ** 1.5;
+    }
+
     const middle = (x(0) + x(1)) / 2;
     // A new attempt starts back at 0: the camera follows at once instead of travelling.
     eye = eye === null || Math.abs(middle - eye) > 3 ? middle : eye + (middle - eye) * (1 - Math.exp(-elapsed / 180));
     world.position.x = FIELD / 2 - eye;
-    floor.position.x = edge.position.x = eye;
+    scenery.position.x = Math.round(eye / REPEAT) * REPEAT;
     const around = Math.round(eye / MARK) * MARK;
-    track.position.x = around;
+    for (const metre of [...posts.keys()]) if (Math.abs(metre - around) > 3 * MARK) remove(metre);
     for (const near of [around - MARK, around, around + MARK, around + 2 * MARK]) if (near >= 0 && !posts.has(near)) post(near);
-    look(FIELD / 2, FIELD / 2 - 3, Math.max(3.4, FIELD * Math.min(1.4, canvas.clientWidth / canvas.clientHeight) * 0.56), 1.36);
+    look(FIELD / 2, FIELD / 2, Math.max(3.4, FIELD * Math.min(1.4, canvas.clientWidth / canvas.clientHeight) * 0.56), 1.47);
     render(canvas);
   }
 

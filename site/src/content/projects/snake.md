@@ -1,6 +1,6 @@
 ---
 title: Snake
-summary: An AI learns Snake from scratch. Choose its network and watch it play, or take its place.
+summary: An AI learns Snake from scratch. Choose how far it sees and watch it play, or take its place.
 kind: AI
 order: 1
 demo: snake
@@ -10,14 +10,18 @@ Nobody explained the rules to this AI. It earns a point when it eats an apple, l
 
 ## What it sees
 
-Eleven facts and nothing more: whether there is danger ahead, to the right or to the left, which way it is heading, and which side the apple is on. From those, it chooses to go straight on, turn right or turn left.
+Eighteen numbers. For each of its three moves: whether it is deadly, whether it leads to the apple, whether it leaves a way out, and how much room is left behind it. Then the direction of the apple, its own length and its hunger. All of this comes only from what is within its sight: 1, 2, 3, 5 or 10 cells around its head, or the whole board. The direction of the apple is always known.
 
 ## How it learns
 
-During training it first plays at random, then relies more and more on what it has learned. The method is called deep Q-learning (DQN). The neural network is small: one or two hidden layers of 8 to 64 neurons, as you choose, built with [NeuroTrain](../neurotrain/).
+During training it first plays at random, then relies more and more on what it has learned. The method is called deep Q-learning (DQN). The neural network is small: one or two hidden layers of 8 to 64 neurons, as you choose, built with [NeuroTrain](../neurotrain/). Every network trained for 1,000 games on a board of 12 by 12, and plays on the others without any new training.
 
-The number under each choice is its average score over 100 games. Small networks need longer to learn, but they are easier to follow.
+The average score shown under the choices comes from 100 games on that same board.
 
-## Why it ends up losing
+## What sight changes
 
-It only sees the cells touching its head. Once it grows long, it traps itself inside its own body without seeing it coming. To fill the board, it would need to see the whole grid.
+With 1 cell of sight, the AI stops between 20 and 30 apples, whatever the size of its network. With 5 cells it reaches 40 to 45. With the whole board, the best ones pass 110 out of 141, and now and then fill the board.
+
+## Why it still loses
+
+A snake that sees little locks itself inside its own body without seeing it coming. One that sees everything rarely does: it mostly starves, going round in circles when it finds no safe way to the apple.

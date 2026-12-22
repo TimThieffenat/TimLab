@@ -6,7 +6,7 @@ order: 7
 demo: walker
 ---
 
-Nobody showed this AI how to walk. It only knows what it feels, and it is rewarded for moving forwards without falling. Each of the 27 shapes has its own network, shown at five points of its training.
+Nobody showed this AI how to walk. It only knows what it feels, and it is rewarded for moving forwards without falling. It has two goals to choose from: walk on without ever falling, or be the first at 100 metres. Each of the 27 shapes has its own network for each goal, shown at five points of its training.
 
 ## What it feels, what it moves
 
@@ -18,7 +18,9 @@ The weight is one of the things it feels, so the same network carries 20, 40 or 
 
 By evolution. At each generation, 128 slightly different copies of the network try to walk, and the next one moves towards the copies that did best. There is no example to imitate and no gradient to compute.
 
-The number under each generation is the average distance covered in 20 seconds, over 50 attempts with the weight you chose. Walking pace is 1.2 metres per second, so about 24 metres is a full walk: going faster earns less.
+In the endless mode, the reward is highest at a walking pace, 1.2 metres per second: going faster earns less, and a fall ends everything. The number under each generation is the average distance in 3 minutes, over 20 attempts with the weight you chose.
+
+Over 100 metres, the reward grows with the speed. The number is the average time, or the distance when it falls too often to arrive.
 
 ## A simple world
 

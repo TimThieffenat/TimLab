@@ -54,7 +54,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
         </select>
       </label>
       <canvas class="network" role="img" aria-label="The neural network of the right AI, lighting up as it plays"></canvas>
-      <p>What the AI sees comes in on the left, and the move it picks lights up on the right.</p>
+      <p>What the AI sees comes in on the left, and the move it picks lights up on the right. <span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.</p>
     </div>
   )}
 </section>
@@ -116,6 +116,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
     shown.draw(seen, action);
     return action;
   }
+  if (model) think(1, model, network); // not asleep before the game starts
 
   function visitor() {
     if (standIn) return think(0, standIn, leftNetwork);
@@ -255,6 +256,8 @@ const easy = Math.floor((opponents.length - 1) / 2);
   .trained::first-letter { text-transform: uppercase; }
   .who { display: none; } /* once the networks are below the field */
   .network { display: block; width: 100%; height: 20rem; margin-block: 1rem; }
+  .push { color: var(--sun); font-weight: 700; }
+  .hold { color: var(--apple); font-weight: 700; }
   @media (max-width: 64rem) {
     .pong {
       grid-template: 'title duel' auto 'you ai' auto 'field field' auto 'controls controls' auto 'mind-l mind-r' auto / minmax(0, 1fr) minmax(0, 1fr);

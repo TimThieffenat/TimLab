@@ -2,39 +2,46 @@
 // One big track. The visitor builds a walker, then watches it walk with the network trained for that shape, at the
 // point of the training they choose. The files are in src/data/timelines/walker, one per shape.
 import { WEIGHTS } from './game.js';
-import { CHOICES } from './labels.js';
+import { CHOICES, MODES, fileOf } from './labels.js';
 
-type Snapshot = { generations: number; distances: number[]; model: object };
-const files = import.meta.glob<Snapshot[]>('../../data/timelines/walker/*.json', { eager: true, import: 'default' });
-const first = files['../../data/timelines/walker/person-human-2.json'];
+type Snapshot = { generations: number; distances: number[]; times?: (number | null)[]; model: object };
+const files = import.meta.glob<Snapshot[]>('../../data/timelines/walker/**/*.json', { eager: true, import: 'default' });
+const first = files[fileOf({ mode: 'endless', body: 'person', legs: 'human', count: 2 })];
+const [bodies, legShapes, counts] = CHOICES.map(({ options }) => options as Record<string, string>);
 
-// The ten best shapes, each with the weight and the point of its training that took it the furthest on average.
-const best = Object.entries(files)
-  .map(([path, timeline]) => {
-    const [body, legs, count] = path.split('/').pop()!.replace('.json', '').split('-');
-    const tries = timeline.flatMap(({ generations, distances }, stage) =>
-      distances.map((distance, i) => ({ body, legs, count, stage, generations, weight: WEIGHTS[i], distance })));
-    return tries.reduce((a, b) => (b.distance > a.distance ? b : a));
-  })
-  .sort((a, b) => b.distance - a.distance)
-  .slice(0, 10);
-const [bodies, legShapes] = CHOICES.map(({ options }) => options as Record<string, string>);
+// The ten best shapes of each mode, each with the weight and the point of its training that did best on average.
+const rankings = Object.keys(MODES).map((mode) => {
+  const race = mode === '100m';
+  const best = [];
+  for (const body in bodies) for (const legs in legShapes) for (const count in counts) {
+    const tries = (files[fileOf({ mode, body, legs, count })] ?? []).flatMap(({ generations, distances, times }, stage) =>
+      WEIGHTS.map((weight, i) => ({ body, legs, count, stage, generations, weight, score: race ? times![i] : distances[i] })));
+    const [top] = tries.filter(({ score }) => score).sort((a, b) => (race ? a.score! - b.score! : b.score! - a.score!));
+    if (top) best.push(top);
+  }
+  best.sort((a, b) => (race ? a.score! - b.score! : b.score! - a.score!));
+  return { mode, race, best: best.slice(0, 10) };
+});
 ---
 <section class="walker" aria-labelledby="walker-title">
   <h2 id="walker-title" class="hidden">Build a walker and watch it learn</h2>
-  <div class="live">
-    <div class="track">
-      <canvas class="field" role="img" aria-label="A walker seen from the side, on a track with a sign every five metres"></canvas>
-      <p class="no3d" hidden>The walker needs 3D graphics, which this browser has turned off. It still walks: follow its distance and its network.</p>
-    </div>
-    <div class="mind">
-      <p class="score"><strong data-distance>0.0</strong> metres <span data-state></span></p>
-      <canvas class="network" role="img" aria-label="Its neural network, from what it feels (balance, speed, joints, feet on the ground) to the angle of each hip and knee"></canvas>
-      <p><span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.</p>
-    </div>
+  <div class="track">
+    <canvas class="field" role="img" aria-label="A walker seen from the side, on a track with a sign every five metres"></canvas>
+    <p class="no3d" hidden>The walker needs 3D graphics, which this browser has turned off. It still walks: follow its distance and its network.</p>
+  </div>
+  <div class="mind">
+    <p class="score"><strong data-distance>0.0</strong> metres <span data-state></span></p>
+    <canvas class="network" role="img" aria-label="Its neural network, from what it feels (balance, speed, joints, feet on the ground) to the angle of each hip and knee"></canvas>
+    <p><span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.</p>
   </div>
 
   <div class="choices">
+    <fieldset class="pick shape mode">
+      <legend>Mode</legend>
+      {Object.entries(MODES).map(([value, label], i) => (
+        <label><input type="radio" name="mode" value={value} checked={i === 0} /><span>{label}</span></label>
+      ))}
+    </fieldset>
     {CHOICES.map(({ name, legend, options }) => (
       <fieldset class="pick shape">
         <legend>{legend}</legend>
@@ -54,7 +61,7 @@ const [bodies, legShapes] = CHOICES.map(({ options }) => options as Record<strin
       {first.map(({ generations, distances }, i) => (
         <label>
           <input type="radio" name="stage" value={i} checked={i === first.length - 1} />
-          <span><b>{generations}</b><small>{distances[1].toFixed(1)} m</small></span>
+          <span><b>{generations}</b><small>{Math.max(0, distances[1]).toFixed(0)} m</small></span>
         </label>
       ))}
     </fieldset>
@@ -64,30 +71,34 @@ const [bodies, legShapes] = CHOICES.map(({ options }) => options as Record<strin
     </div>
   </div>
 
-  <h3>The ten best walkers</h3>
-  <p>The average distance in 20 seconds, for the best weight and the best point of the training of each shape. Pick one to watch it.</p>
-  <ol class="best">
-    {best.map(({ body, legs, count, stage, generations, weight, distance }) => (
-      <li>
-        <button type="button" data-body={body} data-legs={legs} data-count={count} data-weight={weight} data-stage={stage}>
-          <b>{distance.toFixed(1)} m</b>
-          <span>{bodies[body]}, {count} {legShapes[legs].toLowerCase()} legs<small>{weight} kg, {generations} generations</small></span>
-        </button>
-      </li>
-    ))}
-  </ol>
+  {rankings.map(({ mode, race, best }, i) => (
+    <div class="ranking" data-mode={mode} hidden={i > 0}>
+      <h3>{race ? 'The ten fastest' : 'The ten best walkers'}</h3>
+      <p>{race ? 'Average time over 100 metres.' : 'Average distance in 3 minutes, less if it falls.'} Pick one to watch it.</p>
+      <ol class="best">
+        {best.map(({ body, legs, count, stage, generations, weight, score }) => (
+          <li>
+            <button type="button" data-body={body} data-legs={legs} data-count={count} data-weight={weight} data-stage={stage}>
+              <b>{score!.toFixed(race ? 1 : 0)} {race ? 's' : 'm'}</b>
+              <span>{bodies[body]}, {count} {legShapes[legs].toLowerCase()} legs<small>{weight} kg, {generations} generations</small></span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </div>
+  ))}
 </section>
 
 <script>
   import { runClock } from '../clock.js';
   import { createNetworkView } from '../network.js';
   import { predict } from '../neurotrain.js';
-  import { STEP_MS, Walker, WEIGHTS } from './game.js';
-  import { CHOICES, labels } from './labels.js';
+  import { GOAL, STEP_MS, Walker, WEIGHTS } from './game.js';
+  import { CHOICES, fileOf, labels } from './labels.js';
   import { createWalkerView } from './view.js';
 
-  type Snapshot = { generations: number; distances: number[]; model: any };
-  const files = import.meta.glob<Snapshot[]>('../../data/timelines/walker/*.json', { import: 'default' });
+  type Snapshot = { generations: number; distances: number[]; times?: (number | null)[]; model: any };
+  const files = import.meta.glob<Snapshot[]>('../../data/timelines/walker/**/*.json', { import: 'default' });
   const REST = 2500 / STEP_MS; // steps between the end of an attempt and the next one
 
   const section = document.querySelector<HTMLElement>('.walker')!;
@@ -113,13 +124,14 @@ const [bodies, legShapes] = CHOICES.map(({ options }) => options as Record<strin
   const remember = () => (before = { x: [...game.x], y: [...game.y] });
 
   function tell() {
-    find('[data-distance]').textContent = Math.max(0, game.distance).toFixed(1);
-    find('[data-state]').textContent = game.fallen ? 'before falling' : game.done ? 'in 20 seconds, still standing' : '';
+    const distance = game.race ? Math.min(GOAL, game.distance) : game.distance;
+    find('[data-distance]').textContent = Math.max(0, distance).toFixed(1);
+    find('[data-state]').textContent = `in ${((game.steps * STEP_MS) / 1000).toFixed(1)} s${game.fallen ? ', then it fell' : ''}`;
   }
 
   function restart() {
     const body = picked('body');
-    game = new Walker({ body, legs: picked('legs'), count: Number(picked('count')), weight: Number(picked('weight')) });
+    game = new Walker({ body, legs: picked('legs'), count: Number(picked('count')), weight: Number(picked('weight')), race: picked('mode') === '100m' });
     rest = 0;
     remember();
     view?.setWalker(game, body);
@@ -139,30 +151,32 @@ const [bodies, legShapes] = CHOICES.map(({ options }) => options as Record<strin
     tell();
   }
 
-  // The average distances depend on the weight, the network does not: it was trained with all three.
-  function showDistances() {
+  // The average results depend on the weight, the network does not: it was trained with all three.
+  function showResults() {
     const weight = WEIGHTS.indexOf(Number(picked('weight')));
     section.querySelectorAll('.stages small').forEach((label, i) => {
-      label.textContent = `${timeline[i].distances[weight].toFixed(1)} m`;
+      const { distances, times } = timeline[i];
+      label.textContent = times?.[weight] ? `${times[weight].toFixed(1)} s` : `${Math.max(0, distances[weight]).toFixed(0)} m`;
     });
   }
 
   // A shape can only be chosen once it is trained.
+  const shape = () => ({ mode: picked('mode'), body: picked('body'), legs: picked('legs'), count: picked('count') });
   function offerTrained() {
-    for (const { name, options } of CHOICES) {
-      for (const value of Object.keys(options)) {
-        const shape = CHOICES.map((choice) => (choice.name === name ? value : picked(choice.name))).join('-');
-        find<HTMLInputElement>(`[name=${name}][value="${value}"]`).disabled = !files[`../../data/timelines/walker/${shape}.json`];
-      }
+    for (const name of ['mode', ...CHOICES.map((choice) => choice.name)]) {
+      section.querySelectorAll<HTMLInputElement>(`[name=${name}]`).forEach((input) => {
+        input.disabled = !files[fileOf({ ...shape(), [name]: input.value })];
+      });
     }
   }
 
   async function showShape() {
     offerTrained();
-    const name = CHOICES.map((choice) => picked(choice.name)).join('-');
-    wanted = name;
-    const loaded = await files[`../../data/timelines/walker/${name}.json`]();
-    if (wanted !== name) return; // another one was chosen meanwhile
+    section.querySelectorAll<HTMLElement>('.ranking').forEach((list) => (list.hidden = list.dataset.mode !== picked('mode')));
+    const file = fileOf(shape());
+    wanted = file;
+    const loaded = await files[file]();
+    if (wanted !== file) return; // another one was chosen meanwhile
     timeline = loaded;
     const count = Number(picked('count'));
     if (count === drawnCount) network!.setModel(model());
@@ -174,7 +188,7 @@ const [bodies, legShapes] = CHOICES.map(({ options }) => options as Record<strin
       network = createNetworkView(canvas, model(), labels(count));
       drawnCount = count;
     }
-    showDistances();
+    showResults();
     restart();
   }
 
@@ -191,8 +205,8 @@ const [bodies, legShapes] = CHOICES.map(({ options }) => options as Record<strin
     restart();
   });
   section.querySelectorAll('.shape').forEach((choice) => choice.addEventListener('change', showShape));
-  find('.best').addEventListener('click', (event) => {
-    const chosen = (event.target as Element).closest('button');
+  section.addEventListener('click', (event) => {
+    const chosen = (event.target as Element).closest<HTMLElement>('.best button');
     if (!chosen) return;
     for (const name of ['body', 'legs', 'count', 'weight', 'stage']) {
       find<HTMLInputElement>(`[name=${name}][value="${chosen.dataset[name]}"]`).checked = true;
@@ -222,11 +236,7 @@ const [bodies, legShapes] = CHOICES.map(({ options }) => options as Record<strin
   }
   .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .walker :focus-visible { outline-color: var(--mist); }
-  .live {
-    display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(22rem, 2fr);
-    gap: clamp(1rem, 2.5vw, 2.5rem);
-  }
+  .walker { display: grid; grid-template-columns: minmax(0, 3fr) minmax(22rem, 2fr); gap: 1.5rem clamp(1rem, 2.5vw, 2.5rem); }
   .field { display: block; width: 100%; height: clamp(24rem, 78vh, 46rem); }
   .field[hidden] { display: none; }
   .mind { display: flex; flex-direction: column; min-width: 0; }
@@ -236,11 +246,12 @@ const [bodies, legShapes] = CHOICES.map(({ options }) => options as Record<strin
   .push { color: var(--sun); font-weight: 700; }
   .hold { color: var(--apple); font-weight: 700; }
 
-  .choices { display: flex; flex-wrap: wrap; align-items: end; gap: 1.25rem clamp(1.5rem, 3vw, 3rem); margin-top: 1.5rem; }
+  .choices { display: flex; flex-wrap: wrap; align-content: start; align-items: end; gap: 1.25rem clamp(1.5rem, 3vw, 3rem); }
   fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   legend { padding: 0; }
   .pick { display: flex; flex-wrap: wrap; gap: 0.4rem; }
   .pick legend { margin-bottom: 0.4rem; }
+  .mode { flex-basis: 100%; }
   .pick label { position: relative; cursor: pointer; }
   .pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
   .pick span {
@@ -263,34 +274,32 @@ const [bodies, legShapes] = CHOICES.map(({ options }) => options as Record<strin
   .run { display: flex; flex-wrap: wrap; gap: 0.6rem; }
   .walker .button { background: var(--night); }
 
-  h3 { margin: 2.5rem 0 0.5rem; }
-  .best {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
-    gap: 0.4rem clamp(1.5rem, 3vw, 3rem);
-    margin: 1rem 0 0;
-    padding-left: 2rem;
-    font-weight: 700;
-  }
+  h3 { margin: 0 0 0.25rem; }
+  .best { display: grid; gap: 0.4rem; margin: 0.75rem 0 0; padding: 0; list-style: none; counter-reset: rank; }
+  .best li { display: flex; align-items: center; counter-increment: rank; }
+  .best li::before { content: counter(rank); width: 2.25rem; font: 800 var(--size-lead)/1 var(--display); }
   .best button {
     display: flex;
+    flex: 1;
     align-items: center;
     gap: 1rem;
-    width: 100%;
-    padding: 0.5rem 0.75rem;
+    min-height: 44px;
+    padding: 0.35rem 0.75rem;
     border: 0;
     background: var(--night);
     color: inherit;
     font: inherit;
+    line-height: 1.25;
     text-align: left;
     cursor: pointer;
   }
   .best button:hover { background: color-mix(in oklab, var(--steel) 45%, var(--night)); }
-  .best b { min-width: 4.5rem; font-size: 1.3rem; color: var(--sun); font-variant-numeric: tabular-nums; }
   .best small { display: block; }
+  .best b { min-width: 5.25rem; font-size: var(--size-lead); color: var(--sun); font-variant-numeric: tabular-nums; }
+  .best span { font-weight: 700; }
 
   @media (max-width: 48rem) {
-    .live { grid-template-columns: minmax(0, 1fr); }
+    .walker { grid-template-columns: minmax(0, 1fr); }
     .field { height: 70vw; }
   }
 </style>

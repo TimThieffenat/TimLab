@@ -20,7 +20,8 @@ export const WEIGHTS = [20, 40, 80]; // of the body, legs not included
 const STEPS_PER_SECOND = 30; // decisions
 export const STEP_MS = 1000 / STEPS_PER_SECOND;
 const SUBSTEPS = 16; // physics between two decisions
-export const TIME_LIMIT = 20 * STEPS_PER_SECOND;
+export const GOAL = 100; // metres of a race
+export const RACE_LIMIT = 90 * STEPS_PER_SECOND; // then it is stopped. An endless walk only stops at a fall
 const H = 1 / (STEPS_PER_SECOND * SUBSTEPS);
 const GRAVITY = 9.81;
 const FRICTION = 0.9;
@@ -42,10 +43,10 @@ function motor(dx, dy, ex, ey, spin) {
 
 export class Walker {
   // Points are numbered: back, front, head, then the hips, then knee, heel and toe of each leg. Two legs share a hip.
-  constructor({ body, legs, count, weight }, rng = Math.random) {
+  constructor({ body, legs, count, weight, race = false }, rng = Math.random) {
     const shape = BODIES[body];
     const leg = LEGS[legs];
-    Object.assign(this, { count, weight, leg, steps: 0, fallen: false, beat: [1, 0] });
+    Object.assign(this, { count, weight, race, leg, steps: 0, fallen: false, beat: [1, 0] });
     const x = shape.points.map((point) => point[0]);
     const y = shape.points.map((point) => point[1]);
     const hips = count / 2;
@@ -110,7 +111,7 @@ export class Walker {
   }
 
   get done() {
-    return this.fallen || this.steps >= TIME_LIMIT;
+    return this.fallen || (this.race && (this.distance >= GOAL || this.steps >= RACE_LIMIT));
   }
 
   // What the AI sees: 8 numbers about the body, then 3 per leg. labels.js names them.

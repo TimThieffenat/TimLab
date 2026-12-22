@@ -1,9 +1,12 @@
 // TDK InvenSense: smart glasses that switch on when someone puts them on, and off when they come off.
 import {
-  BoxGeometry, CapsuleGeometry, CylinderGeometry, DirectionalLight, Euler, ExtrudeGeometry, Group, Path, PointLight, Quaternion,
-  Shape, ShapeGeometry, SphereGeometry, Vector3,
+  BufferAttribute, BufferGeometry, CatmullRomCurve3, CylinderGeometry, DirectionalLight, DoubleSide, Euler, ExtrudeGeometry, Group,
+  LatheGeometry, MeshPhysicalMaterial, Path, PointLight, Quaternion, RepeatWrapping, Shape, ShapeGeometry, SphereGeometry, TorusGeometry,
+  TubeGeometry, Vector2, Vector3,
 } from 'three';
-import { color } from '../../demos/scene.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { MarchingCubes } from 'three/examples/jsm/objects/MarchingCubes.js';
+import { color, drawnTexture } from '../../demos/scene.js';
 import { add, ease, mix, paint } from './parts.js';
 
 const LOOP = 10; // seconds
@@ -18,83 +21,270 @@ function rounded(shape, width, height, radius) {
   return shape;
 }
 
-// Everything faces +z, towards the viewer.
+// Everything faces +z, towards the viewer. x is folded: both halves of the face are the same.
+const bump = (x, y) => Math.exp(-(x * x + y * y));
+
+// Pushes a point of a ball to where the skin is.
+function skinAt(x, y, z) {
+  const thin = 1 - 0.27 * ease(-y, 0.15, 1);
+  let [px, py, pz] = [x * 0.72 * thin, y < 0 ? 0.08 + y * 1.0 : 0.08 + y * 0.88, z * 0.82 * (z > 0 ? 1 - 0.12 * ease(-y, 0.1, 1) : 1)];
+  if (z > 0) {
+    const w = Math.abs(px);
+    const front = ease(z, 0.05, 0.45);
+    const down = ease(-py, -0.14, 0.2); // along the nose
+    pz += front * (
+      -0.1 * bump((w - 0.28) / 0.15, (py - 0.06) / 0.1) + // eyes
+      0.05 * bump((w - 0.24) / 0.2, (py - 0.22) / 0.07) + // brow
+      (0.05 + 0.16 * down) * bump(px / (0.06 + 0.035 * down), 0) * (1 - ease(py, 0.08, 0.3)) * ease(py, -0.29, -0.19) +
+      0.06 * bump((w - 0.095) / 0.045, (py + 0.205) / 0.05) + // sides of the nose
+      0.045 * bump((w - 0.4) / 0.16, (py + 0.12) / 0.12) - // cheekbones
+      0.03 * bump((w - 0.38) / 0.14, (py + 0.42) / 0.16) +
+      0.05 * bump(px / 0.24, (py + 0.46) / 0.13) + // mouth
+      0.03 * bump((w - 0.045) / 0.09, (py + 0.415) / 0.03) +
+      0.04 * bump(px / 0.12, (py + 0.515) / 0.035) -
+      0.035 * bump(px / 0.17, (py + 0.462) / 0.012) -
+      0.02 * bump(px / 0.14, (py + 0.6) / 0.04) +
+      0.07 * bump(px / 0.17, (py + 0.76) / 0.12) // chin
+    );
+  }
+  return [px, py, pz];
+}
+
+function sculpt(shape, wide = 180, high = 140) {
+  const geometry = new SphereGeometry(1, wide, high);
+  const points = geometry.attributes.position;
+  for (let n = 0; n < points.count; n++) points.setXYZ(n, ...shape(points.getX(n), points.getY(n), points.getZ(n)));
+  geometry.computeVertexNormals();
+  // The first and last columns of the ball are the same line: without this it would show.
+  const { normal } = geometry.attributes;
+  for (let row = 0; row <= high; row++) {
+    const [a, b] = [row * (wide + 1), row * (wide + 1) + wide];
+    const sum = new Vector3().fromBufferAttribute(normal, a).add(new Vector3().fromBufferAttribute(normal, b)).normalize();
+    for (const n of [a, b]) normal.setXYZ(n, sum.x, sum.y, sum.z);
+  }
+  return geometry;
+}
+
+// Short hair, combed back: a second skin, thick above the hairline and hidden under the first one below it.
+function hairAt(x, y, z) {
+  const [px, py, pz] = skinAt(x, y, z);
+  const side = Math.abs(x);
+  const line = mix(mix(-0.42, 0.24, ease(z, -0.45, 0.1)), 0.57 - 0.1 * side, ease(z, 0.1, 0.6)); // the neck, the ears, the forehead
+  const inside = ease(y - line, -0.04, 0.12);
+  const across = Math.atan2(x, 0.35 + y) * 34;
+  const locks = 0.014 * Math.sin(across + 3 * Math.sin(z * 5)) + 0.009 * Math.sin(across * 2.3 + z * 9) + 0.02 * Math.sin(across * 0.31 + z * 4);
+  const thick = inside * (0.06 + 0.12 * ease(y, 0.2, 0.9) + 0.05 * ease(z, 0.1, 0.7) * ease(y, 0.4, 0.8) + locks) - 0.03 * (1 - inside);
+  return [px + x * thick, py + y * thick, pz + z * thick];
+}
+
+// A fine weave, for the clothes.
+function weave(repeat) {
+  const map = drawnTexture(64, (ctx) => {
+    ctx.fillStyle = '#777';
+    ctx.fillRect(0, 0, 64, 64);
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 9;
+    for (const x of [16, 48]) {
+      for (let y = -32; y < 96; y += 32) {
+        ctx.beginPath();
+        ctx.moveTo(x - 14, y);
+        ctx.quadraticCurveTo(x - 4, y + 20, x, y + 26);
+        ctx.quadraticCurveTo(x + 4, y + 20, x + 14, y);
+        ctx.stroke();
+      }
+    }
+  });
+  map.wrapS = map.wrapT = RepeatWrapping;
+  map.repeat.set(...repeat);
+  return map;
+}
+const cloth = (...repeat) => paint(color('--green').lerp(color('--night'), 0.6), { roughness: 0.95, bumpMap: weave(repeat), bumpScale: 1.2 });
+const skinPaint = () => new MeshPhysicalMaterial({
+  color: color('--steel').lerp(color('--mist'), 0.3), roughness: 0.55, sheen: 0.5, sheenRoughness: 0.5, sheenColor: color('--mist'),
+});
+
 function buildHead() {
   const person = new Group();
   const head = new Group();
-  const skin = paint(color('--steel').lerp(color('--mist'), 0.55));
-  const hair = paint(color('--night'), { roughness: 0.9 });
+  const skin = skinPaint();
+  const dark = paint(color('--night').lerp(color('--ink'), 0.5), { roughness: 0.55 });
   const ball = new SphereGeometry(1, 48, 32);
-  // One ball, narrowed towards the chin.
-  const face = new SphereGeometry(1, 64, 48);
-  const points = face.attributes.position;
-  for (let n = 0; n < points.count; n++) {
-    const y = points.getY(n);
-    const thin = 1 - 0.3 * ease(-y, 0, 1);
-    points.setXYZ(n, points.getX(n) * 0.74 * thin, y < 0 ? 0.08 + y * 1.02 : 0.08 + y * 0.86, points.getZ(n) * 0.8 * thin);
-  }
-  face.computeVertexNormals();
-  add(head, face, skin);
-  add(head, ball, hair, 0, 0.3, -0.13).scale.set(0.82, 0.8, 0.84);
-  add(head, ball, skin, 0, -0.14, 0.82).scale.set(0.1, 0.19, 0.15); // nose
-  const mouth = add(head, new CapsuleGeometry(0.022, 0.2, 6, 12), paint(color('--night')), 0, -0.5, 0.62);
-  mouth.rotation.z = Math.PI / 2;
-  const eyes = [];
+  add(head, sculpt(skinAt), skin);
+  add(head, sculpt(hairAt), dark);
+  const lids = [];
+  const gazes = [];
   for (const side of [-1, 1]) {
-    add(head, ball, skin, side * 0.75, -0.06, -0.02).scale.set(0.09, 0.2, 0.13); // ear
+    const ear = new Group();
+    add(ear, ball, skin).scale.set(0.05, 0.17, 0.1);
+    const edge = add(ear, new TorusGeometry(0.115, 0.027, 12, 40, 4.6), skin, side * 0.03, 0.03, 0);
+    edge.rotation.set(0, Math.PI / 2, -0.75);
+    edge.scale.set(0.85, 1.35, 1);
+    add(ear, ball, skin, side * 0.012, -0.12, 0.03).scale.set(0.034, 0.07, 0.05);
+    ear.position.set(side * 0.735, -0.04, -0.06);
+    ear.rotation.set(-0.12, side * -0.3, side * -0.08);
+    head.add(ear);
+
     const eye = new Group();
-    add(eye, ball, paint(0xffffff, { roughness: 0.2 })).scale.setScalar(0.115);
-    add(eye, ball, paint(color('--ink'), { roughness: 0.2 }), 0, 0, 0.07).scale.setScalar(0.065);
-    eye.position.set(side * 0.29, 0.06, 0.68);
+    const gaze = new Group(); // what turns under the lids
+    eye.add(gaze);
+    gazes.push(gaze);
+    add(gaze, ball, paint(0xe9efec, { roughness: 0.15 })).scale.setScalar(0.112);
+    add(gaze, new SphereGeometry(0.114, 32, 16, 0, 2 * Math.PI, 0, 0.5), paint(color('--green').lerp(color('--night'), 0.3), { roughness: 0.15 })).rotation.x = Math.PI / 2;
+    add(gaze, new SphereGeometry(0.1155, 32, 12, 0, 2 * Math.PI, 0, 0.24), paint(color('--ink'), { roughness: 0.1 })).rotation.x = Math.PI / 2;
+    const half = new SphereGeometry(0.123, 40, 20, 0, 2 * Math.PI, 0, Math.PI / 2);
+    const upper = add(eye, half, skin);
+    add(eye, half, skin).rotation.x = Math.PI + 0.42;
+    add(upper, new TorusGeometry(0.1235, 0.006, 8, 40, Math.PI), dark).rotation.x = Math.PI / 2; // lashes
+    eye.position.set(side * 0.28, 0.05, 0.615);
     head.add(eye);
-    eyes.push(eye);
+    lids.push(upper);
+
+    const brow = new CatmullRomCurve3([[0.13, 0.2, 0.75], [0.27, 0.255, 0.725], [0.42, 0.215, 0.62]].map(([x, y, z]) => new Vector3(side * x, y, z)));
+    add(head, new TubeGeometry(brow, 24, 0.022, 10), dark).scale.y = 1.05;
   }
-  const clothes = paint(color('--green').lerp(color('--night'), 0.35), { roughness: 0.9 });
-  add(person, new CylinderGeometry(0.3, 0.36, 0.7, 32), skin, 0, -1.05, -0.08);
-  add(person, new CapsuleGeometry(0.6, 1.5, 12, 32), clothes, 0, -1.95, -0.1).rotation.z = Math.PI / 2;
+  // Neck and shoulders, turned on a wheel and flattened.
+  const turned = (points, flat, material, y, z) => {
+    const curve = new CatmullRomCurve3(points.map(([r, h]) => new Vector3(r, h, 0)));
+    const mesh = add(person, new LatheGeometry(curve.getPoints(60).map(({ x, y: h }) => new Vector2(Math.max(0, x), h)), 96), material, 0, y, z);
+    mesh.scale.z = flat;
+    material.side = DoubleSide;
+    return mesh;
+  };
+  turned([[0.37, -0.9], [0.335, -0.55], [0.32, -0.2], [0.34, 0.15]], 0.95, skinPaint(), -0.72, -0.14).rotation.x = 0.1;
+  turned([[1.5, -2], [1.46, -1.1], [1.3, -0.62], [0.95, -0.3], [0.6, -0.1], [0.43, 0.05]], 0.6, cloth(60, 26), -1.2, -0.14);
+  const collar = add(person, new TorusGeometry(0.42, 0.065, 20, 96), cloth(90, 3), 0, -1.13, -0.14);
+  collar.rotation.x = Math.PI / 2 - 0.08;
+  collar.scale.set(1, 0.86, 1.3);
   person.add(head);
-  return { person, head, eyes };
+  return { person, head, lids, gazes };
+}
+
+// What the glasses show: a level line, a ring and the signal of a gesture.
+function screen() {
+  const map = drawnTexture(256, (ctx) => {
+    ctx.fillStyle = '#4a4a4a';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(74, 128, 34, 0.4, 5.4);
+    ctx.stroke();
+    ctx.beginPath();
+    for (let x = 124; x < 232; x += 2) ctx.lineTo(x, 128 + 30 * Math.sin((x - 124) / 7) * Math.exp(-(((x - 176) / 26) ** 2)));
+    ctx.stroke();
+    ctx.globalAlpha = 0.5;
+    ctx.fillRect(124, 186, 0, 0);
+    for (let n = 0; n < 6; n++) ctx.strokeRect(126 + n * 18, 194, 8, 3);
+  });
+  map.repeat.set(1 / 0.49, 1 / 0.33);
+  map.offset.set(0.5, 0.5);
+  return map;
 }
 
 function buildGlasses() {
   const glasses = new Group();
-  const frame = paint(color('--ink'), { roughness: 0.3 });
-  const lens = paint(color('--night'), { transparent: true, opacity: 0.45, roughness: 0.1, emissive: color('--sun'), emissiveIntensity: 0 });
+  const frame = new MeshPhysicalMaterial({ color: color('--ink'), roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.2 });
+  const steel = paint(color('--steel'), { roughness: 0.3, metalness: 0.8 });
+  const lens = new MeshPhysicalMaterial({
+    color: color('--night'), transparent: true, opacity: 0.4, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03, side: DoubleSide,
+    emissive: color('--sun'), emissiveIntensity: 0, emissiveMap: screen(),
+  });
   const led = paint(color('--ink'), { emissive: color('--sun'), emissiveIntensity: 0 });
-  const outline = rounded(new Shape(), 0.58, 0.42, 0.13);
-  outline.holes.push(rounded(new Path(), 0.48, 0.32, 0.09));
-  const rim = new ExtrudeGeometry(outline, { depth: 0.05, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 });
-  const glass = new ShapeGeometry(rounded(new Shape(), 0.49, 0.33, 0.09));
-  for (const side of [-1, 1]) {
-    add(glasses, rim, frame, side * 0.34, 0, 0);
-    add(glasses, glass, lens, side * 0.34, 0, 0.03).castShadow = false;
-    const arm = new Group();
-    arm.position.set(side * 0.66, 0.08, 0);
-    add(arm, new BoxGeometry(0.05, 0.1, 0.95), frame, side * 0.06, 0, -0.46);
-    add(arm, new BoxGeometry(0.05, 0.22, 0.09), frame, side * 0.06, -0.08, -0.92);
-    add(arm, new BoxGeometry(0.02, 0.035, 0.22), led, side * 0.095, 0, -0.22);
-    add(glasses, new BoxGeometry(0.13, 0.08, 0.06), frame, side * 0.66, 0.08, 0.02);
-    glasses.add(arm);
+  const outline = rounded(new Shape(), 0.58, 0.42, 0.15);
+  outline.holes.push(rounded(new Path(), 0.48, 0.32, 0.11));
+  const bevel = { bevelSize: 0.014, bevelThickness: 0.014, bevelSegments: 5, curveSegments: 24 };
+  const rim = new ExtrudeGeometry(outline, { depth: 0.045, ...bevel });
+  const glass = new ShapeGeometry(rounded(new Shape(), 0.49, 0.33, 0.11), 24);
+  // An arm seen from the side: it gets thinner, then bends behind the ear.
+  const side = new Shape();
+  side.moveTo(0, 0.055).lineTo(0.8, 0.045).quadraticCurveTo(0.98, 0.03, 1.02, -0.18);
+  side.quadraticCurveTo(1.0, -0.23, 0.95, -0.18).quadraticCurveTo(0.92, -0.05, 0.78, -0.03).lineTo(0, -0.055);
+  const branch = new ExtrudeGeometry(side, { depth: 0.032, ...bevel }).rotateY(Math.PI / 2).translate(-0.016, 0, 0);
+  for (const way of [-1, 1]) {
+    add(glasses, rim, frame, way * 0.34, 0, 0);
+    add(glasses, glass, lens, way * 0.34, 0, 0.03).castShadow = false;
+    add(glasses, new RoundedBoxGeometry(0.14, 0.09, 0.07, 4, 0.025), frame, way * 0.665, 0.08, 0.02);
+    add(glasses, branch, frame, way * 0.72, 0.08, 0);
+    add(glasses, new CylinderGeometry(0.014, 0.014, 0.1, 16), steel, way * 0.7, 0.08, -0.025); // hinge
+    add(glasses, new RoundedBoxGeometry(0.02, 0.03, 0.24, 3, 0.009), led, way * 0.752, 0.085, -0.24);
+    const pad = add(glasses, new SphereGeometry(1, 24, 16), steel, way * 0.095, -0.07, -0.05);
+    pad.scale.set(0.014, 0.05, 0.03);
+    pad.rotation.y = way * 0.5;
+    // A tiny camera in each corner.
+    add(glasses, new CylinderGeometry(0.02, 0.02, 0.02, 24), steel, way * 0.665, 0.085, 0.055).rotation.x = Math.PI / 2;
+    add(glasses, new CylinderGeometry(0.012, 0.012, 0.024, 24), led, way * 0.665, 0.085, 0.056).rotation.x = Math.PI / 2;
   }
-  add(glasses, new BoxGeometry(0.16, 0.05, 0.05), frame, 0, 0.05, 0.03);
+  const bridge = new CatmullRomCurve3([[-0.09, 0.05, 0.02], [0, 0.085, 0.035], [0.09, 0.05, 0.02]].map((point) => new Vector3(...point)));
+  add(glasses, new TubeGeometry(bridge, 20, 0.03, 14), frame);
   return { glasses, lens, led };
 }
 
 // A hand that pinches something running along z at its origin: the fingers come over it, the thumb stays inside.
-function buildHand(side) {
-  const hand = new Group();
-  const skin = paint(color('--steel').lerp(color('--mist'), 0.55));
-  const ball = new SphereGeometry(1, 32, 24);
-  add(hand, ball, skin, side * 0.16, -0.36, -0.02).scale.set(0.12, 0.25, 0.23); // palm
-  for (let n = 0; n < 4; n++) {
-    const z = 0.15 - n * 0.105;
-    const low = n === 3 ? 0.03 : 0;
-    add(hand, new CapsuleGeometry(0.053, 0.2, 6, 12), skin, side * 0.15, -0.1 - low, z).rotation.z = side * -0.12;
-    add(hand, new CapsuleGeometry(0.05, 0.1, 6, 12), skin, side * 0.07, 0.055 - low, z).rotation.z = side * 1.15;
+// [from, to, thickness at each end] of each bone, melted together into one skin.
+const BONES = [
+  [[0.15, -0.5, -0.05], [0.16, -0.72, -0.06], 0.1, 0.105], // wrist
+  [[0.17, -0.28, 0.1], [0.15, -0.46, 0.0], 0.075, 0.09], [[0.18, -0.28, -0.02], [0.16, -0.48, -0.04], 0.075, 0.09], [[0.17, -0.29, -0.14], [0.16, -0.48, -0.09], 0.07, 0.09],
+  ...[0.15, 0.045, -0.06, -0.165].flatMap((z, n) => {
+    const low = [0.01, 0, 0.012, 0.05][n];
+    const wide = [0.05, 0.052, 0.05, 0.044][n];
+    return [
+      [[0.18, -0.27, z * 0.85], [0.185, -0.08 - low, z], wide + 0.008, wide],
+      [[0.185, -0.08 - low, z], [0.12, 0.055 - low, z + 0.004], wide, wide - 0.003],
+      [[0.12, 0.055 - low, z + 0.004], [0.02, 0.075 - low, z + 0.008], wide - 0.004, wide - 0.012],
+    ];
+  }),
+  [[0.12, -0.45, 0.06], [0.03, -0.3, 0.13], 0.08, 0.062], [[0.03, -0.3, 0.13], [-0.03, -0.13, 0.13], 0.058, 0.05], [[-0.03, -0.13, 0.13], [-0.035, -0.02, 0.12], 0.05, 0.042], // thumb
+];
+
+function handSkin(material) {
+  const cells = 48;
+  const [middle, reach] = [[0.09, -0.32, 0], 0.5];
+  const cubes = new MarchingCubes(cells, material, false, false, 40000);
+  cubes.isolation = 0;
+  const melt = 0.022;
+  const bones = BONES.map(([a, b, ra, rb]) => {
+    const way = b.map((value, i) => value - a[i]);
+    return { a, way, long: way.reduce((sum, value) => sum + value * value, 0), ra, rb };
+  });
+  for (let k = 0; k < cells; k++) for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) {
+    const [x, y, z] = [i, j, k].map((n, axis) => ((n - cells / 2) / (cells / 2)) * reach + middle[axis]);
+    let sum = 0;
+    for (const { a, way, long, ra, rb } of bones) {
+      const [dx, dy, dz] = [x - a[0], y - a[1], z - a[2]];
+      const along = Math.min(1, Math.max(0, (dx * way[0] + dy * way[1] + dz * way[2]) / long));
+      const far = Math.hypot(dx - way[0] * along, dy - way[1] * along, dz - way[2] * along) - mix(ra, rb, along);
+      if (far < 0.2) sum += Math.exp(-far / melt);
+    }
+    cubes.field[k * cells * cells + j * cells + i] = melt * Math.log(sum + 1e-9); // above 0 inside
   }
-  const thumb = add(hand, new CapsuleGeometry(0.058, 0.24, 6, 12), skin, side * 0.0, -0.17, 0.1);
-  thumb.rotation.set(0.25, 0, side * -0.45);
-  return hand;
+  cubes.update();
+  const index = cubes.indexArray.slice(0, cubes.geometry.drawRange.count);
+  const smooth = new BufferGeometry();
+  smooth.setIndex(new BufferAttribute(index, 1));
+  smooth.setAttribute('position', new BufferAttribute(cubes.positionArray.slice(0, (index.reduce((a, b) => Math.max(a, b), 0) + 1) * 3), 3));
+  smooth.scale(reach, reach, reach).translate(...middle);
+  smooth.computeVertexNormals();
+  cubes.geometry.dispose();
+  return smooth;
+}
+
+function buildHands() {
+  const skin = skinPaint();
+  const right = handSkin(skin);
+  const nail = paint(color('--mist'), { roughness: 0.3 });
+  return [-1, 1].map((side) => {
+    const hand = new Group();
+    const shape = new Group(); // the left hand is the right one in a mirror
+    shape.scale.x = side;
+    add(shape, right, skin);
+    [0.158, 0.053, -0.052, -0.157].forEach((z, n) => {
+      const tip = add(shape, new SphereGeometry(1, 20, 14), nail, 0.03, 0.107 - [0.01, 0, 0.012, 0.055][n], z);
+      tip.scale.set(0.032, 0.011, 0.025);
+      tip.rotation.z = -0.15;
+    });
+    hand.add(shape);
+    return { side, hand };
+  });
 }
 
 export const still = 4.6;
@@ -105,27 +295,41 @@ const UP = new Vector3(0, 1, 0);
 const GRIP = new Vector3(0.72, 0.08, -0.24); // where a hand holds the glasses
 const HELD = { at: new Vector3(0, -0.98, 1.5), turn: new Quaternion().setFromEuler(new Euler(-0.65, 0, 0.06)) };
 
-export function create({ scene, look }) {
-  const { person, head, eyes } = buildHead();
+export function create({ scene, sun, look }) {
+  const { person, head, lids, gazes } = buildHead();
   const { glasses, lens, led } = buildGlasses();
   person.add(glasses);
   const glow = new PointLight(color('--sun'), 0, 4);
-  glow.position.set(0, 0, 0.55);
+  glow.position.set(0, -0.45, 0.4);
   glasses.add(glow);
-  const sleeve = paint(color('--green').lerp(color('--night'), 0.35), { roughness: 0.9 });
-  const limbs = [-1, 1].map((side) => {
-    const hand = buildHand(side);
-    const arm = add(person, new CylinderGeometry(0.15, 0.23, 2, 24), sleeve);
+  const sleeve = cloth(14, 26);
+  const cuffs = cloth(24, 2);
+  const limbs = buildHands().map(({ side, hand }) => {
+    const arm = add(person, new CylinderGeometry(0.15, 0.25, 2, 40), sleeve);
+    const cuff = add(person, new TorusGeometry(0.135, 0.04, 14, 40).scale(1, 1, 1.6).rotateX(Math.PI / 2), cuffs);
     person.add(hand);
-    return { side, hand, arm, rest: new Vector3(side * 1.25, -2.9, 1.1), elbow: new Vector3(side * 1.5, -3.3, 0.7) };
+    return { side, hand, arm, cuff, rest: new Vector3(side * 1.25, -2.9, 1.1), elbow: new Vector3(side * 1.5, -3.3, 0.7) };
   });
   person.position.set(2, 0.32, 2);
   scene.add(person);
-  // The light of the stage comes from behind: this one is for the face.
-  const front = new DirectionalLight(0xffffff, 0.9);
-  front.position.set(-1, 3, 7);
-  front.target = person;
-  scene.add(front);
+  // A photo studio: a large light in front, on the left, and a thin one behind that draws the outline.
+  sun.position.set(-1.2, 6.5, 7.5);
+  sun.target.position.set(2, 0, 2);
+  sun.intensity = 2.1;
+  sun.shadow.radius = 5;
+  const rim = new DirectionalLight(color('--mist'), 2.2);
+  rim.position.set(6, 4, -3);
+  rim.target = person;
+  scene.add(rim);
+  scene.background = drawnTexture(512, (ctx) => {
+    const wall = ctx.createRadialGradient(256, 230, 20, 256, 230, 360);
+    const css = getComputedStyle(document.documentElement);
+    wall.addColorStop(0, css.getPropertyValue('--night'));
+    wall.addColorStop(1, css.getPropertyValue('--ink'));
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, 512, 512);
+  });
+  scene.background.colorSpace = 'srgb';
   look(2, 2, 5.5, 1.5);
 
   const [grip, wrist, way] = [new Vector3(), new Vector3(), new Vector3()];
@@ -141,27 +345,30 @@ export function create({ scene, look }) {
     const around = ease(t, 3.6, 4.2) * (1 - ease(t, 5.9, 6.5));
     head.rotation.set(0.3 * (1 - near) + around * 0.07 * Math.sin((t - 3.6) * 4.2), around * 0.32 * Math.sin((t - 3.6) * 2.1), 0);
     const blink = [2.6, 5.2, 8.6].some((at) => Math.abs(t - at) < 0.07);
-    for (const eye of eyes) eye.scale.y = blink ? 0.1 : 1;
+    for (const lid of lids) lid.rotation.x = blink ? 1.15 : -0.18 + 0.5 * (1 - near); // half closed when looking down
+    for (const gaze of gazes) gaze.rotation.x = 0.42 * (1 - near);
 
     glasses.position.set(0, 0.05, mix(1.85, 0.86, on)).applyQuaternion(head.quaternion);
     glasses.position.lerpVectors(HELD.at, glasses.position, near);
     glasses.quaternion.slerpQuaternions(HELD.turn, head.quaternion, near);
     lens.emissiveIntensity = light * (1.05 + 0.1 * Math.sin(seconds * 3));
-    lens.opacity = mix(0.45, 0.62, light);
+    lens.opacity = mix(0.4, 0.6, light);
     led.emissiveIntensity = light * 3;
-    glow.intensity = light * 1.1;
+    glow.intensity = light * 0.45;
 
     glasses.updateMatrix();
-    for (const { side, hand, arm, rest, elbow } of limbs) {
+    for (const { side, hand, arm, cuff, rest, elbow } of limbs) {
       grip.set(side * GRIP.x, GRIP.y, GRIP.z).applyMatrix4(glasses.matrix);
       hand.position.lerpVectors(grip, rest, free);
       hand.quaternion.copy(glasses.quaternion);
       // The forearm goes from the elbow to the wrist.
-      wrist.set(side * 0.17, -0.55, -0.03).applyQuaternion(hand.quaternion).add(hand.position);
+      wrist.set(side * 0.165, -0.74, -0.06).applyQuaternion(hand.quaternion).add(hand.position);
       way.subVectors(wrist, elbow);
       arm.position.copy(elbow).addScaledVector(way, 0.5);
       arm.scale.y = way.length() / 2;
       arm.quaternion.setFromUnitVectors(UP, way.normalize());
+      cuff.position.copy(wrist);
+      cuff.quaternion.copy(arm.quaternion);
     }
     person.rotation.y = 0.42 + 0.12 * Math.sin((seconds / LOOP) * 2 * Math.PI);
   };

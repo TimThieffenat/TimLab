@@ -8,6 +8,7 @@ import { SIZE } from './game.js';
 
 const RADIUS = 0.37;
 const SPACING = 0.1; // between two rings of the body, in cells
+const MAX_RINGS = 3000; // a longer snake spreads them out, so that a huge board stays fast
 const SIDES = 16; // of each ring
 const SWALLOW = 9; // cells per second, for an apple on its way down the body
 
@@ -30,7 +31,7 @@ function along(path, s) {
 export function createSnakeView(canvas, snakeColor, size = SIZE) {
   const stage = createStage(size, 1024, { bloom: 0.18, daylight: 0.7, vignette: 0.3 });
   if (!stage) return null;
-  const { scene, look, render, dispose } = stage;
+  const { scene, camera, look, render, dispose } = stage;
   scene.background = color('--ink');
 
   // A flat board, with squares that only differ by their shade, then a green line and a steel edge.
@@ -71,10 +72,12 @@ export function createSnakeView(canvas, snakeColor, size = SIZE) {
   const lamp = new PointLight(color('--sun'), 3.5, 5, 1.6); // the apple lights the board and the snake that comes near
   lamp.position.y = 1;
   apple.add(shine, lamp);
+  const larger = Math.max(1, size / 40); // on a huge board, the head and the apple outgrow their cell to stay visible
+  apple.scale.setScalar(larger);
   scene.add(apple);
 
   // The body is a tube whose rings are placed again at every drawing.
-  const rings = Math.ceil((size * size) / SPACING) + 2;
+  const rings = Math.min(Math.ceil((size * size) / SPACING) + 2, MAX_RINGS);
   const tube = new BufferGeometry();
   const [spots, normals, tints] = ['position', 'normal', 'color'].map((name) => {
     const values = new BufferAttribute(new Float32Array(rings * SIDES * 3), 3).setUsage(DynamicDrawUsage);
@@ -147,8 +150,12 @@ export function createSnakeView(canvas, snakeColor, size = SIZE) {
   }
   tongue.position.set(0.5, 0, 0);
   head.add(tongue);
+  head.scale.setScalar(larger);
   scene.add(head);
   look(size / 2, size / 2, size + 1.1, 0);
+  // Close to what is drawn, however high the camera must be to see a large board.
+  Object.assign(camera, { near: camera.position.y - 5, far: camera.position.y + 1 });
+  camera.updateProjectionMatrix();
 
   // tail is the cell the snake has just left, or null if it grew. food is the apple before the last step.
   // vision is the radius of the circle around the head, in cells. Nothing shows for 0, the whole board.
@@ -158,7 +165,7 @@ export function createSnakeView(canvas, snakeColor, size = SIZE) {
     const path = tail ? [...game.body, tail] : game.body;
     const start = 1.5 - progress;
     const length = game.body.length - 1.5 - (tail ? 0 : 1 - progress);
-    const count = Math.max(2, Math.floor(length / SPACING) + 1);
+    const count = Math.min(rings, Math.max(2, Math.floor(length / SPACING) + 1));
     const alive = !game.done || game.food === null;
     const now = performance.now();
     const elapsed = Math.min(100, now - last);

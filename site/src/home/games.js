@@ -1,7 +1,7 @@
 // The games of the home page. They use the rules and the views of demos/, and play by themselves:
 // Snake and Walker with their trained AIs, Pong and Racer with simple drivers.
 // Each one takes its canvas and returns { stepMs, step(), draw(progress, elapsed) }, or null without 3D support.
-import snakeAI from '../data/snake/00100.json';
+import snakeAI from '../data/snake/01000.json';
 import walkerAI from '../data/timelines/walker/person-human-2.json';
 import { bestAction, predict } from '../demos/neurotrain.js';
 import { PADDLE, Pong } from '../demos/pong/game.js';

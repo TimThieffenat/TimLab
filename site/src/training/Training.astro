@@ -26,7 +26,7 @@ const shown = history && measures[project] ? measures[project]({ history, stages
       ))}
     </fieldset>
     <div class="body">
-      <div>
+      <div class="chart">
         <p class="reading" data-reading></p>
         <svg tabindex="0" role="img" aria-label="Training curve. Its numbers are in the table below."></svg>
       </div>
@@ -112,6 +112,7 @@ const shown = history && measures[project] ? measures[project]({ history, stages
   .tabs input:focus-visible + span { outline: 3px solid var(--mist); outline-offset: 3px; }
 
   .body { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 1rem var(--gap); margin-top: 1rem; }
+  .chart { position: sticky; top: 1rem; align-self: start; } /* in sight while its moments are read */
   .reading { min-height: 1.6em; text-align: right; font-weight: 700; }
   svg { display: block; width: 100%; height: clamp(19rem, 34vw, 30rem); touch-action: pan-y; }
   svg :global(text) { fill: var(--sky); font: 1rem var(--text); font-variant-numeric: tabular-nums; }
@@ -165,5 +166,6 @@ const shown = history && measures[project] ? measures[project]({ history, stages
 
   @media (max-width: 60rem) {
     .body { grid-template-columns: minmax(0, 1fr); }
+    .chart { position: static; }
   }
 </style>

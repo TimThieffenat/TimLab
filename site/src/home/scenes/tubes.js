@@ -1,29 +1,43 @@
-// OMEXOM NDT: the tube plate of a steam generator. A scanner passes over it and frames each tube it finds.
-import { BoxGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Group, InstancedMesh, Object3D, PointLight, TorusGeometry } from 'three';
-import { color } from '../../demos/scene.js';
-import { add, ease, paint } from './parts.js';
+// OMEXOM NDT: a wall of tubes seen from their openings, from one edge of the picture to the other. A small flying robot with one eye
+// goes over it and finds the tubes one by one with its laser. Its eye is also a lamp: the tubes around the laser cast real shadows.
+import { AdditiveBlending, CircleGeometry, CylinderGeometry, DoubleSide, Group, InstancedMesh, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, SphereGeometry, SpotLight, TorusGeometry, Vector3 } from 'three';
+import { color, glow } from '../../demos/scene.js';
+import { add, ease, mix, paint } from './parts.js';
 
-const COLUMNS = 13;
-const ROWS = 8;
-const LOOP = 11;
-const plugged = (n) => (n * 37) % 23 === 5; // a few tubes are closed: nothing to frame there
+const [COLUMNS, ROWS] = [29, 25]; // more than the picture can show, so that it has no edge
+const LINE = Math.sqrt(3) / 2; // rows of tubes fit into each other
+const RADIUS = 0.36; // leaves some of the plate to be seen, for the shadows to fall on
+const EACH = 0.085; // seconds for one tube
+const [REST, LEAVE] = [1.6, 1]; // seconds once they are all found, then before starting again
 
-export const still = 5;
-export const size = COLUMNS;
-export const light = { bloom: 0.1, daylight: 0.8 };
+export const still = 7;
+export const size = 20;
 
-export function create({ scene, look }) {
+export function create({ scene, camera, look }) {
   scene.background = color('--ink');
-  const top = (COLUMNS - ROWS) / 2; // rows are centered on the stage
-  const night = color('--night');
-  add(scene, new BoxGeometry(COLUMNS + 1, 0.5, ROWS + 1), paint(night, { roughness: 0.9 }), COLUMNS / 2, -0.25, COLUMNS / 2);
+  const middle = size / 2;
+  const [sun, steel, sky, night, ink, apple] = ['--sun', '--steel', '--sky', '--night', '--ink', '--apple'].map(color);
+  camera.aspect = 1.6; // the shape of the picture, needed now to know which tubes are in it
+  camera.updateProjectionMatrix();
+  look(middle, middle, 16, 0.5);
+  camera.updateMatrixWorld();
 
-  const spots = Array.from({ length: COLUMNS * ROWS }, (_, n) => [(n % COLUMNS) + 0.5, top + Math.floor(n / COLUMNS) + 0.5]);
+  // A low sun and little light from elsewhere, so that everything throws a long, dark shadow.
+  const day = scene.children.find(({ isDirectionalLight }) => isDirectionalLight);
+  day.position.set(middle - 10, 8.5, middle + 2.5);
+  day.intensity = 4.2;
+  scene.children.find(({ isHemisphereLight }) => isHemisphereLight).intensity = 0.05;
+  scene.environmentIntensity = 0.08;
+
+  const spots = Array.from({ length: COLUMNS * ROWS }, (_, n) => {
+    const row = Math.floor(n / COLUMNS);
+    return [middle + (n % COLUMNS) - (COLUMNS - 1) / 2 + (row % 2) / 2, middle + (row - (ROWS - 1) / 2) * LINE, row];
+  });
   const pose = new Object3D();
-  const place = (geometry, material, at, y, flat) => {
-    const mesh = new InstancedMesh(geometry, material, at.length);
+  const place = (geometry, material, y, flat) => {
+    const mesh = new InstancedMesh(geometry, material, spots.length);
     pose.rotation.x = flat ? -Math.PI / 2 : 0;
-    at.forEach(([x, z], n) => {
+    spots.forEach(([x, z], n) => {
       pose.position.set(x, y, z);
       pose.updateMatrix();
       mesh.setMatrixAt(n, pose.matrix);
@@ -32,52 +46,117 @@ export function create({ scene, look }) {
     scene.add(mesh);
     return mesh;
   };
-  const metal = paint(color('--sky'), { roughness: 0.35, metalness: 0.25, side: DoubleSide });
-  const open = spots.filter((_, n) => !plugged(n));
-  const closed = spots.filter((_, n) => plugged(n));
-  place(new CylinderGeometry(0.29, 0.29, 0.3, 32, 1, true), metal, spots, 0.15);
-  place(new TorusGeometry(0.27, 0.035, 10, 32), metal, spots, 0.3, true);
-  place(new CircleGeometry(0.27, 32), paint(color('--ink').multiplyScalar(0.4)), open, 0.02, true);
-  place(new CylinderGeometry(0.25, 0.25, 0.3, 32), paint(color('--steel')), closed, 0.16);
+  const metal = paint(sky, { roughness: 0.35, metalness: 0.45, side: DoubleSide });
+  add(scene, new PlaneGeometry(60, 60), paint(steel, { roughness: 0.9 }), middle, 0, middle).rotation.x = -Math.PI / 2;
+  place(new CylinderGeometry(RADIUS, RADIUS, 0.5, 20, 1, true), metal, 0.25);
+  place(new TorusGeometry(RADIUS - 0.03, 0.045, 6, 20), metal, 0.5, true);
+  place(new CircleGeometry(RADIUS, 20), paint(ink.clone().multiplyScalar(0.35)), 0.03, true);
 
-  // One square frame per open tube, made of four bars.
-  const bars = new InstancedMesh(new BoxGeometry(1, 1, 1), paint(color('--green'), { emissive: color('--sun'), emissiveIntensity: 0.12 }), open.length * 4);
-  bars.frustumCulled = false;
-  scene.add(bars);
+  // The marks that stay on the tubes already found.
+  const marks = new InstancedMesh(new TorusGeometry(RADIUS, 0.06, 6, 24), paint(sun, { emissive: sun, emissiveIntensity: 0.5, roughness: 0.25 }), spots.length);
+  marks.frustumCulled = false;
+  marks.receiveShadow = true;
+  scene.add(marks);
 
-  const scanner = new Group();
-  add(scanner, new BoxGeometry(0.34, 0.22, ROWS + 1.3), paint(color('--steel'), { roughness: 0.4 }), 0, 1.15, 0);
-  for (const side of [-1, 1]) add(scanner, new BoxGeometry(0.34, 1.15, 0.2), paint(color('--steel')), 0, 0.57, side * (ROWS / 2 + 0.6));
-  const beam = add(scanner, new BoxGeometry(0.06, 0.02, ROWS), paint(color('--sun'), { emissive: color('--sun'), emissiveIntensity: 0.8 }), 0, 0.34, 0);
-  beam.castShadow = false;
-  const carriage = add(scanner, new BoxGeometry(0.5, 0.36, 0.6), paint(color('--green')), 0, 1.15, 0);
-  const lamp = new PointLight(color('--sun'), 5, 6);
-  lamp.position.y = 0.8;
-  scanner.add(lamp);
-  scene.add(scanner);
-  look(COLUMNS / 2, COLUMNS / 2 - 0.15, 15.8, 0.55);
+  // Those in the picture, row by row, back and forth.
+  const seen = spots.map(([x, z, row], n) => {
+    const { x: across, y: up } = new Vector3(x, 0.5, z).project(camera);
+    return { n, x, z, row, shown: Math.abs(across) < 1.03 && Math.abs(up) < 1.05 };
+  }).filter(({ shown }) => shown).sort((a, b) => a.row - b.row || (a.row % 2 ? b.x - a.x : a.x - b.x));
+  const found = seen.length * EACH;
+  const loop = found + REST + LEAVE;
+
+  // The robot: a round body, one large eye.
+  const robot = new Group();
+  const shell = paint(sky.clone().lerp(apple, 0.35), { roughness: 0.4 });
+  const dark = paint(ink, { roughness: 0.3 });
+  add(robot, new SphereGeometry(0.62, 32, 24), shell).scale.y = 0.86;
+  add(robot, new TorusGeometry(0.6, 0.05, 8, 40), paint(steel)).rotation.x = Math.PI / 2;
+  add(robot, new CylinderGeometry(0.03, 0.03, 0.4, 8), dark, 0.2, 0.68, -0.15);
+  add(robot, new SphereGeometry(0.08, 12, 8), paint(sun, { emissive: sun, emissiveIntensity: 0.5 }), 0.2, 0.9, -0.15);
+  const eye = new Group(); // looks along z
+  eye.scale.setScalar(1.25);
+  add(eye, new CylinderGeometry(0.42, 0.46, 0.2, 32).rotateX(Math.PI / 2), dark, 0, 0, 0.45);
+  add(eye, new SphereGeometry(0.36, 24, 16), paint(apple, { roughness: 0.15 }), 0, 0, 0.42).scale.z = 0.6;
+  const iris = add(eye, new CylinderGeometry(0.2, 0.2, 0.05, 28).rotateX(Math.PI / 2), paint(sun, { emissive: sun, emissiveIntensity: 0.4 }), 0, 0, 0.62);
+  add(eye, new CylinderGeometry(0.1, 0.1, 0.06, 20).rotateX(Math.PI / 2), dark, 0, 0, 0.63);
+  robot.add(eye);
+  robot.traverse((part) => (part.castShadow = true));
+  robot.scale.setScalar(0.95);
+  scene.add(robot);
+
+  // A white core in a green glow, and a flare where it hits.
+  const laser = new Group();
+  for (const [thick, tint, opacity] of [[0.028, sun.clone().lerp(apple, 0.75), 1], [0.075, sun, 0.4], [0.17, sun, 0.14]]) {
+    laser.add(new Mesh(
+      new CylinderGeometry(thick, thick, 1, 10, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5),
+      new MeshBasicMaterial({ color: tint, opacity, transparent: true, blending: AdditiveBlending, depthWrite: false }),
+    ));
+  }
+  const flare = glow(sun, 2.4, 0.9);
+  const spark = glow(apple, 0.6, 0.7);
+  scene.add(laser, flare, spark);
+  const lamp = new SpotLight(sun.clone().lerp(apple, 0.55), 70, 0, 0.8, 0.9);
+  lamp.castShadow = true;
+  lamp.shadow.mapSize.set(1024, 1024);
+  lamp.shadow.camera.near = 1.2; // past the robot itself
+  lamp.shadow.radius = 2;
+  lamp.shadow.normalBias = 0.02;
+  scene.add(lamp, lamp.target);
+  const [target, start, view] = [new Vector3(), new Vector3(), new Vector3()];
+  const smooth = (value) => value * value * (3 - 2 * value);
 
   return (seconds) => {
-    const t = seconds % LOOP;
-    const back = ease(t, 8.2, 10.2);
-    const x = -0.4 + (COLUMNS + 0.8) * (Math.min(1, t / 6.6) - back);
-    scanner.position.set(x, 0, COLUMNS / 2);
-    carriage.position.z = Math.sin(t * 5) * (ROWS / 2 - 0.4);
-    open.forEach(([tx, tz], n) => {
-      // Frames drop onto their tube just after the beam, and go as it comes back.
-      const seen = back ? (x > tx ? 1 : 0) : ease(x - tx, 0, 0.5);
-      const half = 0.42 + 0.25 * (1 - seen);
-      const y = 0.36 + 0.5 * (1 - seen);
-      pose.rotation.set(0, 0, 0);
-      [[0, -half], [0, half], [-half, 0], [half, 0]].forEach(([dx, dz], side) => {
-        pose.position.set(tx + dx, y, tz + dz);
-        if (seen) pose.scale.set(side < 2 ? 2 * half + 0.05 : 0.05, 0.05, side < 2 ? 0.05 : 2 * half);
-        else pose.scale.setScalar(0);
-        pose.updateMatrix();
-        bars.setMatrixAt(n * 4 + side, pose.matrix);
-      });
-      pose.scale.setScalar(1);
+    const t = seconds % loop;
+    const at = Math.min(seen.length - 1, Math.floor(t / EACH));
+    const share = Math.min(1, t / EACH - at);
+    const working = t < found;
+    const [here, next] = [seen[at], seen[Math.min(seen.length - 1, at + 1)]];
+
+    // It glides between the tubes, closer to the middle than they are, so that it stays in the picture.
+    const back = ease(t, found + REST, loop); // home for the next round
+    const glide = (key) => mix(mix(here[key], next[key], share), seen[0][key], back);
+    robot.position.set(
+      middle + (glide('x') - middle) * 0.76,
+      2.4 + 0.12 * Math.sin(seconds * 2.6),
+      Math.max(middle - 2.7, glide('z') - 2.9),
+    );
+    robot.rotation.z = 0.07 * Math.sin(seconds * 1.7);
+
+    // The laser stays a moment on each tube, then jumps to the next. When all are found, the eye turns to us and blinks.
+    const jump = smooth(Math.max(0, share - 0.6) / 0.4);
+    target.set(mix(here.x, next.x, jump), 0.4, mix(here.z, next.z, jump));
+    if (!working) target.lerp(view.copy(camera.position), smooth(Math.min(1, (t - found) / 0.35)) * (1 - back));
+    // Turned up a little more than it should be, so that we see it from where we are.
+    eye.lookAt(view.copy(target).setY(target.y + (working ? Math.max(0, Math.min(3.4, (target.z - robot.position.z) * 1.2)) : 0)));
+    iris.scale.setScalar(1 + (working ? 0.12 * Math.sin(seconds * 9) : 0.25));
+    eye.scale.y = working ? 1.25 : 1.25 - 0.9 * Math.max(0, 1 - Math.abs(t - found - 0.9) / 0.12);
+    robot.updateMatrixWorld();
+    laser.visible = flare.visible = spark.visible = working;
+    lamp.intensity = working ? 70 : 0;
+    if (working) {
+      start.set(0, 0, 0.66).applyMatrix4(eye.matrixWorld);
+      laser.position.copy(start);
+      laser.lookAt(target);
+      laser.scale.z = start.distanceTo(target);
+      flare.position.copy(target);
+      spark.position.copy(target);
+      flare.scale.setScalar(2.4 + 0.5 * Math.sin(seconds * 40));
+      lamp.position.copy(start);
+      lamp.target.position.copy(target);
+    }
+
+    pose.rotation.x = -Math.PI / 2;
+    const gone = ease(t, found + REST, loop - 0.2);
+    marks.count = seen.length;
+    seen.forEach(({ x, z }, n) => {
+      const age = t - (n + 0.6) * EACH;
+      pose.position.set(x, 0.52, z);
+      pose.scale.setScalar(age > 0 ? (1 + 0.35 * Math.exp(-age * 9)) * (1 - gone) : 0);
+      pose.updateMatrix();
+      marks.setMatrixAt(n, pose.matrix);
     });
-    bars.instanceMatrix.needsUpdate = true;
+    pose.scale.setScalar(1);
+    marks.instanceMatrix.needsUpdate = true;
   };
 }

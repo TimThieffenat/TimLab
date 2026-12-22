@@ -1,7 +1,7 @@
 """Trains an AI on any game of games/ (DQN) and saves a snapshot of its network at each checkpoint.
 
     python train.py pong
-    python train.py snake --neurons 32x32 size=8 vision=3   one network, with options of the game
+    python train.py snake --neurons 32x32 vision=3   one network, with options of the game
     python train.py snake --all                             every network the website offers, several at once
 
 The game file brings its rules, what the AI sees, and what suits its training: CHECKPOINTS, TRAINING and NETWORKS.

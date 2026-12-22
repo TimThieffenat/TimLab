@@ -1,12 +1,12 @@
 // Draws Racer in 3D. The rules are in game.js: nothing here changes them.
 import {
   AdditiveBlending, BoxGeometry, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DodecahedronGeometry, DoubleSide,
-  ExtrudeGeometry, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, NormalBlending,
+  ExtrudeGeometry, Float32BufferAttribute, Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, NormalBlending,
   Object3D, PlaneGeometry, Shape, ShapeGeometry, SpotLight, Sprite, SpriteMaterial, Vector2,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { color, createStage, drawnTexture, floatingLights, glow, grain, haloTexture, metal, neon, paint } from '../scene.js';
+import { oak, pine, shaded } from '../trees.js';
 import { oval, ROAD, SIZE } from './game.js';
 
 const RAYS_MAX = 32;
@@ -71,34 +71,6 @@ function band(points, left, right, height, pick, { fade, map } = {}) {
   mesh.receiveShadow = true;
   return mesh;
 }
-
-// Gives each corner of a solid a shade that goes from dark at the bottom to light at the top.
-function shaded(geometry, dark, light) {
-  const solid = geometry.index ? geometry.toNonIndexed() : geometry;
-  solid.computeBoundingBox();
-  const { min, max } = solid.boundingBox;
-  const spots = solid.getAttribute('position');
-  const colors = [];
-  for (let n = 0; n < spots.count; n++) {
-    const shade = dark.clone().lerp(light, (spots.getY(n) - min.y) / (max.y - min.y));
-    colors.push(shade.r, shade.g, shade.b);
-  }
-  return solid.setAttribute('color', new Float32BufferAttribute(colors, 3));
-}
-
-// Trees stand on y = 0. Their shades multiply the green of each one.
-const grey = (value) => new Color(value, value, value);
-const trunk = (height) => shaded(new CylinderGeometry(0.022, 0.036, height, 6).translate(0, height / 2, 0), new Color(0.5, 0.36, 0.28), new Color(0.7, 0.5, 0.4));
-const pine = () => mergeGeometries([
-  trunk(0.16),
-  ...[[0.21, 0.2, 0.2], [0.175, 0.19, 0.31], [0.135, 0.18, 0.42], [0.09, 0.17, 0.53]].map(([radius, height, y], n) =>
-    shaded(new ConeGeometry(radius, height, 9).rotateY(n * 1.1).translate(0, y, 0), grey(0.45 + n * 0.1), grey(1.15 + n * 0.2))),
-]);
-const oak = () => mergeGeometries([
-  trunk(0.22),
-  ...[[0.17, 0, 0.32, 0], [0.12, 0.11, 0.27, 0.06], [0.125, -0.1, 0.29, -0.07], [0.11, 0.02, 0.44, 0.03]].map(([radius, x, y, z]) =>
-    shaded(new IcosahedronGeometry(radius, 1).rotateY(x * 30).translate(x, y, z), grey(0.4), grey(1.2))),
-]);
 
 // Bends whatever is drawn with this material in the wind, more at the top. time is shared by all.
 const time = { value: 0 };

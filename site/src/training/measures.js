@@ -7,13 +7,17 @@
 const STEP_SECONDS = 0.05;
 const HOLD = 4; // steps each decision of Pong lasts in training
 
+const linesOf = (networks) => (history, value) => networks.map(([name, file]) => ({ name, points: history[file].map((row) => [row.games, row[value]]) }));
+
 // The networks of Racer, from the smallest to the largest.
-const drivers = (history, value) => [
+const drivers = linesOf([
   ['8 neurons, 8 lines of sight', '8-8'],
   ['16 neurons, 12 lines', '12-16'],
   ['32 neurons, 20 lines', '20-32'],
   ['2 × 32 neurons, 32 lines', '32-32x32'],
-].map(([name, file]) => ({ name, points: history[file].map((row) => [row.games, row[value]]) }));
+]);
+// Four of the networks of Snake: the same size, 32 neurons, but they do not see as far.
+const snakes = linesOf([['Sees 1 cell', '1-32'], ['3 cells', '3-32'], ['10 cells', '10-32'], ['The whole board', '0-32']]);
 
 // history: the rows above. stages: the checkpoints of src/data/<project>, { games, score }.
 export const measures = {
@@ -54,6 +58,31 @@ export const measures = {
       ],
     },
   ],
+  snake: ({ history }) => [
+    {
+      name: 'Apples eaten',
+      lines: snakes(history, 'score'),
+      text: 'How many apples the AI eats in a game, on a board of 12 by 12. These four networks have the same size, one layer of 32 neurons. Only their sight differs.',
+      moments: [
+        { at: 40, line: 3, title: 'Playing at random', text: 'At first, almost every move is random, to try everything. The snake dies before it eats anything.' },
+        { at: 130, line: 3, title: 'It takes off', text: 'By game 100, nearly all the moves are its own. What it has learned finally shows.' },
+        { at: 400, line: 0, title: 'A short sight stops early', text: 'With 1 cell of sight, it stays around 25 apples. It cannot see that it is locking itself in, and more training does not help.' },
+        { at: 850, line: 3, title: 'Better than it looks', text: 'Two moves in a hundred stay random, and one can be enough to die. Without them, this network averages about 109 apples.' },
+      ],
+    },
+    {
+      name: 'Loss',
+      digits: 3,
+      reach: 1,
+      lines: snakes(history, 'loss'),
+      text: 'The loss measures how wrong the AI is when it predicts the apples it will still eat.',
+      moments: [
+        { at: 280, line: 0, title: 'Surprised by its own end', text: 'The one that sees 1 cell keeps being wrong: it cannot tell a dead end from a way out, so its death comes as a surprise.' },
+        { at: 600, line: 3, title: 'Seeing makes it predictable', text: 'With the whole board in sight, the error stays about three times smaller.' },
+        { at: 900, line: 1, title: 'It settles', text: 'The learning rate falls to almost nothing at the end, and the loss hardly moves any more.' },
+      ],
+    },
+  ],
   racer: ({ history }) => [
     {
       name: 'Road covered',
@@ -89,7 +118,7 @@ export const measures = {
       unit: 'm',
       lines: ['20 kg', '40 kg', '80 kg'].map((name, i) => ({ name, points: distance.map(([x, metres]) => [x, metres[i]]) })),
       raw: true,
-      text: 'How far a person on two human legs gets in 20 seconds, on average over 50 attempts. The same network must carry three different weights.',
+      text: 'How far a person on two human legs gets in 20 seconds, on average over 50 attempts, in the endless mode. The same network must carry three different weights.',
       moments: [
         { at: 50, line: 2, title: 'Falling over', text: 'For fifty generations it hardly moves, and sometimes ends up behind its starting point.' },
         { at: 100, line: 0, title: 'Rushing', text: 'With a light body it now covers 30 metres. That is too fast: at 80 kg, it falls after about 6 metres.' },

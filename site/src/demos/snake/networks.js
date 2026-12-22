@@ -2,11 +2,11 @@
 // 1-32x32.json sees 1 cell around its head and has two hidden layers of 32 neurons. A vision of 0 is the whole board.
 // All of them trained on a board of 12 by 12, and play on any board.
 
-export const BOARDS = [8, 12, 16]; // cells per side
+export const BOARDS = [8, 12, 16, 32, 64, 100]; // cells per side
 export const TRAINED_ON = 12;
 
 export const CHOICES = [
-  { name: 'vision', legend: 'Vision', say: (value) => (value === '0' ? 'Whole board' : value === '1' ? '1 cell' : `${value} cells`) },
+  { name: 'vision', legend: 'Vision', say: (value) => (value === '0' ? 'All' : value === '1' ? '1 cell' : `${value} cells`) },
   { name: 'layers', legend: 'Hidden layers', say: String },
   { name: 'neurons', legend: 'Neurons per layer', say: String },
 ];

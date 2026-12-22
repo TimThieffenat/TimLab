@@ -29,6 +29,8 @@ def load_game(name):
     if not (ROOT / "games" / f"{name}.py").is_file():
         known = ", ".join(sorted(p.stem for p in (ROOT / "games").glob("*.py")))
         sys.exit(f"Unknown game: {name}. Available games: {known}")
+    if (ROOT / f"train_{name}.py").is_file():
+        sys.exit(f"{name} is trained and published another way: see train_{name}.py")
     return importlib.import_module(f"games.{name}")
 
 

@@ -13,8 +13,9 @@ The portfolio of Tim Thieffenat: games, apps, tools, and AIs trained on simple g
 | Racer | A racing game with random tracks | A race against up to ten AIs of different sizes, with the network of one of them lighting up live |
 | Walker | An AI that learns to walk with the body you build | Three bodies, three leg shapes, 2 to 6 legs and three weights, each at five points of its training |
 | NeuroTrain | A deep learning library written in Python | A small animation for each kind of model in the library |
-| RiffFinder | A guitar companion for Android | An animated tuner and a short description |
-| PerfectPitch | An Android game to train your ear | An animated piano and a short description |
+| RiffFinder | A guitar companion for Android | An animated guitar neck, then a neck and musical patterns to try, with sound |
+| RiffFinder Bass | The same for the bass, with 4, 5 or 6 strings | An animated bass neck, then a neck and musical patterns to try, with sound |
+| PerfectPitch | An Android game to train your ear | An animated piano, then a round of the ear game to play |
 
 The next steps are in [TODO.md](TODO.md).
 
@@ -35,7 +36,7 @@ On Windows, double-click `start.bat`: it installs what is missing the first time
 cd site
 npm install
 npm run dev      # http://localhost:4321
-npm test         # game rules and neural network
+npm test         # game rules, neural networks, algorithms, music theory and style guide
 npm run build    # website ready to publish in dist/
 ```
 
@@ -48,6 +49,10 @@ GitHub Pages can serve the website from a sub-folder, such as `/TimLab/`. In the
 ## Change the home page
 
 The work, studies and contact details are in `site/src/pages/index.astro`. The games that play by themselves are in `site/src/home/games.js`, and the large 3D scenes in `site/src/home/scenes/`, one file each. All of them use the 3D engine of the games, `site/src/demos/scene.js`. The texts of the NeuroTrain page are in `site/src/home/Algorithms.astro`, and its algorithms in `site/src/home/scenes/algorithms.js`.
+
+## Change the look
+
+Colors, text sizes and spacing are variables in `site/src/styles/global.css`: change one there and the whole website follows. The page `/style/` shows them all. `npm test` fails if a page sets its own colors or fluid text sizes, except for the pieces of the Android apps in `site/src/apps/`.
 
 ## Add a project
 
@@ -93,10 +98,11 @@ cd workshop
 pip install -r requirements.txt
 
 python play.py snake           # play it yourself with the arrow keys
-python train.py snake          # train the AI, a few seconds for Snake
+python train.py snake          # train the AI, about ten minutes for Snake
 python play.py snake --ai      # watch it play
-python play.py snake --ai 70   # watch it as it was after 70 games
+python play.py snake --ai 200  # watch it as it was after 200 games
 python publish.py snake        # send it to the website
+python train.py snake --all    # train every network of the Snake page, one to ten minutes each
 
 python play.py pong            # two players: W/S (Z/S on AZERTY) and the up/down arrows
 python train.py pong           # train the AI, about two minutes
@@ -104,14 +110,14 @@ python play.py pong --ai 100 600   # the AI after 100 games against the AI after
 python train.py racer --all    # train every rival of the Racer page, one to three minutes each
 python train.py racer rays=8 --neurons 16   # or a single one, with its own number of lines and neurons
 python play.py racer           # up accelerates, down brakes, left and right steer
-python -m unittest             # check the Pong and Racer rules
+python -m unittest             # check the rules and what training relies on
 ```
 
 Training writes the networks to `workshop/models/`, and the loss and the scores along the way to `workshop/history/`. The website only changes when you run `publish.py`. If the scores change, check the numbers quoted in `site/src/content/projects/snake.md`.
 
 ### Networks of the Snake page
 
-The page reads its choices from the file names in `site/src/data/timelines/snake/`: `<vision>-<neurons>.json`. For example `1-32x32.json` sees 1 cell around its head (0 means the whole board) and has two hidden layers of 32 neurons. The board size is only a setting of the page: the same network plays on every board. A choice only shows on the page once there are networks for at least two of its values. Each file is a list of five `{games, score, model}`, one per training step, with the same `games` in every file. `publish.py` does not write these files yet.
+The page reads its choices from the file names in `site/src/data/timelines/snake/`: `<vision>-<neurons>.json`. For example `1-32x32.json` sees 1 cell around its head (0 means the whole board) and has two hidden layers of 32 neurons. The networks are listed in `NETWORKS` in `workshop/games/snake.py`, and all of them train on a board of 12 by 12. The board size is only a setting of the page: the same network plays on every board. A choice only shows on the page once there are networks for at least two of its values. Each file is a list of five `{games, score, model}`, one per training step, with the same `games` in every file. `publish.py` writes these files.
 
 `site/src/demos/network.js` draws any network next to a game: the comment at the top of the file shows how.
 

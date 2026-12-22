@@ -74,7 +74,10 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
       {rivals.map(() => <li hidden><span class="number"></span> <output>ready</output></li>)}
     </ul>
     {trained.length > 0 && (
-      <canvas class="network" role="img" aria-label="The neural network of this rival, lighting up as it drives"></canvas>
+      <>
+        <canvas class="network" role="img" aria-label="The neural network of this rival, lighting up as it drives"></canvas>
+        <p>What this rival sees comes in on the left, and the move it picks lights up on the right. <span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.</p>
+      </>
     )}
     <p class="keys">Hold the up arrow to accelerate, steer with left and right, and brake with the down arrow before tight bends.</p>
     <p class="touch">Hold Go to accelerate, Left or Right to steer, and Brake before tight bends.</p>
@@ -395,6 +398,9 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   label:hover input:not(:checked) { background-color: transparent; }
   output { font-variant-numeric: tabular-nums; }
   .network:not([hidden]) { display: block; width: 100%; height: 27rem; }
+  .network[hidden] + p { display: none; }
+  .push { color: var(--sun); font-weight: 700; }
+  .hold { color: var(--apple); font-weight: 700; }
   @media (max-width: 48rem) {
     fieldset { inset: calc(100% + 0.25rem) 0 auto; }
   }

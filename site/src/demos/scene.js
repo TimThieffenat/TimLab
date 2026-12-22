@@ -11,7 +11,7 @@
 // browsers limit how many 3D canvases a page can have.
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, HalfFloatType, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PMREMGenerator, Points, PointsMaterial, RepeatWrapping, Scene, SphereGeometry, Sprite, SpriteMaterial, Vector2, Vector3, WebGLRenderer,
+  MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Points, PointsMaterial, RepeatWrapping, Scene, SphereGeometry, Sprite, SpriteMaterial, Vector2, Vector3, WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -151,6 +151,25 @@ const FINISH = {
 
 let renderer;
 let reflections;
+let warming = Promise.resolve(); // scenes get ready one after another
+
+// The graphics card needs up to several seconds to learn how to draw something for the first time. This lets it learn
+// in the background, so that the page never freezes. target is where the scene will be drawn, null for the screen.
+function learn(scene, camera, target) {
+  renderer.setRenderTarget(target); // colors are not written the same way in all of them
+  const learnt = renderer.compileAsync(scene, camera);
+  renderer.setRenderTarget(null);
+  return learnt;
+}
+
+// The room that shines on metal, shared by all scenes.
+async function drawReflections() {
+  const room = new RoomEnvironment();
+  const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
+  await learn(room, new PerspectiveCamera(), target);
+  target.dispose();
+  return new PMREMGenerator(renderer).fromScene(room, 0.04).texture;
+}
 
 // A square field of `size` tiles, x to the right and z down, lit from the top left. All colors come from the
 // variables of global.css. null without 3D support.
@@ -162,11 +181,9 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
   }
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
-  reflections ??= new PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 
   const scene = new Scene();
   scene.background = color('--ink');
-  scene.environment = reflections;
   scene.environmentIntensity = 0.45 * daylight;
   scene.add(new HemisphereLight(0xffffff, color('--night'), 0.8 * daylight));
   const sun = new DirectionalLight(0xffffff, 2.4 * daylight);
@@ -198,10 +215,15 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
 
   // Only what is brighter than white spills light.
   let composer;
+  const touches = new Scene(); // one sheet per material of the light that spills, to get them ready too
   if (bloom) {
     composer = new EffectComposer(renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 }));
     composer.addPass(new RenderPass(scene, camera));
-    composer.addPass(new UnrealBloomPass(new Vector2(1, 1), bloom, 0.6, 1));
+    const spill = new UnrealBloomPass(new Vector2(1, 1), bloom, 0.6, 1);
+    composer.addPass(spill);
+    for (const material of [spill.materialHighPassFilter, ...spill.separableBlurMaterials, spill.compositeMaterial, spill.blendMaterial]) {
+      touches.add(new Mesh(new PlaneGeometry().deleteAttribute('normal'), material));
+    }
     composer.addPass(new OutputPass());
     const finish = new ShaderPass(FINISH);
     finish.uniforms.vignette.value = vignette;
@@ -217,12 +239,26 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
     const now = performance.now();
     if (now - last < 200) gap += (now - last - gap) * 0.03; // longer: it was hidden
     last = now;
-    if (gap < 32 || effort < 0.7) return;
+    if (gap < 40 || effort < 0.7) return; // some screens stay at 30 images per second to save power
     effort -= 0.15;
     gap = 16;
   }
 
+  // Nothing is drawn until the graphics card is ready for it.
+  let ready = false;
+  let warmed;
+  function warm() {
+    return (warmed ??= (async () => {
+      scene.environment = await (reflections ??= drawReflections());
+      const target = composer?.renderTarget1 ?? null;
+      await Promise.all([learn(scene, camera, target), learn(touches, camera, target)]);
+      ready = true;
+    })());
+  }
+  setTimeout(() => (warming = warming.then(warm)));
+
   function render(canvas) {
+    if (!ready) return void warm();
     pace();
     const sharpness = Math.min(devicePixelRatio, 2) * effort;
     const width = Math.round(canvas.clientWidth * sharpness);
@@ -234,7 +270,14 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
       camera.updateProjectionMatrix();
       aim();
     }
-    renderer.setSize(width, height, false);
+    // All scenes share the corner of one drawing area: giving it another size for each of them is slow.
+    const area = renderer.domElement;
+    if (area.width < width || area.height < height) {
+      renderer.setSize(Math.max(area.width, width), Math.max(area.height, height), false);
+    }
+    renderer.setViewport(0, 0, width, height);
+    renderer.setScissor(0, 0, width, height);
+    renderer.setScissorTest(true);
     if (composer) {
       if (drawn !== (drawn = `${width} ${height}`)) composer.setSize(width, height);
       composer.render();
@@ -243,11 +286,12 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
     }
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, width, height);
-    ctx.drawImage(renderer.domElement, 0, 0);
+    ctx.drawImage(area, 0, area.height - height, width, height, 0, 0, width, height);
   }
 
   // Frees the memory of a scene that will not be drawn again.
   function dispose() {
+    warmed ??= Promise.resolve();
     scene.traverse((part) => {
       part.geometry?.dispose();
       part.shadow?.dispose();

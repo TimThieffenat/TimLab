@@ -70,12 +70,13 @@ def main(name):
     else:
         files = {path.name: path for path in checkpoints(name)}
         recorded += shortest(module.Game, files[max(files)], {}, 2)
-        if variants:
-            lists = {}
-            for folder in variants:
-                steps = [json.loads(path.read_text("utf-8")) for path in sorted(folder.glob("*.json"))]
-                lists[f"{folder.name}.json"] = json.dumps(steps)
-            refill(data / "timelines" / name, lists)
+        for options in getattr(module, "RECORDED", []):
+            recorded += shortest(module.Game, files[max(files)], options, 1)
+        timelines = data / "timelines" / name
+        for folder in variants:  # the networks not trained on this computer stay on the website
+            steps = [json.loads(path.read_text("utf-8")) for path in sorted(folder.glob("*.json"))]
+            timelines.mkdir(parents=True, exist_ok=True)
+            (timelines / f"{folder.name}.json").write_text(json.dumps(steps), encoding="utf-8")
     seen = []
     for folder, options in variants.items():
         if options not in seen:  # one game is enough for each way to set the rules

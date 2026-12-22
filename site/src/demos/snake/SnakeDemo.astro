@@ -28,42 +28,57 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
   </div>
 
   <div class="choices">
-    <fieldset class="pick boards">
-      <legend>Board</legend>
-      {BOARDS.map((cells) => (
-        <label><input type="radio" name="board" value={cells} checked={cells === TRAINED_ON} /><span>{cells} × {cells}</span></label>
-      ))}
-    </fieldset>
-    {CHOICES.map(({ name, legend, say }) => {
-      const options = optionsOf(networks, name);
-      // Nothing to choose from: the control only appears once there are networks for it.
-      return (
-        <fieldset class="pick networks" hidden={options.length < 2}>
-          <legend>{legend}</legend>
-          {options.map((value) => (
-            <label><input type="radio" name={name} value={value} checked={value === chosen[name]} /><span>{say(value)}</span></label>
+    <div class="group">
+      <h3>The game</h3>
+      <fieldset class="pick boards">
+        <legend>Board</legend>
+        <div>
+          {BOARDS.map((cells) => (
+            <label><input type="radio" name="board" value={cells} checked={cells === TRAINED_ON} /><span>{cells} × {cells}</span></label>
           ))}
-        </fieldset>
-      );
-    })}
-    <fieldset class="pick stages">
-      <legend>Games played in training, and average score on a {TRAINED_ON} × {TRAINED_ON} board</legend>
-      {files[chosen.path].map(({ games, score }, i) => (
-        <label>
-          <input type="radio" name="stage" value={i} checked={i === files[chosen.path].length - 1} />
-          <span><b>{games.toLocaleString('en')}</b><small>{score.toFixed(1)} apples</small></span>
-        </label>
-      ))}
-    </fieldset>
-    <div class="run">
+        </div>
+      </fieldset>
       <fieldset class="pick speeds">
         <legend>Speed</legend>
-        {[1, 3, 10].map((speed) => (
-          <label><input type="radio" name="speed" value={speed} checked={speed === 1} /><span>×{speed}</span></label>
-        ))}
+        <div>
+          {[1, 3, 10, 50].map((speed) => (
+            <label><input type="radio" name="speed" value={speed} checked={speed === 1} /><span>×{speed}</span></label>
+          ))}
+        </div>
       </fieldset>
-      <button type="button" class="button" data-pause>Pause</button>
-      <button type="button" class="button" data-new>New game</button>
+      <div class="run">
+        <button type="button" class="button" data-pause>Pause</button>
+        <button type="button" class="button" data-new>New game</button>
+      </div>
+    </div>
+    <div class="group">
+      <h3>The AI</h3>
+      {CHOICES.map(({ name, legend, say }) => {
+        const options = optionsOf(networks, name);
+        // Nothing to choose from: the control only appears once there are networks for it.
+        return (
+          <fieldset class="pick networks" hidden={options.length < 2}>
+            <legend>{legend}</legend>
+            <div>
+              {options.map((value) => (
+                <label><input type="radio" name={name} value={value} checked={value === chosen[name]} /><span>{say(value)}</span></label>
+              ))}
+            </div>
+          </fieldset>
+        );
+      })}
+      <fieldset class="pick stages">
+        <legend>Training games</legend>
+        <div>
+          {files[chosen.path].map(({ games }, i) => (
+            <label>
+              <input type="radio" name="stage" value={i} checked={i === files[chosen.path].length - 1} />
+              <span>{games.toLocaleString('en')}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <p class="average">Average score of this AI on a {TRAINED_ON} × {TRAINED_ON} board: <strong data-average>{files[chosen.path].at(-1)!.score.toFixed(1)}</strong> apples.</p>
     </div>
   </div>
 </section>
@@ -82,6 +97,7 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
 
   const STEP_MS = 110;
   const YOUR_STEP_MS = 170; // slower for a human
+  const FRAME_MS = 12; // time to compute moves in each picture: beyond it, a huge board plays slower rather than freezing
   const PAUSE_AFTER_END = 3500; // time to read the result before the AI's next game
   const KEYS: Record<string, number> = { // up, right, down, left, as in game.js
     ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3, w: 0, d: 1, s: 2, a: 3, z: 0, q: 3,
@@ -163,17 +179,22 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
     const last = game.body.at(-1)!;
     const { length } = game.body;
     const before = game.food;
-    const choice = think();
+    const seen = game.observe();
+    const choice = bestAction(model(), seen);
     game.step(yours ? yourAction() : choice);
     if (!game.done || !game.food) { // otherwise it died without moving
       food = before;
       tail = game.body.length > length ? null : last;
     }
-    tell();
+    return () => { // shows this move
+      view!.draw(seen, choice);
+      tell();
+    };
   }
 
   function showStage(restart = false) {
     view!.setModel(model());
+    find('[data-average]').textContent = timeline[Number(picked('stage'))].score.toFixed(1);
     if (yours && !restart) { // their game goes on with another adviser
       think();
     } else newGame();
@@ -191,10 +212,7 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
     const loaded = await files[wanted.path]();
     if (network !== wanted) return; // another one was chosen meanwhile
     timeline = loaded;
-    section.querySelectorAll('.stages label').forEach((label, i) => {
-      label.querySelector('b')!.textContent = timeline[i].games.toLocaleString('en');
-      label.querySelector('small')!.textContent = `${timeline[i].score.toFixed(1)} apples`;
-    });
+    section.querySelectorAll('.stages span').forEach((label, i) => (label.textContent = timeline[i].games.toLocaleString('en')));
     view ??= createNetworkView(find<HTMLCanvasElement>('.network'), model(), labels);
     showStage(changed === 'vision');
   }
@@ -208,7 +226,17 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
     const stepMs = yours ? YOUR_STEP_MS : STEP_MS / Number(picked('speed'));
     if (!yours && !paused && game.done && (ended += elapsed) > PAUSE_AFTER_END) newGame();
     else if (!paused && !game.done && (!yours || started)) {
-      for (waiting += elapsed; waiting >= stepMs && !game.done; waiting -= stepMs) step();
+      // At high speed there are several moves per picture: only the last one is shown.
+      const begin = performance.now();
+      let show: (() => void) | undefined;
+      for (waiting += elapsed; waiting >= stepMs && !game.done; waiting -= stepMs) {
+        if (performance.now() - begin > FRAME_MS) {
+          waiting = 0;
+          break;
+        }
+        show = step();
+      }
+      show?.();
     }
     drawBoard?.({ game, tail, food, progress: game.done ? 1 : Math.min(1, waiting / stepMs), vision: game.vision });
   }
@@ -293,41 +321,39 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
   .hold { color: var(--apple); font-weight: 700; }
 
   .choices {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    gap: 1.25rem clamp(1.5rem, 3vw, 3rem);
-    margin-top: 1.5rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-l) var(--gap);
+    margin-top: var(--space-m);
+    padding-top: var(--space-m);
+    border-top: 1px solid var(--steel);
   }
-  fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-  legend { padding: 0; }
+  .group { display: grid; align-content: start; gap: 1rem; }
+  /* Every setting is a row of buttons on the same six columns: they all have the same size. */
+  .pick { min-width: 0; margin: 0; padding: 0; border: 0; }
   .networks[hidden] { display: none; }
-  .pick { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-  .pick legend { margin-bottom: 0.4rem; }
+  .pick legend { padding: 0 0 0.4rem; }
+  .pick div, .run { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.4rem; }
+  .run .button { grid-column: span 2; }
   .pick label { position: relative; cursor: pointer; }
   .pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-  .pick span {
-    display: grid;
-    place-items: center;
-    min-width: 3.2rem;
-    height: 44px;
-    padding-inline: 0.75rem;
-    background: var(--night);
-    font-weight: 700;
-  }
+  .pick span { display: grid; place-items: center; height: 44px; background: var(--night); font-weight: 700; white-space: nowrap; }
   .pick label:hover span { background: color-mix(in oklab, var(--steel) 45%, var(--night)); }
   .pick:disabled { opacity: 0.45; }
   .pick input:checked + span { background: var(--sun); color: var(--ink); }
   .pick input:focus-visible + span { outline: 3px solid var(--mist); outline-offset: 3px; }
+  .average strong { color: var(--sun); }
+  .snake .button { min-height: 44px; background: var(--night); }
 
-  .stages span { min-width: 6rem; height: 64px; align-content: center; line-height: 1.2; }
-  small { font-size: 0.95rem; font-weight: 400; }
-
-  .run { display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem; }
-  .run fieldset { margin-right: 0.75rem; }
-  .snake .button { background: var(--night); }
-
+  @media (max-width: 64rem) {
+    .choices { grid-template-columns: minmax(0, 1fr); }
+  }
   @media (max-width: 48rem) {
     .live { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 34rem) {
+    .pick div, .run { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .run { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .run .button { grid-column: auto; }
   }
 </style>

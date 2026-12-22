@@ -11,9 +11,9 @@ const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 
 test('the values drawn are the ones the AI uses to choose', () => {
   const { model } = read('../src/data/snake/00100.json');
-  const input = [1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0];
+  const input = new Snake().observe();
   const columns = activations(model, input);
-  assert.deepEqual(columns.map((values) => values.length), [11, 64, 3]);
+  assert.deepEqual(columns.map((values) => values.length), [18, 32, 3]);
   assert.deepEqual(columns.at(-1), predict(model, input));
   assert.ok(Math.min(...columns[1]) >= 0, 'hidden neurons are read after their relu');
 });

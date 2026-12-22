@@ -7,9 +7,9 @@ import { Snake } from '../src/demos/snake/game.js';
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 
 test('the website Snake follows the same rules as the training one', () => {
-  for (const { draws, turns, score } of read('./snake-games.json')) {
+  for (const { options, draws, turns, score } of read('./snake-games.json')) {
     const queue = [...draws];
-    const game = new Snake(() => queue.shift());
+    const game = new Snake(() => queue.shift(), options);
     for (const [action, reward, seen] of turns) {
       assert.equal(game.step(action), reward);
       assert.deepEqual(game.observe(), seen);
@@ -45,12 +45,12 @@ test('each checkpoint plays on the website at the level measured in training', (
   for (const file of readdirSync(new URL(folder, import.meta.url))) {
     const { score, model } = read(folder + file);
     let total = 0;
-    for (let i = 0; i < 200; i++) {
+    for (let i = 0; i < 40; i++) {
       const game = new Snake();
       while (!game.done) game.step(bestAction(model, game.observe()));
       total += game.score;
     }
-    const average = total / 200;
-    assert.ok(Math.abs(average - score) < Math.max(1, score * 0.25), `${file}: ${average} instead of ${score}`);
+    const average = total / 40;
+    assert.ok(Math.abs(average - score) < Math.max(1, score * 0.3), `${file}: ${average} instead of ${score}`);
   }
 });

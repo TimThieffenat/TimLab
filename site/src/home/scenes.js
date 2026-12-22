@@ -19,17 +19,16 @@ import * as memory from './scenes/memory.js';
 import * as neighbors from './scenes/neighbors.js';
 import * as normalization from './scenes/normalization.js';
 import * as pixels from './scenes/pixels.js';
+import { bass, guitar } from './scenes/riff.js';
 import * as steps from './scenes/steps.js';
 import * as tree from './scenes/tree.js';
 import * as tubes from './scenes/tubes.js';
-import * as tuner from './scenes/tuner.js';
 
 // Each file exports the size and the light of its stage, `still` (the second shown first, even when paused) and
 // create(stage), which returns update(seconds, elapsed).
-const bass = { ...tuner, create: (stage) => tuner.create(stage, 4) };
 const scenes = {
-  axis, bass, beacons, boosting, convolution, density, descent, dropout, ear, forest, glasses,
-  landscape, learning, means, memory, neighbors, normalization, pixels, steps, tree, tubes, tuner,
+  axis, bass, beacons, boosting, convolution, density, descent, dropout, ear, forest, glasses, guitar,
+  landscape, learning, means, memory, neighbors, normalization, pixels, steps, tree, tubes,
 };
 
 // Both return a function that draws the next image, `elapsed` ms after the last one. Null without 3D support.
@@ -58,12 +57,20 @@ function openGame(canvas) {
 
 export function start(moving) {
   const views = [];
-  for (const canvas of document.querySelectorAll('[data-scene], [data-game]')) {
+  const waiting = [...document.querySelectorAll('[data-scene], [data-game]')];
+  const visible = watchVisible(waiting);
+
+  // Builds the scenes one at a time, those on screen first, so that the page answers in between.
+  function build() {
+    const next = waiting.findIndex((canvas) => visible.has(canvas));
+    const [canvas] = waiting.splice(Math.max(0, next), 1);
+    if (!canvas) return;
     const draw = (canvas.dataset.scene ? openScene : openGame)(canvas);
     if (draw) views.push({ canvas, draw });
     else canvas.hidden = true; // the text says it all
+    setTimeout(build, 30);
   }
-  const visible = watchVisible(views.map(({ canvas }) => canvas));
+  build();
 
   let last = performance.now();
   function frame(now) {
