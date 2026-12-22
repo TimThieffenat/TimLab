@@ -1,0 +1,119 @@
+:root {
+  --sky: #c5cff5;
+  --mist: #e3e8fc;
+  --ink: #1b1748;
+  --night: #2c2670;
+  --sun: #ffd02e;
+  --apple: #ff5a6e;
+  --display: 'Anybody Variable', sans-serif;
+  --text: 'Atkinson Hyperlegible Next Variable', sans-serif;
+  --gutter: clamp(1.25rem, 4vw, 4rem);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  margin: 0;
+  background: var(--sky);
+  color: var(--ink);
+  font: 1.125rem/1.6 var(--text);
+}
+
+h1, h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-stretch: 125%;
+  font-weight: 800;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+p { margin: 0; }
+a { color: inherit; text-underline-offset: 0.2em; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 1.5rem var(--gutter);
+}
+.header a { text-decoration: none; }
+.header a:hover { text-decoration: underline; }
+.header .name { font-weight: 700; }
+.header nav { display: flex; gap: clamp(1rem, 3vw, 2rem); }
+.header [aria-current] { text-decoration: underline; text-decoration-thickness: 3px; }
+
+main { display: flex; flex: 1; flex-direction: column; padding: 0 var(--gutter) 6rem; }
+
+.tagline {
+  max-width: 21ch;
+  padding: clamp(1.5rem, 5vw, 4rem) 0 clamp(2rem, 5vw, 3.5rem);
+  font-size: clamp(2rem, 5.2vw, 4.25rem);
+}
+
+.list { margin: 1.5rem 0 0; padding: 0; list-style: none; }
+.list a {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) 7rem;
+  gap: 0.5rem 2rem;
+  align-items: baseline;
+  margin-inline: calc(-1 * var(--gutter));
+  padding: 1.4rem var(--gutter);
+  text-decoration: none;
+}
+.list a:hover, .list a:focus-visible { background: var(--sun); outline-offset: -3px; }
+.list h3 {
+  margin: 0;
+  font: 700 clamp(1.4rem, 2.6vw, 2.1rem)/1.15 var(--display);
+}
+.projects {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  margin-top: clamp(4rem, 9vw, 7rem);
+}
+.projects h2 { font-size: 1.5rem; scroll-margin-top: 2rem; }
+.filter:not([hidden]) { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.filter button {
+  padding: 0.5rem 0.9rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 1rem var(--text);
+  cursor: pointer;
+}
+.filter button:hover { background: var(--mist); }
+.filter [aria-pressed='true'], .filter [aria-pressed='true']:hover { background: var(--ink); color: var(--mist); }
+
+.intro { max-width: 44rem; padding: clamp(1.5rem, 4vw, 3rem) 0 2.5rem; }
+.intro h1 { font-size: clamp(2rem, 5vw, 3.75rem); }
+.intro p { margin-top: 1.25rem; font-size: 1.3rem; line-height: 1.45; }
+.story { max-width: 65ch; margin-block: 3rem clamp(4rem, 9vw, 7rem); }
+.story h2 { margin-top: 2.5rem; font-size: 1.4rem; }
+.story p { margin-top: 1rem; }
+.story img { display: block; max-width: 100%; height: auto; max-height: 40rem; }
+
+.next {
+  display: block;
+  margin: auto calc(-1 * var(--gutter)) -6rem;
+  padding: 2.5rem var(--gutter) 3rem;
+  background: var(--mist);
+  text-decoration: none;
+}
+.next:hover, .next:focus-visible { background: var(--sun); outline-offset: -3px; }
+.next strong {
+  display: block;
+  margin-top: 0.4rem;
+  font: 700 clamp(1.4rem, 2.6vw, 2.1rem)/1.15 var(--display);
+}
+
+@media (max-width: 48rem) {
+  .list a { grid-template-columns: 1fr; }
+}

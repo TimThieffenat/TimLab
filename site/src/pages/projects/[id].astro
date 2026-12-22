@@ -1,0 +1,34 @@
+---
+import { getCollection, render } from 'astro:content';
+import PongDemo from '../../demos/pong/PongDemo.astro';
+import SnakeDemo from '../../demos/snake/SnakeDemo.astro';
+import Page from '../../layouts/Page.astro';
+
+export async function getStaticPaths() {
+  const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
+  return projects.map((project, i) => ({
+    params: { id: project.id },
+    props: { project, next: projects[(i + 1) % projects.length] },
+  }));
+}
+
+const demos = { snake: SnakeDemo, pong: PongDemo };
+
+const { project, next } = Astro.props;
+const { title, summary, link, demo } = project.data;
+const Demo = demo && demos[demo];
+const { Content } = await render(project);
+---
+<Page title={`${title}, on TimLab`} description={summary}>
+  <div class="intro">
+    <h1>{title}</h1>
+    <p>{summary}</p>
+    {link && <p><a href={link}>View the code on GitHub</a></p>}
+  </div>
+  {Demo && <Demo />}
+  <article class="story"><Content /></article>
+  <a class="next" href={`/projects/${next.id}/`}>
+    <span>Next project</span>
+    <strong>{next.data.title}</strong>
+  </a>
+</Page>

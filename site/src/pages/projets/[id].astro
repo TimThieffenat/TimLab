@@ -1,0 +1,25 @@
+---
+import { getCollection, render } from 'astro:content';
+import SnakeDemo from '../../demos/snake/SnakeDemo.astro';
+import Page from '../../layouts/Page.astro';
+
+export async function getStaticPaths() {
+  return (await getCollection('projets')).map((projet) => ({ params: { id: projet.id }, props: { projet } }));
+}
+
+const demos = { snake: SnakeDemo };
+
+const { projet } = Astro.props;
+const { titre, resume, lien, demo } = projet.data;
+const Demo = demo && demos[demo];
+const { Content } = await render(projet);
+---
+<Page titre={`${titre}, par Tim Thieffenat`} description={resume}>
+  <div class="fiche">
+    <h1>{titre}</h1>
+    <p>{resume}</p>
+    {lien && <p><a href={lien}>Voir le code sur GitHub</a></p>}
+  </div>
+  {Demo && <Demo />}
+  <article class="recit"><Content /></article>
+</Page>

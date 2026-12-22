@@ -1,0 +1,89 @@
+# TimLab
+
+The portfolio of Tim Thieffenat.
+
+Two parts that work together:
+
+- `site/`: the website, static, built with [Astro](https://astro.build).
+- `workshop/`: the Python workspace for making games and training AIs on them with [NeuroTrain](https://github.com/TimThieffenat/NeuroTrain).
+
+The website shows games, apps, simulations, and AIs trained locally that visitors watch playing at several points in their training. What is left to do is in [TODO.md](TODO.md).
+
+## Run the website
+
+Requires Node 22.23.4 or newer.
+
+```bash
+cd site
+npm install
+npm run dev      # http://localhost:4321
+npm test         # game rules and neural network
+npm run build    # website ready to publish in dist/
+```
+
+## Add a project
+
+Create a file in `site/src/content/projects/`, for example `my-game.md`. It shows up on the home page and gets its own page at `/projects/my-game/`.
+
+```md
+---
+title: My game
+summary: One sentence for the home page.
+kind: Game            # AI, Game, Simulation, App or Tool
+order: 5              # position in the list
+link: https://...     # optional, link to the code on GitHub
+---
+
+The text of the page.
+```
+
+To add a screenshot, put the image next to the file and write `![What it shows](./my-game.png)` in the text.
+
+For an interactive project, create a component in `site/src/demos/<name>/`, add `<name>` to `demo` in `site/src/content.config.ts` and to `demos` in `site/src/pages/projects/[id].astro`, then write `demo: <name>` in the project file.
+
+## Workshop: make a game and train an AI
+
+Requires Python 3.10 or newer. NeuroTrain is expected in `D:/NeuroT/NeuroTrain`; if it is elsewhere, set the `NEUROTRAIN_PATH` environment variable to its folder.
+
+```bash
+cd workshop
+pip install -r requirements.txt
+
+python play.py snake           # play it yourself with the arrow keys
+python train.py snake          # train the AI, a few seconds for Snake
+python play.py snake --ai      # watch it play
+python play.py snake --ai 70   # watch it as it was after 70 games
+python publish.py snake        # send it to the website
+
+python play.py pong            # two players: W/S (Z/S on AZERTY) and the up/down arrows
+python -m unittest             # check the Pong rules
+```
+
+Training writes to `workshop/models/`. The website only changes when you run `publish.py`. If the scores change, check the numbers quoted in `site/src/content/projects/snake.md`.
+
+### Add a game
+
+Create `workshop/games/<game>.py`, modelled on `snake.py`, with:
+
+- `CHECKPOINTS`: the checkpoints to keep, in games played, starting at 0;
+- a `Game(rng)` class, where all randomness goes through `rng()`, with:
+  - `size`, the side of the grid, and `actions`, the number of possible moves;
+  - `step_ms`, the time between two moves in the window;
+  - `score` and `done`;
+  - `observe()`, the list of numbers the AI sees;
+  - `step(action)`, which plays a move and returns the reward;
+  - `action_for_key(key)` and `cells()`, to play in the window. Positions in `cells()` can be fractions.
+
+For two players, start from `pong.py` instead. Player 0 is on the left, player 1 on the right:
+
+- `players = 2`;
+- `score` is a list, one number per player;
+- `observe(player)` shows the game from that player's side, mirrored for the right one, so the same AI can play both;
+- `step([left, right])` plays both moves at once and returns both rewards;
+- `action_for_keys(held, player)` replaces `action_for_key` and receives the set of keys held down.
+
+`train.py`, `play.py` and `publish.py` then work with that game. A game must always end, otherwise training never stops.
+
+To show it on the website, its rules must also be rewritten in JavaScript in `site/src/demos/<game>/`, with a test like `site/tests/snake.test.js`: the same games are replayed there and must match exactly.
+
+`site/src/demos/neurotrain.js` runs the networks in the browser. It supports `Linear` layers and the `relu`, `tanh` and `sigmoid` activations, and rejects anything else with a clear message.

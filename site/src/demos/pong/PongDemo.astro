@@ -1,0 +1,160 @@
+<section class="pong" aria-labelledby="pong-title">
+  <canvas tabindex="0" role="img" aria-label="Pong. You play the left paddle: use the up and down arrow keys."></canvas>
+  <div class="side">
+    <h2 id="pong-title">First to 5 points</h2>
+    <p class="score"><span class="you">You <b data-you>0</b></span> <span class="computer">Computer <b data-computer>0</b></span></p>
+    <button type="button" data-play>Play</button>
+    <p class="status" data-status role="status">You play the yellow paddle, on the left.</p>
+    <p>Move with the mouse, your finger, or the up and down arrow keys.</p>
+  </div>
+</section>
+
+<script>
+  import { PADDLE, Pong, SIZE, STEP_MS } from './game.js';
+
+  const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(`.pong ${selector}`)!;
+  const canvas = find<HTMLCanvasElement>('canvas');
+  const button = find<HTMLButtonElement>('[data-play]');
+  const status = find('[data-status]');
+  const css = getComputedStyle(document.documentElement);
+  const color = (name: string) => css.getPropertyValue(name).trim();
+
+  let game = new Pong();
+  let before = positions();
+  let playing = false;
+  let target: number | null = null; // where the pointer wants the middle of the paddle
+  const held = new Set<string>();
+
+  function positions() {
+    return { x: game.x, y: game.y, paddles: game.paddles, points: game.score[0] + game.score[1] };
+  }
+
+  const toward = (from: number, to: number) => (to < from - 0.3 ? 1 : to > from + 0.3 ? 2 : 0);
+
+  function visitor() {
+    const up = held.has('ArrowUp');
+    const down = held.has('ArrowDown');
+    if (up !== down) return up ? 1 : 2;
+    return target === null ? 0 : toward(game.paddles[0] + PADDLE / 2, target);
+  }
+
+  // Not an AI: it chases the ball when it comes its way, so steep shots beat it.
+  function computer() {
+    return game.vx > 0 ? toward(game.paddles[1] + PADDLE / 2, game.y + 0.5) : 0;
+  }
+
+  function draw(progress: number) {
+    const width = Math.round(canvas.clientWidth * devicePixelRatio);
+    if (canvas.width !== width) canvas.width = canvas.height = width;
+    const ctx = canvas.getContext('2d')!;
+    const unit = width / SIZE;
+    // After a point the ball is back in the middle: do not slide it there.
+    const t = before.points === game.score[0] + game.score[1] ? progress : 1;
+    const between = (a: number, b: number) => a + (b - a) * t;
+
+    ctx.fillStyle = color('--night');
+    ctx.fillRect(0, 0, width, width);
+    ['--sun', '--sky'].forEach((name, player) => {
+      ctx.fillStyle = color(name);
+      const top = between(before.paddles[player], game.paddles[player]);
+      ctx.fillRect(player * (SIZE - 1) * unit, top * unit, unit, PADDLE * unit);
+    });
+    ctx.fillStyle = color('--apple');
+    ctx.fillRect(between(before.x, game.x) * unit, between(before.y, game.y) * unit, unit, unit);
+  }
+
+  function setPlaying(value: boolean) {
+    playing = value;
+    button.textContent = playing ? 'Pause' : game.done ? 'Play again' : 'Resume';
+    if (!playing) held.clear();
+  }
+
+  function advance() {
+    before = positions();
+    game.step([visitor(), computer()]);
+    find('[data-you]').textContent = String(game.score[0]);
+    find('[data-computer]').textContent = String(game.score[1]);
+    if (!game.done) return;
+    setPlaying(false);
+    const [you, other] = game.score;
+    status.textContent = `${you > other ? 'You win' : you < other ? 'The computer wins' : 'Draw'}, ${you} to ${other}.`;
+  }
+
+  let last = 0;
+  let waiting = 0; // time not yet played, in ms
+  function frame(now: number) {
+    if (playing) waiting += Math.min(now - last, 250); // coming back to the tab must not fast-forward
+    last = now;
+    while (playing && waiting >= STEP_MS) {
+      waiting -= STEP_MS;
+      advance();
+    }
+    draw(game.done ? 1 : waiting / STEP_MS);
+    requestAnimationFrame(frame);
+  }
+
+  button.addEventListener('click', () => {
+    if (game.done) {
+      game = new Pong();
+      before = positions();
+      waiting = 0;
+      find('[data-you]').textContent = find('[data-computer]').textContent = '0';
+    }
+    setPlaying(!playing);
+    if (playing) {
+      status.textContent = '';
+      canvas.focus({ preventScroll: true });
+    }
+  });
+
+  const aim = (event: PointerEvent) => {
+    const box = canvas.getBoundingClientRect();
+    target = ((event.clientY - box.top) / box.height) * SIZE;
+  };
+  canvas.addEventListener('pointerdown', aim);
+  canvas.addEventListener('pointermove', aim);
+  canvas.addEventListener('keydown', (event) => {
+    if (!playing || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+    event.preventDefault(); // the arrows would scroll the page
+    target = null;
+    held.add(event.key);
+  });
+  canvas.addEventListener('keyup', (event) => held.delete(event.key));
+  canvas.addEventListener('blur', () => held.clear());
+  requestAnimationFrame(frame);
+</script>
+
+<style>
+  .pong {
+    display: grid;
+    grid-template-columns: minmax(0, min(36rem, 75vh)) minmax(14rem, 22rem);
+    gap: 2rem clamp(1.5rem, 4vw, 4rem);
+    align-items: center;
+    margin-inline: calc(-1 * var(--gutter));
+    padding: clamp(1.5rem, 3vw, 2.5rem) var(--gutter);
+    background: var(--ink);
+    color: var(--mist);
+  }
+  canvas { display: block; width: 100%; aspect-ratio: 1; touch-action: none; }
+  .pong :focus-visible { outline-color: var(--mist); }
+  .side { display: grid; gap: 1.1rem; justify-items: start; }
+  h2 { font-size: clamp(1.25rem, 2.2vw, 1.75rem); }
+  .score { display: flex; gap: 2rem; font-weight: 700; }
+  .score b { display: block; font: 800 3.5rem/1 var(--display); font-variant-numeric: tabular-nums; }
+  .you { color: var(--sun); }
+  .computer { color: var(--sky); }
+  .status { min-height: 1.6em; }
+  button {
+    min-width: 11.5rem;
+    padding: 0.6rem 1.1rem;
+    border: 0;
+    background: var(--sun);
+    color: var(--ink);
+    font: 700 1rem var(--text);
+    cursor: pointer;
+  }
+  button:hover { background: var(--mist); }
+  @media (max-width: 48rem) {
+    .pong { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  }
+</style>

@@ -1,0 +1,43 @@
+---
+import { getCollection } from 'astro:content';
+import SnakeDemo from '../demos/snake/SnakeDemo.astro';
+import Page from '../layouts/Page.astro';
+
+const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
+const kinds = [...new Set(projects.map(({ data }) => data.kind))];
+---
+<Page title="TimLab, games, tools and AIs" description="Things made by Tim Thieffenat: games, apps, and AIs that learn to play while you watch.">
+  <h1 class="tagline">I make games, tools and AIs that learn to play.</h1>
+  <SnakeDemo />
+  <div class="projects">
+    <h2 id="projects">Projects</h2>
+    <div class="filter" role="group" aria-label="Filter projects by kind" hidden>
+      <button type="button" value="" aria-pressed="true">All</button>
+      {kinds.map((kind) => <button type="button" value={kind} aria-pressed="false">{kind}</button>)}
+    </div>
+  </div>
+  <ul class="list">
+    {projects.map(({ id, data }) => (
+      <li data-kind={data.kind}>
+        <a href={`/projects/${id}/`}>
+          <h3>{data.title}</h3>
+          <span>{data.summary}</span>
+          <span>{data.kind}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+</Page>
+
+<script>
+  const filter = document.querySelector<HTMLElement>('.filter')!;
+  const buttons = [...filter.querySelectorAll('button')];
+  const items = document.querySelectorAll<HTMLElement>('[data-kind]');
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
+      for (const item of items) item.hidden = button.value !== '' && item.dataset.kind !== button.value;
+    });
+  }
+  filter.hidden = false; // the buttons do nothing without JavaScript
+</script>
