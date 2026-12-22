@@ -2,10 +2,10 @@
 
     python play.py snake           play with the arrow keys
     python play.py snake --ai      watch the last checkpoint
-    python play.py snake --ai 70   watch the AI after 70 games
+    python play.py snake --ai 200  watch the AI after 200 games
 
     python play.py pong                  two players: W/S (Z/S on AZERTY) and the up/down arrows
-    python play.py pong --ai 100 800     left as it was after 100 games, right after 800
+    python play.py pong --ai 100 600     left as it was after 100 games, right after 600
 
     python play.py racer                 up accelerates, down brakes, left and right steer
 """

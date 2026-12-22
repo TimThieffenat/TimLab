@@ -86,11 +86,11 @@ def main(name):
     refill(data / name, {file: path.read_text("utf-8") for file, path in files.items()})
     (SITE / "tests" / f"{name}-games.json").write_text(json.dumps(recorded), encoding="utf-8")
     history = ROOT / "history"
-    for path in [history / f"{name}.json", *(history / name).glob("*.json")]:
-        if path.is_file():
-            target = data / "history" / path.relative_to(history)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy(path, target)
+    # The page reads a folder or a single file, never both.
+    for path in sorted((history / name).glob("*.json")) or history.glob(f"{name}.json"):
+        target = data / "history" / path.relative_to(history)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(path, target)
     print(f"{len(files)} checkpoints and {len(variants)} networks sent to {data}. Check with npm test in the site folder.")
 
 
