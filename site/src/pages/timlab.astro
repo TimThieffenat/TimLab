@@ -3,25 +3,32 @@
 import { getCollection } from 'astro:content';
 import GameList from '../home/GameList.astro';
 import Motion from '../home/Motion.astro';
+import Scene from '../home/Scene.astro';
 import Page from '../layouts/Page.astro';
 
 const lab = (await getCollection('projects', ({ data }) => data.demo)).sort((a, b) => b.data.order - a.data.order);
 ---
 <Page title="TimLab, games and AIs to play with" description="Games made by Tim Thieffenat, and the AIs that learned to play them. Watch them, or take their place.">
-  <div class="opening">
+  <div class="opening" slot="opening">
+    <Scene name="birds" label="A flock of birds flies over the page and flees the pointer." />
     <h1>TimLab</h1>
-    <p>I train AIs on small games, on my own computer, with a deep learning library I wrote. Watch them, or take their place.</p>
+    <p>I train AIs on small games, on my own computer, mostly with a deep learning library I wrote. Watch them, or take their place.</p>
   </div>
-  <div class="large"><GameList projects={lab} /></div>
+  <div class="large"><GameList projects={lab} Title="h2" /></div>
   <Motion />
 </Page>
 
 <style>
   /* The text right under the title, in large. The page has nothing else to read before the games. */
-  .opening { padding: clamp(1.5rem, 4vw, 3.5rem) 0 var(--space-l); }
-  .opening p { max-width: 44ch; margin-top: var(--space-m); font-size: var(--size-part); line-height: 1.35; }
+  .opening { padding: clamp(1.5rem, 4vw, 3.5rem) var(--gutter) var(--space-xl); }
+  .opening > :global(figure) { position: absolute; z-index: -1; inset: 0; } /* behind the header and the text */
+  .opening > :global(figure canvas) { height: 100%; aspect-ratio: auto; background: none; }
+  @media (max-width: 48rem) { .opening { padding-bottom: 15rem; } } /* the sky is under the text */
+  .opening p { max-width: 34ch; margin-top: var(--space-m); font-size: var(--size-part); line-height: 1.35; }
 
   /* On this page only, the games take the whole width of the screen, with black all around them. */
-  .large { --across: 2; margin: 0 calc(-1 * var(--gutter)); padding: var(--space-m); background: var(--ink); }
+  .large { margin: 0 calc(-1 * var(--gutter)); padding: var(--space-m); background: var(--ink); }
   .large > :global(.tiles) { gap: var(--space-m); margin-top: 0; }
+  .large :global(li:last-child) { grid-column: auto; } /* black on black, a hole at the end does not show */
+  @media (max-width: 34rem) { .large { padding: var(--space-s); } .large > :global(.tiles) { gap: var(--space-s); } }
 </style>

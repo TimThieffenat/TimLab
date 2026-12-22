@@ -10,7 +10,8 @@ import Page from '../layouts/Page.astro';
 import { url } from '../url.js';
 
 const projects = (await getCollection('projects')).sort((a, b) => b.data.order - a.data.order);
-const lab = projects.filter(({ data }) => data.demo).slice(0, 4); // the latest games and AIs, the others are on /timlab/
+const games = projects.filter(({ data }) => data.demo);
+const lab = games.slice(0, 4); // the latest games and AIs, the others are on /timlab/
 const others = projects.filter(({ id, data }) => !data.demo && id !== 'neurotrain'); // NeuroTrain has its own part
 
 const work = [
@@ -61,14 +62,16 @@ const studies = [
     <h2 id="projects">TimLab</h2>
     <div class="lab">
       <p class="second">Personal project, in progress</p>
-      <p class="lead">I train AIs on small games, on my own computer, with a deep learning library I wrote. They now play Snake, Pong and Racer, and learn to walk. You can watch them, or take their place.</p>
+      <p class="lead">I train AIs on small games, on my own computer, mostly with a deep learning library I wrote. They now play Snake, Pong, Racer and Flappy Bird, and learn to walk. You can watch them, or take their place.</p>
     </div>
     <div class="games">
       <GameList projects={lab} />
-      <a class="more" href={url('/timlab/')}>
-        <span>See more</span>
-        <svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0L50 10L100 0" /></svg>
-      </a>
+      {games.length > lab.length && (
+        <a class="more" href={url('/timlab/')}>
+          <span>See more</span>
+          <svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0L50 10L100 0" /></svg>
+        </a>
+      )}
     </div>
   </section>
 
@@ -78,7 +81,7 @@ const studies = [
       <div>
         <h2 id="neurotrain">NeuroTrain</h2>
         <p class="second">My own deep learning library</p>
-        <p class="lead">Written in Python from scratch, without any machine learning library. It trains the AIs of TimLab: networks, trees, clustering and more, each with its animation.</p>
+        <p class="lead">Written in Python from scratch, without any machine learning library. It trains the AIs of Snake, Pong, Racer and Flappy Bird, and covers networks, trees, clustering and more, each with its animation.</p>
         <p><a class="button" href={url('/projects/neurotrain/')}>See how it learns</a></p>
       </div>
       <Scene name="learning" label="A small network learns to separate two groups of points: the border between them moves until each group is on its own side." />
@@ -145,7 +148,7 @@ const studies = [
   /* A see-through arrow as wide as the games, laid over the bottom of their block.
      Under the pointer it goes up over the texts, and the words appear below it. */
   .games { position: relative; }
-  .games :global(.tiles) { padding-bottom: calc(5rem - var(--space-l)); } /* at rest, the ends of the arrow cover a little of the last line of the texts */
+  .games:has(.more) :global(.tiles) { padding-bottom: calc(5rem - var(--space-l)); } /* at rest, the ends of the arrow cover a little of the last line of the texts */
   .more {
     position: absolute;
     inset: auto 0 0;
@@ -159,15 +162,15 @@ const studies = [
     text-decoration: none;
     transition: height 0.3s ease-out, background-color 0.3s;
   }
-  .more svg { position: absolute; inset: 1rem 0 auto; width: 100%; height: 4rem; overflow: visible; fill: none; stroke: var(--sun); stroke-width: 1.4rem; opacity: 0.55; transition: opacity 0.3s; }
+  .more svg { position: absolute; inset: 1rem 0 auto; width: 100%; height: 4rem; overflow: visible; fill: none; stroke: color-mix(in srgb, var(--sun) 70%, var(--ink)); stroke-width: 1.4rem; opacity: 0.8; transition: opacity 0.3s, stroke 0.3s; } /* darker than a chosen tile, which it crosses */
   .more path { vector-effect: non-scaling-stroke; }
   .more span { transform: translateY(5rem); opacity: 0; transition: transform 0.3s ease-out, opacity 0.3s; }
   .more:is(:hover, :focus-visible) { height: 11rem; background: color-mix(in srgb, var(--ink) 80%, transparent); }
-  .more:is(:hover, :focus-visible) svg { opacity: 0.85; }
+  .more:is(:hover, :focus-visible) svg { stroke: var(--sun); opacity: 0.85; }
   .more:is(:hover, :focus-visible) span { transform: none; opacity: 1; }
   .more:focus-visible { outline-offset: -5px; outline-color: var(--mist); }
   @media (hover: none) { /* a finger cannot point: the words are there from the start */
-    .games :global(.tiles) { padding-bottom: calc(8.8rem - var(--space-l)); }
+    .games:has(.more) :global(.tiles) { padding-bottom: calc(8.8rem - var(--space-l)); }
     .more, .more:is(:hover, :focus-visible) { height: 10rem; background: none; }
     .more span { transform: none; opacity: 1; }
   }

@@ -2,7 +2,7 @@
    The page /style/ shows it all, read from this file. */
 :root {
   /* Colors */
-  --sky: #a9b3ae; /* the page: metal grey */
+  --sky: #a9b3ae; /* the page: metal gray */
   --mist: #e3e8e5; /* text on dark */
   --ink: #18201d; /* text on the page, and every dark block */
   --night: #28332e; /* controls and game boards on dark */
@@ -157,7 +157,7 @@ main { display: flex; flex: 1; flex-direction: column; padding: 0 var(--gutter) 
 .tiles a { display: flex; flex-direction: column; height: 100%; text-decoration: none; }
 .tiles canvas:not([hidden]) { display: block; width: 100%; aspect-ratio: var(--shape, 1); background: var(--ink); }
 .tiles .cube { --half: 0.4rem; --left: var(--space-m); --high: calc(var(--space-m) + 0.6 * var(--size-part)); flex: 1; padding: var(--space-m) var(--space-m) var(--space-l); }
-.tiles h3 { padding-left: 1.4rem; }
+.tiles .cube :is(h2, h3) { padding-left: 1.4rem; font: 700 var(--size-part)/1.15 var(--display); }
 .tiles span { display: block; margin-top: var(--space-s); }
 .tiles :focus-visible { outline-color: var(--ink); outline-offset: -5px; }
 
@@ -209,4 +209,7 @@ main > :has(+ .next) { margin-bottom: var(--space-xl); }
   .tiles { grid-template-columns: repeat(min(var(--across, 4), 2), minmax(0, 1fr)); }
   .tiles > :last-child:nth-child(odd) { grid-column: 1 / -1; } /* never a hole at the end of a row */
 }
-@media (max-width: 34rem) { .tiles { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 34rem) {
+  .tiles { grid-template-columns: repeat(var(--narrow, 1), minmax(0, 1fr)); }
+  .tiles[style*='--narrow'] .cube { --left: var(--space-s); --high: calc(var(--space-s) + 0.6 * var(--size-part)); padding: var(--space-s) var(--space-s) var(--space-m); font-size: var(--size-small); line-height: 1.35; }
+}

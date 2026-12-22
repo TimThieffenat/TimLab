@@ -1,0 +1,268 @@
+---
+// A flock of 100 birds, each with its own small network, all in the same sky. The visitor chooses the generation, or
+// joins the flight. The birds are in src/data/timelines/flappy.json, written by workshop/train_flappy.py.
+import '../game.css';
+import { speedIcon } from '../icons.js';
+import { timeline } from './networks.js';
+---
+<section class="game flappy" aria-labelledby="flappy-title">
+  <h2 id="flappy-title">One hundred birds, one hundred networks</h2>
+  <button type="button" class="button join" data-join>Fly with them</button>
+  <canvas class="field" tabindex="-1" role="img" aria-label="A flock of small robot birds flies through gates above a forest. Click a bird to follow it."></canvas>
+  <div class="below">
+    <p class="figures">
+      <span><b class="accent" data-alive>100</b> still flying</span>
+      <span><b data-gates>0</b> gates passed</span>
+    </p>
+    <p class="status" data-status role="status"></p>
+    <fieldset class="pick">
+      <legend>Generation</legend>
+      {timeline.map(({ generation, average }, i) => (
+        <label>
+          <input type="radio" name="generation" value={i} checked={i === 0} />
+          <span><b>{generation}</b><small>{average.toFixed(1)} gates</small></span>
+        </label>
+      ))}
+    </fieldset>
+    <p class="hint">Under each generation: the gates a bird passes, on average.</p>
+    <div class="buttons">
+      <button type="button" class="button" data-pause>Pause</button>
+      <button type="button" class="button" data-again>New flight</button>
+      <button type="button" class="button" data-evolve aria-pressed="true">Evolve by itself</button>
+      <label class="speed">
+        Speed
+        <select data-speed>
+          <button type="button"><selectedcontent></selectedcontent></button>
+          {[1, 2, 4, 10].map((times, i) => <option value={times}><Fragment set:html={speedIcon(i + 1)} /> ×{times}</option>)}
+        </select>
+      </label>
+    </div>
+  </div>
+  <div class="mind">
+    <p>The bird with the light: what it sees comes in on the left, and it flaps or waits. Click another bird to look into its head.</p>
+    <canvas class="network" role="img" aria-label="The neural network of the bird that is followed, lighting up as it flies"></canvas>
+    <p>The greener a bird, the closer its network is to the best one of the last generation.</p>
+  </div>
+</section>
+
+<script>
+  import { runClock } from '../clock.js';
+  import { createNetworkView } from '../network.js';
+  import { bestAction } from '../neurotrain.js';
+  import { watchVisible } from '../scene.js';
+  import { Flock, STEP_MS } from './game.js';
+  import { brainOf, likeness, timeline } from './networks.js';
+  import { createFlappyView } from './view.js';
+
+  const BIRDS = timeline[0].genomes.length;
+  const YOU = BIRDS; // the visitor comes after all the others
+  const REST = 1800; // ms between the end of a flight and the next one
+  const LONG = 20; // gates after which evolution moves on, even if some birds still fly
+
+  const root = document.querySelector<HTMLElement>('.flappy')!;
+  const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+  const canvas = find<HTMLCanvasElement>('.field');
+  const pause = find<HTMLButtonElement>('[data-pause]');
+  const join = find<HTMLButtonElement>('[data-join]');
+  const evolve = find<HTMLButtonElement>('[data-evolve]');
+  const speed = find<HTMLSelectElement>('[data-speed]');
+  const status = find('[data-status]');
+  const stages = [...root.querySelectorAll<HTMLInputElement>('[name=generation]')];
+  const view = createFlappyView(canvas, BIRDS + 1);
+  const visible = watchVisible([canvas]);
+
+  let stage = Math.max(0, stages.findIndex((input) => input.checked)); // the browser may remember a choice
+  let brains: any[] = [];
+  let flock: Flock;
+  let before: { x: number; y: number[]; speed: number[] };
+  let leader = -1; // the bird whose network is shown
+  let playing = false; // the visitor is one of the birds
+  let ready = true; // false while the flock waits for the visitor
+  let flap = false; // asked by the visitor, for the next step
+  let rest = 0; // ms since the end of the flight
+  let paused = !view || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let network: ReturnType<typeof createNetworkView>;
+
+  const remember = () => (before = { x: flock.x, y: [...flock.y], speed: [...flock.speed] });
+  const flying = () => flock.alive.slice(0, BIRDS).filter(Boolean).length;
+  const evolving = () => evolve.getAttribute('aria-pressed') === 'true';
+
+  function follow(bird: number) {
+    leader = bird;
+    if (bird < 0) return;
+    if (network) network.setModel(brains[bird]);
+    else {
+      network = createNetworkView(find<HTMLCanvasElement>('.network'), brains[bird], {
+        inputs: ['Its speed', 'Next gate', 'Opening, up or down', 'Size of the opening', 'Opening moves'],
+        outputs: ['Wait', 'Flap'],
+      });
+    }
+    const seen = flock.observe(bird);
+    network.draw(seen, bestAction(brains[bird], seen));
+  }
+
+  function tell() {
+    find('[data-alive]').textContent = String(flying());
+    find('[data-gates]').textContent = String(playing ? flock.score[YOU] : Math.max(...flock.score));
+  }
+
+  function restart() {
+    flock = new Flock(BIRDS + Number(playing));
+    brains = timeline[stage].genomes.map((_: unknown, bird: number) => brainOf(timeline[stage], bird));
+    rest = 0;
+    flap = false;
+    ready = !playing;
+    remember();
+    view?.setFlock(likeness(timeline[stage]));
+    follow(timeline[stage].champion);
+    status.textContent = playing ? 'You are the white bird. Flap with the space bar, a click or a tap to start.' : '';
+    tell();
+  }
+
+  function choose(next: number) {
+    stage = next;
+    stages[next].checked = true;
+    restart();
+  }
+
+  // Tells the visitor how many birds they beat.
+  function fell() {
+    const beaten = BIRDS - flying();
+    const gates = flock.score[YOU];
+    status.textContent = `${gates} ${gates === 1 ? 'gate' : 'gates'}. You outlived ${beaten === BIRDS ? 'the whole flock' : `${beaten} of the ${BIRDS} birds`}. Flap to try again.`;
+  }
+
+  function step() {
+    remember();
+    if (flock.done || (!playing && evolving() && stage < timeline.length - 1 && flock.passed >= LONG)) {
+      rest += STEP_MS / Number(speed.value); // rests as long at any speed
+      if (rest > (flock.done ? REST : 0) && !playing) choose(evolving() ? Math.min(stage + 1, timeline.length - 1) : stage);
+      return;
+    }
+    const flaps = brains.map((brain, bird) => {
+      if (!flock.alive[bird]) return 0;
+      const seen = flock.observe(bird);
+      const action = bestAction(brain, seen);
+      if (bird === leader) network.draw(seen, action);
+      return action;
+    });
+    const wasFlying = playing && flock.alive[YOU];
+    if (playing) flaps.push(Number(flap));
+    flap = false;
+    flock.step(flaps);
+    if (wasFlying && !flock.alive[YOU]) {
+      fell();
+      fellAt = performance.now();
+    }
+    // Once the bird that is followed has fallen, another one takes the light. The first ones are the best parents.
+    if (leader >= 0 && !flock.alive[leader]) follow(flock.alive.slice(0, BIRDS).indexOf(true));
+    tell();
+  }
+
+  let fellAt = 0;
+  function push() {
+    if (!flock.alive[YOU]) {
+      if (performance.now() - fellAt < 600) return; // still flapping when it fell
+      restart();
+    }
+    if (paused) setPaused(false);
+    if (!ready) status.textContent = '';
+    ready = flap = true;
+  }
+
+  function setPaused(value: boolean) {
+    paused = value;
+    pause.textContent = paused ? 'Play' : 'Pause';
+  }
+
+  addEventListener('keydown', (event) => {
+    if (!playing || !visible.has(canvas) || !['Space', 'ArrowUp', 'KeyW'].includes(event.code)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || (event.target as Element).closest('select, input, a, button')) return;
+    event.preventDefault();
+    if (!event.repeat) push();
+  });
+  canvas.addEventListener('pointerdown', (event) => {
+    if (playing) return push();
+    const bird = view!.birdAt(event, flock);
+    if (bird >= 0) follow(bird);
+  });
+
+  join.addEventListener('click', () => {
+    playing = !playing;
+    join.textContent = playing ? 'Only watch' : 'Fly with them';
+    canvas.style.touchAction = playing ? 'manipulation' : ''; // two quick taps must not zoom
+    if (playing) {
+      speed.value = '1';
+      setPaused(false);
+      canvas.focus({ preventScroll: true }); // or the space bar would press this button again
+      canvas.scrollIntoView({ block: 'nearest' });
+    }
+    speed.disabled = evolve.disabled = playing;
+    restart();
+  });
+  pause.addEventListener('click', () => setPaused(!paused));
+  find('[data-again]').addEventListener('click', () => {
+    restart();
+    if (playing) canvas.focus({ preventScroll: true });
+  });
+  evolve.addEventListener('click', () => evolve.setAttribute('aria-pressed', String(!evolving())));
+  root.querySelector('.pick')!.addEventListener('change', (event) => {
+    evolve.setAttribute('aria-pressed', 'false'); // the visitor wants to see this one
+    choose(Number((event.target as HTMLInputElement).value));
+    if (playing) canvas.focus({ preventScroll: true });
+  });
+
+  if (!view) {
+    status.textContent = 'This game needs 3D graphics, which this browser has turned off.';
+    for (const control of root.querySelectorAll<HTMLButtonElement>('button, select, input')) control.disabled = true;
+  }
+  setPaused(paused);
+  restart();
+  if (view) {
+    runClock({
+      stepMs: STEP_MS,
+      isPlaying: () => visible.has(canvas) && !paused && ready,
+      step,
+      draw(progress, elapsed) {
+        if (visible.has(canvas)) view.draw({ before, flock, progress: flock.done ? 1 : progress, elapsed: paused ? 0 : elapsed, leader, you: playing ? YOU : -1 });
+      },
+      speed: () => Number(speed.value),
+    });
+  }
+</script>
+
+<style>
+  .flappy {
+    grid-template: 'title join' auto 'field field' auto 'below mind' auto / minmax(0, 3fr) minmax(20rem, 2fr);
+    gap: 1.25rem clamp(1.5rem, 4vw, 4rem);
+  }
+  h2 { grid-area: title; align-self: center; }
+  .join { grid-area: join; justify-self: end; }
+  .flappy .field { grid-area: field; height: clamp(22rem, 68vh, 46rem); aspect-ratio: auto; border-radius: 0; cursor: pointer; }
+  .field:focus { outline: 0; } /* only there to receive the space bar */
+  .below { grid-area: below; display: grid; gap: 1rem; }
+  .mind { grid-area: mind; }
+  .network { display: block; width: 100%; height: 17rem; margin-block: 0.75rem; }
+
+  .pick { display: grid; grid-template-columns: repeat(6, minmax(0, 7rem)); gap: 0.4rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+  .pick legend { margin-bottom: 0.4rem; padding: 0; }
+  .pick label { position: relative; cursor: pointer; }
+  .pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .pick span { display: grid; place-items: center; align-content: center; height: 64px; background: var(--night); font-weight: 700; line-height: 1.2; }
+  .pick label:hover span { background: color-mix(in oklab, var(--steel) 45%, var(--night)); }
+  .pick input:checked + span { background: var(--sun); color: var(--ink); }
+  .pick input:focus-visible + span { outline: 3px solid var(--mist); outline-offset: 3px; }
+  .pick small { font-size: 0.95rem; font-weight: 400; }
+  .hint { margin-top: -0.5rem; }
+  .flappy .buttons { align-items: center; }
+  .speed select { margin-left: 0.4rem; }
+
+  @media (max-width: 64rem) {
+    .flappy { grid-template: 'title' auto 'field' auto 'join' auto 'below' auto 'mind' auto / minmax(0, 1fr); }
+    .join { justify-self: start; }
+  }
+  @media (max-width: 48rem) {
+    .flappy .field { height: 100vw; max-height: 70vh; }
+    .pick { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+</style>

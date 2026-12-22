@@ -50,10 +50,14 @@ function skinAt(x, y, z) {
   return [px, py, pz];
 }
 
-function sculpt(shape, wide = 180, high = 140) {
+function* sculpt(shape, wide = 180, high = 140) {
   const geometry = new SphereGeometry(1, wide, high);
   const points = geometry.attributes.position;
-  for (let n = 0; n < points.count; n++) points.setXYZ(n, ...shape(points.getX(n), points.getY(n), points.getZ(n)));
+  for (let n = 0; n < points.count; n++) {
+    if (n % 1000 === 0) yield;
+    points.setXYZ(n, ...shape(points.getX(n), points.getY(n), points.getZ(n)));
+  }
+  yield;
   geometry.computeVertexNormals();
   // The first and last columns of the ball are the same line: without this it would show.
   const { normal } = geometry.attributes;
@@ -109,13 +113,12 @@ function buildHead() {
   const skin = skinPaint();
   const dark = paint(color('--night').lerp(color('--ink'), 0.5), { roughness: 0.55 });
   const ball = new SphereGeometry(1, 48, 32);
-  add(head, sculpt(skinAt), skin);
-  add(head, sculpt(hairAt), dark);
-  const earShape = melt(EAR, [0, 0, -0.02], 0.24, 64, skin);
+  add(head, shapes.head, skin);
+  add(head, shapes.hair, dark);
   const lids = [];
   const gazes = [];
   for (const side of [-1, 1]) {
-    const ear = add(head, earShape, skin, side * 0.725, -0.04, -0.05);
+    const ear = add(head, shapes.ear, skin, side * 0.725, -0.04, -0.05);
     ear.scale.set(side * 1.15, 1.15, 1.15);
     ear.rotation.set(-0.14, side * 0.42, side * -0.1); // its back stands away from the head
 
@@ -220,8 +223,8 @@ const blend = (a, b, soft) => {
   const h = Math.max(soft - Math.abs(a - b), 0) / soft;
   return Math.min(a, b) - h * h * soft * 0.25;
 };
-function melt(groups, middle, reach, cells, material) {
-  const cubes = new MarchingCubes(cells, material, false, false, 60000);
+function* melt(groups, middle, reach, cells) {
+  const cubes = new MarchingCubes(cells, undefined, false, false, 60000);
   cubes.isolation = 0;
   const ready = groups.map(({ bones, soft, join }) => ({
     soft,
@@ -237,10 +240,15 @@ function melt(groups, middle, reach, cells, material) {
     let all = 9;
     for (const { bones, soft, join } of ready) {
       let near = 9;
-      for (const { a, way, long, ra, rb } of bones) {
-        const [dx, dy, dz] = [x - a[0], y - a[1], z - a[2]];
+      for (const { a, way, long, ra, rb } of bones) { // no list and no hypot() here: too slow, this runs millions of times
+        const dx = x - a[0];
+        const dy = y - a[1];
+        const dz = z - a[2];
         const along = Math.min(1, Math.max(0, (dx * way[0] + dy * way[1] + dz * way[2]) / long));
-        near = blend(near, Math.hypot(dx - way[0] * along, dy - way[1] * along, dz - way[2] * along) - mix(ra, rb, along), soft);
+        const ex = dx - way[0] * along;
+        const ey = dy - way[1] * along;
+        const ez = dz - way[2] * along;
+        near = blend(near, Math.sqrt(ex * ex + ey * ey + ez * ez) - mix(ra, rb, along), soft);
       }
       all = blend(all, near, join);
     }
@@ -250,12 +258,15 @@ function melt(groups, middle, reach, cells, material) {
   const BLOCK = 4;
   const far = ((2 * reach) / cells) * BLOCK;
   for (let k = 0; k < cells; k += BLOCK) for (let j = 0; j < cells; j += BLOCK) for (let i = 0; i < cells; i += BLOCK) {
+    if (i === 0) yield;
     const center = distance(place(i + BLOCK / 2, 0), place(j + BLOCK / 2, 1), place(k + BLOCK / 2, 2));
     for (let c = k; c < k + BLOCK; c++) for (let b = j; b < j + BLOCK; b++) for (let a = i; a < i + BLOCK; a++) {
       cubes.field[(c * cells + b) * cells + a] = Math.abs(center) > far ? -center : -distance(place(a, 0), place(b, 1), place(c, 2));
     }
   }
+  yield;
   cubes.update();
+  yield;
   const index = cubes.indexArray.slice(0, cubes.geometry.drawRange.count);
   const smooth = new BufferGeometry();
   smooth.setIndex(new BufferAttribute(index, 1));
@@ -309,7 +320,6 @@ const WRIST = new Vector3(0.165, -0.8, 0.016).multiplyScalar(HAND_SIZE);
 
 function buildHands() {
   const skin = skinPaint();
-  const right = melt(HAND, [0.09, -0.42, 0], 0.62, 80, skin);
   const nail = skin.clone();
   nail.color.lerp(color('--mist'), 0.6);
   nail.roughness = 0.3;
@@ -317,7 +327,7 @@ function buildHands() {
     const hand = new Group();
     const shape = new Group(); // the left hand is the right one in a mirror
     shape.scale.set(side * HAND_SIZE, HAND_SIZE, HAND_SIZE);
-    add(shape, right, skin);
+    add(shape, shapes.hand, skin);
     for (const [points, out] of [...FINGERS.map((points) => [points, 1]), [THUMB, -1]]) {
       const [[ax, ay], [bx, by, bz, thick]] = points.slice(-2);
       const turn = Math.atan2(by - ay, bx - ax);
@@ -337,6 +347,17 @@ export const light = { bloom: 0.3, daylight: 0.6 };
 const UP = new Vector3(0, 1, 0);
 const GRIP = new Vector3(0.72, 0.08, -0.24); // where a hand holds the glasses
 const HELD = { at: new Vector3(0, -0.98, 1.5), turn: new Quaternion().setFromEuler(new Euler(0.42, 0, 0.06)) };
+
+// The shapes that take long to compute.
+const shapes = {};
+export function* prepare() {
+  shapes.head = yield* sculpt(skinAt);
+  yield;
+  shapes.hair = yield* sculpt(hairAt);
+  yield;
+  shapes.ear = yield* melt(EAR, [0, 0, -0.02], 0.24, 64);
+  shapes.hand = yield* melt(HAND, [0.09, -0.42, 0], 0.62, 80);
+}
 
 export function create({ scene, sun, look }) {
   const { person, head, lids, gazes } = buildHead();

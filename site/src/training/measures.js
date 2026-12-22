@@ -140,6 +140,20 @@ export const measures = {
       ],
     },
   ],
+  flappy: ({ history }) => [
+    {
+      name: 'Gates passed',
+      xName: 'Generations',
+      lines: [['The whole flock, on average', 'average'], ['The best bird', 'best']].map(([name, key]) => ({ name, points: history.map((row) => [row.generation, row[key]]) })),
+      text: 'How many gates the birds pass before they crash. Each generation has 100 birds and flies three new courses, which stop at 100 gates. There is no loss here: evolution only needs to know who flies the furthest.',
+      moments: [
+        { at: 10, line: 0, title: 'Almost all of them fall', text: 'Ten generations in, a bird passes less than one gate on average. The best ones pass two or three, and that is enough to choose the parents.' },
+        { at: 30, line: 0, title: 'The good weights spread', text: 'The children of the best birds now fill the flock. In twenty generations, the average grows about tenfold.' },
+        { at: 46, line: 1, title: 'The end of the course', text: 'For the first time, one bird passes all 100 gates on its three flights. The curve is smoothed, so its peak looks lower.' },
+        { at: 90, line: 0, title: 'The flock never catches up', text: 'Every child gets a few random changes, and many crash early because of them. The average keeps rising, but far below the best bird.' },
+      ],
+    },
+  ],
 };
 
 // Mean of each point and its neighbors, so that the trend shows through the noise.

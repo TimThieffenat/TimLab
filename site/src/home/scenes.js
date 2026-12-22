@@ -4,6 +4,7 @@ import { createStage, watchVisible } from '../demos/scene.js';
 import { games } from './games.js';
 import * as axis from './scenes/axis.js';
 import * as beacons from './scenes/beacons.js';
+import * as birds from './scenes/birds.js';
 import * as boosting from './scenes/boosting.js';
 import * as convolution from './scenes/convolution.js';
 import * as density from './scenes/density.js';
@@ -24,9 +25,10 @@ import * as tree from './scenes/tree.js';
 import * as tubes from './scenes/tubes.js';
 
 // Each file exports the size and the light of its stage, `still` (the second shown first, even when paused) and
-// create(stage), which returns update(seconds, elapsed).
+// create(stage), which returns update(seconds, elapsed). A scene that is long to build also exports prepare(), a generator
+// that does the heavy work beforehand, in steps of a few milliseconds.
 const scenes = {
-  axis, bass, beacons, boosting, convolution, density, dropout, ear, forest, glasses, guitar,
+  axis, bass, beacons, birds, boosting, convolution, density, dropout, ear, forest, glasses, guitar,
   landscape, learning, means, memory, neighbors, normalization, pixels, steps, tree, tubes,
 };
 
@@ -42,6 +44,16 @@ function openScene(canvas) {
     if (elapsed) update((seconds += elapsed / 1000), elapsed / 1000);
     stage.render(canvas);
   };
+}
+
+// The page answers between the steps.
+async function prepare({ dataset }) {
+  let since = performance.now();
+  for (const _ of scenes[dataset.scene]?.prepare?.() ?? []) {
+    if (performance.now() - since < 10) continue;
+    await new Promise((resolve) => setTimeout(resolve));
+    since = performance.now();
+  }
 }
 
 function openGame(canvas) {
@@ -60,10 +72,11 @@ export function start(moving) {
   const visible = watchVisible(waiting);
 
   // Builds the scenes one at a time, those on screen first, so that the page answers in between.
-  function build() {
+  async function build() {
     const next = waiting.findIndex((canvas) => visible.has(canvas));
     const [canvas] = waiting.splice(Math.max(0, next), 1);
     if (!canvas) return;
+    await prepare(canvas);
     const draw = (canvas.dataset.scene ? openScene : openGame)(canvas);
     if (draw) views.push({ canvas, draw });
     else canvas.hidden = true; // the text says it all

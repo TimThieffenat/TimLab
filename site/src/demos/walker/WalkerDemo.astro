@@ -47,7 +47,7 @@ const rankings = Object.keys(MODES).map((mode) => {
       <fieldset class="pick shape">
         <legend>{legend}</legend>
         {Object.entries(options).map(([value, label], i) => (
-          <label><input type="radio" name={name} value={value} checked={i === 0} /><span>{label}</span></label>
+          <label hidden={value === '8'}><input type="radio" name={name} value={value} checked={i === 0} /><span>{label}</span></label>
         ))}
       </fieldset>
     ))}
@@ -157,17 +157,26 @@ const rankings = Object.keys(MODES).map((mode) => {
     });
   }
 
+  // Only the worm has room for 8 legs: any other body goes down to 6.
+  const fit = (chosen: Record<'mode' | 'body' | 'legs' | 'count', string>) =>
+    chosen.count === '8' && chosen.body !== 'worm' ? { ...chosen, count: '6' } : chosen;
+  const shape = () => fit({ mode: picked('mode'), body: picked('body'), legs: picked('legs'), count: picked('count') });
+  function offerCounts() {
+    find<HTMLInputElement>(`[name=count][value="${shape().count}"]`).checked = true;
+    find('[name=count][value="8"]').closest('label')!.hidden = picked('body') !== 'worm';
+  }
+
   // A shape can only be chosen once it is trained.
-  const shape = () => ({ mode: picked('mode'), body: picked('body'), legs: picked('legs'), count: picked('count') });
   function offerTrained() {
     for (const name of ['mode', ...CHOICES.map((choice) => choice.name)]) {
       section.querySelectorAll<HTMLInputElement>(`[name=${name}]`).forEach((input) => {
-        input.disabled = !files[fileOf({ ...shape(), [name]: input.value })];
+        input.disabled = !files[fileOf(fit({ ...shape(), [name]: input.value }))];
       });
     }
   }
 
   async function showShape() {
+    offerCounts();
     offerTrained();
     section.querySelectorAll<HTMLElement>('.ranking').forEach((list) => (list.hidden = list.dataset.mode !== picked('mode')));
     const file = fileOf(shape());
@@ -238,7 +247,7 @@ const rankings = Object.keys(MODES).map((mode) => {
   .mind { display: flex; flex-direction: column; min-width: 0; }
   .score { font-size: 1.3rem; line-height: 1.2; }
   .score strong { font: 800 var(--size-page)/1 var(--display); font-variant-numeric: tabular-nums; color: var(--sun); }
-  .network { display: block; flex: 1; width: 100%; min-height: 30rem; height: 0; margin-block: 0.75rem; }
+  .network { display: block; flex: 1 0 30rem; width: 100%; min-height: 30rem; margin-block: 0.75rem; }
   .push { color: var(--sun); font-weight: 700; }
   .hold { color: var(--apple); font-weight: 700; }
 

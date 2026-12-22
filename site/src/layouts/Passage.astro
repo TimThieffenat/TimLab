@@ -7,9 +7,9 @@
   {
     // What stands for the other page here, a tile or the way to the next project. Otherwise, the top of this page.
     const name = (other, transition) => {
-      const link = [...document.querySelectorAll('main a')].find((a) => a.pathname === new URL(other).pathname && a.querySelector('h3, strong'));
+      const link = [...document.querySelectorAll('main a')].find((a) => a.pathname === new URL(other).pathname && a.querySelector('h2, h3, strong'));
       const place = link ?? document;
-      const parts = { title: place.querySelector(link ? 'h3, strong' : 'h1'), drawing: place.querySelector('canvas:not([hidden])') };
+      const parts = { title: place.querySelector(link ? 'h2, h3, strong' : 'h1'), drawing: place.querySelector('canvas:not([hidden])') };
       for (const [key, part] of Object.entries(parts)) {
         const box = part?.getBoundingClientRect();
         if (!box?.height || box.bottom < 0 || box.top > innerHeight) continue; // out of sight, it would come from nowhere

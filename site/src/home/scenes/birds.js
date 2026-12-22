@@ -1,0 +1,89 @@
+// The top of the TimLab page: a flock over the page itself, which only receives its shadow. It flees the pointer.
+import { BufferAttribute, BufferGeometry, DoubleSide, InstancedMesh, Object3D } from 'three';
+import { color } from '../../demos/scene.js';
+import { stand } from './field.js';
+import { Flock } from './flock.js';
+import { paint } from './parts.js';
+
+const TILE = 46; // pixels: the birds keep their size on every screen
+const STEP = 1 / 60;
+
+export const still = 4;
+export const size = 44;
+export const light = {};
+
+// One triangle, from the body to the tip of the wing. The nose is towards +x.
+const triangle = (...points) => {
+  const shape = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
+  shape.computeVertexNormals();
+  return shape;
+};
+
+export function create({ scene, camera, look }) {
+  stand(scene);
+  const canvas = document.querySelector('[data-scene="birds"]');
+  const count = canvas.clientWidth > 768 ? 170 : 90;
+  const material = paint(0xffffff, { side: DoubleSide, roughness: 0.9 });
+  const parts = [
+    triangle(0.2, 0, 0, -0.18, 0, 0.045, -0.18, 0, -0.045), // body and tail
+    triangle(0.09, 0, 0, -0.03, 0, 0, -0.1, 0, -0.3), // one wing
+    triangle(0.09, 0, 0, -0.1, 0, 0.3, -0.03, 0, 0), // the other
+  ].map((shape) => {
+    const mesh = new InstancedMesh(shape, material, count);
+    mesh.castShadow = true;
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    for (let n = 0; n < count; n++) mesh.setColorAt(n, color(n % 9 ? '--ink' : '--green'));
+    return mesh;
+  });
+
+  const middle = size / 2;
+  const sky = {};
+  let shape = '';
+  // The flock flies beside the text, or under it on a narrow screen.
+  function arrange() {
+    const [wide, high] = [canvas.clientWidth / TILE || 30, canvas.clientHeight / TILE || 9];
+    shape = `${canvas.clientWidth} ${canvas.clientHeight}`;
+    camera.aspect = wide / high;
+    camera.updateProjectionMatrix();
+    look(middle, middle, wide, 0);
+    const beside = canvas.clientWidth > 768;
+    Object.assign(sky, beside
+      ? { x: middle + wide * 0.25, z: middle + high * 0.06, width: wide * 0.46, depth: high * 0.84 }
+      : { x: middle, z: middle + high / 2 - 2.4, width: wide, depth: 4 });
+  }
+  arrange();
+  const flock = new Flock(count, sky);
+
+  let danger = null;
+  addEventListener('pointermove', ({ clientX, clientY }) => {
+    const box = canvas.getBoundingClientRect();
+    danger = clientY > box.bottom ? null : {
+      x: middle + (clientX - box.x - box.width / 2) / TILE,
+      z: middle + (clientY - box.y - box.height / 2) / TILE,
+    };
+  });
+  document.documentElement.addEventListener('pointerleave', () => (danger = null));
+
+  const body = new Object3D();
+  const wing = new Object3D();
+  body.rotation.order = 'YXZ';
+  body.add(wing);
+  return (seconds, elapsed) => {
+    if (shape !== `${canvas.clientWidth} ${canvas.clientHeight}`) arrange();
+    for (let left = elapsed; left > 0; left -= STEP) flock.step(Math.min(STEP, left), danger);
+    flock.birds.forEach(({ x, y, z, vx, vz, turn, fear }, n) => {
+      body.position.set(x, y, z);
+      body.rotation.set(turn, -Math.atan2(vz, vx), 0);
+      // A few beats, then a glide. Always beating when scared.
+      const beat = Math.max(fear, Math.min(1, 0.6 + Math.sin(seconds * 1.3 + n * 2.4)));
+      const flap = 0.15 + Math.max(0, beat) * 0.95 * Math.sin(seconds * 17 + n * 1.7);
+      [0, flap, -flap].forEach((angle, part) => {
+        wing.rotation.x = angle;
+        body.updateMatrixWorld();
+        parts[part].setMatrixAt(n, wing.matrixWorld);
+      });
+    });
+    for (const mesh of parts) mesh.instanceMatrix.needsUpdate = true;
+  };
+}

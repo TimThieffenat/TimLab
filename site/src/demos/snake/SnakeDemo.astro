@@ -256,7 +256,12 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
     turnButton.textContent = yours ? 'Let the AI play' : 'Play yourself';
     find<HTMLFieldSetElement>('.speeds').disabled = yours;
     section.classList.toggle('yours', yours);
-    if (yours) board.focus({ preventScroll: true });
+    if (yours) {
+      board.focus({ preventScroll: true });
+      // The arrow keys no longer scroll the page: the whole board has to be in sight.
+      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      board.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+    }
     if (timeline.length) newGame();
   });
   addEventListener('keydown', (event) => {
@@ -368,8 +373,17 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
   @media (max-width: 64rem) {
     .choices { grid-template-columns: minmax(0, 1fr); }
   }
+  /* One column: the settings come right under the game, and the network after them. */
   @media (max-width: 48rem) {
-    .live { grid-template-columns: minmax(0, 1fr); }
+    .snake { display: flex; flex-direction: column; }
+    .live, .mind { display: contents; }
+    .top { margin-top: 1rem; }
+    .network, .reading { order: 1; }
+    .network { flex: none; height: 22rem; margin-top: var(--space-l); }
+  }
+  /* On a phone held upright, the board stays in sight while its settings change. */
+  @media (max-width: 34rem) and (min-height: 40rem) {
+    .game { position: sticky; z-index: 1; top: 0; background: var(--ink); }
   }
   @media (max-width: 34rem) {
     .pick div, .run { grid-template-columns: repeat(3, minmax(0, 1fr)); }

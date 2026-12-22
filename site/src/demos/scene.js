@@ -162,6 +162,17 @@ function learn(scene, camera, target) {
   return learnt;
 }
 
+// Three.js forgets how to draw a material as soon as nothing uses it. A new track or a new walker throws away the old one
+// first, and would freeze the page while everything is learnt again: one more use, never given back, prevents it.
+const kept = new WeakSet();
+function keepPrograms() {
+  for (const program of renderer.info.programs) {
+    if (kept.has(program) || program.type === 'ShaderMaterial') continue; // those are never found again: keeping them only takes memory
+    kept.add(program);
+    program.usedTimes++;
+  }
+}
+
 // The room that shines on metal, shared by all scenes.
 async function drawReflections() {
   const room = new RoomEnvironment();
@@ -257,6 +268,7 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
       // A first picture of one pixel sends the shapes and textures now, not when the visitor scrolls to the scene.
       renderer.setViewport(0, 0, 1, 1);
       draw();
+      keepPrograms(); // after this picture: shadows have programs too
       ready = true;
     })());
   }

@@ -51,10 +51,15 @@ function buildBeacon(material) {
   return beacon;
 }
 
+let mountains;
+export function* prepare() {
+  mountains = yield* buildMountains();
+}
+
 export function create({ scene, sun, look }) {
   scene.background = color('--ink');
   scene.fog = new Fog(color('--ink'), 24, 40); // the distance fades
-  buildMountains(scene);
+  scene.add(mountains);
   // A low sun: every ridge has a bright side and a dark one.
   sun.position.set(size / 2 - 14, 8, size / 2 - 5);
   sun.intensity *= 1.8;
