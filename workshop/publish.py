@@ -11,12 +11,12 @@ import random
 import shutil
 import sys
 
-from brain import ROOT, best_action, checkpoints, load_checkpoint, load_game
+from brain import ROOT, best_action, checkpoints, is_duel, load_checkpoint, load_game, observe_all, step_all
 
 SITE = ROOT.parent / "site"
 
 
-def record_game(Game, model, seed):
+def record_game(Game, model, seed, **options):
     rng = random.Random(seed)
     draws = []
 
@@ -24,20 +24,41 @@ def record_game(Game, model, seed):
         draws.append(rng.random())
         return draws[-1]
 
-    game = Game(draw)
+    game = Game(draw, **options)
     turns = []
     while not game.done:
-        action = best_action(model, game.observe()) if rng.random() > 0.02 else rng.randrange(game.actions)
-        reward = game.step(action)
-        turns.append([action, reward, game.observe()])
-    return {"draws": draws, "turns": turns, "score": game.score}
+        actions = [
+            best_action(model, view) if rng.random() > 0.02 else rng.randrange(game.actions)
+            for view in observe_all(game)
+        ]
+        turn = [actions, step_all(game, actions), observe_all(game)]
+        turns.append(turn if is_duel(game) else [values[0] for values in turn])  # two players: one value each
+    return {"options": options, "draws": draws, "turns": turns, "score": game.score}
+
+
+def publish_snake_variants(Game):
+    """Writes the networks of the Snake page, one file each. Returns a recorded game for each board and vision."""
+    folder = SITE / "src" / "data" / "timelines" / "snake"
+    folder.mkdir(parents=True, exist_ok=True)
+    games = {}
+    for variant in sorted(path for path in (ROOT / "models" / "snake").iterdir() if path.is_dir()):
+        files = sorted(variant.glob("*.json"))
+        steps = [json.loads(path.read_text("utf-8")) for path in files]
+        (folder / f"{variant.name}.json").write_text(json.dumps(steps), encoding="utf-8")
+        size, vision, _ = variant.name.split("-")
+        if (size, vision) not in games:
+            games[size, vision] = record_game(Game, load_checkpoint(files[2]), 0, size=int(size), vision=int(vision))
+    return list(games.values())
 
 
 def main(name):
     Game = load_game(name).Game
     files = checkpoints(name)
     best = load_checkpoint(files[-1])
-    games = [record_game(Game, best, seed) for seed in range(20)]
+    # A few short games are enough, and keep the file small.
+    games = sorted((record_game(Game, best, seed) for seed in range(20)), key=lambda game: len(game["turns"]))[:2]
+    if name == "snake":
+        games += publish_snake_variants(Game)
 
     data = SITE / "src" / "data" / name
     data.mkdir(parents=True, exist_ok=True)

@@ -1,6 +1,7 @@
 """The neural network: creating it, picking a move, saving it. NeuroTrain does the math."""
 
 import importlib
+import itertools
 import json
 import os
 import random
@@ -31,15 +32,35 @@ def load_game(name):
     return importlib.import_module(f"games.{name}")
 
 
-def new_model(game):
-    return NeuralNetwork([Linear(len(game.observe()), 64)]).add(relu).add(Linear(64, game.actions))
+def is_duel(game):
+    """True for a two-player game, where observe, step and score work per player."""
+    return getattr(game, "players", 1) == 2
+
+
+def observe_all(game):
+    """What each player sees, as a list."""
+    return [game.observe(player) for player in range(2)] if is_duel(game) else [game.observe()]
+
+
+def step_all(game, actions):
+    """Plays one move per player and returns their rewards, as a list."""
+    return game.step(actions) if is_duel(game) else [game.step(actions[0])]
+
+
+def new_model(game, neurons):
+    """neurons: size of each hidden layer, for example "32" or "32x32"."""
+    sizes = [len(observe_all(game)[0]), *map(int, neurons.split("x"))]
+    model = NeuralNetwork()
+    for before, after in zip(sizes, sizes[1:]):
+        model.add(Linear(before, after)).add(relu)
+    return model.add(Linear(sizes[-1], game.actions))
 
 
 def best_action(model, observation):
     return int(np.argmax(model(Tensor([observation])).numpy()[0]))
 
 
-def average_score(Game, model, games=100):
+def average_score(Game, model, games=40):
     """Average score with no random moves, always on the same games."""
     total = 0
     for seed in range(games):
@@ -48,6 +69,22 @@ def average_score(Game, model, games=100):
             game.step(best_action(model, game.observe()))
         total += game.score
     return total / games
+
+
+def win_rates(Game, models, games=10):
+    """Plays every model against every other, on both sides. Returns the % of wins of each, a draw being half a win."""
+    wins = [0] * len(models)
+    for a, b in itertools.permutations(range(len(models)), 2):
+        for seed in range(games):
+            game = Game(random.Random(seed).random)
+            while not game.done:
+                views = observe_all(game)
+                game.step([best_action(models[a], views[0]), best_action(models[b], views[1])])
+            left, right = game.score
+            result = (left > right) + (left == right) / 2
+            wins[a] += result
+            wins[b] += 1 - result
+    return [round(100 * won / (2 * games * (len(models) - 1)), 1) for won in wins]
 
 
 def checkpoints(name):

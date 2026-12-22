@@ -8,7 +8,7 @@ SPEED_UP = 0.03  # added at each hit
 MAX_SPEED = 0.9  # below 1, so the ball cannot jump over a paddle
 WIN = 5
 MAX_STEPS = 3000  # two and a half minutes: two perfect players would never stop
-CHECKPOINTS = [0, 100, 200, 400, 800]  # games played; provisional, no AI has been trained yet
+CHECKPOINTS = [0, 100, 150, 200, 250, 300, 350, 400, 500, 600]  # games played
 
 
 class Game:

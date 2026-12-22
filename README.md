@@ -96,6 +96,8 @@ python play.py snake --ai 70   # watch it as it was after 70 games
 python publish.py snake        # send it to the website
 
 python play.py pong            # two players: W/S (Z/S on AZERTY) and the up/down arrows
+python train.py pong           # train the AI, about two minutes
+python play.py pong --ai 100 600   # the AI after 100 games against the AI after 600
 python play.py racer           # up accelerates, down brakes, left and right steer
 python -m unittest             # check the Pong and Racer rules
 ```
@@ -110,7 +112,7 @@ The page reads its choices from the file names in `site/src/data/timelines/snake
 
 ### Add a game
 
-Create `workshop/games/<game>.py`, modelled on `snake.py`, with:
+Create `workshop/games/<game>.py`, modelled on `snake.py`. If the default training settings do not suit the game, add yours to `GAME_SETTINGS` in `train.py`. The file needs:
 
 - `CHECKPOINTS`: the checkpoints to keep, in games played, starting at 0;
 - a `Game(rng)` class, where all randomness goes through `rng()`, with:
@@ -135,7 +137,7 @@ For two players, start from `pong.py` instead. Player 0 is on the left, player 1
 - `step([left, right])` plays both moves at once and returns both rewards;
 - `action_for_keys(held, player)` replaces `action_for_key` and receives the set of keys held down.
 
-`play.py` works with both kinds of game. `train.py` and `publish.py` only support one-player games for now. A game must always end, otherwise training never stops.
+`play.py`, `train.py` and `publish.py` work with both kinds of game. With two players, one network learns from both sides, and the score of a checkpoint is the percentage of games it wins against the others. A game must always end, otherwise training never stops.
 
 To show it on the website, its rules must also be rewritten in JavaScript in `site/src/demos/<game>/`, with a test like `site/tests/snake.test.js`: the same games are replayed there and must match exactly.
 
