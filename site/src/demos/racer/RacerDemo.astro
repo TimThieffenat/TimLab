@@ -1,0 +1,198 @@
+<section class="racer" aria-labelledby="racer-title">
+  <div class="play">
+    <canvas tabindex="0" role="img" aria-label="A track seen from above. Drive with the arrow keys: up accelerates, letting go brakes, left and right steer."></canvas>
+    <div class="pedals">
+      <button type="button" data-hold="ArrowLeft">Left</button>
+      <button type="button" data-hold="ArrowRight">Right</button>
+      <button type="button" data-hold="ArrowUp">Go</button>
+    </div>
+  </div>
+  <div class="side">
+    <h2 id="racer-title">15 bends to the finish</h2>
+    <p class="times"><span>Time <b data-time>0.0</b></span> <span class="best">Best here <b data-best>none</b></span></p>
+    <div class="buttons">
+      <button type="button" data-start>Start</button>
+      <button type="button" class="second" data-new>New track</button>
+    </div>
+    <p class="status" data-status role="status">Leave the road and the run is over.</p>
+    <p class="keys">Up arrow to accelerate, let go to brake, left and right to steer. Up also starts the next run.</p>
+    <p class="touch">Hold Go to accelerate, let go to brake.</p>
+  </div>
+</section>
+
+<script>
+  import { watchVisible } from '../scene.js';
+  import { Racer, STEP_MS, Track } from './game.js';
+  import { createRacerView } from './view.js';
+
+  const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(`.racer ${selector}`)!;
+  const canvas = find<HTMLCanvasElement>('canvas');
+  const start = find<HTMLButtonElement>('[data-start]');
+  const status = find('[data-status]');
+  const seconds = (steps: number) => ((steps * STEP_MS) / 1000).toFixed(1);
+
+  let game = new Racer();
+  let before = position();
+  let playing = false;
+  let best = Infinity; // steps, on this track
+  const held = new Set<string>();
+
+  function position() {
+    return { x: game.x, y: game.y, heading: game.heading };
+  }
+
+  function driver() {
+    const left = held.has('ArrowLeft');
+    const right = held.has('ArrowRight');
+    const steer = left === right ? 0 : left ? 1 : 2;
+    return held.has('ArrowUp') ? steer : steer + 3;
+  }
+
+  const view = createRacerView(canvas);
+  if (view) view.setTrack(game.track);
+  else status.textContent = 'This game needs 3D graphics, which this browser has turned off.';
+  start.disabled = !view;
+  const visible = watchVisible([canvas]);
+  // Following the car moves the whole picture: not for people who asked for less motion.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let action = 0;
+
+  function run(track?: Track) {
+    game = new Racer(Math.random, track);
+    before = position();
+    waiting = 0;
+    action = 0;
+    view?.clearMarks();
+    find('[data-time]').textContent = '0.0';
+    status.textContent = '';
+  }
+
+  function begin() {
+    if (!view) return;
+    if (game.steps > 0) run(game.track);
+    status.textContent = '';
+    playing = true;
+    start.textContent = 'Restart';
+    canvas.focus({ preventScroll: true });
+  }
+
+  function advance() {
+    before = position();
+    action = driver();
+    game.step(action);
+    view?.mark(game);
+    find('[data-time]').textContent = seconds(game.steps);
+    if (!game.done) return;
+    playing = false;
+    start.textContent = 'Try again';
+    if (!game.finished) {
+      status.textContent = `Off the road after ${game.score}% of the track.`;
+      return;
+    }
+    status.textContent = game.steps < best && best < Infinity ? 'Finished, and faster than before!' : 'Finished!';
+    best = Math.min(best, game.steps);
+    find('[data-best]').textContent = seconds(best);
+  }
+
+  let last = 0;
+  let waiting = 0; // time not yet played, in ms
+  function frame(now: number) {
+    const elapsed = Math.min(now - last, 250);
+    if (playing) waiting += elapsed; // coming back to the tab must not fast-forward
+    last = now;
+    while (playing && waiting >= STEP_MS) {
+      waiting -= STEP_MS;
+      advance();
+    }
+    if (visible.has(canvas)) {
+      view?.draw({ before, game, progress: playing ? waiting / STEP_MS : 1, action, close: playing && !calm, elapsed });
+    }
+    requestAnimationFrame(frame);
+  }
+
+  start.addEventListener('click', begin);
+  find('[data-new]').addEventListener('click', () => {
+    run();
+    view?.setTrack(game.track);
+    playing = false;
+    best = Infinity;
+    find('[data-best]').textContent = 'none';
+    start.textContent = 'Start';
+    canvas.focus({ preventScroll: true });
+  });
+
+  canvas.addEventListener('keydown', (event) => {
+    if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    event.preventDefault(); // the arrows would scroll the page
+    held.add(event.key);
+    // A key still held from the last run must not start the next one.
+    if (event.key === 'ArrowUp' && !event.repeat && !playing) begin();
+  });
+  canvas.addEventListener('keyup', (event) => held.delete(event.key));
+  canvas.addEventListener('blur', () => held.clear());
+  for (const button of document.querySelectorAll<HTMLButtonElement>('.racer [data-hold]')) {
+    const name = button.dataset.hold!;
+    button.addEventListener('pointerdown', (event) => {
+      event.preventDefault(); // keeps the focus where it is
+      button.setPointerCapture(event.pointerId);
+      if (name === 'ArrowUp' && !playing) begin();
+      held.add(name);
+    });
+    for (const type of ['pointerup', 'pointercancel']) button.addEventListener(type, () => held.delete(name));
+    button.addEventListener('contextmenu', (event) => event.preventDefault());
+  }
+  requestAnimationFrame(frame);
+</script>
+
+<style>
+  .racer {
+    display: grid;
+    grid-template-columns: minmax(0, min(40rem, 80vh)) minmax(14rem, 22rem);
+    gap: 2rem clamp(1.5rem, 4vw, 4rem);
+    align-items: center;
+    margin-inline: calc(-1 * var(--gutter));
+    padding: clamp(1.5rem, 3vw, 2.5rem) var(--gutter);
+    background: var(--ink);
+    color: var(--mist);
+  }
+  canvas { display: block; width: 100%; aspect-ratio: 1; }
+  .racer :focus-visible { outline-color: var(--mist); }
+  .side { display: grid; gap: 1.1rem; justify-items: start; }
+  h2 { font-size: clamp(1.25rem, 2.2vw, 1.75rem); }
+  .times { display: flex; gap: 2rem; font-weight: 700; }
+  .times b { display: block; min-width: 3.2ch; font: 800 2.75rem/1 var(--display); font-variant-numeric: tabular-nums; }
+  .best { color: var(--sun); }
+  .status { min-height: 1.6em; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+  button {
+    min-width: 8.5rem;
+    padding: 0.6rem 1.1rem;
+    border: 0;
+    background: var(--sun);
+    color: var(--ink);
+    font: 700 1rem var(--text);
+    cursor: pointer;
+  }
+  button:disabled { opacity: 0.5; cursor: default; }
+  button:hover, .second { background: var(--mist); }
+  .second:hover { background: var(--sun); }
+  .pedals, .touch { display: none; }
+  @media (max-width: 48rem) {
+    .racer { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  }
+  @media (pointer: coarse) {
+    .pedals { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 0.75rem; margin-top: 0.75rem; }
+    .pedals button {
+      min-width: 0;
+      padding: 1.1rem 0;
+      background: var(--night);
+      color: var(--mist);
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .pedals [data-hold='ArrowUp'] { background: var(--sun); color: var(--ink); }
+    .touch { display: block; }
+    .keys { display: none; }
+  }
+</style>

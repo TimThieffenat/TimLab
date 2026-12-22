@@ -1,43 +1,167 @@
 ---
 import { getCollection } from 'astro:content';
-import SnakeDemo from '../demos/snake/SnakeDemo.astro';
+import Inset from '../home/Inset.astro';
+import ProjectList from '../home/ProjectList.astro';
 import Page from '../layouts/Page.astro';
 
 const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
-const kinds = [...new Set(projects.map(({ data }) => data.kind))];
+const lab = projects.filter(({ data }) => data.demo); // games and AIs that run on this website
+const others = projects.filter(({ data }) => !data.demo);
+
+const email = 'tim.thieffenat@gmail.com';
+
+const work = [
+  {
+    company: 'TDK InvenSense',
+    inset: 'motion',
+    wide: true,
+    role: 'AI engineer',
+    dates: 'January to July 2026',
+    text: 'Neural networks that recognize gestures, and whether a device such as smart glasses is being worn. They replaced handcrafted algorithms, with over 99% accuracy and low latency. Built with GRU networks in TensorFlow.',
+  },
+  {
+    company: 'OMEXOM NDT',
+    inset: 'vision',
+    wide: true,
+    role: 'AI software developer',
+    dates: 'January to July 2025',
+    text: 'Computer vision that locates the tubes of steam generators in real time, for robots inspecting nuclear power plants. I led it from data annotation to the final software, with PyTorch.',
+  },
+  {
+    company: 'LYNKX',
+    inset: 'beacon',
+    wide: false,
+    role: 'Mobile developer intern',
+    dates: 'July and August 2023',
+    text: 'A cross-platform app, made with Flutter, that locates the beacons of outdoor safety devices.',
+  },
+] as const;
+
+const studies = [
+  ['Esisar, Grenoble INP', 'Engineering degree in advanced systems and digital technologies', '2022 to 2026'],
+  ['Arctic University of Norway', 'Exchange semester in AI and machine learning', '2024'],
+  ['Vaugelas', 'Preparatory classes for engineering schools, MPSI and MP', '2020 to 2022'],
+];
 ---
-<Page title="TimLab, games, tools and AIs" description="Things made by Tim Thieffenat: games, apps, and AIs that learn to play while you watch.">
-  <h1 class="tagline">I make games, tools and AIs that learn to play.</h1>
-  <SnakeDemo />
-  <div class="projects">
-    <h2 id="projects">Projects</h2>
-    <div class="filter" role="group" aria-label="Filter projects by kind" hidden>
-      <button type="button" value="" aria-pressed="true">All</button>
-      {kinds.map((kind) => <button type="button" value={kind} aria-pressed="false">{kind}</button>)}
-    </div>
+<Page title="TimLab, by Tim Thieffenat, AI engineer" description="Tim Thieffenat, AI engineer in deep learning: work, studies, and projects you can play with.">
+  <div class="hero">
+    <h1>I teach machines to see, sense and <span class="together">play <Inset name="snake" /></span></h1>
+    <p>I’m Tim Thieffenat, an AI engineer. I specialize in deep learning for time series, motion detection and pattern recognition.</p>
+    <button type="button" data-motion hidden></button>
   </div>
-  <ul class="list">
-    {projects.map(({ id, data }) => (
-      <li data-kind={data.kind}>
-        <a href={`/projects/${id}/`}>
-          <h3>{data.title}</h3>
-          <span>{data.summary}</span>
-          <span>{data.kind}</span>
-        </a>
-      </li>
+
+  <section aria-labelledby="projects">
+    <h2 id="projects">TimLab</h2>
+    <div class="job">
+      <p class="role">Personal project<br />In progress</p>
+      <p>I train AIs on small games, on my own computer, with a deep learning library I wrote. The one that plays Snake is trained. You can already play Pong and Racer: training AIs for them comes next.</p>
+    </div>
+    <ProjectList projects={lab} />
+  </section>
+
+  <section aria-labelledby="work">
+    <h2 id="work">Work</h2>
+    {work.map(({ company, inset, wide, role, dates, text }) => (
+      <article class="job">
+        <h3>{company} <Inset name={inset} wide={wide} /></h3>
+        <p class="role">{role}<br />{dates}</p>
+        <p>{text}</p>
+      </article>
     ))}
-  </ul>
+  </section>
+
+  <section aria-labelledby="other">
+    <h2 id="other">Other projects</h2>
+    <ProjectList projects={others} />
+  </section>
+
+  <section aria-labelledby="studies">
+    <h2 id="studies">Studies</h2>
+    <ul class="studies">
+      {studies.map(([school, course, dates]) => (
+        <li><h3>{school}</h3><span>{course}</span><span>{dates}</span></li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="more" aria-labelledby="more">
+    <h2 id="more">And also</h2>
+    <p>I code in Python and C, build mobile apps, and work with SQL databases and data analysis.</p>
+    <p>I speak French, my native language, and fluent English (C1).</p>
+    <p>I like snowboarding, skateboarding, guitar, photography, hiking, mountains and video games.</p>
+  </section>
+
+  <section class="more" aria-labelledby="contact">
+    <h2 id="contact">Say hello</h2>
+    <p><a href={`mailto:${email}`}>{email}</a></p>
+    <p><a href="https://www.linkedin.com/in/timthieffenat">LinkedIn</a></p>
+    <p><a href="https://github.com/TimThieffenat">GitHub</a></p>
+  </section>
 </Page>
 
 <script>
-  const filter = document.querySelector<HTMLElement>('.filter')!;
-  const buttons = [...filter.querySelectorAll('button')];
-  const items = document.querySelectorAll<HTMLElement>('[data-kind]');
-  for (const button of buttons) {
-    button.addEventListener('click', () => {
-      for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
-      for (const item of items) item.hidden = button.value !== '' && item.dataset.kind !== button.value;
-    });
-  }
-  filter.hidden = false; // the buttons do nothing without JavaScript
+  import snake from '../data/snake/00100.json';
+  import { start } from '../home/insets.js';
+
+  const run = start(snake.model);
+  const button = document.querySelector<HTMLButtonElement>('[data-motion]')!;
+  let moving = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const apply = () => {
+    run(moving);
+    button.textContent = moving ? 'Pause animations' : 'Play animations';
+  };
+  button.addEventListener('click', () => {
+    moving = !moving;
+    apply();
+  });
+  button.hidden = false;
+  apply();
 </script>
+
+<style>
+  .hero { padding: clamp(1.5rem, 4vw, 3.5rem) 0 0; }
+  h1 { font-size: clamp(2.3rem, 6vw, 6rem); line-height: 1.05; }
+  .together { white-space: nowrap; }
+  .hero p { max-width: 36ch; margin-top: clamp(1.75rem, 4vw, 3rem); font-size: clamp(1.25rem, 2vw, 1.65rem); line-height: 1.4; }
+  button {
+    margin-top: 1.5rem;
+    padding: 0.5rem 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: 1rem var(--text);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+
+  section { margin-top: clamp(3.5rem, 7vw, 6rem); padding-top: clamp(2rem, 4vw, 3.25rem); border-top: 3px solid var(--green); }
+  h2 { font-size: clamp(1.9rem, 4vw, 3.75rem); scroll-margin-top: 2rem; }
+
+  h3 { margin: 0; font: 700 clamp(1.45rem, 2.4vw, 2.25rem)/1.15 var(--display); }
+  .job {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    gap: 1rem 2rem;
+    margin-top: clamp(2rem, 4vw, 3.25rem);
+  }
+  .job h3 { grid-column: 1 / -1; }
+  .job p { max-width: 58ch; }
+  .role { font-weight: 700; }
+
+  ul { margin: clamp(2rem, 4vw, 3.5rem) 0 0; padding: 0; list-style: none; }
+  .studies li {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) 8rem;
+    gap: 0.25rem 2rem;
+    align-items: baseline;
+    margin-top: 1.75rem;
+  }
+  .studies h3 { font-size: clamp(1.25rem, 1.8vw, 1.6rem); }
+
+  .more p { max-width: 40ch; margin-top: 1.5rem; font-size: clamp(1.25rem, 2vw, 1.65rem); line-height: 1.4; }
+
+  @media (max-width: 48rem) {
+    .job, .studies li { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>

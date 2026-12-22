@@ -6,6 +6,8 @@
 
     python play.py pong                  two players: W/S (Z/S on AZERTY) and the up/down arrows
     python play.py pong --ai 100 800     left as it was after 100 games, right after 800
+
+    python play.py racer                 left and right steer, down brakes
 """
 
 import argparse
@@ -14,7 +16,7 @@ import tkinter as tk
 
 from brain import best_action, checkpoints, load_checkpoint, load_game
 
-CELL = 40
+WINDOW = 640
 
 
 def main():
@@ -39,10 +41,12 @@ def main():
 
     window = tk.Tk()
     window.resizable(False, False)
-    side = Game.size * CELL
-    canvas = tk.Canvas(window, width=side, height=side, bg="#2c2670", highlightthickness=0)
+    cell = WINDOW / Game.size
+    canvas = tk.Canvas(window, width=WINDOW, height=WINDOW, bg="#2c2670", highlightthickness=0)
     canvas.pack()
-    state = {"game": Game(random.random), "key": None}
+    # People get a second chance where an AI would lose.
+    extra = {"forgiving": True} if options.game == "racer" and not models else {}
+    state = {"game": Game(random.random, **extra), "key": None}
     held = set()
 
     def press(event):
@@ -55,7 +59,11 @@ def main():
 
     def choose(game):
         if players == 1:
-            return best_action(models[0], game.observe()) if models else game.action_for_key(state["key"])
+            if models:
+                return best_action(models[0], game.observe())
+            if hasattr(game, "action_for_key"):
+                return game.action_for_key(state["key"])
+            return game.action_for_keys(held)
         if models:
             return [best_action(model, game.observe(player)) for player, model in enumerate(models)]
         return [game.action_for_keys(held, player) for player in range(players)]
@@ -66,14 +74,19 @@ def main():
         state["key"] = None
         game.step(action)
         canvas.delete("all")
-        for x, y, color in game.cells():
-            canvas.create_rectangle(
-                x * CELL + 2, y * CELL + 2, (x + 1) * CELL - 2, (y + 1) * CELL - 2, fill=color, width=0
-            )
+        if hasattr(game, "lines"):
+            for points, width, color in game.lines():
+                flat = [value * cell for point in points for value in point]
+                canvas.create_line(flat, width=width * cell, fill=color, capstyle="butt", joinstyle="round")
+        else:
+            for x, y, color in game.cells():
+                canvas.create_rectangle(
+                    x * cell + 2, y * cell + 2, (x + 1) * cell - 2, (y + 1) * cell - 2, fill=color, width=0
+                )
         score = game.score if players == 1 else " - ".join(map(str, game.score))
         window.title(f"{options.game}: {score}")
         if game.done:
-            state["game"] = Game(random.random)
+            state["game"] = Game(random.random, **extra)
         window.after(1000 if game.done else Game.step_ms, tick)
 
     window.after(500, tick)

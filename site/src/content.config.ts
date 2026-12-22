@@ -10,7 +10,7 @@ const projects = defineCollection({
     kind: z.enum(['AI', 'Game', 'Simulation', 'App', 'Tool']),
     order: z.number(), // position in the home page list
     link: z.url().optional(),
-    demo: z.enum(['snake', 'pong']).optional(), // wire it up in src/pages/projects/[id].astro
+    demo: z.enum(['snake', 'pong', 'racer']).optional(), // wire it up in src/pages/projects/[id].astro
   }),
 });
 

@@ -10,11 +10,12 @@ if errorlevel 1 (
   exit /b 1
 )
 
-rem npm writes this file last, so an interrupted install starts over.
-if not exist "node_modules\.package-lock.json" call npm install
+rem Quick when nothing changed: only installs what is missing.
+call npm install --no-audit --no-fund
 if errorlevel 1 goto failed
 
-call npm run dev -- --open
+rem --force replaces a server left running by an earlier start.
+call npm run dev -- --open --force
 if errorlevel 1 goto failed
 exit /b 0
 

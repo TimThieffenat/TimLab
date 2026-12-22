@@ -1,0 +1,75 @@
+"""Checks the Racer rules: python -m unittest"""
+
+import random
+import unittest
+
+from games.racer import BENDS, PATIENCE, SIZE, Game, Track
+
+
+def drive(game):
+    """A careful driver that knows the track: aims at the exit of its tile and brakes before bends."""
+    track, i = game.track, game.reached
+    exits = [
+        (x + 0.5 + dx / 2, y + 0.5 + dy / 2)
+        for (x, y), (dx, dy) in zip(track.tiles[i:i + 2], track.exits[i:i + 2])
+    ]
+    (tx, ty), (nx, ny) = exits[0], exits[-1]
+    distance = ((tx - game.x) ** 2 + (ty - game.y) ** 2) ** 0.5
+    blend = max(0, 1 - distance / 0.45)  # starts looking at the next exit before reaching this one
+    dx, dy = tx + (nx - tx) * blend - game.x, ty + (ny - ty) * blend - game.y
+    side = game.heading[0] * dy - game.heading[1] * dx
+    steer = 2 if side > 0.05 else 1 if side < -0.05 else 0
+    limits = [0.055 + max(0, k - 1 + distance) * 0.03 for k in range(4) if track.bend(i + k)]
+    return steer + (3 if game.speed > min(limits, default=1) else 0)
+
+
+class RacerTest(unittest.TestCase):
+    def test_tracks_have_15_bends_and_never_cross_themselves(self):
+        for seed in range(100):
+            track = Track(random.Random(seed).random)
+            self.assertEqual(sum(track.bend(i) != 0 for i in range(len(track.tiles))), BENDS)
+            self.assertEqual(len(set(track.tiles)), len(track.tiles))
+            self.assertTrue(all(0 <= v < SIZE for tile in track.tiles for v in tile))
+
+    def test_a_careful_driver_finishes_every_track(self):
+        for seed in range(50):
+            game = Game(random.Random(seed).random)
+            total = 0
+            while not game.done:
+                total += game.step(drive(game))
+                self.assertTrue(all(-1 <= v <= 1 for v in game.observe()))
+            self.assertTrue(game.finished, seed)
+            self.assertEqual((game.score, total), (100, game.track.length))
+
+    def test_flat_out_leaves_the_road(self):
+        game = Game(random.Random(0).random)
+        while not game.done:
+            reward = game.step(0)
+        self.assertEqual((reward, game.finished), (-1.0, False))
+
+    def test_a_forgiving_game_puts_the_car_back_on_the_road(self):
+        game = Game(random.Random(0).random, forgiving=True)
+        rescued = 0
+        for _ in range(600):
+            lost = game.lost
+            game.step(0)
+            rescued += lost > 0 and game.lost == 0
+        self.assertFalse(game.done)
+        self.assertGreater(rescued, 1)
+        self.assertTrue(all(-1 <= v <= 1 for v in game.observe()))
+
+    def test_going_round_in_circles_ends(self):
+        game = Game(random.Random(0).random)
+        while not game.done:
+            game.step(4)
+        self.assertFalse(game.finished)
+        self.assertLessEqual(game.steps, PATIENCE * 3)
+
+    def test_the_same_track_can_be_driven_again(self):
+        first = Game(random.Random(0).random)
+        again = Game(None, first.track)
+        self.assertEqual(first.observe(), again.observe())
+
+
+if __name__ == "__main__":
+    unittest.main()

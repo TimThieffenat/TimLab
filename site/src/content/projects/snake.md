@@ -1,5 +1,5 @@
 ---
-title: Self-taught Snake
+title: Snake
 summary: An AI learns Snake from scratch. Several points in its training play side by side.
 kind: AI
 order: 1

@@ -1,18 +1,21 @@
 ---
 import { getCollection, render } from 'astro:content';
 import PongDemo from '../../demos/pong/PongDemo.astro';
+import RacerDemo from '../../demos/racer/RacerDemo.astro';
 import SnakeDemo from '../../demos/snake/SnakeDemo.astro';
+import TrainingView from '../../demos/training/TrainingView.astro';
 import Page from '../../layouts/Page.astro';
 
 export async function getStaticPaths() {
   const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
-  return projects.map((project, i) => ({
-    params: { id: project.id },
-    props: { project, next: projects[(i + 1) % projects.length] },
-  }));
+  return projects.map((project) => {
+    // TimLab projects (with a demo) and the others each go round in their own loop, as on the home page.
+    const group = projects.filter(({ data }) => !data.demo === !project.data.demo);
+    return { params: { id: project.id }, props: { project, next: group[(group.indexOf(project) + 1) % group.length] } };
+  });
 }
 
-const demos = { snake: SnakeDemo, pong: PongDemo };
+const demos = { snake: SnakeDemo, pong: PongDemo, racer: RacerDemo };
 
 const { project, next } = Astro.props;
 const { title, summary, link, demo } = project.data;
@@ -27,6 +30,7 @@ const { Content } = await render(project);
   </div>
   {Demo && <Demo />}
   <article class="story"><Content /></article>
+  {demo === 'snake' && <TrainingView game={demo} />}
   <a class="next" href={`/projects/${next.id}/`}>
     <span>Next project</span>
     <strong>{next.data.title}</strong>

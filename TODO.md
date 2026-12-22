@@ -5,7 +5,8 @@
 - [x] Website base: home page, one page per project, mobile and desktop
 - [x] First AI: Snake, trained with NeuroTrain, shown at five checkpoints
 - [x] Python workshop: play, train, watch and publish an AI, ready for more games
-- [x] Menu, About page, "page not found" page, link to the next project, filter by kind
+- [x] Menu, About page, "page not found" page, link to the next project
+- [x] Home page as a light résumé: big titles with small animations inside
 - [x] Tests: same rules in Python and JavaScript, level of each checkpoint verified
 
 ## 1. Go live
@@ -18,21 +19,23 @@
 
 ## 2. Complete the content
 
-- [ ] Review the tagline and the text of the four projects
+- [ ] Review the home page and the text of the projects
 - [ ] Add screenshots and download links for RiffFinder and PerfectPitch
-- [ ] Review the "About" page and choose how people get in touch (GitHub for now)
+- [ ] Review the "About" page
 
 ## 3. Take Snake further
 
 - [ ] Play against the AI
-- [ ] Show the learning curve during training
-- [ ] Show what the AI sees and why it picks a move
+- [x] Show the learning curve during training
+- [x] Show what the AI sees and why it picks a move
 - [ ] Give it the whole grid to get past 20 apples (needs CNN layers in NeuroTrain)
 
 ## 4. More AIs and simulations
 
 - [x] Pong for two players, in Python and on the website
 - [ ] Train AIs on Pong and let them face each other on the website
+- [x] Racer: random tracks with 15 bends, in Python and on the website
+- [ ] Train an AI on many Racer tracks at once and show it driving on the website
 - [ ] More games: Flappy Bird, Connect Four
 - [ ] Share what Snake and Pong really have in common
 - [ ] First simulation without AI: flocking birds, fluid or Game of Life
