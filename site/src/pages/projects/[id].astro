@@ -4,6 +4,7 @@ import PongDemo from '../../demos/pong/PongDemo.astro';
 import RacerDemo from '../../demos/racer/RacerDemo.astro';
 import SnakeDemo from '../../demos/snake/SnakeDemo.astro';
 import Making from '../../home/Making.astro';
+import Algorithms from '../../home/Algorithms.astro';
 import AppIntro from '../../home/AppIntro.astro';
 import ProjectScene from '../../home/ProjectScene.astro';
 import Screenshots from '../../home/Screenshots.astro';
@@ -38,7 +39,7 @@ const { Content } = await render(project);
         <p>{summary}</p>
         {link && <p><a href={link}>View the code on GitHub</a></p>}
       </div>
-      {Demo ? <Demo /> : <ProjectScene id={project.id} />}
+      {Demo ? <Demo /> : project.id === 'neurotrain' ? <Algorithms /> : <ProjectScene id={project.id} />}
       <article class="story"><Content /></article>
     </>
   )}

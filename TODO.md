@@ -33,7 +33,8 @@
 ## 4. More AIs and simulations
 
 - [x] Pong for two players, in Python and on the website
-- [ ] Train AIs on Pong and let them face each other on the website
+- [x] Train an AI on Pong and play against it on the website
+- [x] Let two Pong AIs face each other on the website
 - [x] Racer: random tracks with 15 bends, in Python and on the website
 - [x] Race against several rivals on the same track, simple bots for now
 - [ ] Train AIs on many Racer tracks at once and let them take the place of the bots

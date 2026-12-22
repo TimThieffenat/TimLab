@@ -9,9 +9,9 @@ The portfolio of Tim Thieffenat: games, apps, tools, and AIs trained on simple g
 | Project | What it is | On its page |
 | --- | --- | --- |
 | Snake | An AI that learns Snake from scratch | One big game to play or to leave to the AI, with the network you choose lighting up at every move |
-| Pong | The two-paddle classic | Playable against a simple computer opponent, not an AI yet |
+| Pong | The two-paddle classic | Playable against an AI at ten points in its training, with its network lighting up live |
 | Racer | A racing game with random tracks | Playable against simple bots, no AI yet |
-| NeuroTrain | A deep learning library written in Python | A tiny network learning live, description and link to the code |
+| NeuroTrain | A deep learning library written in Python | A small animation for each kind of model in the library |
 | RiffFinder | A guitar companion for Android | An animated tuner and a short description |
 | PerfectPitch | An Android game to train your ear | An animated piano and a short description |
 
@@ -40,7 +40,7 @@ npm run build    # website ready to publish in dist/
 
 ## Change the home page
 
-The work, studies and contact details are in `site/src/pages/index.astro`. The games that play by themselves are in `site/src/home/games.js`, and the large 3D scenes in `site/src/home/scenes/`, one file each. All of them use the 3D engine of the games, `site/src/demos/scene.js`.
+The work, studies and contact details are in `site/src/pages/index.astro`. The games that play by themselves are in `site/src/home/games.js`, and the large 3D scenes in `site/src/home/scenes/`, one file each. All of them use the 3D engine of the games, `site/src/demos/scene.js`. The texts of the NeuroTrain page are in `site/src/home/Algorithms.astro`, and its algorithms in `site/src/home/scenes/algorithms.js`.
 
 ## Add a project
 

@@ -1,6 +1,11 @@
 ---
 // A large 3D scene. Its look comes from the file of the same name in scenes/.
-interface Props { name: 'bass' | 'beacons' | 'ear' | 'glasses' | 'learning' | 'tubes' | 'tuner'; label: string }
+interface Props {
+  name: 'axis' | 'bass' | 'beacons' | 'boosting' | 'convolution' | 'density' | 'dropout' | 'ear'
+    | 'forest' | 'glasses' | 'learning' | 'means' | 'memory' | 'neighbors' | 'normalization' | 'steps'
+    | 'tree' | 'tubes' | 'tuner';
+  label: string;
+}
 const { name, label } = Astro.props;
 ---
 <figure>

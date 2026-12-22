@@ -2,17 +2,32 @@
 // They are drawn by the engine of the website, demos/scene.js.
 import { createStage, watchVisible } from '../demos/scene.js';
 import { games } from './games.js';
+import * as axis from './scenes/axis.js';
 import * as beacons from './scenes/beacons.js';
+import * as boosting from './scenes/boosting.js';
+import * as convolution from './scenes/convolution.js';
+import * as density from './scenes/density.js';
+import * as dropout from './scenes/dropout.js';
 import * as ear from './scenes/ear.js';
+import * as forest from './scenes/forest.js';
 import * as glasses from './scenes/glasses.js';
 import * as learning from './scenes/learning.js';
+import * as means from './scenes/means.js';
+import * as memory from './scenes/memory.js';
+import * as neighbors from './scenes/neighbors.js';
+import * as normalization from './scenes/normalization.js';
+import * as steps from './scenes/steps.js';
+import * as tree from './scenes/tree.js';
 import * as tubes from './scenes/tubes.js';
 import * as tuner from './scenes/tuner.js';
 
 // Each file exports the size and the light of its stage, `still` (the second shown first, even when paused) and
 // create(stage), which returns update(seconds, elapsed).
 const bass = { ...tuner, create: (stage) => tuner.create(stage, 4) };
-const scenes = { bass, beacons, ear, glasses, learning, tubes, tuner };
+const scenes = {
+  axis, bass, beacons, boosting, convolution, density, dropout, ear, forest, glasses,
+  learning, means, memory, neighbors, normalization, steps, tree, tubes, tuner,
+};
 
 // Both return a function that draws the next image, `elapsed` ms after the last one. Null without 3D support.
 function openScene(canvas) {

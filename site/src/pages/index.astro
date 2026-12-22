@@ -34,7 +34,7 @@ const work = [
   {
     company: 'LYNKX',
     scene: 'beacons',
-    label: 'In the mountains, a beacon walks from point to point and measures its distance to a hidden one, until it finds it.',
+    label: 'In the mountains, a beacon measures its distance to a hidden one from three points. The three circles cross where it is hidden.',
     role: 'Mobile developer intern',
     dates: 'July and August 2023',
     text: 'A cross-platform app, made with Flutter, that locates the beacons of outdoor safety devices.',
@@ -55,7 +55,7 @@ const studies = [
   </div>
 
   <section aria-labelledby="projects">
-    <GuitarString gauge={4.5} />
+    <GuitarString gauge={10} />
     <h2 id="projects">TimLab</h2>
     <div class="job">
       <p class="role">Personal project<br />In progress</p>
@@ -65,7 +65,7 @@ const studies = [
   </section>
 
   <section aria-labelledby="work">
-    <GuitarString gauge={3.75} />
+    <GuitarString gauge={8.5} />
     <h2 id="work">Work</h2>
     {work.map(({ company, scene, label, role, dates, text }) => (
       <article class="work">
@@ -80,13 +80,13 @@ const studies = [
   </section>
 
   <section aria-labelledby="other">
-    <GuitarString gauge={3} />
+    <GuitarString gauge={7} />
     <h2 id="other">Other projects</h2>
     <ProjectList projects={others} />
   </section>
 
   <section aria-labelledby="studies">
-    <GuitarString gauge={2.5} />
+    <GuitarString gauge={6} />
     <h2 id="studies">Studies</h2>
     <ul class="studies">
       {studies.map(([school, course, dates]) => (
@@ -96,7 +96,7 @@ const studies = [
   </section>
 
   <section class="contact" aria-labelledby="contact">
-    <GuitarString gauge={1.5} />
+    <GuitarString gauge={4.5} />
     <h2 id="contact">Say hello</h2>
     <div>
       <p><a href={`mailto:${email}`}>{email}</a></p>

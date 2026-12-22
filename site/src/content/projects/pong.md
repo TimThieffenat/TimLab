@@ -1,6 +1,6 @@
 ---
 title: Pong
-summary: The two-paddle classic, playable here. AIs will soon face each other on it.
+summary: The two-paddle classic, playable here. Play against an AI and watch it think.
 kind: Game
 order: 5
 demo: pong
@@ -10,8 +10,8 @@ Where the ball hits your paddle decides where it goes: the middle sends it back 
 
 ## Your opponent
 
-For now it is not an AI. It simply chases the ball when it comes its way, so steep shots are the way to beat it.
+It is an AI that learned by playing against itself. Its network is tiny: 12 neurons between what it sees and its three possible moves, to stay, go up or go down. It lights up live while you play.
 
-## Next
+You choose how long your opponent trained. At 0 games it knows nothing yet. It learns most of its game in the first 150, so the later stages are close to each other.
 
-The same game exists in Python, where two AIs can play against each other. Trained versions will take over the paddles here, with their neural network lighting up live while you play against them.
+You can also let the AI play for you, and watch two stages of the training face each other.

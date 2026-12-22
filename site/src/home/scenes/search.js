@@ -1,38 +1,43 @@
-// A beacon looks for a hidden one. It only knows how far away the hidden beacon is, with some error,
-// so it measures from several places. Guesses that disagree with a measure die (a particle filter).
+// A beacon looks for a hidden one. At each stop it measures one thing: how far away the hidden beacon is.
+// That puts the hidden beacon somewhere on a circle. Two circles cross at two places, the third one tells which.
 
 export const WIDTH = 1.6; // the map is 1.6 wide and 1 high
-const GUESSES = 500;
 const SPEED = 0.3; // per second
-const LISTEN = 0.8; // seconds for one measure
+export const WAVE = 1.1; // seconds for the wave to reach the hidden beacon
+const LISTEN = WAVE + 0.6;
 const REST = 3; // seconds on the found beacon before a new search
-const ERROR = 0.02;
 
 const between = (low, high) => low + Math.random() * (high - low);
-const noise = () => Math.random() + Math.random() + Math.random() - 1.5; // about normal, spread 0.5
-const inside = ([x, y]) => [Math.min(WIDTH - 0.06, Math.max(0.06, x)), Math.min(0.94, Math.max(0.06, y))];
 export const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+// The two places where two circles cross.
+export function crossings(a, b) {
+  const apart = distance(a.from, b.from);
+  const along = (apart ** 2 + a.radius ** 2 - b.radius ** 2) / (2 * apart);
+  const aside = Math.sqrt(Math.max(0, a.radius ** 2 - along ** 2));
+  const [x, y] = [0, 1].map((i) => (b.from[i] - a.from[i]) / apart);
+  return [1, -1].map((side) => [a.from[0] + along * x - side * aside * y, a.from[1] + along * y + side * aside * x]);
+}
 
 export class Search {
   constructor() {
-    this.position = [0.14, between(0.6, 0.88)];
-    this.hidden = [between(0.8, 1.45), between(0.12, 0.7)];
-    this.guesses = Array.from({ length: GUESSES }, () => [between(0, WIDTH), between(0, 1)]);
-    this.path = [this.position];
+    this.hidden = [between(0.85, 1.45), between(0.15, 0.65)];
+    // Never in line: the third circle could not choose.
+    this.stops = [[0.14, between(0.6, 0.85)], [between(0.55, 0.75), between(0.8, 0.92)], [between(0.4, 0.6), between(0.12, 0.3)]];
+    this.position = this.stops[0];
     this.measures = []; // { from, radius }
     this.state = 'listen'; // then 'move', and in the end 'found'
     this.clock = 0; // seconds in this state
-    this.side = 1;
   }
 
-  get estimate() {
-    const sum = this.guesses.reduce(([x, y], g) => [x + g[0], y + g[1]], [0, 0]);
-    return sum.map((n) => n / GUESSES);
-  }
-
-  get spread() {
-    const center = this.estimate;
-    return this.guesses.reduce((sum, g) => sum + distance(g, center), 0) / GUESSES;
+  // Where the hidden beacon can be, from what was measured: two places, then one.
+  get places() {
+    const [a, b, c] = this.measures;
+    if (!b) return [];
+    const both = crossings(a, b);
+    if (!c) return both;
+    const miss = (place) => Math.abs(distance(place, c.from) - c.radius);
+    return [miss(both[0]) < miss(both[1]) ? both[0] : both[1]];
   }
 
   get over() {
@@ -41,44 +46,22 @@ export class Search {
 
   step(seconds) {
     this.clock += seconds;
-    if (this.state === 'listen' && this.clock > LISTEN) {
-      this.measure();
-      this.go(distance(this.position, this.hidden) < 0.04 ? 'found' : 'move');
+    if (this.state === 'listen') {
+      if (this.clock > WAVE && this.position !== this.measures.at(-1)?.from) {
+        this.measures.push({ from: this.position, radius: distance(this.position, this.hidden) });
+      }
+      if (this.clock > LISTEN) this.go('move');
     } else if (this.state === 'move') {
-      const left = distance(this.position, this.target);
+      const target = this.stops[this.measures.length] ?? this.places[0];
+      const left = distance(this.position, target);
       const share = left > SPEED * seconds ? (SPEED * seconds) / left : 1;
-      this.position = this.position.map((n, i) => n + (this.target[i] - n) * share);
-      if (share === 1) this.go('listen');
+      this.position = share === 1 ? target : this.position.map((n, i) => n + (target[i] - n) * share);
+      if (share === 1) this.go(this.measures.length < this.stops.length ? 'listen' : 'found');
     }
   }
 
   go(state) {
     this.state = state;
     this.clock = 0;
-    if (state === 'listen') this.path.push(this.position);
-    if (state !== 'move') return;
-    // While unsure, walk beside the estimate: measures from different angles say more.
-    const estimate = this.estimate;
-    const far = distance(this.position, estimate);
-    const sure = this.spread < 0.05;
-    const angle = Math.atan2(estimate[1] - this.position[1], estimate[0] - this.position[0]) + (sure ? 0 : 0.8 * this.side);
-    const length = sure ? far : Math.min(0.4, Math.max(0.15, far * 0.6));
-    this.side *= -1;
-    this.target = inside([this.position[0] + length * Math.cos(angle), this.position[1] + length * Math.sin(angle)]);
-  }
-
-  measure() {
-    const radius = Math.max(0, distance(this.position, this.hidden) + noise() * ERROR);
-    this.measures.push({ from: this.position, radius });
-    const weights = this.guesses.map((g) => Math.exp(-(((distance(g, this.position) - radius) / (2 * ERROR)) ** 2)) + 1e-9);
-    const total = weights.reduce((a, b) => a + b);
-    // Keep the guesses in proportion to how well they agree, slightly moved so they stay different.
-    let index = 0;
-    let sum = weights[0];
-    this.guesses = this.guesses.map((_, i) => {
-      const goal = ((i + 0.5) / GUESSES) * total;
-      while (sum < goal && index < GUESSES - 1) sum += weights[++index];
-      return this.guesses[index].map((n) => n + noise() * 0.025);
-    });
   }
 }

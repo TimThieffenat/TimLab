@@ -11,6 +11,10 @@ const VIEW = 1.2; // the points stay well inside
 const HIGH = 3.4;
 const RUN = 13; // seconds before it starts again from nothing
 const PACE = 100; // batches a second
+const LOOK = 1.4; // seconds on each point sent through the network
+
+// What the scene shows right now, for the drawing of the network next to it. changed() is called for each new point.
+export const live = { learner: null, point: null, changed() {} };
 
 export const still = 7;
 export const size = CELLS[0];
@@ -36,10 +40,11 @@ export function create({ scene, look }) {
   const shade = new Color();
   const pose = new Object3D();
   const heights = new Float32Array(count).fill(HIGH / 2);
-  look(size / 2 + 0.07, size / 2 + 0.4, 38, 0.72);
+  look(size / 2 + 0.07, size / 2 + 0.4, 39.5, 0.72);
 
   let learner = new Learner();
   let age = 0;
+  let looked = LOOK;
   return (_, elapsed) => {
     age += elapsed;
     if (age > RUN) {
@@ -47,6 +52,12 @@ export function create({ scene, look }) {
       age = 0;
     }
     for (let n = 0; n < Math.round(PACE * elapsed); n++) learner.train(points);
+    looked += elapsed;
+    if (looked >= LOOK) {
+      looked = 0;
+      Object.assign(live, { learner, point: points[Math.floor(Math.random() * points.length)] });
+      live.changed();
+    }
     const follow = Math.min(1, elapsed * 8);
     for (let n = 0; n < count; n++) {
       const [cx, cy] = [n % CELLS[0], Math.floor(n / CELLS[0])];
@@ -58,11 +69,12 @@ export function create({ scene, look }) {
       blocks.setMatrixAt(n, pose.matrix);
       blocks.setColorAt(n, shade.copy(low).lerp(high, heights[n] / HIGH));
     }
-    pose.scale.setScalar(1);
-    points.forEach(({ at }, n) => {
+    points.forEach((point, n) => {
+      const { at } = point;
       const [x, y] = toTile(at);
       const height = heights[Math.floor(y) * CELLS[0] + Math.floor(x)];
-      pose.position.set(x, height - 1 + 0.3, y + TOP);
+      pose.position.set(x, height - 1 + (point === live.point ? 0.8 : 0.3), y + TOP);
+      pose.scale.setScalar(point === live.point ? 2.4 : 1);
       pose.updateMatrix();
       balls.setMatrixAt(n, pose.matrix);
     });

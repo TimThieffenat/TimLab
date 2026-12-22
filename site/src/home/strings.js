@@ -6,13 +6,15 @@ const LIFE = 1400; // ms before a plucked string is still again
 export function start() {
   const strings = [...document.querySelectorAll('[data-string]')].map((svg, i) => ({
     svg,
-    path: svg.querySelector('path'),
+    paths: svg.querySelectorAll('path'),
     hertz: 9 + i * 1.5, // slow enough to be seen; thin strings go faster
     pluck: null,
   }));
   let moving = false;
   let frame = 0;
   let last = null;
+
+  const shape = ({ paths }, d) => paths.forEach((path) => path.setAttribute('d', d));
 
   function draw(now) {
     frame = 0;
@@ -22,12 +24,12 @@ export function start() {
       const age = now - at;
       if (age > LIFE || !moving) {
         string.pluck = null;
-        string.path.setAttribute('d', STILL);
+        shape(string, STILL);
         continue;
       }
       const swing = size * Math.exp(-age / 300) * Math.cos((age / 1000) * string.hertz * 2 * Math.PI);
       // A curve only reaches half way to its control point, hence the 2.
-      string.path.setAttribute('d', `M0 5Q${x} ${5 + 2 * swing} 100 5`);
+      shape(string, `M0 5Q${x} ${5 + 2 * swing} 100 5`);
       frame ||= requestAnimationFrame(draw);
     }
   }

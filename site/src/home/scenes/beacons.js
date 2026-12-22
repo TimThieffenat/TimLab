@@ -1,15 +1,16 @@
-// LYNKX: a beacon walks in the mountains, takes measures and works out where another one is hidden (search.js).
+// LYNKX: a beacon walks in the mountains and measures its distance to a hidden one from three stops. The three circles
+// cross where it is hidden (search.js).
 import {
   BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, InstancedMesh,
   Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, PointLight, SphereGeometry,
 } from 'three';
 import { color } from '../../demos/scene.js';
 import { add, ease, paint } from './parts.js';
-import { distance, Search, WIDTH } from './search.js';
+import { distance, Search, WAVE, WIDTH } from './search.js';
 
 const SCALE = 10; // tiles for one unit of the search
 const TOP = (WIDTH * SCALE - SCALE) / 2;
-const SIDES = 120; // of a circle
+const SIDES = 240; // of a circle
 
 export const still = 6;
 export const size = WIDTH * SCALE;
@@ -58,8 +59,11 @@ function createCircle(parent, material) {
     set([x, y], radius) {
       for (let n = 0; n <= SIDES; n++) {
         const angle = (n / SIDES) * 2 * Math.PI;
-        [radius - 0.004, radius + 0.004].forEach((r, k) => {
-          // Stops at the edge of the map.
+        const [mx, my] = [x + radius * Math.cos(angle), y + radius * Math.sin(angle)];
+        const out = mx < 0 || mx > WIDTH || my < 0 || my > 1;
+        [-0.006, 0.006].forEach((aside, k) => {
+          // Out of the map, the line has no width.
+          const r = radius + (out ? 0 : aside);
           const px = Math.min(WIDTH, Math.max(0, x + r * Math.cos(angle)));
           const py = Math.min(1, Math.max(0, y + r * Math.sin(angle)));
           positions.setXYZ(n * 2 + k, px * SCALE, ground(px, py) + 0.07, py * SCALE + TOP);
@@ -84,7 +88,7 @@ export function create({ scene, look }) {
   land.castShadow = true;
   add(scene, new BoxGeometry(size, 0.6, SCALE), paint(color('--night')), size / 2, -0.45, size / 2);
 
-  const trees = new InstancedMesh(new ConeGeometry(0.16, 0.5, 6), paint(color('--green').lerp(color('--night'), 0.35), { flatShading: true }), 150);
+  const trees = new InstancedMesh(new ConeGeometry(0.16, 0.5, 6), paint(color('--green').lerp(color('--night'), 0.35), { flatShading: true }), 70);
   const pose = new Object3D();
   for (let n = 0, tried = 0; n < trees.count; tried++) {
     const spot = [scatter(tried) * (WIDTH - 0.06) + 0.03, scatter(tried + 0.5) * 0.94 + 0.03];
@@ -110,20 +114,19 @@ export function create({ scene, look }) {
     return lamp;
   });
 
-  const guesses = new InstancedMesh(new SphereGeometry(0.075, 8, 6), new MeshBasicMaterial({ color: color('--sun') }), 500);
-  guesses.frustumCulled = false;
-  scene.add(guesses);
-  const line = (opacity, power = 1) => new MeshBasicMaterial({ color: color('--apple').multiplyScalar(power), transparent: true, opacity, side: DoubleSide, depthWrite: false });
-  const wave = createCircle(scene, line(1, 1.5));
-  const circles = Array.from({ length: 4 }, () => createCircle(scene, line(0.45))); // the last measures
-  const flags = Array.from({ length: 14 }, () => add(scene, new SphereGeometry(0.11, 12, 8), new MeshBasicMaterial({ color: color('--apple') })));
+  const line = (name, opacity, power = 1) =>
+    new MeshBasicMaterial({ color: color(name).multiplyScalar(power), transparent: true, opacity, side: DoubleSide, depthWrite: false });
+  const wave = createCircle(scene, line('--sun', 1, 1.5));
+  const circles = Array.from({ length: 3 }, () => createCircle(scene, line('--apple', 0.75)));
+  const stops = circles.map(() => add(scene, new SphereGeometry(0.13, 16, 12), new MeshBasicMaterial({ color: color('--apple') })));
+  const places = Array.from({ length: 2 }, () => createCircle(scene, line('--sun', 1, 1.5)));
   look(size / 2, size / 2 + 0.1, 16.3, 0.6);
 
   let search = new Search();
   return (_, elapsed) => {
     for (let left = elapsed; left > 0; left -= 0.05) search.step(Math.min(left, 0.05));
     if (search.over) search = new Search();
-    const { position, state, clock, measures, path } = search;
+    const { position, state, clock, measures } = search;
     const found = state === 'found';
 
     place(seeker, position, 0.15);
@@ -135,27 +138,22 @@ export function create({ scene, look }) {
     hiddenLamp.intensity = 5 * hiddenLight.emissiveIntensity;
     seekerLamp.intensity = state === 'listen' ? 6 + 10 * (1 - ease(clock, 0, 0.7)) : 6;
 
-    search.guesses.forEach((guess, n) => {
-      place(pose, guess, 0.06);
-      pose.scale.setScalar(found ? 1 - ease(clock, 0, 0.8) : 1);
-      pose.updateMatrix();
-      guesses.setMatrixAt(n, pose.matrix);
-    });
-    guesses.instanceMatrix.needsUpdate = true;
-
     // The wave grows until it reaches the hidden beacon: that is the measure.
-    wave.mesh.visible = state === 'listen' || found;
-    if (state === 'listen') wave.set(position, distance(position, search.hidden) * Math.min(1, clock / 0.7));
+    wave.mesh.visible = (state === 'listen' && clock < WAVE) || found;
+    if (state === 'listen') wave.set(position, distance(position, search.hidden) * Math.min(1, clock / WAVE));
     if (found) wave.set(position, ((clock * 0.35) % 0.35) + 0.01);
     circles.forEach(({ mesh, set }, n) => {
-      const measure = measures.at(-1 - n);
-      mesh.visible = Boolean(measure) && !found;
-      if (measure) set(measure.from, measure.radius);
+      const measure = measures[n];
+      mesh.visible = stops[n].visible = Boolean(measure);
+      if (!measure) return;
+      set(measure.from, measure.radius);
+      place(stops[n], measure.from, 0.12);
     });
-    flags.forEach((flag, n) => {
-      const spot = path.at(-1 - n);
-      flag.visible = Boolean(spot);
-      if (spot) place(flag, spot, 0.12);
+    // Where the circles cross, a small ring that beats.
+    places.forEach(({ mesh, set }, n) => {
+      const spot = search.places[n];
+      mesh.visible = Boolean(spot) && !found;
+      if (spot) set(spot, 0.045 + 0.008 * Math.sin(performance.now() / 150));
     });
   };
 }

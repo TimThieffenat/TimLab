@@ -8,25 +8,34 @@ const opponents = Object.entries(import.meta.glob('../../data/pong/*.json', { ea
 const easy = Math.floor((opponents.length - 1) / 2);
 ---
 <section class="game pong" aria-labelledby="pong-title">
-  <canvas class="field" role="img" aria-label="Pong. You play the paddle on the left."></canvas>
+  <canvas class="field" role="img" aria-label="Pong. You play the paddle on the left, or watch two AIs."></canvas>
   <div class="side">
     <h2 id="pong-title">First to 5 points</h2>
     <p class="figures">
-      <span class="accent">You <b data-you>0</b></span>
-      <span>{opponents.length ? 'AI' : 'Computer'} <b data-computer>0</b></span>
+      <span class="accent"><span data-left>You</span> <b data-you>0</b></span>
+      <span><span data-right>{opponents.length ? 'AI' : 'Computer'}</span> <b data-computer>0</b></span>
     </p>
-    <div class="buttons"><button type="button" data-play>Play</button></div>
+    <div class="buttons">
+      <button type="button" data-play>Play</button>
+      {opponents.length > 0 && <button type="button" class="second" data-duel>Let the AI play</button>}
+    </div>
     <p class="status" data-status role="status">You play the paddle on the left.</p>
-    <p>Move with the mouse, your finger, or the up and down keys.</p>
+    <p data-help>Move with the mouse, your finger, or the up and down keys.</p>
     {opponents.length > 0 && (
+      <label data-stand-in hidden>
+        The left AI trained for
+        <select data-left-ai>
+          {opponents.map((games, i) => <option value={i} selected={i === opponents.length - 1}>{games} games</option>)}
+        </select>
+      </label>
       <label>
-        Your opponent trained for
+        <span data-opponent-name>Your opponent</span> trained for
         <select data-opponent>
           {opponents.map((games, i) => <option value={i} selected={i === easy}>{games} games</option>)}
         </select>
       </label>
       <canvas class="network" role="img" aria-label="The neural network of the AI, lighting up as it plays"></canvas>
-      <p>This is the AI thinking. What it sees comes in on the left, and the move it picks lights up on the right.</p>
+      <p>This is the AI on the right thinking. What it sees comes in on the left, and the move it picks lights up on the right.</p>
     )}
   </div>
 </section>
@@ -54,7 +63,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
   const choice = root.querySelector<HTMLSelectElement>('[data-opponent]');
   let model = choice && models[Number(choice.value)];
   const network = model && createNetworkView(find<HTMLCanvasElement>('.network'), model, {
-    inputs: ['Ball x', 'Ball y', 'Ball speed x', 'Ball speed y', 'Its paddle', 'Your paddle'],
+    inputs: ['Ball x', 'Ball y', 'Ball speed x', 'Ball speed y', 'Its paddle', 'Other paddle'],
     outputs: ['Stay', 'Up', 'Down'],
   });
 
@@ -70,7 +79,13 @@ const easy = Math.floor((opponents.length - 1) / 2);
   const held = holdDirections(root, () => playing, () => (target = null));
   const toward = (from: number, to: number, slack: number) => (to < from - slack ? 1 : to > from + slack ? 2 : 0);
 
+  // Instead of the visitor, once they let the AI play.
+  const duel = root.querySelector<HTMLButtonElement>('[data-duel]');
+  const leftChoice = root.querySelector<HTMLSelectElement>('[data-left-ai]');
+  let standIn: any = null;
+
   function visitor() {
+    if (standIn) return bestAction(standIn, game.observe(0));
     if (held.has('up') !== held.has('down')) return held.has('up') ? 1 : 2;
     return target === null ? 0 : toward(game.paddles[0] + PADDLE / 2, target, 0.3);
   }
@@ -112,7 +127,8 @@ const easy = Math.floor((opponents.length - 1) / 2);
     if (!game.done) return;
     setPlaying(false);
     const [you, other] = game.score;
-    status.textContent = `${you > other ? 'You win' : you < other ? `The ${model ? 'AI' : 'computer'} wins` : 'Draw'}, ${you} to ${other}.`;
+    const names = standIn ? ['The left AI wins', 'The right AI wins'] : ['You win', `The ${model ? 'AI' : 'computer'} wins`];
+    status.textContent = `${you === other ? 'Draw' : names[you > other ? 0 : 1]}, ${you} to ${other}.`;
   }
 
   function draw(progress: number, elapsed: number) {
@@ -141,13 +157,32 @@ const easy = Math.floor((opponents.length - 1) / 2);
     setPlaying(!playing);
     if (playing) status.textContent = '';
   });
+  // A new game against the chosen players. A duel starts by itself, a visitor needs to get ready.
+  function change() {
+    restart();
+    setPlaying(Boolean(standIn));
+    if (!playing) button.textContent = 'Play';
+    status.textContent = '';
+  }
   choice?.addEventListener('change', () => {
     model = models[Number(choice.value)];
     network!.setModel(model);
-    restart();
-    playing = false;
-    button.textContent = 'Play';
-    status.textContent = '';
+    change();
+  });
+  leftChoice?.addEventListener('change', () => {
+    standIn = models[Number(leftChoice.value)];
+    change();
+  });
+  if (duel) duel.disabled = !view;
+  duel?.addEventListener('click', () => {
+    standIn = standIn ? null : models[Number(leftChoice!.value)];
+    duel.textContent = standIn ? 'Play yourself' : 'Let the AI play';
+    find('[data-left]').textContent = standIn ? 'Left AI' : 'You';
+    find('[data-right]').textContent = standIn ? 'Right AI' : 'AI';
+    find('[data-opponent-name]').textContent = standIn ? 'The right AI' : 'Your opponent';
+    find('[data-stand-in]').hidden = !standIn;
+    find('[data-help]').hidden = Boolean(standIn);
+    change();
   });
 
   // The whole window follows the mouse, so the pointer may leave the field during a rally.

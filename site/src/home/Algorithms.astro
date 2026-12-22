@@ -1,0 +1,179 @@
+---
+// The NeuroTrain page: every kind of model in the library, each with a small animation.
+// To add one: a scene in scenes/, its name in scenes.js and Scene.astro, and an entry here.
+import GuitarString from './GuitarString.astro';
+import Motion from './Motion.astro';
+import Scene from './Scene.astro';
+
+const parts = [
+  {
+    title: 'Other kinds of networks',
+    gauge: 5,
+    intro: 'Some data has a shape: a picture, or a signal over time.',
+    items: [
+      {
+        name: 'Convolutional network', scene: 'convolution',
+        text: 'Made for pictures. A small filter slides over the image and lights up where it finds its pattern: horizontal edges, then vertical ones. The result is then shrunk by keeping the strongest answers. A real network learns its own filters.',
+        label: 'A small window slides over a picture of the digit 5. A second picture lights up along the edges of the digit, then a smaller one sums it up.',
+      },
+      {
+        name: 'Recurrent network (GRU)', scene: 'memory',
+        text: 'Made for signals. It reads one step at a time and carries a memory along. Gates choose what goes in: here only strong signals open them, and the memory keeps the last one until the next.',
+        label: 'A signal is read step by step. A gate opens for strong values only, and a row of bars above keeps the last one.',
+      },
+    ],
+  },
+  {
+    title: 'Helping a network learn',
+    gauge: 4.5,
+    intro: 'Two kinds of layers that go between the others.',
+    items: [
+      {
+        name: 'Dropout', scene: 'dropout',
+        text: 'At each training step, a few neurons are switched off at random, so the network cannot rely on just some of them. Once training is over, they all work together.',
+        label: 'A network where different neurons go dark at each step, with their connections. At the last step they are all lit.',
+      },
+      {
+        name: 'Normalization', scene: 'normalization',
+        text: 'Huge values next to tiny ones slow learning down. Batch normalization puts each neuron, a column here, back on the same scale. Layer normalization does it for each example, a row.',
+        label: 'Bars of very different heights are brought to the same scale, first column by column, then row by row.',
+      },
+    ],
+  },
+  {
+    title: 'Trees',
+    gauge: 3.5,
+    intro: 'No neurons here, only questions with two possible answers.',
+    items: [
+      {
+        name: 'Decision tree', scene: 'tree',
+        text: 'Each question cuts the ground in two: is the point on this side of the line, or on the other? The tree keeps the cuts that best separate the groups. A new point then only has to follow the answers.',
+        label: 'Walls cut a ground covered with points while a tree grows next to it. New points then go down the tree.',
+      },
+      {
+        name: 'Random forest', scene: 'forest',
+        text: 'A single tree tends to learn its examples by heart. Here nine trees, on the left, each learn from a different random draw of the points. The forest, on the right, averages their answers.',
+        label: 'Nine small maps, one for each tree, appear one after another and blend into a large one.',
+      },
+      {
+        name: 'Regression tree', scene: 'steps',
+        text: 'The same idea, to predict a number instead of a group. Each cut replaces a step by two better ones, until the staircase follows the points.',
+        label: 'A flat block splits into steps that follow a cloud of points along a curve.',
+      },
+      {
+        name: 'Gradient boosting', scene: 'boosting',
+        text: 'Small trees that work one after another. Each one, on the left, learns what is still wrong: the biggest points. Its correction is added to the total, on the right.',
+        label: 'On the left, a small tree corrects the points that are still wrong. On the right, the corrections add up to an accurate map.',
+      },
+    ],
+  },
+  {
+    title: 'Neighbors and groups',
+    gauge: 2.5,
+    intro: 'No trial and error here, only geometry.',
+    items: [
+      {
+        name: 'K-nearest neighbors', scene: 'neighbors',
+        text: 'Supervised: the examples already have their group. A new point looks for its five nearest neighbors and joins the group most of them belong to. There is nothing to train.',
+        label: 'A circle grows around a new white point until it holds five others. The point then takes the color of most of them.',
+      },
+      {
+        name: 'K-means', scene: 'means',
+        text: 'Unsupervised: nobody gives the groups, only how many there are. Each point joins the nearest center, each center moves to the middle of its points, and it starts again until nothing changes.',
+        label: 'Three centers move among gray points, which take the color of the nearest center, until three groups are found.',
+      },
+      {
+        name: 'DBSCAN', scene: 'density',
+        text: 'Unsupervised too, and it finds the number of groups by itself. A group spreads from neighbor to neighbor wherever points are close together. Those left alone stay gray.',
+        label: 'Color spreads from neighbor to neighbor along two crescents of points. A few isolated points stay gray.',
+      },
+      {
+        name: 'PCA', scene: 'axis',
+        text: 'Unsupervised: it sums up the data with fewer numbers. It looks for the direction in which the points spread the most, then flattens them onto it. Two numbers for each point become one, and little is lost.',
+        label: 'A line turns until it follows a long cloud of points, then the points slide onto it.',
+      },
+    ],
+  },
+] as const;
+---
+<section aria-labelledby="dense">
+  <div class="text">
+    <h2 id="dense">Neural network</h2>
+    <p>Each neuron adds up what the layer before sends it, more or less strongly depending on the connection. After every mistake, the connections change a little. The ground is what the network thinks: high and green where it expects the green points. The large point is the one going through it.</p>
+  </div>
+  <div class="band">
+    <Scene name="learning" label="A small neural network learns to tell two groups of points apart: the ground rises under one group and falls under the other." />
+    <canvas id="network" role="img" aria-label="The same network, with two inputs, two layers of 10 neurons and one output. Its neurons light up as a point goes through it."></canvas>
+  </div>
+</section>
+
+{parts.map(({ title, gauge, intro, items }) => (
+  <section>
+    <GuitarString gauge={gauge} />
+    <h2>{title}</h2>
+    <p class="lead">{intro}</p>
+    <div class="list">
+      {items.map(({ name, scene, text, label }) => (
+        <article>
+          <Scene name={scene} label={label} />
+          <div>
+            <h3>{name}</h3>
+            <p>{text}</p>
+          </div>
+        </article>
+      ))}
+    </div>
+  </section>
+))}
+<Motion />
+
+<script>
+  // Loaded after the page, like the 3D engine it follows.
+  const [{ createNetworkView }, { live }] = await Promise.all([import('../demos/network.js'), import('./scenes/learning.js')]);
+  const canvas = document.querySelector<HTMLCanvasElement>('#network')!;
+
+  // The network in the format of NeuroTrain, whose weights go from each input to each output.
+  const exported = () => ({
+    layers: live.learner.weights.flatMap((layer, l, all) => [
+      {
+        type: 'Linear', in_features: layer[0].length - 1, out_features: layer.length,
+        weight: layer[0].slice(0, -1).map((_, i) => layer.map((neuron) => neuron[i])),
+        bias: layer.map((neuron) => neuron.at(-1)),
+      },
+      { type: 'Activation', name: l === all.length - 1 ? 'sigmoid' : 'tanh' },
+    ]),
+  });
+
+  let view;
+  live.changed = () => {
+    const model = exported();
+    if (view) view.setModel(model);
+    else view = createNetworkView(canvas, model, { inputs: ['Across', 'Down'], outputs: ['Green'] });
+    view.draw(live.point.at, live.learner.guess(live.point.at) > 0.5 ? 0 : -1);
+  };
+  if (live.learner) live.changed();
+</script>
+
+<style>
+  section { margin-bottom: clamp(3rem, 5vw, 4.5rem); }
+  h2 { font-size: clamp(1.7rem, 2.8vw, 2.5rem); }
+  h3 { margin: 0; font: 700 clamp(1.3rem, 1.9vw, 1.7rem)/1.15 var(--display); }
+  p { max-width: 58ch; margin-top: 0.75rem; font-size: 1.25rem; line-height: 1.5; }
+  .band {
+    display: grid;
+    grid-template-columns: minmax(0, 36rem) minmax(0, 32rem);
+    justify-content: center;
+    gap: 1rem 3rem;
+    align-items: center;
+    margin: 1.75rem calc(-1 * var(--gutter)) 0;
+    padding: 1.25rem var(--gutter);
+    background: var(--ink);
+  }
+  #network { display: block; width: 100%; height: 21rem; }
+  .list { display: grid; gap: 2.25rem; margin-top: 2rem; }
+  article { display: grid; grid-template-columns: minmax(0, 26rem) minmax(0, 1fr); gap: 1rem clamp(1.5rem, 3vw, 3rem); align-items: center; }
+  @media (max-width: 48rem) {
+    .band, article { grid-template-columns: minmax(0, 1fr); }
+    p { font-size: 1.125rem; }
+  }
+</style>
