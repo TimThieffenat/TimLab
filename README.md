@@ -11,6 +11,7 @@ The portfolio of Tim Thieffenat: games, apps, tools, and AIs trained on simple g
 | Snake | An AI that learns Snake from scratch | One big game to play or to leave to the AI, with the network you choose lighting up at every move |
 | Pong | The two-paddle classic | Playable against an AI at ten points in its training, with its network lighting up live |
 | Racer | A racing game with random tracks | A race against up to ten AIs of different sizes, with the network of one of them lighting up live |
+| Walker | An AI that learns to walk with the body you build | Three bodies, three leg shapes, 2 to 6 legs and three weights, each at five points of its training |
 | NeuroTrain | A deep learning library written in Python | A small animation for each kind of model in the library |
 | RiffFinder | A guitar companion for Android | An animated tuner and a short description |
 | PerfectPitch | An Android game to train your ear | An animated piano and a short description |
@@ -107,6 +108,19 @@ Training writes the networks to `workshop/models/`, and the loss and the scores 
 The page reads its choices from the file names in `site/src/data/timelines/snake/`: `<vision>-<neurons>.json`. For example `1-32x32.json` sees 1 cell around its head (0 means the whole board) and has two hidden layers of 32 neurons. The board size is only a setting of the page: the same network plays on every board. A choice only shows on the page once there are networks for at least two of its values. Each file is a list of five `{games, score, model}`, one per training step, with the same `games` in every file. `publish.py` does not write these files yet.
 
 `site/src/demos/network.js` draws any network next to a game: the comment at the top of the file shows how.
+
+### Walker
+
+`games/walker.py` holds the physics and `train_walker.py` the training, which is not the same as for the other games: there are no moves to choose from, but an angle for each joint, and the networks evolve without any gradient. NeuroTrain is not needed, only its file format.
+
+```bash
+python train_walker.py person-human-2   # one shape, a few minutes
+python train_walker.py                  # all 27, about an hour on 4 cores
+```
+
+It writes the rewards and distances of the whole training to `history/walker/`, the networks straight to the website, in `site/src/data/timelines/walker/<body>-<legs>-<count>.json`, and the walks replayed by `site/tests/walker.test.js`. Walker has no window in `play.py`: watch it on the website.
+
+After any change to the physics, change `site/src/demos/walker/game.js` in the same way, then train every shape again.
 
 ### Add a game
 
