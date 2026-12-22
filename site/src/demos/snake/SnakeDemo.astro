@@ -105,7 +105,7 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
 
   const STEP_MS = 110;
   const YOUR_STEP_MS = 170; // slower for a human
-  const FRAME_MS = 12; // time to compute moves in each picture: beyond it, a huge board plays slower rather than freezing
+  const FRAME_MS = 5; // time to compute moves in each picture: beyond it, a huge board plays slower rather than freezing
   const PAUSE_AFTER_END = 3500; // time to read the result before the AI's next game
   const KEYS: Record<string, number> = { // up, right, down, left, as in game.js
     ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3, w: 0, d: 1, s: 2, a: 3, z: 0, q: 3,

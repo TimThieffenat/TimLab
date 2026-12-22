@@ -28,6 +28,8 @@ const contacts = [
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    {Astro.site && <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />}
+    {Astro.site && <meta property="og:url" content={new URL(Astro.url.pathname, Astro.site)} />}
     <meta property="og:site_name" content="TimLab" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />

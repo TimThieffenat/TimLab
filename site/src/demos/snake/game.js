@@ -67,9 +67,9 @@ export class Snake {
       const next = steps[queue[i]] + 1;
       const x = queue[i] % size;
       const y = (queue[i] - x) / size;
-      for (const [dx, dy] of MOVES) {
-        const nx = x + dx;
-        const ny = y + dy;
+      for (let way = 0; way < 4; way++) { // no list made here: this runs millions of times per second on the largest boards
+        const nx = x + MOVES[way][0];
+        const ny = y + MOVES[way][1];
         const near = ny * size + nx;
         if (nx < 0 || ny < 0 || nx >= size || ny >= size || steps[near] || walls[near]) continue;
         if ((nx - headX) ** 2 + (ny - headY) ** 2 > sight) {

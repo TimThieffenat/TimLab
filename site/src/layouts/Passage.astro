@@ -25,10 +25,12 @@
       const [x, y] = clientX || clientY ? [clientX, clientY] : [box.x + box.width / 2, box.y + box.height / 2];
       try { sessionStorage.setItem(point, JSON.stringify([x / innerWidth, y / innerHeight])); } catch {} // storage can be off
     });
-    addEventListener('pageswap', ({ viewTransition, activation }) => viewTransition && name(activation.entry.url, viewTransition));
+    // Some browsers animate the passage without saying where it goes: they only get the plain animation.
+    addEventListener('pageswap', ({ viewTransition, activation }) => viewTransition && activation && name(activation.entry.url, viewTransition));
     addEventListener('pagereveal', ({ viewTransition }) => {
       if (!viewTransition) return;
-      name(navigation.activation.from.url, viewTransition);
+      const from = window.navigation?.activation?.from?.url || document.referrer;
+      if (from) name(from, viewTransition);
       try {
         const [x, y] = JSON.parse(sessionStorage.getItem(point)) ?? [0.5, 0.5];
         sessionStorage.removeItem(point);

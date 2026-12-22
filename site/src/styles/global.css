@@ -116,9 +116,20 @@ a { color: inherit; text-underline-offset: 0.2em; }
 }
 :is(.game, .foot) .button { background: var(--night); color: var(--mist); }
 .button:disabled { opacity: 0.5; cursor: default; }
-.button:is(:hover, :focus-visible, [aria-current], [aria-pressed='true']), :is(.game, .foot) .button:is(:hover, :focus-visible),
+/* A switch, such as Sound: its square is full when it is on, empty when it is off. */
+.button[aria-pressed='false']:not(:hover, :focus-visible)::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: calc(50% - 0.27rem + 2px);
+  left: calc(0.86rem + 2px);
+  width: calc(0.54rem - 4px);
+  height: calc(0.54rem - 4px);
+  background: inherit;
+}
+.button:is(:hover, :focus-visible, [aria-current]), :is(.game, .foot) .button:is(:hover, :focus-visible),
 a:is(:hover, :focus-visible) .cube, .cube:is(:hover, :focus-visible) { color: var(--ink); }
-.button:is(:hover, :focus-visible, [aria-current], [aria-pressed='true'])::before,
+.button:is(:hover, :focus-visible, [aria-current])::before,
 a:is(:hover, :focus-visible) .cube::before, .cube:is(:hover, :focus-visible)::before { clip-path: inset(0); }
 @media (prefers-reduced-motion: reduce) { .button, .cube, .button::before, .cube::before { transition: none; } }
 

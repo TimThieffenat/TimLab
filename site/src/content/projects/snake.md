@@ -21,7 +21,7 @@ Nobody explained the rules to this AI. It earns a point when it eats an apple, l
 
 Eighteen numbers. For each of its three moves: whether it is deadly, whether it leads to the apple, whether it leaves a way out, and how much room is left behind it. Then the direction of the apple, its own length and its hunger. All of this comes only from what is within its sight: 1, 2, 3, 5 or 10 cells around its head, or the whole board. The direction of the apple is always known.
 
-## How it learns
+## A thousand games
 
 During training it first plays at random, then relies more and more on what it has learned. The method is called deep Q-learning (DQN). The neural network is small: one or two hidden layers of 8 to 64 neurons, as you choose, built with [NeuroTrain](../neurotrain/). Every network trained for 1,000 games on a board of 12 by 12, and plays on the others without any new training.
 

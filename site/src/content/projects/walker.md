@@ -19,7 +19,7 @@ Nobody showed this AI how to walk. It only knows what it feels, and it is reward
 
 Seven numbers describe the body: how much it leans and how fast it tips over, its speed, its height, and a steady beat that works like a metronome. Each leg adds three: the angle of the hip, the bend of the knee, and whether the foot touches the ground. Thirty times a second, the network answers with an angle for every hip and knee.
 
-## How it learns
+## The best lead the way
 
 By evolution. At each generation, 128 slightly different copies of the network try to walk, and the next one moves toward the copies that did best. There is no example to imitate and no gradient to compute.
 

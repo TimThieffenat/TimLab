@@ -74,7 +74,9 @@ const rules = [
     <p class="note">A small green square means “you can press this.” It grows until it fills the button, the tile or the band it belongs to, and stays full on what is chosen. The wide arrow over the games of the home page does it its own way: it rises and says where it leads. The menu at the top of each page stays light: plain words, and a green line under the current page. The bar under each game is made the same way, and follows the reader.</p>
     <div class="buttons">
       <button class="button">Point at me</button>
-      <button class="button" aria-pressed="true">Chosen</button>
+      <button class="button" aria-current="true">Chosen</button>
+      <button class="button" aria-pressed="true">On</button>
+      <button class="button" aria-pressed="false">Off</button>
       <button class="button" disabled>Not available</button>
     </div>
     <p class="note">In a game, settings come in rows of plain blocks, and the chosen one is full.</p>

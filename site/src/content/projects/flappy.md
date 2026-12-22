@@ -1,6 +1,6 @@
 ---
 title: Flappy
-summary: One hundred birds learn to fly through gates by evolution. Watch the whole flock, generation after generation, or fly with them.
+summary: One hundred birds learn to fly through gates by evolution. Watch the flock, or fly with it.
 kind: AI
 order: 8
 demo: flappy

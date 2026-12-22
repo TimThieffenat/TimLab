@@ -11,7 +11,7 @@ const trained = Object.entries(import.meta.glob('../../data/racer/*.json', { eag
     const hidden = model.layers.filter(({ type }) => type === 'Linear').slice(0, -1).map((layer) => layer.out_features);
     return {
       name: `${hidden.join(' + ')} neurons`,
-      more: `${hidden.length} layer${hidden.length > 1 ? 's' : ''}, ${model.layers[0].in_features - 3} lines of sight, ${games.toLocaleString('en')} runs`,
+      more: `<span class="wide">${hidden.length} layer${hidden.length > 1 ? 's' : ''}, </span>${model.layers[0].in_features - 3} lines<span class="wide"> of sight</span>, ${games.toLocaleString('en')} runs`,
       icon: networkIcon(hidden),
     };
   });
@@ -39,7 +39,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
                 <input type="checkbox" data-rival />
                 <span class="number"></span>
                 <span class="glyph" set:html={icon} />
-                <span><b>{name}</b> <small>{more}</small></span>
+                <span><b>{name}</b> <small set:html={more} /></span>
                 <strong></strong>
               </label>
             ))}
@@ -464,6 +464,9 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     .menus [data-more] { display: block; }
     .menus:not(.open) .extra { display: none; }
     summary { gap: 0.3rem; }
+    /* Two lines for each rival: no drawing, fewer words. */
+    fieldset .glyph, fieldset :global(.wide) { display: none; }
+    fieldset label { grid-template-columns: auto auto 1fr auto; }
   }
   /* Pedals under the thumbs, one hand steers and the other drives. They only show while driving. */
   @media (pointer: coarse) {

@@ -106,10 +106,15 @@ export class Track {
   onRoad(x, y) {
     const i = this.at(x, y);
     if (i === undefined) return false;
-    const [ax, ay] = this.entries[i];
-    const [bx, by] = this.exits[i];
-    x -= this.tiles[i][0] + 0.5;
-    y -= this.tiles[i][1] + 0.5;
+    // Lists are read by their numbers here: taking them apart is slower, and ranking ten AIs calls this a million times.
+    const tile = this.tiles[i];
+    const [entry, exit] = [this.entries[i], this.exits[i]];
+    const ax = entry[0];
+    const ay = entry[1];
+    const bx = exit[0];
+    const by = exit[1];
+    x -= tile[0] + 0.5;
+    y -= tile[1] + 0.5;
     if (ax === bx && ay === by) return Math.abs(x * ay - y * ax) <= ROAD;
     // A bend is a quarter of a ring around the corner between its entry and its exit.
     x -= (bx - ax) / 2;
