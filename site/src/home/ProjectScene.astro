@@ -1,0 +1,29 @@
+---
+// The scene at the top of a project page that has no game. Projects not listed here get none.
+import Motion from './Motion.astro';
+import Scene from './Scene.astro';
+
+const scenes = {
+  neurotrain: ['learning', 'A small neural network learns to tell two groups of points apart: the ground rises under one group and falls under the other.'],
+  rifffinder: ['tuner', 'Guitar strings are tuned one after another, until the light of the tuner reaches the middle.'],
+  'rifffinder-bass': ['bass', 'Bass strings are tuned one after another, until the light of the tuner reaches the middle.'],
+  perfectpitch: ['ear', 'A note sounds, then a piano key answers. The right key turns green.'],
+} as const;
+
+const scene = scenes[Astro.props.id];
+---
+{scene && (
+  <div class="scene">
+    <Scene name={scene[0]} label={scene[1]} />
+    <Motion />
+  </div>
+)}
+
+<style>
+  .scene {
+    margin-inline: calc(-1 * var(--gutter));
+    padding: clamp(1rem, 2vw, 2rem) var(--gutter);
+    background: var(--ink);
+  }
+  .scene :global(figure) { max-width: 64rem; margin-inline: auto; }
+</style>

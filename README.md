@@ -8,12 +8,12 @@ The portfolio of Tim Thieffenat: games, apps, tools, and AIs trained on simple g
 
 | Project | What it is | On its page |
 | --- | --- | --- |
-| Snake | An AI that learns Snake from scratch | The AI playing live at five points in its training, and its network lighting up as it learns |
+| Snake | An AI that learns Snake from scratch | One big game to play or to leave to the AI, with the network you choose lighting up at every move |
 | Pong | The two-paddle classic | Playable against a simple computer opponent, not an AI yet |
-| Racer | A racing game with random tracks | Playable, no AI yet |
-| NeuroTrain | A deep learning library written in Python | Description and link to the code |
-| RiffFinder | A guitar companion for Android | Short description |
-| PerfectPitch | An Android game to train your ear | Short description |
+| Racer | A racing game with random tracks | Playable against simple bots, no AI yet |
+| NeuroTrain | A deep learning library written in Python | A tiny network learning live, description and link to the code |
+| RiffFinder | A guitar companion for Android | An animated tuner and a short description |
+| PerfectPitch | An Android game to train your ear | An animated piano and a short description |
 
 The website is not online yet. The next steps are in [TODO.md](TODO.md).
 
@@ -40,7 +40,7 @@ npm run build    # website ready to publish in dist/
 
 ## Change the home page
 
-The work, studies and contact details are in `site/src/pages/index.astro`. The small animations inside the titles are in `site/src/home/insets.js`.
+The work, studies and contact details are in `site/src/pages/index.astro`. The games that play by themselves are in `site/src/home/games.js`, and the large 3D scenes in `site/src/home/scenes/`, one file each. All of them use the 3D engine of the games, `site/src/demos/scene.js`.
 
 ## Add a project
 
@@ -58,9 +58,28 @@ link: https://...     # optional, link to the code on GitHub
 The text of the page.
 ```
 
-To add a screenshot, put the image next to the file and write `![What it shows](./my-game.png)` in the text.
+For an app, put screenshots next to the file and list them at the top of it. Crop them all to the same shape, on the part that matters. The page then shows the text large, next to a small animation, with the screenshots underneath:
+
+```md
+screenshots:
+  - src: ./my-game.png
+    caption: What it shows
+```
 
 For an interactive project, create a component in `site/src/demos/<name>/`, add `<name>` to `demo` in `site/src/content.config.ts` and to `demos` in `site/src/pages/projects/[id].astro`, then write `demo: <name>` in the project file. On the home page, projects with a demo go under TimLab and the rest under Other projects.
+
+### Tell how it was made
+
+Each file in `site/src/content/making/<project>/` adds a step to the "How it was made" section of that project. Files are sorted by name: number them by tens to leave room, for example `20-first-training.md`.
+
+```md
+---
+title: The first training
+kind: Training        # Step, Choice or Training
+---
+
+Two or three sentences: what was done, why, and the result.
+```
 
 ## Workshop: make a game and train an AI
 
@@ -77,17 +96,17 @@ python play.py snake --ai 70   # watch it as it was after 70 games
 python publish.py snake        # send it to the website
 
 python play.py pong            # two players: W/S (Z/S on AZERTY) and the up/down arrows
-python play.py racer           # up accelerates, letting go brakes, left and right steer
+python play.py racer           # up accelerates, down brakes, left and right steer
 python -m unittest             # check the Pong and Racer rules
 ```
 
 Training writes to `workshop/models/`. The website only changes when you run `publish.py`. If the scores change, check the numbers quoted in `site/src/content/projects/snake.md`.
 
-### Show a training run
+### Networks of the Snake page
 
-`site/src/demos/training/` replays a run: learning curve, network and game side by side. It reads `site/src/data/timelines/<game>.json`, a list of `{games, score, model}` with the same content as the checkpoints but more of them (every 5 games for Snake). `publish.py` does not write this file yet. To add a game, describe it in `training/games.js`.
+The page reads its choices from the file names in `site/src/data/timelines/snake/`: `<board>-<vision>-<neurons>.json`. For example `12-1-32x32.json` plays on a board of 12 by 12, sees 1 cell around its head (0 means the whole board) and has two hidden layers of 32 neurons. A choice only shows on the page once there are networks for at least two of its values. Each file is a list of five `{games, score, model}`, one per training step, with the same `games` in every file. `publish.py` does not write these files yet.
 
-`site/src/demos/network.js` draws any network on its own, next to a game for example: the comment at the top of the file shows how.
+`site/src/demos/network.js` draws any network next to a game: the comment at the top of the file shows how.
 
 ### Add a game
 
@@ -101,6 +120,10 @@ Create `workshop/games/<game>.py`, modelled on `snake.py`, with:
   - `observe()`, the list of numbers the AI sees;
   - `step(action)`, which plays a move and returns the reward;
   - `action_for_key(key)` and `cells()`, to play in the window. Positions in `cells()` can be fractions.
+
+The 3D engine of the website is `site/src/demos/scene.js`, shared by the games and the home page: the comment at the top shows how to use it. Each game has its own drawing in `view.js`.
+
+Checkpoints published in `site/src/data/pong/` and `site/src/data/racer/` (10 at most) become opponents in these games by themselves.
 
 For a game that is not made of squares, `racer.py` shows two other options: `action_for_keys(held)`, which receives the set of keys held down, instead of `action_for_key`, and `lines()`, thick lines given as `(points, width, color)`, instead of `cells()`.
 

@@ -7,9 +7,13 @@ const TURNS = [0, 1, 3]; // straight on, right, left
 const same = (a, b) => a[0] === b[0] && a[1] === b[1];
 
 export class Snake {
-  constructor(rng = Math.random) {
+  // size: cells per side, 6 or more. vision: how many cells around its head the AI sees, 0 for the whole board.
+  constructor(rng = Math.random, { size = SIZE, vision = 1 } = {}) {
     this.rng = rng;
-    this.body = [[5, 6], [4, 6], [3, 6]]; // head first
+    this.size = size;
+    this.vision = vision;
+    const x = Math.floor(size / 2) - 1;
+    this.body = [0, 1, 2].map((n) => [x - n, x + 1]); // head first
     this.direction = 1;
     this.score = 0;
     this.hunger = 0;
@@ -19,8 +23,8 @@ export class Snake {
 
   placeFood() {
     const free = [];
-    for (let y = 0; y < SIZE; y++) {
-      for (let x = 0; x < SIZE; x++) {
+    for (let y = 0; y < this.size; y++) {
+      for (let x = 0; x < this.size; x++) {
         if (!this.body.some((cell) => same(cell, [x, y]))) free.push([x, y]);
       }
     }
@@ -34,7 +38,7 @@ export class Snake {
 
   isDeadly([x, y]) {
     // The tail moves at the same time as the head, so its cell is free.
-    return x < 0 || y < 0 || x >= SIZE || y >= SIZE
+    return x < 0 || y < 0 || x >= this.size || y >= this.size
       || this.body.slice(0, -1).some((cell) => same(cell, [x, y]));
   }
 
@@ -53,7 +57,7 @@ export class Snake {
     this.direction = (this.direction + TURNS[action]) % 4;
     const head = this.nextHead(this.direction);
     this.hunger++;
-    if (this.isDeadly(head) || this.hunger > SIZE * SIZE) {
+    if (this.isDeadly(head) || this.hunger > this.size * this.size) {
       this.done = true;
       return -1;
     }

@@ -3,7 +3,7 @@
 import random
 import unittest
 
-from games.racer import BENDS, PATIENCE, SIZE, Game, Track
+from games.racer import BENDS, PATIENCE, RAYS, RESPITE, SIZE, Game, Track
 
 
 def drive(game):
@@ -41,22 +41,40 @@ class RacerTest(unittest.TestCase):
             self.assertTrue(game.finished, seed)
             self.assertEqual((game.score, total), (100, game.track.length))
 
+    def test_the_rays_find_the_edges_of_the_road(self):
+        for rays in RAYS:
+            game = Game(random.Random(0).random, rays=rays)
+            sight = game.sight()
+            self.assertEqual((len(sight), len(game.observe())), (rays, rays + 3))
+            left, front, right = (sight[rays * n // 4] for n in (1, 2, 3))
+            self.assertAlmostEqual(left, right)  # the car starts in the middle of the road
+            self.assertGreater(front, 1 / 3)
+
     def test_flat_out_leaves_the_road(self):
         game = Game(random.Random(0).random)
         while not game.done:
             reward = game.step(0)
         self.assertEqual((reward, game.finished), (-1.0, False))
 
-    def test_a_forgiving_game_puts_the_car_back_on_the_road(self):
+    def test_a_forgiving_game_ends_after_too_long_on_the_grass(self):
         game = Game(random.Random(0).random, forgiving=True)
-        rescued = 0
-        for _ in range(600):
-            lost = game.lost
+        while not game.lost:
             game.step(0)
-            rescued += lost > 0 and game.lost == 0
         self.assertFalse(game.done)
-        self.assertGreater(rescued, 1)
-        self.assertTrue(all(-1 <= v <= 1 for v in game.observe()))
+        while not game.done:
+            game.step(0)
+        self.assertEqual((game.lost, game.finished), (RESPITE + 1, False))
+
+    def test_the_car_only_moves_when_asked_to(self):
+        game = Game(random.Random(0).random, forgiving=True)
+        start = game.x, game.y
+        for action in (6, 7, 10):
+            game.step(action)
+        self.assertEqual((game.x, game.y), start)
+        for action in [0] * 5 + [6] * 5 + [9] * 40:
+            game.step(action)
+        self.assertNotEqual((game.x, game.y), start)
+        self.assertEqual(game.speed, 0)
 
     def test_going_round_in_circles_ends(self):
         game = Game(random.Random(0).random)

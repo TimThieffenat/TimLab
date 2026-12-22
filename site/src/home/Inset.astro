@@ -1,9 +1,9 @@
 ---
 // A small live drawing set inside a big title. Its look comes from the function of the same name in insets.js.
-interface Props { name: 'snake' | 'motion' | 'vision' | 'beacon' | 'pong' | 'track'; wide?: boolean }
-const { name, wide } = Astro.props;
+interface Props { name: 'snake' }
+const { name } = Astro.props;
 ---
-<canvas class:list={['inset', { wide }]} data-inset={name} aria-hidden="true"></canvas>
+<canvas class="inset" data-inset={name} aria-hidden="true"></canvas>
 <style>
   .inset {
     display: inline-block;
@@ -11,7 +11,5 @@ const { name, wide } = Astro.props;
     height: 1em;
     vertical-align: -0.14em;
     background: var(--ink);
-    clip-path: polygon(0 0, calc(100% - 0.16em) 0, 100% 0.16em, 100% 100%, 0.16em 100%, 0 calc(100% - 0.16em));
   }
-  .wide { width: 2.2em; }
 </style>

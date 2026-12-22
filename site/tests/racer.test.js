@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { botAction } from '../src/demos/racer/bots.js';
 import { Racer } from '../src/demos/racer/game.js';
 
 test('the website Racer follows the same rules as the training one', () => {
   const games = JSON.parse(readFileSync(new URL('./racer-games.json', import.meta.url), 'utf8'));
   assert.ok(games.length > 0);
-  for (const { draws, turns, score } of games) {
+  for (const { rays, draws, turns, score } of games) {
     const queue = [...draws];
-    const game = new Racer(() => queue.shift());
+    const game = new Racer(() => queue.shift(), undefined, false, rays);
     assert.equal(queue.length, 0);
     for (const [action, reward, seen] of turns) {
       assert.equal(game.step(action), reward);
@@ -19,14 +20,36 @@ test('the website Racer follows the same rules as the training one', () => {
   }
 });
 
-test('a forgiving Racer puts the car back on the road instead of ending the run', () => {
+test('a forgiving Racer only ends after too long on the grass', () => {
   const game = new Racer(Math.random, undefined, true);
-  let rescued = 0;
-  for (let i = 0; i < 600; i++) {
-    const { lost } = game;
-    game.step(0);
-    if (lost > 0 && game.lost === 0) rescued++;
-  }
+  while (!game.lost) game.step(0);
   assert.equal(game.done, false);
-  assert.ok(rescued > 1);
+  while (!game.done) game.step(0);
+  assert.equal(game.lost, 31);
+  assert.equal(game.finished, false);
+});
+
+test('the car only moves when asked to', () => {
+  const game = new Racer(Math.random, undefined, true);
+  const { x, y } = game;
+  for (const action of [6, 7, 10]) game.step(action);
+  assert.deepEqual([game.x, game.y], [x, y]);
+  for (const action of [0, 0, 0, 0, ...Array(40).fill(9)]) game.step(action);
+  assert.notDeepEqual([game.x, game.y], [x, y]);
+  assert.equal(game.speed, 0);
+});
+
+test('the bots finish every track, the careful one last', () => {
+  const totals = [0.045, 0.06, 0.08].map((speed) => {
+    let steps = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      let n = seed;
+      const game = new Racer(() => (n = (n * 16807) % 2147483647) / 2147483647, undefined, true);
+      while (!game.done && game.steps < 3000) game.step(botAction(game, speed));
+      assert.ok(game.finished);
+      steps += game.steps;
+    }
+    return steps;
+  });
+  assert.ok(totals[0] > totals[1] && totals[1] > totals[2], String(totals));
 });

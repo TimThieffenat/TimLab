@@ -7,7 +7,7 @@
     python play.py pong                  two players: W/S (Z/S on AZERTY) and the up/down arrows
     python play.py pong --ai 100 800     left as it was after 100 games, right after 800
 
-    python play.py racer                 left and right steer, down brakes
+    python play.py racer                 up accelerates, down brakes, left and right steer
 """
 
 import argparse
@@ -44,7 +44,7 @@ def main():
     cell = WINDOW / Game.size
     canvas = tk.Canvas(window, width=WINDOW, height=WINDOW, bg="#2c2670", highlightthickness=0)
     canvas.pack()
-    # People get a second chance where an AI would lose.
+    # People get a short stay on the grass, where an AI would lose at once.
     extra = {"forgiving": True} if options.game == "racer" and not models else {}
     state = {"game": Game(random.random, **extra), "key": None}
     held = set()

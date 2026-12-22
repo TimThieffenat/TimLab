@@ -14,4 +14,4 @@ For now it is not an AI. It simply chases the ball when it comes its way, so ste
 
 ## Next
 
-The same game exists in Python, where two AIs can play against each other. Trained versions will take over the paddles here.
+The same game exists in Python, where two AIs can play against each other. Trained versions will take over the paddles here, with their neural network lighting up live while you play against them.

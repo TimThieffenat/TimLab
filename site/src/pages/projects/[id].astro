@@ -3,7 +3,10 @@ import { getCollection, render } from 'astro:content';
 import PongDemo from '../../demos/pong/PongDemo.astro';
 import RacerDemo from '../../demos/racer/RacerDemo.astro';
 import SnakeDemo from '../../demos/snake/SnakeDemo.astro';
-import TrainingView from '../../demos/training/TrainingView.astro';
+import Making from '../../home/Making.astro';
+import AppIntro from '../../home/AppIntro.astro';
+import ProjectScene from '../../home/ProjectScene.astro';
+import Screenshots from '../../home/Screenshots.astro';
 import Page from '../../layouts/Page.astro';
 
 export async function getStaticPaths() {
@@ -18,19 +21,28 @@ export async function getStaticPaths() {
 const demos = { snake: SnakeDemo, pong: PongDemo, racer: RacerDemo };
 
 const { project, next } = Astro.props;
-const { title, summary, link, demo } = project.data;
+const { title, summary, link, demo, screenshots } = project.data;
 const Demo = demo && demos[demo];
 const { Content } = await render(project);
 ---
 <Page title={`${title}, on TimLab`} description={summary}>
-  <div class="intro">
-    <h1>{title}</h1>
-    <p>{summary}</p>
-    {link && <p><a href={link}>View the code on GitHub</a></p>}
-  </div>
-  {Demo && <Demo />}
-  <article class="story"><Content /></article>
-  {demo === 'snake' && <TrainingView game={demo} />}
+  {screenshots.length > 0 ? (
+    <>
+      <AppIntro id={project.id} title={title}><Content /></AppIntro>
+      <Screenshots images={screenshots} />
+    </>
+  ) : (
+    <>
+      <div class="intro">
+        <h1>{title}</h1>
+        <p>{summary}</p>
+        {link && <p><a href={link}>View the code on GitHub</a></p>}
+      </div>
+      {Demo ? <Demo /> : <ProjectScene id={project.id} />}
+      <article class="story"><Content /></article>
+    </>
+  )}
+  <Making project={project.id} />
   <a class="next" href={`/projects/${next.id}/`}>
     <span>Next project</span>
     <strong>{next.data.title}</strong>

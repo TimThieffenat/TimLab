@@ -1,143 +1,336 @@
 ---
-// Each file in src/data/snake becomes a board, so publishing a new training run updates the demo.
-const checkpoints = Object.entries(import.meta.glob('../../data/snake/*.json', { eager: true, import: 'default' }))
-  .sort(([a], [b]) => a.localeCompare(b))
-  .map(([, checkpoint]) => checkpoint as { games: number; score: number });
+// One big game, played by the visitor or by the AI. The visitor chooses its network: how many neurons, and how long it trained.
+// networks.js explains the files in src/data/timelines/snake that it chooses from.
+import { labels } from './labels.js';
+import { CHOICES, describe, optionsOf } from './networks.js';
+
+type Timeline = { games: number; score: number }[];
+const files = import.meta.glob<Timeline>('../../data/timelines/snake/*-*-*.json', { eager: true, import: 'default' });
+const networks = Object.keys(files).map(describe);
+// The AI with the best score is the one shown first.
+const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.path].at(-1)!.score ? b : a));
 ---
 <section class="snake" aria-labelledby="snake-title">
-  <div class="top">
-    <h2 id="snake-title">The same AI at different points in its training</h2>
-    <button type="button" data-pause>Pause games</button>
+  <h2 id="snake-title" class="hidden">Play Snake, or watch the AI you choose</h2>
+  <div class="live">
+    <div class="game">
+      <canvas class="board" role="img" aria-label="Snake board" tabindex="-1"></canvas>
+      <p class="no3d" hidden>The game needs 3D graphics, which this browser has turned off. The AI still plays: follow its score and its network.</p>
+    </div>
+    <div class="mind">
+      <div class="top">
+        <p class="score"><strong data-score>0</strong> <span data-state></span></p>
+        <button type="button" data-turn>Play yourself</button>
+      </div>
+      <canvas class="network" role="img" aria-label={`Its neural network, from what it sees (${labels.inputs.join(', ')}) to its move (${labels.outputs.join(', ')})`}></canvas>
+      <p class="key"><span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back. <span data-hint></span></p>
+    </div>
   </div>
-  <p class="no3d" hidden>These games need 3D graphics, which this browser has turned off.</p>
-  <ol>
-    {checkpoints.map(({ games, score }) => (
-      <li>
-        <canvas role="img" aria-label={`Snake played by the AI after ${games} training games`}></canvas>
-        <h3>{games === 0 ? 'Before training' : `After ${games} games`}</h3>
-        <p>{score.toFixed(1)} apples on average</p>
-      </li>
-    ))}
-  </ol>
+
+  <div class="choices">
+    {CHOICES.map(({ name, legend, say }) => {
+      const options = optionsOf(networks, name);
+      // Nothing to choose from: the control only appears once there are networks for it.
+      return (
+        <fieldset class="pick networks" hidden={options.length < 2}>
+          <legend>{legend}</legend>
+          {options.map((value) => (
+            <label><input type="radio" name={name} value={value} checked={value === chosen[name]} /><span>{say(value)}</span></label>
+          ))}
+        </fieldset>
+      );
+    })}
+    <fieldset class="pick stages">
+      <legend>Games played in training</legend>
+      {files[chosen.path].map(({ games, score }, i) => (
+        <label>
+          <input type="radio" name="stage" value={i} checked={i === files[chosen.path].length - 1} />
+          <span><b>{games.toLocaleString('en')}</b><small>{score.toFixed(1)} apples</small></span>
+        </label>
+      ))}
+    </fieldset>
+    <div class="run">
+      <fieldset class="pick speeds">
+        <legend>Speed</legend>
+        {[1, 3, 10].map((speed) => (
+          <label><input type="radio" name="speed" value={speed} checked={speed === 1} /><span>×{speed}</span></label>
+        ))}
+      </fieldset>
+      <button type="button" data-pause>Pause</button>
+      <button type="button" class="quiet" data-new>New game</button>
+    </div>
+  </div>
 </section>
 
 <script>
-  import { Color } from 'three';
+  import { createNetworkView } from '../network.js';
   import { bestAction } from '../neurotrain.js';
-  import { watchVisible } from '../scene.js';
   import { Snake } from './game.js';
+  import { labels } from './labels.js';
+  import { CHOICES, closest, describe } from './networks.js';
   import { createSnakeView } from './view.js';
 
-  const checkpoints = Object.entries(import.meta.glob('../../data/snake/*.json', { eager: true, import: 'default' }))
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([, checkpoint]) => checkpoint as any);
+  type Snapshot = { games: number; score: number; model: any };
+  const files = import.meta.glob<Snapshot[]>('../../data/timelines/snake/*-*-*.json', { import: 'default' });
+  const networks = Object.keys(files).map(describe);
 
   const STEP_MS = 110;
-  const PAUSE_AFTER_DEATH = 8; // in moves
-  const css = getComputedStyle(document.documentElement);
-  const color = (name: string) => css.getPropertyValue(name).trim();
+  const YOUR_STEP_MS = 170; // slower for a human
+  const PAUSE_AFTER_END = 3500; // time to read the result before the AI's next game
+  const KEYS: Record<string, number> = { // up, right, down, left, as in game.js
+    ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3, w: 0, d: 1, s: 2, a: 3, z: 0, q: 3,
+  };
 
-  const canvases = [...document.querySelectorAll<HTMLCanvasElement>('.snake canvas')];
-  const boards = canvases.map((canvas, i) => {
-    // The more trained the AI, the brighter its snake.
-    const trained = i / Math.max(1, checkpoints.length - 1);
-    const game = new Snake();
-    return {
-      canvas,
-      model: checkpoints[i].model,
-      draw: createSnakeView(canvas, new Color(color('--sky')).lerp(new Color(color('--sun')), trained)),
-      game,
-      tail: game.body.at(-1) as number[] | null, // the cell left at the last move, null if the snake grew
-      food: game.food, // before the last move
-      wait: 0,
-    };
-  });
-  if (!boards.every(({ draw }) => draw)) {
-    document.querySelector<HTMLElement>('.snake .no3d')!.hidden = false;
-  }
+  const section = document.querySelector<HTMLElement>('.snake')!;
+  const find = <T extends Element>(selector: string) => section.querySelector<T>(selector)!;
+  const board = find<HTMLCanvasElement>('.board');
+  const pause = find<HTMLButtonElement>('[data-pause]');
+  const turnButton = find<HTMLButtonElement>('[data-turn]');
+  const picked = (name: string) => find<HTMLInputElement>(`[name=${name}]:checked`).value;
+  const sun = getComputedStyle(document.documentElement).getPropertyValue('--sun').trim();
 
-  function advance(board: (typeof boards)[number]) {
-    if (board.game.done) {
-      if (++board.wait < PAUSE_AFTER_DEATH) return;
-      board.game = new Snake();
-      board.tail = board.game.body.at(-1);
-      board.food = board.game.food;
-      board.wait = 0;
-      return;
-    }
-    const { game } = board;
-    const last = game.body.at(-1);
-    const { length } = game.body;
-    const food = game.food;
-    game.step(bestAction(board.model, game.observe()));
-    if (game.done && game.food) return; // it died without moving
-    board.food = food;
-    board.tail = game.body.length > length ? null : last;
-  }
+  let size = Number(picked('board'));
+  let drawBoard = createSnakeView(board, sun, size);
+  find<HTMLElement>('.no3d').hidden = Boolean(drawBoard);
+  board.hidden = !drawBoard;
 
+  let timeline: Snapshot[] = [];
+  let view: ReturnType<typeof createNetworkView> | undefined;
+  let game = new Snake(undefined, { size });
+  let tail: number[] | null = null; // the cell left at the last move, null if the snake grew
+  let food = game.food; // before the last move
   let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const visible = watchVisible(canvases);
-  let last = 0;
+  let visible = false;
   let waiting = 0; // time not yet played, in ms
-  function frame(now: number) {
-    if (!paused) waiting += Math.min(now - last, 250); // coming back to the tab must not fast-forward
-    last = now;
-    for (; waiting >= STEP_MS; waiting -= STEP_MS) boards.forEach(advance);
-    for (const { canvas, draw, game, tail, food } of boards) {
-      // A dead snake stays where it stopped.
-      if (visible.has(canvas)) draw?.({ game, tail, food, progress: game.done ? 1 : waiting / STEP_MS });
-    }
-    requestAnimationFrame(frame);
+  let ended = 0; // time since the end of the game, in ms
+  let yours = false; // the visitor plays
+  let started = false; // their first key starts the game
+  let turns: number[] = []; // directions they asked for, not yet played
+
+  const model = () => timeline[Number(picked('stage'))].model;
+
+  function think() {
+    const seen = game.observe();
+    const action = bestAction(model(), seen);
+    view!.draw(seen, action);
+    return action;
   }
 
-  const button = document.querySelector<HTMLButtonElement>('[data-pause]')!;
-  const label = () => (button.textContent = paused ? 'Play games' : 'Pause games');
-  button.addEventListener('click', () => {
-    paused = !paused;
-    label();
+  function tell() {
+    find('[data-score]').textContent = String(game.score);
+    const apples = game.score === 1 ? 'apple' : 'apples';
+    find('[data-state]').textContent = !game.done ? apples : game.food ? `${apples}, game over` : `${apples}, the board is full!`;
+    find('[data-hint]').textContent = !yours ? '' : game.done ? 'Press an arrow key or swipe to play again.'
+      : started ? 'It shows what the AI would do in your place.' : 'Press an arrow key or swipe on the board to start.';
+  }
+
+  function newGame() {
+    game = new Snake(undefined, { size, vision: Number(network.vision) });
+    tail = game.body.at(-1)!;
+    food = game.food;
+    waiting = ended = 0;
+    started = false;
+    turns = [];
+    tell();
+    think();
+  }
+
+  // Their next turn as an action: 0 straight on, 1 right, 2 left. Going back on oneself is impossible.
+  function yourAction() {
+    while (turns.length) {
+      const turn = (turns.shift()! - game.direction + 4) % 4;
+      if (turn === 1) return 1;
+      if (turn === 3) return 2;
+    }
+    return 0;
+  }
+
+  function steer(direction: number) {
+    if (game.done) newGame();
+    if (paused) setPaused(false);
+    started = true;
+    if (turns.length < 2) turns.push(direction);
+    tell();
+  }
+
+  function step() {
+    const last = game.body.at(-1)!;
+    const { length } = game.body;
+    const before = game.food;
+    const choice = think();
+    game.step(yours ? yourAction() : choice);
+    if (!game.done || !game.food) { // otherwise it died without moving
+      food = before;
+      tail = game.body.length > length ? null : last;
+    }
+    tell();
+  }
+
+  function showStage(restart = false) {
+    view!.setModel(model());
+    if (yours && !restart) { // their game goes on with another adviser
+      think();
+    } else newGame();
+    if (yours) board.focus({ preventScroll: true });
+  }
+
+  let network = closest(networks, Object.fromEntries(CHOICES.map(({ name }) => [name, picked(name)])));
+
+  // Files are only downloaded when their network is chosen. changed is the choice the visitor has just made: if no
+  // network has all the choices, the others move to the closest one.
+  async function showNetwork(changed?: string) {
+    const wanted = closest(networks, Object.fromEntries(CHOICES.map(({ name }) => [name, picked(name)])), changed);
+    network = wanted;
+    for (const { name } of CHOICES) find<HTMLInputElement>(`[name=${name}][value="${wanted[name]}"]`).checked = true;
+    const loaded = await files[wanted.path]();
+    if (network !== wanted) return; // another one was chosen meanwhile
+    timeline = loaded;
+    const resized = Number(wanted.board) !== size;
+    if (resized) {
+      size = Number(wanted.board);
+      drawBoard?.dispose();
+      drawBoard = createSnakeView(board, sun, size);
+    }
+    section.querySelectorAll('.stages label').forEach((label, i) => {
+      label.querySelector('b')!.textContent = timeline[i].games.toLocaleString('en');
+      label.querySelector('small')!.textContent = `${timeline[i].score.toFixed(1)} apples`;
+    });
+    view ??= createNetworkView(find<HTMLCanvasElement>('.network'), model(), labels);
+    showStage(resized || changed === 'vision');
+  }
+
+  let lastFrame = 0;
+  function frame(now: number) {
+    requestAnimationFrame(frame);
+    const elapsed = Math.min(now - lastFrame, 250); // coming back to the tab must not fast-forward
+    lastFrame = now;
+    if (!visible || !timeline.length) return;
+    const stepMs = yours ? YOUR_STEP_MS : STEP_MS / Number(picked('speed'));
+    if (!yours && !paused && game.done && (ended += elapsed) > PAUSE_AFTER_END) newGame();
+    else if (!paused && !game.done && (!yours || started)) {
+      for (waiting += elapsed; waiting >= stepMs && !game.done; waiting -= stepMs) step();
+    }
+    drawBoard?.({ game, tail, food, progress: game.done ? 1 : Math.min(1, waiting / stepMs), vision: game.vision });
+  }
+
+  function setPaused(value: boolean) {
+    paused = value;
+    pause.textContent = paused ? 'Play' : 'Pause';
+  }
+  pause.addEventListener('click', () => setPaused(!paused));
+
+  turnButton.addEventListener('click', () => {
+    yours = !yours;
+    turnButton.textContent = yours ? 'Let the AI play' : 'Play yourself';
+    find<HTMLFieldSetElement>('.speeds').disabled = yours;
+    section.classList.toggle('yours', yours);
+    if (yours) board.focus({ preventScroll: true });
+    if (timeline.length) newGame();
   });
-  label();
+  addEventListener('keydown', (event) => {
+    const direction = KEYS[event.key.length === 1 ? event.key.toLowerCase() : event.key];
+    const busy = (event.target as Element).matches?.('input') || event.ctrlKey || event.metaKey || event.altKey;
+    if (!yours || !visible || !timeline.length || direction === undefined || busy) return;
+    event.preventDefault(); // no scrolling
+    if (!event.repeat) steer(direction);
+  });
+  let touch: { x: number; y: number } | null = null;
+  board.addEventListener('pointerdown', (event) => (touch = { x: event.clientX, y: event.clientY }));
+  board.addEventListener('pointermove', (event) => {
+    if (!yours || !touch || !timeline.length) return;
+    const [dx, dy] = [event.clientX - touch.x, event.clientY - touch.y];
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+    steer(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0);
+    touch = { x: event.clientX, y: event.clientY }; // the same finger can turn again
+  });
+  for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => (touch = null));
+
+  find('[data-new]').addEventListener('click', () => timeline.length && newGame());
+  find('.stages').addEventListener('change', () => timeline.length && showStage());
+  section.querySelectorAll('.networks').forEach((choice) => {
+    choice.addEventListener('change', (event) => showNetwork((event.target as HTMLInputElement).name));
+  });
+  new IntersectionObserver(([entry]) => (visible = entry.isIntersecting)).observe(section);
+  setPaused(paused);
+  showNetwork();
   requestAnimationFrame(frame);
 </script>
 
 <style>
   .snake {
     margin-inline: calc(-1 * var(--gutter));
-    padding: clamp(1.5rem, 3vw, 2.5rem) var(--gutter);
+    padding: clamp(1rem, 2.5vw, 2rem) var(--gutter) clamp(1.5rem, 3vw, 2.5rem);
     background: var(--ink);
     color: var(--mist);
   }
-  .top {
+  .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .snake :focus-visible { outline-color: var(--mist); }
+  .live {
+    --side: min(92vh, 57vw);
+    display: grid;
+    grid-template-columns: minmax(0, var(--side)) minmax(22rem, 1fr);
+    gap: clamp(1rem, 2.5vw, 2.5rem);
+  }
+  .board { display: block; width: 100%; aspect-ratio: 1; }
+  .board[hidden] { display: none; }
+  .board:focus { outline: 0; }
+  .yours .board { touch-action: none; }
+  .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem 1.5rem; }
+  .mind { display: flex; flex-direction: column; min-width: 0; }
+  .score { font-size: 1.3rem; line-height: 1.2; }
+  .score strong { font: 800 clamp(2.5rem, 5vw, 4rem)/1 var(--display); font-variant-numeric: tabular-nums; color: var(--sun); }
+  .network { display: block; flex: 1; width: 100%; min-height: 22rem; height: 0; margin-block: 0.75rem; }
+  .key { min-height: 3.2em; } /* the hint must not move the page */
+  .push { color: var(--sun); font-weight: 700; }
+  .hold { color: var(--apple); font-weight: 700; }
+
+  .choices {
     display: flex;
     flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 1rem 2rem;
+    align-items: end;
+    gap: 1.25rem clamp(1.5rem, 3vw, 3rem);
+    margin-top: 1.5rem;
   }
-  h2 { font-size: clamp(1.25rem, 2.2vw, 1.75rem); }
+  fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+  legend { padding: 0; }
+  .networks[hidden] { display: none; }
+  .pick { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .pick legend { margin-bottom: 0.4rem; }
+  .pick label { position: relative; cursor: pointer; }
+  .pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .pick span {
+    display: grid;
+    place-items: center;
+    min-width: 3.2rem;
+    height: 44px;
+    padding-inline: 0.75rem;
+    background: var(--night);
+    font-weight: 700;
+  }
+  .pick label:hover span { background: color-mix(in oklab, var(--steel) 45%, var(--night)); }
+  .pick:disabled { opacity: 0.45; }
+  .pick input:checked + span { background: var(--sun); color: var(--ink); }
+  .pick input:focus-visible + span { outline: 3px solid var(--mist); outline-offset: 3px; }
+
+  .stages span { min-width: 6rem; height: 64px; align-content: center; line-height: 1.2; }
+  small { font-size: 0.95rem; font-weight: 400; }
+
+  .run { display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem; }
+  .run fieldset { margin-right: 0.75rem; }
   button {
-    min-width: 11.5rem;
-    padding: 0.6rem 1.1rem;
+    min-width: 6rem;
+    height: 44px;
+    padding-inline: 1.1rem;
     border: 0;
     background: var(--sun);
     color: var(--ink);
     font: 700 1rem var(--text);
     cursor: pointer;
   }
-  button:hover { background: var(--mist); }
-  .snake :focus-visible { outline-color: var(--mist); }
-  ol {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-    gap: 1.5rem clamp(0.75rem, 1.6vw, 1.5rem);
-    margin: 1.75rem 0 0;
-    padding: 0;
-    list-style: none;
-  }
-  canvas { display: block; width: 100%; aspect-ratio: 1; }
-  h3 { margin: 0.8rem 0 0; font: 700 1.1rem/1.3 var(--text); }
+  .quiet { background: var(--night); color: var(--mist); }
+  button:hover { background: var(--mist); color: var(--ink); }
+
   @media (max-width: 48rem) {
-    ol { grid-template-columns: 1fr 1fr; }
-    li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .live { grid-template-columns: minmax(0, 1fr); }
   }
 </style>

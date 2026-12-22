@@ -1,0 +1,13 @@
+---
+// A large 3D scene. Its look comes from the file of the same name in scenes/.
+interface Props { name: 'bass' | 'beacons' | 'ear' | 'glasses' | 'learning' | 'tubes' | 'tuner'; label: string }
+const { name, label } = Astro.props;
+---
+<figure>
+  <canvas data-scene={name} role="img" aria-label={label}></canvas>
+</figure>
+
+<style>
+  figure { margin: 0; }
+  canvas:not([hidden]) { display: block; width: 100%; aspect-ratio: 16 / 10; background: var(--ink); }
+</style>

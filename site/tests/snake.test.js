@@ -20,6 +20,19 @@ test('the website Snake follows the same rules as the training one', () => {
   }
 });
 
+test('the snake starts in the middle of any board, and dies at its edge', () => {
+  for (const size of [6, 8, 20]) {
+    const game = new Snake(() => 0, { size });
+    assert.ok(game.body.every(([x, y]) => x >= 0 && y === size / 2));
+    let steps = 0;
+    while (!game.done) {
+      game.step(0);
+      steps++;
+    }
+    assert.equal(steps, size / 2 + 1); // straight on, to the wall
+  }
+});
+
 test('predict computes Linear then relu, and rejects an unknown layer', () => {
   const linear = { type: 'Linear', out_features: 2, weight: [[1, -1], [2, -2]], bias: [0.5, 0] };
   const relu = { type: 'Activation', name: 'relu' };

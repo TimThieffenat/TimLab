@@ -1,0 +1,30 @@
+---
+// The TimLab games on the home page, each one playing by itself (games.js).
+const { projects } = Astro.props;
+---
+<ul>
+  {projects.map(({ id, data }) => (
+    <li>
+      <a href={`/projects/${id}/`}>
+        <canvas data-game={data.demo} aria-hidden="true"></canvas>
+        <h3>{data.title}</h3>
+        <span>{data.summary}</span>
+      </a>
+    </li>
+  ))}
+</ul>
+
+<style>
+  ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 2.5rem clamp(1rem, 2vw, 2rem);
+    margin: clamp(2rem, 4vw, 3.25rem) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  a { display: block; text-decoration: none; }
+  canvas:not([hidden]) { display: block; width: 100%; aspect-ratio: 1; background: var(--ink); }
+  h3 { margin: 1rem 0 0.35rem; font: 700 clamp(1.45rem, 2.4vw, 2.25rem)/1.15 var(--display); }
+  a:hover h3, a:focus-visible h3 { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 0.15em; }
+</style>

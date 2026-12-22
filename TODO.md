@@ -25,8 +25,8 @@
 
 ## 3. Take Snake further
 
-- [ ] Play against the AI
-- [x] Show the learning curve during training
+- [x] Play it yourself, or choose the AI's network and training
+- [x] Show the score at each step of the training
 - [x] Show what the AI sees and why it picks a move
 - [ ] Give it the whole grid to get past 20 apples (needs CNN layers in NeuroTrain)
 
@@ -35,7 +35,8 @@
 - [x] Pong for two players, in Python and on the website
 - [ ] Train AIs on Pong and let them face each other on the website
 - [x] Racer: random tracks with 15 bends, in Python and on the website
-- [ ] Train an AI on many Racer tracks at once and show it driving on the website
+- [x] Race against several rivals on the same track, simple bots for now
+- [ ] Train AIs on many Racer tracks at once and let them take the place of the bots
 - [ ] More games: Flappy Bird, Connect Four
 - [ ] Share what Snake and Pong really have in common
 - [ ] First simulation without AI: flocking birds, fluid or Game of Life

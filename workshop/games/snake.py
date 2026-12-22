@@ -10,10 +10,14 @@ class Game:
     step_ms = 110
     actions = 3
 
-    def __init__(self, rng):
-        """rng() returns a number in [0, 1)."""
+    def __init__(self, rng, size=SIZE, vision=1):
+        """rng() returns a number in [0, 1). size: cells per side, 6 or more.
+        vision: how many cells around its head the AI sees, 0 for the whole board."""
         self.rng = rng
-        self.body = [(5, 6), (4, 6), (3, 6)]  # head first
+        self.size = size
+        self.vision = vision
+        x, y = size // 2 - 1, size // 2
+        self.body = [(x, y), (x - 1, y), (x - 2, y)]  # head first
         self.direction = 1
         self.score = 0
         self.hunger = 0
@@ -22,7 +26,7 @@ class Game:
 
     def _place_food(self):
         taken = set(self.body)
-        free = [(x, y) for y in range(SIZE) for x in range(SIZE) if (x, y) not in taken]
+        free = [(x, y) for y in range(self.size) for x in range(self.size) if (x, y) not in taken]
         self.food = free[int(self.rng() * len(free))] if free else None
 
     def _next_head(self, direction):
@@ -32,7 +36,7 @@ class Game:
     def _is_deadly(self, cell):
         x, y = cell
         # The tail moves at the same time as the head, so its cell is free.
-        return not (0 <= x < SIZE and 0 <= y < SIZE) or cell in self.body[:-1]
+        return not (0 <= x < self.size and 0 <= y < self.size) or cell in self.body[:-1]
 
     def observe(self):
         """What the AI sees: 3 dangers, 4 directions, 4 apple positions."""
@@ -49,7 +53,7 @@ class Game:
         self.direction = (self.direction + (0, 1, 3)[action]) % 4
         head = self._next_head(self.direction)
         self.hunger += 1
-        if self._is_deadly(head) or self.hunger > SIZE * SIZE:
+        if self._is_deadly(head) or self.hunger > self.size * self.size:
             self.done = True
             return -1.0
         self.body.insert(0, head)

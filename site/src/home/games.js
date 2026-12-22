@@ -1,0 +1,108 @@
+// The games of the home page. They use the rules and the views of demos/, and play by themselves:
+// Snake with its trained AI, Pong and Racer with simple drivers.
+// Each one takes its canvas and returns { stepMs, step(), draw(progress, elapsed) }, or null without 3D support.
+import snakeAI from '../data/snake/00100.json';
+import { bestAction } from '../demos/neurotrain.js';
+import { PADDLE, Pong } from '../demos/pong/game.js';
+import { createPongView } from '../demos/pong/view.js';
+import { botAction } from '../demos/racer/bots.js';
+import { Racer, STEP_MS } from '../demos/racer/game.js';
+import { createRacerView } from '../demos/racer/view.js';
+import { color } from '../demos/scene.js';
+import { Snake } from '../demos/snake/game.js';
+import { createSnakeView } from '../demos/snake/view.js';
+
+const REST = 8; // steps between the end of a game and the next one
+const mix = (a, b, share) => a + (b - a) * share;
+
+function snake(canvas) {
+  const view = createSnakeView(canvas, color('--sun'));
+  if (!view) return null;
+  let game, tail, food, wait;
+  const restart = () => {
+    game = new Snake();
+    [tail, food, wait] = [game.body.at(-1), game.food, 0];
+  };
+  restart();
+  return {
+    stepMs: 110,
+    step() {
+      if (game.done) return ++wait > REST && restart();
+      const last = game.body.at(-1);
+      const { length } = game.body;
+      const before = game.food;
+      game.step(bestAction(snakeAI.model, game.observe()));
+      if (game.done && game.food) return; // it died without moving
+      food = before;
+      tail = game.body.length > length ? null : last;
+    },
+    draw: (progress) => view({ game, tail, food, progress: game.done ? 1 : progress }),
+  };
+}
+
+function pong(canvas) {
+  const view = createPongView(canvas);
+  if (!view) return null;
+  let game = new Pong();
+  const look = () => ({ x: game.x, y: game.y, vx: game.vx, tops: game.paddles, points: game.score[0] + game.score[1] });
+  let before = look();
+  // Each player follows the ball once it is coming.
+  const follow = (player) => {
+    if (game.vx > 0 !== Boolean(player)) return 0;
+    const gap = game.y + 0.5 - (game.paddles[player] + PADDLE / 2);
+    return gap < -0.6 ? 1 : gap > 0.6 ? 2 : 0;
+  };
+  return {
+    stepMs: 65,
+    step() {
+      if (game.done) game = new Pong();
+      before = look();
+      game.step([follow(0), follow(1)]);
+      const scored = look().points !== before.points;
+      if (!scored && Math.sign(game.vx) !== Math.sign(before.vx)) view.flash(before.vx < 0 ? 0 : 1);
+    },
+    draw(progress, elapsed) {
+      const jumped = look().points !== before.points; // after a point the ball is back in the middle
+      const share = jumped ? 1 : progress;
+      view.draw({
+        x: mix(before.x, game.x, share),
+        y: mix(before.y, game.y, share),
+        tops: game.paddles.map((top, player) => mix(before.tops[player], top, progress)),
+        jumped,
+        elapsed,
+      });
+    },
+  };
+}
+
+function racer(canvas) {
+  const view = createRacerView(canvas);
+  if (!view) return null;
+  let game, before, action, wait;
+  const look = () => ({ x: game.x, y: game.y, heading: game.heading, wheel: game.wheel });
+  const restart = () => {
+    game = new Racer(Math.random, undefined, true);
+    [before, action, wait] = [look(), 0, 0];
+    view.setTrack(game.track);
+  };
+  restart();
+  return {
+    stepMs: STEP_MS,
+    step() {
+      if (game.done) {
+        before = look();
+        if (++wait > REST * 5) restart();
+        return;
+      }
+      const was = look();
+      action = botAction(game, 0.06);
+      game.step(action);
+      view.mark(game);
+      // A car put back on the road does not slide there.
+      before = Math.hypot(game.x - was.x, game.y - was.y) > 0.2 ? look() : was;
+    },
+    draw: (progress, elapsed) => view.draw({ before, game, action, rivals: [], progress, close: true, elapsed }),
+  };
+}
+
+export const games = { snake, pong, racer };

@@ -1,0 +1,22 @@
+---
+// Runs everything that moves on the page, except the games of the project pages.
+// Nothing moves for visitors whose device asks for less motion.
+---
+<script>
+  import snake from '../data/snake/00100.json';
+  import { start as startInsets } from './insets.js';
+  import { start as startStrings } from './strings.js';
+
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const runs = [startInsets(snake.model), startStrings()];
+  const apply = () => {
+    for (const run of runs) run(!calm.matches);
+  };
+  calm.addEventListener('change', apply);
+  apply();
+
+  // The 3D engine is heavy: it loads after the page.
+  if (document.querySelector('[data-scene], [data-game]')) {
+    import('./scenes.js').then(({ start }) => runs.push(start(!calm.matches)));
+  }
+</script>
