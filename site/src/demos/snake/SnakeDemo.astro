@@ -2,6 +2,7 @@
 // One big game, played by the visitor or by the AI. The visitor chooses its network: how many neurons, and how long it trained.
 // networks.js explains the files in src/data/timelines/snake that it chooses from.
 import SoundButton from '../../SoundButton.astro';
+import '../controls.css';
 import { labels } from './labels.js';
 import { BOARDS, CHOICES, describe, optionsOf, TRAINED_ON } from './networks.js';
 
@@ -328,7 +329,7 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
   .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .snake :focus-visible { outline-color: var(--mist); }
   .live {
-    --side: min(92vh, 57vw);
+    --side: min(max(26rem, 100vh - 16rem), 57vw); /* the whole board shows under the title */
     display: grid;
     grid-template-columns: minmax(0, var(--side)) minmax(22rem, 1fr);
     gap: clamp(1rem, 2.5vw, 2.5rem);
@@ -339,12 +340,8 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
   .yours .board { touch-action: none; }
   .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem 1.5rem; }
   .mind { display: flex; flex-direction: column; min-width: 0; }
-  .score { font-size: 1.3rem; line-height: 1.2; }
-  .score strong { font: 800 var(--size-page)/1 var(--display); font-variant-numeric: tabular-nums; color: var(--sun); }
   .network { display: block; flex: 1; width: 100%; min-height: 22rem; height: 0; margin-block: 0.75rem; }
   .reading { min-height: 3.2em; text-align: center; } /* the hint must not move the page */
-  .push { color: var(--sun); font-weight: 700; }
-  .hold { color: var(--apple); font-weight: 700; }
 
   .choices {
     display: grid;
@@ -356,18 +353,10 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
   }
   .group { display: grid; align-content: start; gap: 1rem; }
   /* Every setting is a row of buttons on the same six columns: they all have the same size. */
-  .pick { min-width: 0; margin: 0; padding: 0; border: 0; }
   .networks[hidden] { display: none; }
-  .pick legend { padding: 0 0 0.4rem; }
   .pick div, .run { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.4rem; }
   .run :global(.button) { grid-column: span 2; }
-  .pick label { position: relative; cursor: pointer; }
-  .pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-  .pick span { display: grid; place-items: center; height: 44px; background: var(--night); font-weight: 700; white-space: nowrap; }
-  .pick label:hover span { background: color-mix(in oklab, var(--steel) 45%, var(--night)); }
   .pick:disabled { opacity: 0.45; }
-  .pick input:checked + span { background: var(--sun); color: var(--ink); }
-  .pick input:focus-visible + span { outline: 3px solid var(--mist); outline-offset: 3px; }
   .steps button { height: 44px; border: 0; background: var(--night); color: var(--mist); font: 700 var(--size-lead)/1 var(--text); cursor: pointer; }
   .steps button:hover { background: color-mix(in oklab, var(--steel) 45%, var(--night)); }
   .steps button[aria-disabled='true'] { opacity: 0.45; cursor: default; }

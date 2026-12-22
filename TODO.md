@@ -32,7 +32,7 @@
 - [x] Same rules in Python and JavaScript for Snake, Pong and Racer, with tests
 - [x] Snake: 36 networks (six ranges of sight, six sizes), page updated, "How it learned" curves
 - [x] Pong: ten stages of training to play against, AI against AI, better graphics
-- [x] Racer: random tracks with 15 turns, up to ten AIs, top 10 with their times on the current track
+- [x] Racer: random tracks with 5 to 30 turns, up to ten AIs, top 10 with their times on the current track
 - [x] Walker: physics, training by evolution, all the shapes with 2 legs, top 10, redrawn with the 3D engine
 - [x] Flappy: a hundred birds that evolve with the genetic algorithm of NeuroTrain, six generations to watch or fly with
 - [x] Racer and Walker: same trees and grass, light enough to stay smooth

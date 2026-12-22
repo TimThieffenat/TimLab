@@ -13,7 +13,7 @@ const RAYS_MAX = 32;
 const MARKS = 500; // tire marks kept on the road
 const TILT = 0.42;
 const PUFFS = 40; // clouds of dust
-const CLOSE = 4.6; // tiles seen while driving
+const CLOSE = 5; // tiles seen while driving
 
 // The middle of the road, as points with the direction of travel.
 function middleLine(track) {
@@ -460,14 +460,14 @@ export function createRacerView(canvas) {
     });
     Object.assign(whole, { x: (left + right) / 2, z: (top + bottom) / 2, width: Math.max(right - left, bottom - top) + 1 });
 
-    // Trees, rocks and grass everywhere but on the track, and around the field so the camera never sees its edge.
+    // Trees, rocks and grass everywhere but on the track, and around it so the camera never sees their edge.
     const free = [];
-    for (let x = -5; x < SIZE + 5; x++) {
-      for (let y = -5; y < SIZE + 5; y++) if (track.at(x + 0.5, y + 0.5) === undefined) free.push([x, y]);
+    for (let x = left - 5; x < right + 5; x++) {
+      for (let y = top - 5; y < bottom + 5; y++) if (track.at(x + 0.5, y + 0.5) === undefined) free.push([x, y]);
     }
     // A few of the tiles in the field hold a glowing monolith instead.
-    const near = free.filter(([x, y]) => x >= 0 && y >= 0 && x < SIZE && y < SIZE);
-    const monoliths = new Set(Array.from({ length: 9 }, () => near[Math.floor(Math.random() * near.length)]));
+    const near = free.filter(([x, y]) => x >= left && y >= top && x < right && y < bottom);
+    const monoliths = new Set(Array.from({ length: Math.ceil(near.length / 8) }, () => near[Math.floor(Math.random() * near.length)]));
     for (const [x, y] of monoliths) scenery.add(monolith(x + 0.5, y + 0.5));
 
     const scatter = (count, lowest, spread) => free.filter((tile) => !monoliths.has(tile)).flatMap(([x, y]) =>
@@ -499,7 +499,7 @@ export function createRacerView(canvas) {
     // Grass grows in patches, like the greener spots of the ground. Bushes and grass cast no shadow: too small to miss it.
     const thick = ([x, z]) => patches((x - SIZE / 2) / 2.2, (z - SIZE / 2) / 2.2) > Math.random() * 0.8;
     const fresh = color('--night').lerp(color('--green'), 0.75);
-    crop(tuft(), blades(0.25), scatter(44, 0.09, 0.09).filter((spot) => spot.every((value) => value > -3 && value < SIZE + 3) && thick(spot)), { shadow: false, shade: () => to.clone().lerp(fresh, Math.random()) });
+    crop(tuft(), blades(0.25), scatter(44, 0.09, 0.09).filter((spot) => spot[0] > left - 3 && spot[0] < right + 3 && spot[1] > top - 3 && spot[1] < bottom + 3 && thick(spot)), { shadow: false, shade: () => to.clone().lerp(fresh, Math.random()) });
     // The ground is darker at the foot of the trees.
     const shades = new InstancedMesh(
       new PlaneGeometry(0.75, 0.75).rotateX(-Math.PI / 2),

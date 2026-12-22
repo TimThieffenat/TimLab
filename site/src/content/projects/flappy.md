@@ -4,6 +4,13 @@ summary: One hundred birds learn to fly through gates by evolution. Watch the wh
 kind: AI
 order: 8
 demo: flappy
+drawings: # one for each title below, from src/home/scenes/story/
+  - scene: gaze
+    label: "A bird flies toward a gate. Lines measure how far it is, how high its opening is, and the size of that opening."
+  - scene: evolution
+    label: "Dots spread over a hill. The two highest, in white, give the next generation, which starts from them and lands a little higher."
+  - scene: gates
+    label: "A flock follows the openings of eight gates. They get smaller, and the last ones slide up and down."
 ---
 
 Every bird in the sky has its own network, and nobody tells it what to do. The birds that fly the farthest become the parents of the next generation. That is enough: at first almost all of them fall before the first gate, and a hundred generations later they pass 47 on average.

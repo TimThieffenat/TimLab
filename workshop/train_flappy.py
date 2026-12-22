@@ -57,16 +57,17 @@ def fly(genomes, course):
 
 
 def snapshot(evolution):
-    """The whole flock, ready for the website. The model is the best bird, as a file of NeuroTrain."""
+    """The whole flock for the website, best bird first, with the gates each one passes. The model is the best bird, as a file of NeuroTrain."""
     genomes = np.round(evolution.genomes, 3)
     gates = np.mean([fly(genomes, f"exam {n}")[1] for n in range(EXAM)], axis=0)
-    champion = int(gates.argmax())
+    order = np.argsort(-gates, kind="stable")
+    champion = int(order[0])
     evolution.genomes = np.where(np.arange(BIRDS)[:, None] == champion, genomes, evolution.genomes)
     with tempfile.TemporaryDirectory() as folder:
         model = json.loads(save_model(evolution.model(champion), Path(folder) / "model.json").read_text("utf-8"))
     return {
-        "generation": evolution.generation, "average": round(float(gates.mean()), 1), "best": round(float(gates.max()), 1),
-        "champion": champion, "model": model, "genomes": genomes.tolist(),
+        "generation": evolution.generation, "gates": np.round(gates[order], 1).tolist(),
+        "model": model, "genomes": genomes[order].tolist(),
     }  # fmt: skip
 
 
@@ -84,12 +85,12 @@ def train(seed):
         if generation == STAGES[-1]:
             break
         evolution.step(np.mean([steps for steps, _ in flights], axis=0))
-    print(f"training {seed}: {[(s['average'], s['best']) for s in stages]}, {time.time() - begun:.0f} s", flush=True)
+    print(f"training {seed}: {[(round(float(np.mean(s['gates'])), 1), s['gates'][0]) for s in stages]}, {time.time() - begun:.0f} s", flush=True)
     return stages, history
 
 
 def record(stage):
-    """A flight of the best bird and four others, with what they saw every 25 steps."""
+    """A flight of the five best birds, with what they saw every 25 steps."""
     rng = random.Random(1)
     draws, flaps, checks = [], [], []
 
@@ -97,8 +98,7 @@ def record(stage):
         draws.append(rng.random())
         return draws[-1]
 
-    champion = stage["champion"]
-    genomes = np.array(stage["genomes"])[[champion, *range(4)]]
+    genomes = np.array(stage["genomes"][:5])
     flock = Flock(draw, len(genomes))
     while not flock.done and flock.passed < 40:
         chosen = decide(genomes, flock.observe())
@@ -121,9 +121,9 @@ if __name__ == "__main__":
     with multiprocessing.Pool(min(trainings, os.cpu_count() or 1)) as pool:
         results = pool.map(train, range(trainings), chunksize=1)
     # The best training is the one whose last flock flies the farthest, on average and for its best bird.
-    stages, history = max(results, key=lambda result: result[0][-1]["average"] + result[0][-1]["best"])
+    stages, history = max(results, key=lambda result: np.mean(result[0][-1]["gates"]) + result[0][-1]["gates"][0])
     write(SITE / "src" / "data" / "timelines" / "flappy.json", stages)
     write(SITE / "src" / "data" / "history" / "flappy.json", history)
     flight = record(stages[-1])
     write(SITE / "tests" / "flappy-games.json", flight)
-    print(f"Kept: {stages[-1]['average']} gates on average, {stages[-1]['best']} for the best. Test flight: {len(flight['flaps'])} steps.")
+    print(f"Kept: {np.mean(stages[-1]['gates']):.1f} gates on average, {stages[-1]['gates'][0]} for the best. Test flight: {len(flight['flaps'])} steps.")

@@ -3,7 +3,7 @@
 import random
 import unittest
 
-from games.racer import BENDS, PATIENCE, RAYS, RESPITE, SIZE, Game, Track
+from games.racer import FEWEST, MOST, PATIENCE, RAYS, RESPITE, SIZE, Game, Track
 
 
 def drive(game):
@@ -19,15 +19,16 @@ def drive(game):
     dx, dy = tx + (nx - tx) * blend - game.x, ty + (ny - ty) * blend - game.y
     side = game.heading[0] * dy - game.heading[1] * dx
     steer = 2 if side > 0.05 else 1 if side < -0.05 else 0
-    limits = [0.055 + max(0, k - 1 + distance) * 0.03 for k in range(4) if track.bend(i + k)]
+    limits = [0.085 + max(0, k - 1 + distance) * 0.045 for k in range(4) if track.bend(i + k)]
     return steer + (3 if game.speed > min(limits, default=1) else 0)
 
 
 class RacerTest(unittest.TestCase):
-    def test_tracks_have_15_bends_and_never_cross_themselves(self):
+    def test_tracks_have_5_to_30_bends_and_never_cross_themselves(self):
         for seed in range(100):
             track = Track(random.Random(seed).random)
-            self.assertEqual(sum(track.bend(i) != 0 for i in range(len(track.tiles))), BENDS)
+            bends = sum(track.bend(i) != 0 for i in range(len(track.tiles)))
+            self.assertTrue(FEWEST <= bends <= MOST)
             self.assertEqual(len(set(track.tiles)), len(track.tiles))
             self.assertTrue(all(0 <= v < SIZE for tile in track.tiles for v in tile))
 

@@ -4,6 +4,15 @@ summary: An AI learns Snake from scratch. Choose how far it sees and watch it pl
 kind: AI
 order: 1
 demo: snake
+drawings: # one for each title below, from src/home/scenes/story/
+  - scene: sight
+    label: "A circle of lit cells around the head of a snake grows from 1 cell to the whole board."
+  - scene: values
+    label: "A reward spreads from the apple over the board, higher and higher near it. A ball that wandered then climbs straight to the apple."
+  - scene: reach
+    label: "Six bars, one for each sight, from 1 cell to the whole board: 29, 29, 36, 45, 56 and 114 apples. A line marks a full board, 141."
+  - scene: trapped
+    label: "A snake turns inward in a spiral until no free cell is left around its head."
 ---
 
 Nobody explained the rules to this AI. It earns a point when it eats an apple, loses one when it dies, and keeps trying.

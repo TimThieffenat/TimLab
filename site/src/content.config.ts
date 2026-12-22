@@ -1,6 +1,7 @@
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
+import { stories } from './home/stories';
 
 const projects = defineCollection({
   loader: glob({ pattern: '*.md', base: './src/content/projects' }),
@@ -11,6 +12,7 @@ const projects = defineCollection({
     order: z.number(), // the highest is the most recent, and comes first; the home page shows the first four with a demo
     link: z.url().optional(),
     demo: z.enum(['snake', 'pong', 'racer', 'walker', 'flappy']).optional(), // wire it up in src/pages/projects/[id].astro
+    drawings: z.array(z.object({ scene: z.enum(stories), label: z.string() })).optional(), // beside the texts of a game, one per title
   }),
 });
 

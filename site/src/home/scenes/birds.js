@@ -1,6 +1,7 @@
 // The top of the TimLab page: a flock over the page itself, which only receives its shadow. It flees the pointer.
 import { BufferAttribute, BufferGeometry, DoubleSide, InstancedMesh, Object3D } from 'three';
 import { color } from '../../demos/scene.js';
+import { playFlight } from '../../sounds.js';
 import { stand } from './field.js';
 import { Flock } from './flock.js';
 import { paint } from './parts.js';
@@ -40,17 +41,14 @@ export function create({ scene, camera, look }) {
   const middle = size / 2;
   const sky = {};
   let shape = '';
-  // The flock flies beside the text, or under it on a narrow screen.
+  // The flock crosses the whole top of the page, and passes behind the text.
   function arrange() {
     const [wide, high] = [canvas.clientWidth / TILE || 30, canvas.clientHeight / TILE || 9];
     shape = `${canvas.clientWidth} ${canvas.clientHeight}`;
     camera.aspect = wide / high;
     camera.updateProjectionMatrix();
     look(middle, middle, wide, 0);
-    const beside = canvas.clientWidth > 768;
-    Object.assign(sky, beside
-      ? { x: middle + wide * 0.25, z: middle + high * 0.06, width: wide * 0.46, depth: high * 0.84 }
-      : { x: middle, z: middle + high / 2 - 2.4, width: wide, depth: 4 });
+    Object.assign(sky, { x: middle, z: middle + high * 0.1, width: wide * 0.9, depth: high * 0.76 });
   }
   arrange();
   const flock = new Flock(count, sky);
@@ -72,7 +70,10 @@ export function create({ scene, camera, look }) {
   return (seconds, elapsed) => {
     if (shape !== `${canvas.clientWidth} ${canvas.clientHeight}`) arrange();
     for (let left = elapsed; left > 0; left -= STEP) flock.step(Math.min(STEP, left), danger);
+    let [scare, side] = [0, 0];
     flock.birds.forEach(({ x, y, z, vx, vz, turn, fear }, n) => {
+      scare += fear;
+      side += fear * (x - middle);
       body.position.set(x, y, z);
       body.rotation.set(turn, -Math.atan2(vz, vx), 0);
       // A few beats, then a glide. Always beating when scared.
@@ -84,6 +85,8 @@ export function create({ scene, camera, look }) {
         parts[part].setMatrixAt(n, wing.matrixWorld);
       });
     });
+    // Heard from where they flee.
+    playFlight(scare / count, Math.max(-0.7, Math.min(0.7, side / scare / (sky.width / 2))));
     for (const mesh of parts) mesh.instanceMatrix.needsUpdate = true;
   };
 }

@@ -66,7 +66,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     </div>
   </div>
   <div class="side">
-    <h2 id="racer-title">15 turns to the finish</h2>
+    <h2 id="racer-title"><span data-bends>5 to 30</span> turns to the finish</h2>
     <p class="figures">
       <span>Time <b data-time>0.0</b></span>
       <span class="accent">Best here <b data-best>none</b></span>
@@ -123,7 +123,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     .map(([, checkpoint]) => (checkpoint as any).model);
   const drivers = models.length
     ? models.map((model) => (car: Racer) => bestAction(model, car.observe()))
-    : [0.045, 0.06, 0.08].map((speed) => (car: Racer) => botAction(car, speed));
+    : [0.06, 0.08, 0.1].map((speed) => (car: Racer) => botAction(car, speed));
   const boxes = [...root.querySelectorAll<HTMLInputElement>('[data-rival]')];
   const outputs = [...root.querySelectorAll<HTMLOutputElement>('.times output')];
   // The network of one rival in the race. Bots have none.
@@ -207,6 +207,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   }
 
   function lineUp() {
+    find('[data-bends]').textContent = String(game.track.bends);
     const chosen = boxes.flatMap((box, index) => (box.checked ? [index] : [])).sort((a, b) => places[a] - places[b]);
     outputs.forEach((output, index) => {
       output.textContent = 'ready';
@@ -394,14 +395,14 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
 </script>
 
 <style>
-  .racer { grid-template-columns: minmax(0, min(48rem, 80vh)) minmax(16rem, 1fr); }
+  .racer { grid-template-columns: minmax(0, min(48rem, max(24rem, 100vh - 18rem))) minmax(16rem, 1fr); }
   .side { max-width: none; }
   .side > p { max-width: 40rem; }
   .notes { display: grid; gap: 0.75rem; margin-top: 1.5rem; }
   .notes p { margin: 0; }
   .watching :is(.pedals, .keys, .touch) { display: none; }
-  .menus { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.75rem; align-items: end; margin-top: 1rem; }
-  .menus > * > span { display: block; margin-bottom: 0.25rem; }
+  .menus { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.4rem; align-items: end; margin-top: 1rem; }
+  .menus > div > span { display: block; margin-bottom: 0.4rem; }
   summary, select { width: 100%; }
   [data-more] { display: none; }
   fieldset {
@@ -435,8 +436,6 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   output { font-variant-numeric: tabular-nums; }
   .network:not([hidden]) { display: block; width: 100%; height: 31rem; }
   .network[hidden] + p { display: none; }
-  .push { color: var(--sun); font-weight: 700; }
-  .hold { color: var(--apple); font-weight: 700; }
   @media (max-width: 48rem) {
     fieldset { inset: calc(100% + 0.25rem) 0 auto; }
     .racer { grid-template-columns: minmax(0, 1fr); }
@@ -454,10 +453,12 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     .figures > span { display: flex; gap: 0.5rem; align-items: baseline; }
     .figures b { font-size: 1.6rem; }
     .field { scroll-margin-top: 0.5rem; }
-    .buttons { display: grid; grid-template-columns: 1fr 1fr; }
-    .buttons button, [data-more] { min-width: 0; padding-right: 0.5rem; white-space: nowrap; }
+    .buttons { display: grid; grid-template-columns: 4fr 1fr 4fr; }
+    .buttons :global(button), [data-more] { min-width: 0; padding-right: 0.25rem; font-size: 0.95rem; white-space: nowrap; }
     .status:empty { display: none; }
-    .buttons [data-start], .driving .buttons { grid-column: 1 / -1; }
+    .buttons :is([data-start], [data-watch]) { grid-column: span 2; }
+    .buttons :is([data-new], [data-watch]) { order: 1; } /* after Sound, which shares the line of Start */
+    .driving .buttons { grid-column: 1 / -1; }
     .driving :is([data-new], [data-watch]) { display: none; }
     .menus { grid-auto-flow: row; grid-template-columns: 1fr 1fr; margin-top: 0; }
     .menus [data-more] { display: block; }

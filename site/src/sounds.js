@@ -205,6 +205,17 @@ export function playString(midi, place) {
   source.start();
 }
 
+// The wings of the flock of the TimLab page. scare: from 0, calm and silent, to 1, when all of it flees.
+// It flees a pointer that only moves. A browser that has seen no click on the website yet refuses the sound until there is one.
+export function playFlight(scare, side) {
+  if (!on || scare < 0.02) return;
+  if (!ctx) wake();
+  // Uneven, like many wings that do not beat together.
+  if (ctx.state !== 'running' || !free('flight', 0.02 + Math.random() * 0.05)) return;
+  const low = 450 + 500 * Math.random();
+  puff([low, low * 1.8], { gain: 0.9 * Math.sqrt(scare) * (0.4 + 0.6 * Math.random()), length: 0.1, side });
+}
+
 function show() {
   for (const button of buttons) button.setAttribute('aria-pressed', String(on));
 }
@@ -229,6 +240,7 @@ if (globalThis.document) {
   };
   document.addEventListener('pointerdown', press);
   document.addEventListener('click', press);
+  document.addEventListener('click', () => on && ctx && wake()); // refused until now, perhaps
   // Pictures stop in a hidden tab: an engine would go on forever.
   document.addEventListener('visibilitychange', () => ctx && (document.hidden ? ctx.suspend() : ctx.resume()));
 }

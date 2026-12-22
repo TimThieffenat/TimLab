@@ -6,22 +6,24 @@ There is no sine or cosine here: their last digits differ between Python and bro
 
 from math import floor, sqrt
 
-SIZE = 10  # the track fits in a square of SIZE x SIZE tiles
-BENDS = 15
+SIZE = 14  # the track fits in a square of SIZE x SIZE tiles
+FEWEST = 5  # bends of a track
+MOST = 30
+BACKTRACK = 5  # bends given up at most when the way is blocked
 ROAD = 0.38  # half the width of the road
-ACCELERATION = 0.0042
-DRAG = 0.03  # top speed: ACCELERATION / DRAG
-BRAKE = 0.008
-MIN_SPEED = 0.03
+ACCELERATION = 0.01
+DRAG = 0.045  # top speed: ACCELERATION / DRAG
+BRAKE = 0.02
+MIN_SPEED = 0.045
 GRIP = 0.5  # share of the sideways slide kept at each step
-TURN = 0.15  # radians per step with the wheel fully turned
+TURN = 0.24  # radians per step with the wheel fully turned
 WHEEL = 0.34  # how much of its way the wheel turns per step
 GRASS = 0.7  # share of the speed kept at each step on the grass
 RESPITE = 30  # steps a forgiving run allows on the grass
 PATIENCE = 120  # steps allowed without reaching a new tile
 SHORTCUT = 6  # tiles reached at once by cutting across the grass, at most
 # The AI sees inside an oval around the car, longer toward the front.
-FRONT = 3.1
+FRONT = 4.0
 BACK = 0.7
 SIDE = 1.2
 # Possible numbers of rays, with the cosine and sine of the angle between two of them.
@@ -38,17 +40,14 @@ TRAINING = {"gamma": 0.95, "exploration": 200, "memory": 200_000, "hold": 3}
 NETWORKS = [("8", {"rays": 8}), ("16", {"rays": 12}), ("32", {"rays": 20}), ("32x32", {"rays": 32})]
 # The rivals on the website, slowest first: folder in models/racer and games played. The first one leaves the road.
 RIVALS = [
-    ("8-8", 100), ("20-32", 200), ("12-16", 200), ("20-32", 300), ("32-32x32", 150),
-    ("8-8", 300), ("8-8", 1000), ("12-16", 300), ("12-16", 1000), ("32-32x32", 500),
+    ("20-32", 150), ("20-32", 200), ("12-16", 300), ("20-32", 300), ("8-8", 1000),
+    ("32-32x32", 300), ("20-32", 500), ("12-16", 500), ("12-16", 1000), ("32-32x32", 1000),
 ]  # fmt: skip
 
 
 class Track:
     def __init__(self, rng):
-        """Tries tracks until one fits without crossing itself."""
-        self.tiles = None
-        while self.tiles is None:
-            self.tiles = _draw(rng)
+        self.tiles = _draw(rng)
         # Directions in which the car leaves and enters each tile. Both ends of the track are straight.
         self.exits = [_minus(b, a) for a, b in zip(self.tiles, self.tiles[1:])]
         self.exits.append(self.exits[-1])
@@ -79,17 +78,27 @@ class Track:
 
 
 def _draw(rng):
-    """Walks at random from a random tile, turning after 1 to 3 tiles. None if the way is blocked."""
-    x, y = floor(rng() * SIZE), floor(rng() * SIZE)
-    dx, dy = ((0, -1), (1, 0), (0, 1), (-1, 0))[floor(rng() * 4)]
-    tiles = [(x, y)]
-    for _ in range(BENDS + 1):
+    """Walks at random from a random tile, turning after 1 to 3 tiles.
+
+    When the way is blocked, it goes back a few bends and tries another one.
+    """
+    bends = FEWEST + floor(rng() * (MOST - FEWEST + 1))
+    tiles = [(floor(rng() * SIZE), floor(rng() * SIZE))]
+    ways = []  # the straight lines so far: direction, and number of tiles before each
+    while len(ways) <= bends:
+        dx, dy = ((0, -1), (1, 0), (0, 1), (-1, 0))[floor(rng() * 4)]
+        if ways:
+            dx, dy, _ = ways[-1]
+            dx, dy = (-dy, dx) if rng() < 0.5 else (dy, -dx)
+        ways.append((dx, dy, len(tiles)))
         for _ in range(1 + floor(rng() * 3)):
-            x, y = x + dx, y + dy
+            x, y = tiles[-1][0] + dx, tiles[-1][1] + dy
             if not (0 <= x < SIZE and 0 <= y < SIZE) or (x, y) in tiles:
-                return None
+                kept = max(0, len(ways) - 1 - floor(rng() * BACKTRACK))
+                del tiles[ways[kept][2]:]
+                del ways[kept:]
+                break
             tiles.append((x, y))
-        dx, dy = (-dy, dx) if rng() < 0.5 else (dy, -dx)
     return tiles
 
 
@@ -146,7 +155,7 @@ class Game:
         """Share of a ray, from 0 to 1, before it meets the edge of the road. 1: no edge that close."""
         hx, hy = self.heading
         dx, dy = hx * end[0] - hy * end[1], hx * end[1] + hy * end[0]
-        near, step = 0.0, 1 / 32  # a tenth of a tile at most, to notice the grass between two roads
+        near, step = 0.0, 1 / 32  # an eighth of a tile at most, to notice the grass between two roads
         while near < 1 and self.track.on_road(self.x + dx * (near + step), self.y + dy * (near + step)):
             near += step
         if near < 1:

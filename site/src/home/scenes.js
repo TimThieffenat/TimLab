@@ -21,6 +21,12 @@ import * as normalization from './scenes/normalization.js';
 import * as pixels from './scenes/pixels.js';
 import { bass, guitar } from './scenes/riff.js';
 import * as steps from './scenes/steps.js';
+import { evolution } from './scenes/story/evolution.js';
+import { gates, gaze } from './scenes/story/flappy.js';
+import { angles, selfplay } from './scenes/story/pong.js';
+import { drawn, rays, rivals } from './scenes/story/racer.js';
+import { reach, sight, trapped, values } from './scenes/story/snake.js';
+import { feels, rods } from './scenes/story/walker.js';
 import * as tree from './scenes/tree.js';
 import * as tubes from './scenes/tubes.js';
 
@@ -30,6 +36,7 @@ import * as tubes from './scenes/tubes.js';
 const scenes = {
   axis, bass, beacons, birds, boosting, convolution, density, dropout, ear, forest, glasses, guitar,
   landscape, learning, means, memory, neighbors, normalization, pixels, steps, tree, tubes,
+  angles, drawn, evolution, feels, gates, gaze, rays, reach, rivals, rods, selfplay, sight, trapped, values, // under the games
 };
 
 // Both return a function that draws the next image, `elapsed` ms after the last one. Null without 3D support.

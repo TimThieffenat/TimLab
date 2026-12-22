@@ -1,23 +1,25 @@
 // Racer rules: exact copy of workshop/games/racer.py. Change one and you must change the other.
 // Lengths are in tiles, speeds in tiles per step. No sine or cosine: their last digits differ from Python's. Square roots do not.
 
-export const SIZE = 10; // the track fits in a square of SIZE x SIZE tiles
+export const SIZE = 14; // the track fits in a square of SIZE x SIZE tiles
 export const ROAD = 0.38; // half the width of the road
 export const STEP_MS = 50;
-const BENDS = 15;
-const ACCELERATION = 0.0042;
-const DRAG = 0.03; // top speed: ACCELERATION / DRAG
-const BRAKE = 0.008;
-const MIN_SPEED = 0.03;
+const FEWEST = 5; // bends of a track
+const MOST = 30;
+const BACKTRACK = 5; // bends given up at most when the way is blocked
+const ACCELERATION = 0.01;
+const DRAG = 0.045; // top speed: ACCELERATION / DRAG
+const BRAKE = 0.02;
+const MIN_SPEED = 0.045;
 const GRIP = 0.5; // share of the sideways slide kept at each step
-const TURN = 0.15; // radians per step with the wheel fully turned
+const TURN = 0.24; // radians per step with the wheel fully turned
 const WHEEL = 0.34; // how much of its way the wheel turns per step
 const GRASS = 0.7; // share of the speed kept at each step on the grass
 const RESPITE = 30; // steps a forgiving run allows on the grass
 const PATIENCE = 120; // steps allowed without reaching a new tile
 const SHORTCUT = 6; // tiles reached at once by cutting across the grass, at most
 // The AI sees inside an oval around the car, longer toward the front.
-const FRONT = 3.1;
+const FRONT = 4;
 const BACK = 0.7;
 const SIDE = 1.2;
 // Possible numbers of rays, with the cosine and sine of the angle between two of them.
@@ -44,30 +46,37 @@ const minus = (a, b) => [a[0] - b[0], a[1] - b[1]];
 const key = (x, y) => y * SIZE + x;
 const inside = (x, y) => x >= 0 && y >= 0 && x < SIZE && y < SIZE;
 
-// Walks at random from a random tile, turning after 1 to 3 tiles. null if the way is blocked.
+// Walks at random from a random tile, turning after 1 to 3 tiles. When the way is blocked, it goes back a few bends and
+// tries another one.
 function draw(rng) {
-  let x = Math.floor(rng() * SIZE);
-  let y = Math.floor(rng() * SIZE);
-  let [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][Math.floor(rng() * 4)];
-  const tiles = [[x, y]];
-  for (let bend = 0; bend <= BENDS; bend++) {
+  const bends = FEWEST + Math.floor(rng() * (MOST - FEWEST + 1));
+  const tiles = [[Math.floor(rng() * SIZE), Math.floor(rng() * SIZE)]];
+  const ways = []; // the straight lines so far: direction, and number of tiles before each
+  while (ways.length <= bends) {
+    let [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][Math.floor(rng() * 4)];
+    if (ways.length) {
+      [dx, dy] = ways.at(-1);
+      [dx, dy] = rng() < 0.5 ? [-dy, dx] : [dy, -dx];
+    }
+    ways.push([dx, dy, tiles.length]);
     const length = 1 + Math.floor(rng() * 3);
     for (let i = 0; i < length; i++) {
-      x += dx;
-      y += dy;
-      if (!inside(x, y) || tiles.some(([tx, ty]) => tx === x && ty === y)) return null;
+      const [x, y] = [tiles.at(-1)[0] + dx, tiles.at(-1)[1] + dy];
+      if (!inside(x, y) || tiles.some(([tx, ty]) => tx === x && ty === y)) {
+        const kept = Math.max(0, ways.length - 1 - Math.floor(rng() * BACKTRACK));
+        tiles.length = ways[kept][2];
+        ways.length = kept;
+        break;
+      }
       tiles.push([x, y]);
     }
-    [dx, dy] = rng() < 0.5 ? [-dy, dx] : [dy, -dx];
   }
   return tiles;
 }
 
 export class Track {
   constructor(rng = Math.random) {
-    // Tries tracks until one fits without crossing itself.
-    do this.tiles = draw(rng);
-    while (!this.tiles);
+    this.tiles = draw(rng);
     // Directions in which the car leaves and enters each tile. Both ends of the track are straight.
     this.exits = this.tiles.slice(1).map((tile, i) => minus(tile, this.tiles[i]));
     this.exits.push(this.exits.at(-1));
@@ -80,6 +89,10 @@ export class Track {
     const tx = Math.floor(x);
     const ty = Math.floor(y);
     return inside(tx, ty) ? this.index.get(key(tx, ty)) : undefined;
+  }
+
+  get bends() {
+    return this.tiles.filter((_, i) => this.bend(i)).length;
   }
 
   // -1 if tile i bends left, 1 if it bends right, 0 if it is straight or past the finish.
@@ -140,7 +153,7 @@ export class Racer {
     const dy = hx * ey + hy * ex;
     const free = (share) => this.track.onRoad(this.x + dx * share, this.y + dy * share);
     let near = 0;
-    let step = 1 / 32; // a tenth of a tile at most, to notice the grass between two roads
+    let step = 1 / 32; // an eighth of a tile at most, to notice the grass between two roads
     while (near < 1 && free(near + step)) near += step;
     for (let i = 0; near < 1 && i < 3; i++) {
       step /= 2;

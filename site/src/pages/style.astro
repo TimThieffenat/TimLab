@@ -4,6 +4,7 @@ import GuitarString from '../home/GuitarString.astro';
 import Motion from '../home/Motion.astro';
 import Page from '../layouts/Page.astro';
 import guide from '../styles/global.css?raw';
+import '../demos/controls.css';
 
 const value = (name) => guide.match(new RegExp(`--${name}: ([^;]+);`))[1];
 const colors = [
@@ -70,12 +71,17 @@ const rules = [
   <section class="part" aria-labelledby="cube">
     <GuitarString gauge={8} />
     <h2 id="cube">The cube</h2>
-    <p class="note">A small green square means “you can press this.” It grows until it fills the button, the tile or the band it belongs to, and stays full on what is chosen. The wide arrow over the games of the home page does it its own way: it rises and says where it leads.</p>
+    <p class="note">A small green square means “you can press this.” It grows until it fills the button, the tile or the band it belongs to, and stays full on what is chosen. The wide arrow over the games of the home page does it its own way: it rises and says where it leads. The menu at the top of each page stays light: plain words, and a green line under the current page. The bar under each game is made the same way, and follows the reader.</p>
     <div class="buttons">
       <button class="button">Point at me</button>
       <button class="button" aria-pressed="true">Chosen</button>
       <button class="button" disabled>Not available</button>
     </div>
+    <p class="note">In a game, settings come in rows of plain blocks, and the chosen one is full.</p>
+    <fieldset class="pick">
+      <legend>Speed</legend>
+      {['×1', '×3', '×10'].map((speed, n) => <label><input type="radio" name="speed" checked={n === 0} /><span>{speed}</span></label>)}
+    </fieldset>
   </section>
 
   <section class="part" aria-labelledby="string">
@@ -104,6 +110,9 @@ const rules = [
 <style>
   .note { max-width: 62ch; margin-top: var(--space-m); font-size: var(--size-lead); line-height: 1.45; }
   .buttons { margin-top: var(--space-l); }
+  .pick { display: flex; flex-wrap: wrap; gap: 0.4rem; width: fit-content; margin-top: var(--space-m); padding: var(--space-m) var(--inside); background: var(--ink); color: var(--mist); }
+  .pick legend { float: left; width: 100%; }
+  .pick span { min-width: 6rem; }
   .colors { --across: 3; }
   .colors li { min-height: 13rem; padding: var(--space-m) var(--space-m) var(--space-l); }
   .colors h3 { padding: 0; }

@@ -22,8 +22,9 @@ const lab = (await getCollection('projects', ({ data }) => data.demo)).sort((a, 
   /* The text right under the title, in large. The page has nothing else to read before the games. */
   .opening { padding: clamp(1.5rem, 4vw, 3.5rem) var(--gutter) var(--space-xl); }
   .opening > :global(figure) { position: absolute; z-index: -1; inset: 0; } /* behind the header and the text */
-  .opening > :global(figure canvas) { height: 100%; aspect-ratio: auto; background: none; }
-  @media (max-width: 48rem) { .opening { padding-bottom: 15rem; } } /* the sky is under the text */
+  .opening > :global(figure canvas) { height: 100%; aspect-ratio: auto; background: none; opacity: 0.6; } /* the text stays darker than the birds behind it */
+  .opening > :is(h1, p) { text-shadow: 0 0 0.15em var(--sky), 0 0 0.3em var(--sky), 0 0 0.5em var(--sky); }
+  @media (max-width: 48rem) { .opening { padding-bottom: 8rem; } }
   .opening p { max-width: 34ch; margin-top: var(--space-m); font-size: var(--size-part); line-height: 1.35; }
 
   /* On this page only, the games take the whole width of the screen, with black all around them. */

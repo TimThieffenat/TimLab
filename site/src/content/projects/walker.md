@@ -4,6 +4,13 @@ summary: Build a body, choose its legs, and watch an AI learn to walk with them.
 kind: AI
 order: 7
 demo: walker
+drawings: # one for each title below, from src/home/scenes/story/
+  - scene: feels
+    label: "A walker whose hips, knees and feet light up as it uses them. A hand turns beside it, to give the beat."
+  - scene: evolution
+    label: "Dots spread over a hill. Each generation starts from the best ones and lands a little higher."
+  - scene: rods
+    label: "The same walker reduced to points joined by rods. A point turns white when it pushes on the ground."
 ---
 
 Nobody showed this AI how to walk. It only knows what it feels, and it is rewarded for moving forward without falling. It has two goals to choose from: walk on without ever falling, or be the first at 100 meters. Each of the 52 shapes has its own network for each goal, shown at five points of its training.

@@ -1,5 +1,6 @@
 ---
 // The story of a project: its steps, choices and training runs, from src/content/making/<project>/.
+// Only the titles show at first. Opening one closes the others.
 import { getCollection, render } from 'astro:content';
 import GuitarString from './GuitarString.astro';
 import Motion from './Motion.astro';
@@ -12,25 +13,41 @@ const steps = await Promise.all(entries.map(async (entry) => ({ ...entry.data, C
   <section class="part" aria-labelledby="making">
     <GuitarString gauge={8} />
     <h2 id="making">How it was made</h2>
-    <ol>
-      {steps.map(({ title, kind, Content }) => (
-        <li>
-          <div>
+    <div class="steps">
+      {steps.map(({ title, kind, Content }, n) => (
+        <details name="making" open={n === 0}>
+          <summary class="cube">
             <h3>{title}</h3>
             <span>{kind}</span>
-          </div>
+          </summary>
           <div><Content /></div>
-        </li>
+        </details>
       ))}
-    </ol>
+    </div>
     <Motion />
   </section>
 )}
 
 <style>
-  ol { margin: 0; padding: 0; list-style: none; }
-  li { display: grid; grid-template-columns: var(--columns); gap: 0.25rem var(--gap); margin-top: var(--space-l); }
-  span { color: var(--pine); font-weight: 700; }
-  li :global(p) { max-width: 62ch; margin-top: 0.3rem; } /* level with the title */
-  li :global(p + p) { margin-top: var(--space-s); }
+  .steps { margin-top: var(--space-l); padding-block: var(--space-s); background: var(--ink); color: var(--mist); }
+  summary {
+    --half: 0.4rem;
+    --left: var(--inside);
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-m);
+    padding: var(--space-s) var(--inside);
+    list-style: none;
+    cursor: pointer;
+  }
+  summary::-webkit-details-marker { display: none; }
+  h3 { padding-left: 1.6rem; }
+  span { font-weight: 700; }
+  summary:focus-visible { outline-color: var(--mist); outline-offset: -5px; }
+  div :global(p) { max-width: 62ch; padding: var(--space-s) var(--inside) 0 calc(var(--inside) + 1.6rem); }
+  details > div { padding-bottom: var(--space-l); }
+  details[open] > summary { color: var(--sun); }
+  details[open] > summary:is(:hover, :focus-visible) { color: var(--ink); }
+  @media (max-width: 34rem) { span { display: none; } }
 </style>

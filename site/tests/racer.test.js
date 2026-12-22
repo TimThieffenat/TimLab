@@ -20,6 +20,14 @@ test('the website Racer follows the same rules as the training one', () => {
   }
 });
 
+test('tracks have 5 to 30 bends and never cross themselves', () => {
+  for (let n = 0; n < 300; n++) {
+    const { tiles, bends } = new Racer().track;
+    assert.ok(bends >= 5 && bends <= 30, String(bends));
+    assert.equal(new Set(tiles.map(String)).size, tiles.length);
+  }
+});
+
 test('a forgiving Racer only ends after too long on the grass', () => {
   const game = new Racer(Math.random, undefined, true);
   while (!game.lost) game.step(0);
@@ -40,7 +48,7 @@ test('the car only moves when asked to', () => {
 });
 
 test('the bots finish every track, the careful one last', () => {
-  const totals = [0.045, 0.06, 0.08].map((speed) => {
+  const totals = [0.06, 0.08, 0.1].map((speed) => {
     let steps = 0;
     for (let seed = 1; seed <= 20; seed++) {
       let n = seed;

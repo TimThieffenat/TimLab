@@ -1,0 +1,66 @@
+---
+// What the AI of each game is, for someone who knows nothing about AI: the same three questions on every page.
+// The answers come from the training code, workshop/train*.py and workshop/games/: check them there after any change.
+const NETWORK = 'A neural network: small units called neurons, linked together, that turn';
+const facts = {
+  snake: {
+    is: `${NETWORK} what the snake sees into a move: straight on, left or right. Nobody wrote a strategy into it.`,
+    learns: 'By trial and error. It first plays almost at random. At each move it guesses how many points are still to come, compares the guess with what happens next, and corrects itself a little. This is called deep Q-learning.',
+    aims: 'Eat as many apples as it can without dying.',
+    rewarded: 'one point for each apple.',
+    penalized: 'one point lost if it hits a wall or its own body, or goes too long without eating.',
+  },
+  pong: {
+    is: `${NETWORK} the position of the ball and the paddles into a move: stay, up or down. This one is tiny, with 12 neurons in the middle.`,
+    learns: 'By playing 600 games against itself and its earlier versions. At each move it guesses how the point will end, compares the guess with what happens next, and corrects itself a little. This is called deep Q-learning.',
+    aims: 'Win the point being played.',
+    rewarded: 'one point when the other side misses the ball.',
+    penalized: 'one point lost when it misses the ball itself.',
+  },
+  racer: {
+    is: `${NETWORK} the distance to the edges of the road into a move: left, right or straight, on the gas or on the brake. Each rival is a different one.`,
+    learns: 'By trial and error, on a new track at each run. It first drives almost at random. At each move it guesses how many points are still to come, compares the guess with what happens next, and corrects itself a little. This is called deep Q-learning.',
+    aims: 'Follow the road to the finish, and fast: a point earned sooner is worth more.',
+    rewarded: 'one point for each new piece of road.',
+    penalized: 'one point lost if it leaves the road or stops moving ahead, and the run ends.',
+  },
+  walker: {
+    is: `${NETWORK} what the body feels into an angle for each hip and knee. There is one for each body and each goal.`,
+    learns: 'By evolution. 128 copies of the network, each a little different, try to walk. The network then moves a little toward the copies that did best, and it starts again, 400 times. This is called an evolution strategy.',
+    aims: 'Walk at a brisk pace without ever falling, or run 100 meters as fast as it can.',
+    rewarded: 'every moment spent moving at the right speed, or as fast as possible in the race.',
+    penalized: 'leaning and jerky moves, and in the endless walk, sliding feet and jumps. A fall ends the attempt, so it earns nothing more.',
+  },
+  flappy: {
+    is: 'One hundred neural networks, one for each bird: small units called neurons, linked together, that turn what the bird sees into a choice, to flap or to wait.',
+    learns: 'By evolution. A bird learns nothing during its life. Those that fly the longest have the most children, which inherit their networks with a few random changes. This is called a genetic algorithm.',
+    aims: 'Stay in the air as long as it can.',
+    rewarded: 'every moment of flight, on average over three courses.',
+    penalized: 'no points are taken away, but a crash ends the flight, and with it the chance to earn more.',
+  },
+};
+
+const ai = facts[Astro.props.project];
+---
+{ai && (
+  <section class="ai" aria-labelledby="ai">
+    <h2 id="ai">The AI</h2>
+    <div>
+      <div><h3>What it is</h3><p>{ai.is}</p></div>
+      <div><h3>How it learns</h3><p>{ai.learns}</p></div>
+      <div>
+        <h3>What it aims for</h3>
+        <p>{ai.aims}</p>
+        <p><strong>Rewarded:</strong> {ai.rewarded}</p>
+        <p><strong>Penalized:</strong> {ai.penalized}</p>
+      </div>
+    </div>
+  </section>
+)}
+
+<style>
+  .ai > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-l) var(--gap); margin-top: var(--space-m); }
+  h3 { color: var(--pine); }
+  p { max-width: 62ch; margin-top: var(--space-s); }
+  @media (max-width: 64rem) { .ai > div { grid-template-columns: minmax(0, 1fr); } }
+</style>

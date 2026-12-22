@@ -92,8 +92,8 @@ export const measures = {
       text: 'How much of the track the car covers before it leaves the road. Every run is on a new track. The four AIs differ in the size of their network and in how many lines they see the road with.',
       moments: [
         { at: 100, line: 1, title: 'Straight into the grass', text: 'At first most moves are random. The car leaves the road almost at once, and that ends the run.' },
-        { at: 190, line: 1, title: 'It clicks', text: 'In about a hundred runs, 16 neurons go from the first turn to the finish line.' },
-        { at: 300, line: 0, title: 'The small one takes longer', text: 'With 8 neurons and 8 lines, the same progress comes about 130 runs later.' },
+        { at: 220, line: 2, title: 'It clicks', text: 'In a few dozen runs, 32 neurons go from the first turn to the finish line.' },
+        { at: 400, line: 0, title: 'The small one takes longer', text: 'With 8 neurons and 8 lines, the same progress comes about 200 runs later.' },
         { at: 900, line: 2, title: 'Not quite 100%', text: 'A few moves stay random until the end of the training, and one bad move in a turn is enough. Without them, all four finish.' },
       ],
     },
@@ -105,7 +105,7 @@ export const measures = {
       lines: drivers(history, 'loss'),
       text: 'The loss measures how wrong the AI is when it predicts the points it will still earn on the road.',
       moments: [
-        { at: 170, line: 0, title: 'Easy to predict', text: 'The car goes off the road almost every time. A bad driver is no surprise.' },
+        { at: 250, line: 0, title: 'Easy to predict', text: 'The car goes off the road almost every time. A bad driver is no surprise.' },
         { at: 400, line: 0, title: 'It drives better, the loss goes up', text: 'It now goes far, so there are many more points to predict, and more room for error. In this kind of training, a rising loss can be good news.' },
         { at: 900, line: 3, title: 'It settles', text: 'The learning rate falls to almost nothing at the end, and the loss stops moving.' },
       ],

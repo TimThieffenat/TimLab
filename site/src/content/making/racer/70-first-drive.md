@@ -1,5 +1,5 @@
 ---
-title: Learning to drive, not to memorise
+title: Learning to drive, not to memorize
 kind: Training
 ---
 

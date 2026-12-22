@@ -101,7 +101,7 @@ function racer(canvas) {
         return;
       }
       const was = look();
-      action = botAction(game, 0.06);
+      action = botAction(game, 0.09);
       game.step(action);
       view.mark(game);
       // A car put back on the road does not slide there.
