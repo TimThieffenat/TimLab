@@ -63,7 +63,7 @@ function hub(radius, width, dark, light) {
 }
 
 // The body around its frame: x forwards, y up, 0 being the middle of the hips.
-function buildBody(body, weight, hips) {
+function buildBody(body, hips) {
   const group = new Group();
   const shell = metal(color('--mist').lerp(color('--steel'), 0.35), { metalness: 0.25, roughness: 0.38 });
   const dark = metal(color('--night').multiplyScalar(0.7), { roughness: 0.45 });
@@ -71,6 +71,7 @@ function buildBody(body, weight, hips) {
   const light = neon(color('--sun'), 2);
   const eyes = [];
   const wagging = [];
+  const rings = [];
   // A face on a ball, turned a little towards us.
   const addFace = (head, radius) => {
     const visor = solid(new SphereGeometry(radius * 0.95, 40, 28), glass, radius * 0.2, radius * 0.04);
@@ -99,9 +100,6 @@ function buildBody(body, weight, hips) {
     return head;
   };
 
-  const size = 0.075 + weight / 1300; // the load it carries, larger when heavier
-  const text = sign(String(weight), size * 1.75, color('--apple'));
-  let load; // middle of the load, on the side we see
   if (body === 'person') {
     group.add(
       solid(new RoundedBoxGeometry(0.31, 0.38, 0.38, 6, 0.13), shell, 0.01, 0.4),
@@ -111,8 +109,6 @@ function buildBody(body, weight, hips) {
       solid(new RoundedBoxGeometry(0.02, 0.035, 0.16, 3, 0.01), light, 0.165, 0.46),
     );
     addHead(0.01, 0.82, 0.185);
-    // On its back, where the arms never hide it.
-    load = [-0.17 - size * 0.8, 0.42, 0.12];
     group.add(solid(new RoundedBoxGeometry(0.1, 0.24, 0.2, 4, 0.04), dark, -0.17, 0.42));
   } else if (body === 'animal') {
     const trunk = solid(new CapsuleGeometry(0.21, 0.8, 10, 32).rotateZ(Math.PI / 2), shell, 0, 0.18);
@@ -132,7 +128,26 @@ function buildBody(body, weight, hips) {
       ear.rotation.set(side * 0.35, 0, 0.35);
       head.add(ear);
     }
-    load = [-0.12, 0.26, 0.17];
+  } else if (body === 'worm') {
+    // Rings from the tail to the neck, where they rise towards the head.
+    const count = 19;
+    for (let n = 0; n < count; n++) {
+      const share = n / (count - 1);
+      const x = -1.08 + 2.2 * share;
+      const rise = Math.max(0, x - 0.8);
+      const band = n > 11 && n < 15; // the smooth collar that earthworms have
+      const radius = (band ? 0.165 : 0.15) * Math.min(1, 0.4 + 3.4 * share);
+      const ring = solid(new SphereGeometry(radius, 32, 20), band ? metal(color('--steel'), { metalness: 0.25, roughness: 0.38 }) : shell, x, 0.1 + rise * 0.45);
+      ring.scale.x = 0.62;
+      const gap = solid(new CylinderGeometry(radius * 0.76, radius * 0.76, 0.13, 28).rotateZ(Math.PI / 2), dark, 0.06 / 0.62);
+      ring.add(gap);
+      rings.push(ring);
+    }
+    const head = new Group();
+    head.position.set(1.2, 0.3, 0);
+    head.add(solid(new SphereGeometry(0.19, 40, 28), shell));
+    addFace(head, 0.19);
+    group.add(...rings, head);
   } else {
     const ball = new Group();
     ball.position.y = 0.34;
@@ -140,13 +155,9 @@ function buildBody(body, weight, hips) {
     addFace(ball, 0.38);
     const belt = solid(new TorusGeometry(0.375, 0.02, 10, 72).rotateX(Math.PI / 2), dark, 0, 0.17);
     group.add(ball, belt);
-    load = [-0.22, 0.36, 0.3];
   }
-  const disc = (r, depth, material, z) => solid(new CylinderGeometry(r, r, depth, 48).rotateX(Math.PI / 2), material, load[0], load[1], z);
-  text.position.set(load[0], load[1], load[2] + 0.062);
-  group.add(disc(size + 0.016, 0.06, light, load[2]), disc(size, 0.1, dark, load[2] + 0.005), text);
   for (const [x, y] of hips) group.add(solid(new CylinderGeometry(0.07, 0.07, 0.36, 28).rotateX(Math.PI / 2), dark, x, y));
-  return { group, eyes, wagging };
+  return { group, eyes, wagging, rings };
 }
 
 // The track, the grass, the trees and the lamps. Everything comes back every REPEAT metres, so it never ends.
@@ -357,25 +368,31 @@ export function createWalkerView(canvas) {
     const hips = Array.from({ length: game.first - 3 }, (_, n) => 3 + n);
     // Positions of the hips in the frame of the body, measured on the walker standing straight.
     const [cx, cy] = [(game.x[0] + game.x[1]) / 2, (game.y[0] + game.y[1]) / 2];
-    const { group: trunk, eyes, wagging } = buildBody(body, game.weight, hips.map((n) => [game.x[n] - cx, 0]));
+    const { group: trunk, eyes, wagging, rings } = buildBody(body, hips.map((n) => [game.x[n] - cx, 0]));
     group.add(trunk);
     const { thigh, shin, foot } = game.leg;
+    const spider = game.legs === 'spider'; // thin legs that end in a point
     const dark = metal(night.clone().multiplyScalar(0.7), { roughness: 0.45 });
     const legs = Array.from({ length: game.count }, (_, n) => {
       const near = n % 2 === 0;
       const skin = metal(near ? color('--mist') : color('--steel').lerp(night, 0.35), { metalness: 0.25, roughness: 0.38 });
       const light = near ? neon(color('--sun'), 2) : neon(color('--green'), 1);
-      const parts = [limb(thigh, 0.082, 0.05, skin, dark), limb(shin, 0.066, 0.036, skin, dark), new Group()];
+      const parts = spider
+        ? [limb(thigh, 0.052, 0.036, skin, dark), limb(shin, 0.048, 0.014, skin, dark), new Group()]
+        : [limb(thigh, 0.082, 0.05, skin, dark), limb(shin, 0.066, 0.036, skin, dark), new Group()];
       parts[0].add(hub(0.074, 0.17, dark, light));
-      parts[1].add(hub(0.066, 0.15, dark, light));
-      const toe = solid(new SphereGeometry(0.062, 24, 16), skin, foot * 0.92, 0.045);
-      toe.scale.set(1.1, 0.75, 1.05);
-      parts[2].add(
-        solid(new SphereGeometry(0.04, 20, 16), skin, 0, 0.07),
-        solid(new RoundedBoxGeometry(foot + 0.12, 0.035, 0.14, 3, 0.015), dark, foot / 2, 0.018),
-        solid(new RoundedBoxGeometry(foot * 0.85, 0.07, 0.12, 4, 0.03), skin, foot * 0.42, 0.055),
-        toe,
-      );
+      parts[1].add(hub(spider ? 0.056 : 0.066, 0.15, dark, light));
+      if (spider) parts[2].add(solid(new CapsuleGeometry(0.016, foot, 4, 12).rotateZ(Math.PI / 2), dark, foot / 2, 0.016));
+      else {
+        const toe = solid(new SphereGeometry(0.062, 24, 16), skin, foot * 0.92, 0.045);
+        toe.scale.set(1.1, 0.75, 1.05);
+        parts[2].add(
+          solid(new SphereGeometry(0.04, 20, 16), skin, 0, 0.07),
+          solid(new RoundedBoxGeometry(foot + 0.12, 0.035, 0.14, 3, 0.015), dark, foot / 2, 0.018),
+          solid(new RoundedBoxGeometry(foot * 0.85, 0.07, 0.12, 4, 0.03), skin, foot * 0.42, 0.055),
+          toe,
+        );
+      }
       group.add(...parts);
       return { parts, skin, z: (near ? 1 : -1) * (body === 'ball' ? 0.2 : 0.14), down: true };
     });
@@ -391,7 +408,7 @@ export function createWalkerView(canvas) {
       return { upper, lower };
     });
     world.add(group);
-    walker = { group, trunk, eyes, wagging, legs, arms, race: Boolean(game.race), rise: cy - game.y[3] };
+    walker = { group, trunk, eyes, wagging, rings, legs, arms, print: foot + (spider ? 0.04 : 0.14), span: body === 'worm' ? 1.25 : 1, race: Boolean(game.race), rise: cy - game.y[3] };
   }
 
   let eye = null;
@@ -419,7 +436,7 @@ export function createWalkerView(canvas) {
       parts[2].position.set(x(heel), y(heel), z);
       parts[2].rotation.z = angle(heel, toe);
       const down = game.down[heel] || game.down[toe];
-      if (down && !leg.down) land((game.x[heel] + game.x[toe]) / 2, z, game.leg.foot + 0.14);
+      if (down && !leg.down) land((game.x[heel] + game.x[toe]) / 2, z, walker.print);
       leg.down = down;
     });
     walker.arms.forEach(({ upper, lower }, n) => {
@@ -431,6 +448,12 @@ export function createWalkerView(canvas) {
     const open = game.fallen ? 0.15 : clock % 3400 < 130 ? 0.1 : 1;
     for (const part of walker.eyes) part.scale.y = 1.25 * open;
     for (const part of walker.wagging) part.rotation.x = game.fallen ? 0 : 0.5 * Math.sin(clock / 130);
+
+    // A wave runs along the worm, too small to leave the hips.
+    if (!calm && !game.fallen) walker.rings.forEach((ring, n) => {
+      ring.position.z = 0.03 * Math.sin(clock / 170 + n * 0.75);
+      ring.scale.x = 0.62 + 0.07 * Math.sin(clock / 170 + n * 0.75);
+    });
 
     for (const print of prints) {
       print.age += elapsed;
@@ -451,7 +474,7 @@ export function createWalkerView(canvas) {
     const around = Math.round(eye / MARK) * MARK;
     for (const metre of [...posts.keys()]) if (Math.abs(metre - around) > 3 * MARK) remove(metre);
     for (const near of [around - MARK, around, around + MARK, around + 2 * MARK]) if (near >= 0 && !posts.has(near)) post(near);
-    look(FIELD / 2, FIELD / 2, Math.max(3.4, FIELD * Math.min(1.4, canvas.clientWidth / canvas.clientHeight) * 0.56), 1.47);
+    look(FIELD / 2, FIELD / 2, Math.max(3.4, FIELD * Math.min(1.4, canvas.clientWidth / canvas.clientHeight) * 0.56) * walker.span, 1.47);
     render(canvas);
   }
 

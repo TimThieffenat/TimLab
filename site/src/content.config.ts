@@ -8,7 +8,7 @@ const projects = defineCollection({
     title: z.string(),
     summary: z.string(),
     kind: z.enum(['AI', 'Game', 'Simulation', 'App', 'Tool']),
-    order: z.number(), // position in the home page list
+    order: z.number(), // the highest is the most recent, and comes first; the home page shows the first four with a demo
     link: z.url().optional(),
     demo: z.enum(['snake', 'pong', 'racer', 'walker']).optional(), // wire it up in src/pages/projects/[id].astro
   }),

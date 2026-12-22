@@ -114,7 +114,7 @@ function walker(canvas) {
   let game, before, wait;
   const look = () => ({ x: [...game.x], y: [...game.y] });
   const restart = () => {
-    game = new Walker({ body: 'person', legs: 'human', count: 2, weight: 40 });
+    game = new Walker({ body: 'person', legs: 'human', count: 2 });
     [before, wait] = [look(), 0];
     view.setWalker(game, 'person');
   };

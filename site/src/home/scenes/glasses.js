@@ -111,18 +111,13 @@ function buildHead() {
   const ball = new SphereGeometry(1, 48, 32);
   add(head, sculpt(skinAt), skin);
   add(head, sculpt(hairAt), dark);
+  const earShape = melt(EAR, [0, 0, -0.02], 0.24, 64, skin);
   const lids = [];
   const gazes = [];
   for (const side of [-1, 1]) {
-    const ear = new Group();
-    add(ear, ball, skin).scale.set(0.05, 0.17, 0.1);
-    const edge = add(ear, new TorusGeometry(0.115, 0.027, 12, 40, 4.6), skin, side * 0.03, 0.03, 0);
-    edge.rotation.set(0, Math.PI / 2, -0.75);
-    edge.scale.set(0.85, 1.35, 1);
-    add(ear, ball, skin, side * 0.012, -0.12, 0.03).scale.set(0.034, 0.07, 0.05);
-    ear.position.set(side * 0.735, -0.04, -0.06);
-    ear.rotation.set(-0.12, side * -0.3, side * -0.08);
-    head.add(ear);
+    const ear = add(head, earShape, skin, side * 0.725, -0.04, -0.05);
+    ear.scale.set(side * 1.15, 1.15, 1.15);
+    ear.rotation.set(-0.14, side * 0.42, side * -0.1); // its back stands away from the head
 
     const eye = new Group();
     const gaze = new Group(); // what turns under the lids
@@ -219,46 +214,46 @@ function buildGlasses() {
   return { glasses, lens, led };
 }
 
-// A hand that pinches something running along z at its origin: the fingers come over it from outside, the thumb stays
-// inside. The palms face each other, so the thumb and the index are on the side of the face (-z), the little finger in front.
-// [from, to, thickness at each end] of each bone, melted together into one skin.
-const FINGERS = [-0.15, -0.045, 0.06, 0.165]; // from the index to the little finger
-const LOWER = [0.01, 0, 0.012, 0.05];
-const BONES = [
-  [[0.15, -0.5, 0.05], [0.16, -0.72, 0.06], 0.1, 0.105], // wrist
-  [[0.17, -0.28, -0.1], [0.15, -0.46, 0], 0.075, 0.09], [[0.18, -0.28, 0.02], [0.16, -0.48, 0.04], 0.075, 0.09], [[0.17, -0.29, 0.14], [0.16, -0.48, 0.09], 0.07, 0.09],
-  ...FINGERS.flatMap((z, n) => {
-    const low = LOWER[n];
-    const wide = [0.05, 0.052, 0.05, 0.044][n];
-    return [
-      [[0.18, -0.27, z * 0.85], [0.185, -0.08 - low, z], wide + 0.008, wide],
-      [[0.185, -0.08 - low, z], [0.12, 0.055 - low, z], wide, wide - 0.003],
-      [[0.12, 0.055 - low, z], [0.02, 0.075 - low, z], wide - 0.004, wide - 0.012],
-    ];
-  }),
-  [[0.12, -0.45, -0.06], [0.03, -0.3, -0.13], 0.08, 0.062], [[0.03, -0.3, -0.13], [-0.03, -0.13, -0.13], 0.058, 0.05], [[-0.03, -0.13, -0.13], [-0.035, -0.02, -0.12], 0.05, 0.042], // thumb
-];
-
-function handSkin(material) {
-  const cells = 48;
-  const [middle, reach] = [[0.09, -0.32, 0], 0.5];
-  const cubes = new MarchingCubes(cells, material, false, false, 40000);
+// Melts bones into one smooth skin. A bone is [from, to, thickness at each end]; the bones of a group melt together softly
+// (`soft`), the groups between them a little less, so that two fingers side by side stay two fingers.
+const blend = (a, b, soft) => {
+  const h = Math.max(soft - Math.abs(a - b), 0) / soft;
+  return Math.min(a, b) - h * h * soft * 0.25;
+};
+function melt(groups, middle, reach, cells, material) {
+  const cubes = new MarchingCubes(cells, material, false, false, 60000);
   cubes.isolation = 0;
-  const melt = 0.022;
-  const bones = BONES.map(([a, b, ra, rb]) => {
-    const way = b.map((value, i) => value - a[i]);
-    return { a, way, long: way.reduce((sum, value) => sum + value * value, 0), ra, rb };
-  });
-  for (let k = 0; k < cells; k++) for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) {
-    const [x, y, z] = [i, j, k].map((n, axis) => ((n - cells / 2) / (cells / 2)) * reach + middle[axis]);
-    let sum = 0;
-    for (const { a, way, long, ra, rb } of bones) {
-      const [dx, dy, dz] = [x - a[0], y - a[1], z - a[2]];
-      const along = Math.min(1, Math.max(0, (dx * way[0] + dy * way[1] + dz * way[2]) / long));
-      const far = Math.hypot(dx - way[0] * along, dy - way[1] * along, dz - way[2] * along) - mix(ra, rb, along);
-      if (far < 0.2) sum += Math.exp(-far / melt);
+  const ready = groups.map(({ bones, soft, join }) => ({
+    soft,
+    join,
+    bones: bones.map(([a, b, ra, rb]) => {
+      const way = b.map((value, i) => value - a[i]);
+      return { a, way, long: way.reduce((sum, value) => sum + value * value, 0), ra, rb };
+    }),
+  }));
+  const place = (n, axis) => ((n - cells / 2) / (cells / 2)) * reach + middle[axis];
+  // How far a point is from the skin, below 0 inside.
+  function distance(x, y, z) {
+    let all = 9;
+    for (const { bones, soft, join } of ready) {
+      let near = 9;
+      for (const { a, way, long, ra, rb } of bones) {
+        const [dx, dy, dz] = [x - a[0], y - a[1], z - a[2]];
+        const along = Math.min(1, Math.max(0, (dx * way[0] + dy * way[1] + dz * way[2]) / long));
+        near = blend(near, Math.hypot(dx - way[0] * along, dy - way[1] * along, dz - way[2] * along) - mix(ra, rb, along), soft);
+      }
+      all = blend(all, near, join);
     }
-    cubes.field[k * cells * cells + j * cells + i] = melt * Math.log(sum + 1e-9); // above 0 inside
+    return all;
+  }
+  // By blocks: most of them are far from the skin, and one measure is enough.
+  const BLOCK = 4;
+  const far = ((2 * reach) / cells) * BLOCK;
+  for (let k = 0; k < cells; k += BLOCK) for (let j = 0; j < cells; j += BLOCK) for (let i = 0; i < cells; i += BLOCK) {
+    const center = distance(place(i + BLOCK / 2, 0), place(j + BLOCK / 2, 1), place(k + BLOCK / 2, 2));
+    for (let c = k; c < k + BLOCK; c++) for (let b = j; b < j + BLOCK; b++) for (let a = i; a < i + BLOCK; a++) {
+      cubes.field[(c * cells + b) * cells + a] = Math.abs(center) > far ? -center : -distance(place(a, 0), place(b, 1), place(c, 2));
+    }
   }
   cubes.update();
   const index = cubes.indexArray.slice(0, cubes.geometry.drawRange.count);
@@ -270,21 +265,66 @@ function handSkin(material) {
   cubes.geometry.dispose();
   return smooth;
 }
+// Bones that follow a line of points, each with its thickness: [x, y, z, thickness].
+const chain = (...points) => points.slice(1).map((b, n) => [points[n].slice(0, 3), b.slice(0, 3), points[n][3], b[3]]);
+
+// An ear seen from its side: z goes to the face, x comes out of the head. The rim, the fold inside it, the small flap
+// in front of the hole and the lobe stand on a thin dish.
+const EAR = [
+  { soft: 0.07, join: 0.02, bones: [ // the dish
+    ...chain([-0.02, 0.12, -0.02, 0.036], [-0.026, 0.04, -0.02, 0.042], [-0.03, -0.04, -0.01, 0.042], [-0.016, -0.12, 0.0, 0.036]),
+    ...chain([-0.014, 0.09, -0.06, 0.032], [-0.014, 0, -0.07, 0.032], [-0.014, -0.07, -0.045, 0.032]),
+    ...chain([-0.02, 0.1, 0.03, 0.034], [-0.034, 0, 0.035, 0.036], [-0.026, -0.09, 0.03, 0.034]),
+  ] },
+  { soft: 0.05, join: 0.02, bones: chain( // the rim, down to the lobe
+    [0.0, 0.03, 0.055, 0.017], [0.018, 0.09, 0.066, 0.02], [0.026, 0.145, 0.042, 0.023], [0.03, 0.17, 0, 0.024], [0.034, 0.165, -0.048, 0.024],
+    [0.036, 0.13, -0.085, 0.024], [0.036, 0.07, -0.104, 0.023], [0.034, 0.005, -0.1, 0.022], [0.028, -0.055, -0.08, 0.022], [0.022, -0.11, -0.05, 0.026],
+    [0.016, -0.15, -0.012, 0.034], [0.006, -0.14, 0.025, 0.03],
+  ) },
+  { soft: 0.04, join: 0.024, bones: chain( // the fold
+    [0.006, 0.11, 0.0, 0.016], [0.014, 0.06, -0.042, 0.019], [0.018, 0, -0.054, 0.02], [0.016, -0.05, -0.04, 0.02], [0.012, -0.085, -0.005, 0.02],
+  ) },
+  { soft: 0.04, join: 0.03, bones: chain([-0.004, 0, 0.062, 0.022], [0.012, -0.035, 0.05, 0.024], [-0.002, -0.075, 0.052, 0.022]) }, // the flap
+];
+
+// A right hand that holds something running along z at its origin: the index and the middle finger come over it from outside,
+// the thumb stays inside, the two other fingers are at rest. The palms face each other, so the thumb is on the side of the face (-z).
+const FINGERS = [
+  [[0.19, -0.3, -0.145, 0.054], [0.205, -0.09, -0.135, 0.049], [0.13, 0.05, -0.12, 0.043], [0.045, 0.072, -0.11, 0.036]],
+  [[0.205, -0.275, -0.045, 0.056], [0.222, -0.055, -0.04, 0.051], [0.14, 0.078, -0.032, 0.044], [0.05, 0.085, -0.026, 0.037]],
+  [[0.2, -0.29, 0.052, 0.053], [0.24, -0.09, 0.06, 0.048], [0.185, 0.045, 0.066, 0.042], [0.105, 0.075, 0.068, 0.035]],
+  [[0.18, -0.335, 0.14, 0.046], [0.228, -0.18, 0.156, 0.041], [0.205, -0.065, 0.166, 0.036], [0.15, -0.01, 0.17, 0.03]],
+];
+const THUMB = [[0.14, -0.6, -0.075, 0.07], [0.05, -0.42, -0.165, 0.062], [-0.03, -0.22, -0.155, 0.05], [-0.052, -0.05, -0.105, 0.039]];
+const HAND = [
+  { soft: 0.09, join: 0.03, bones: [
+    ...FINGERS.map(([knuckle], n) => [[0.165, -0.64, [-0.035, 0, 0.035, 0.06][n]], knuckle.slice(0, 3), 0.075, knuckle[3] + 0.006]),
+    ...chain([0.165, -0.62, 0.012, 0.088], [0.165, -0.82, 0.016, 0.076]), // wrist
+  ] },
+  ...FINGERS.map((points) => ({ soft: 0.03, join: 0.022, bones: chain(...points) })),
+  { soft: 0.04, join: 0.05, bones: chain(...THUMB) },
+];
+const HAND_SIZE = 1.18;
+const WRIST = new Vector3(0.165, -0.8, 0.016).multiplyScalar(HAND_SIZE);
 
 function buildHands() {
   const skin = skinPaint();
-  const right = handSkin(skin);
-  const nail = paint(color('--mist'), { roughness: 0.3 });
+  const right = melt(HAND, [0.09, -0.42, 0], 0.62, 80, skin);
+  const nail = skin.clone();
+  nail.color.lerp(color('--mist'), 0.6);
+  nail.roughness = 0.3;
   return [-1, 1].map((side) => {
     const hand = new Group();
     const shape = new Group(); // the left hand is the right one in a mirror
-    shape.scale.x = side;
+    shape.scale.set(side * HAND_SIZE, HAND_SIZE, HAND_SIZE);
     add(shape, right, skin);
-    FINGERS.forEach((z, n) => {
-      const tip = add(shape, new SphereGeometry(1, 20, 14), nail, 0.03, 0.107 - LOWER[n], z);
-      tip.scale.set(0.032, 0.011, 0.025);
-      tip.rotation.z = -0.15;
-    });
+    for (const [points, out] of [...FINGERS.map((points) => [points, 1]), [THUMB, -1]]) {
+      const [[ax, ay], [bx, by, bz, thick]] = points.slice(-2);
+      const turn = Math.atan2(by - ay, bx - ax);
+      const tip = add(shape, new SphereGeometry(1, 24, 16), nail, bx + out * Math.sin(turn) * thick * 0.86, by - out * Math.cos(turn) * thick * 0.86, bz);
+      tip.scale.set(thick * 0.85, thick * 0.24, thick * 0.68);
+      tip.rotation.z = turn;
+    }
     hand.add(shape);
     return { side, hand };
   });
@@ -296,7 +336,7 @@ export const light = { bloom: 0.3, daylight: 0.6 };
 
 const UP = new Vector3(0, 1, 0);
 const GRIP = new Vector3(0.72, 0.08, -0.24); // where a hand holds the glasses
-const HELD = { at: new Vector3(0, -0.98, 1.5), turn: new Quaternion().setFromEuler(new Euler(-0.65, 0, 0.06)) };
+const HELD = { at: new Vector3(0, -0.98, 1.5), turn: new Quaternion().setFromEuler(new Euler(0.42, 0, 0.06)) };
 
 export function create({ scene, sun, look }) {
   const { person, head, lids, gazes } = buildHead();
@@ -308,8 +348,8 @@ export function create({ scene, sun, look }) {
   const sleeve = cloth(14, 26);
   const cuffs = cloth(24, 2);
   const limbs = buildHands().map(({ side, hand }) => {
-    const arm = add(person, new CylinderGeometry(0.15, 0.25, 2, 40), sleeve);
-    const cuff = add(person, new TorusGeometry(0.135, 0.04, 14, 40).scale(1, 1, 1.6).rotateX(Math.PI / 2), cuffs);
+    const arm = add(person, new CylinderGeometry(0.155, 0.26, 2, 40), sleeve);
+    const cuff = add(person, new TorusGeometry(0.142, 0.042, 14, 40).scale(1, 1, 1.6).rotateX(Math.PI / 2), cuffs);
     person.add(hand);
     return { side, hand, arm, cuff, rest: new Vector3(side * 1.25, -2.9, 1.1), elbow: new Vector3(side * 1.5, -3.3, 0.7) };
   });
@@ -365,7 +405,7 @@ export function create({ scene, sun, look }) {
       hand.position.lerpVectors(grip, rest, free);
       hand.quaternion.copy(glasses.quaternion);
       // The forearm goes from the elbow to the wrist.
-      wrist.set(side * 0.165, -0.74, 0.06).applyQuaternion(hand.quaternion).add(hand.position);
+      wrist.copy(WRIST).setX(side * WRIST.x).applyQuaternion(hand.quaternion).add(hand.position);
       way.subVectors(wrist, elbow);
       arm.position.copy(elbow).addScaledVector(way, 0.5);
       arm.scale.y = way.length() / 2;

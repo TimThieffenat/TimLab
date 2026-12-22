@@ -17,8 +17,7 @@
   --d7: #ff9f1a;
   display: grid;
   gap: clamp(2.5rem, 5vw, 4rem);
-  margin: 0 calc(-1 * var(--gutter));
-  padding: clamp(1.75rem, 3.5vw, 3rem) var(--gutter);
+  padding: clamp(1.75rem, 3.5vw, 3rem) var(--inside);
   background: #0a0a0c;
   color: var(--text-app);
 }

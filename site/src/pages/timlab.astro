@@ -1,0 +1,27 @@
+---
+// Every game and AI of TimLab, large, each one playing by itself. New projects come here on their own.
+import { getCollection } from 'astro:content';
+import GameList from '../home/GameList.astro';
+import Motion from '../home/Motion.astro';
+import Page from '../layouts/Page.astro';
+
+const lab = (await getCollection('projects', ({ data }) => data.demo)).sort((a, b) => b.data.order - a.data.order);
+---
+<Page title="TimLab, games and AIs to play with" description="Games made by Tim Thieffenat, and the AIs that learned to play them. Watch them, or take their place.">
+  <div class="opening">
+    <h1>TimLab</h1>
+    <p>I train AIs on small games, on my own computer, with a deep learning library I wrote. Watch them, or take their place.</p>
+  </div>
+  <div class="large"><GameList projects={lab} /></div>
+  <Motion />
+</Page>
+
+<style>
+  /* The text right under the title, in large. The page has nothing else to read before the games. */
+  .opening { padding: clamp(1.5rem, 4vw, 3.5rem) 0 var(--space-l); }
+  .opening p { max-width: 44ch; margin-top: var(--space-m); font-size: var(--size-part); line-height: 1.35; }
+
+  /* On this page only, the games take the whole width of the screen, with black all around them. */
+  .large { --across: 2; margin: 0 calc(-1 * var(--gutter)); padding: var(--space-m); background: var(--ink); }
+  .large > :global(.tiles) { gap: var(--space-m); margin-top: 0; }
+</style>

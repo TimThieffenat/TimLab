@@ -14,7 +14,7 @@ import Page from '../../layouts/Page.astro';
 import Training from '../../training/Training.astro';
 
 export async function getStaticPaths() {
-  const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
+  const projects = (await getCollection('projects')).sort((a, b) => b.data.order - a.data.order);
   return projects.map((project) => {
     // TimLab projects (with a demo) and the others each go round in their own loop, as on the home page.
     const group = projects.filter(({ data }) => !data.demo === !project.data.demo);

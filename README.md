@@ -63,7 +63,7 @@ Create a file in `site/src/content/projects/`, for example `my-game.md`. It show
 title: My game
 summary: One sentence for the home page.
 kind: Game            # AI, Game, Simulation, App or Tool
-order: 5              # position in the list
+order: 8              # the highest is the most recent, and comes first
 link: https://...     # optional, link to the code on GitHub
 ---
 

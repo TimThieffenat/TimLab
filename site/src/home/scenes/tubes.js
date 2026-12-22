@@ -1,17 +1,25 @@
 // OMEXOM NDT: a wall of tubes seen from their openings, from one edge of the picture to the other. A small flying robot with one eye
-// goes over it and finds the tubes one by one with its laser. Its eye is also a lamp: the tubes around the laser cast real shadows.
-import { AdditiveBlending, CircleGeometry, CylinderGeometry, DoubleSide, Group, InstancedMesh, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, SphereGeometry, SpotLight, TorusGeometry, Vector3 } from 'three';
-import { color, glow } from '../../demos/scene.js';
+// goes over it and locks onto the tubes one by one, like the autofocus of a camera: four corners close on each tube, then stay.
+// Its eye is also a lamp: the tubes it looks at cast real shadows.
+import { BoxGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Group, InstancedMesh, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, SphereGeometry, SpotLight, TorusGeometry, Vector3 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { color } from '../../demos/scene.js';
 import { add, ease, mix, paint } from './parts.js';
 
 const [COLUMNS, ROWS] = [29, 25]; // more than the picture can show, so that it has no edge
-const LINE = Math.sqrt(3) / 2; // rows of tubes fit into each other
-const RADIUS = 0.36; // leaves some of the plate to be seen, for the shadows to fall on
-const EACH = 0.085; // seconds for one tube
+const RADIUS = 0.32; // tubes are 1 apart, which leaves room for the frames and the shadows
+const FRAME = 0.78; // side of the frame around a tube
+const EACH = 0.12; // seconds for one tube
 const [REST, LEAVE] = [1.6, 1]; // seconds once they are all found, then before starting again
 
-export const still = 7;
+export const still = 14;
 export const size = 20;
+
+// The four corners of a square of side 1, lying flat.
+const corners = (long, wide) => mergeGeometries([-1, 1].flatMap((x) => [-1, 1].flatMap((z) => [
+  new BoxGeometry(long, wide, wide).translate(x * (0.5 - long / 2), 0, z * (0.5 - wide / 2)),
+  new BoxGeometry(wide, wide, long).translate(x * (0.5 - wide / 2), 0, z * (0.5 - long / 2)),
+])));
 
 export function create({ scene, camera, look }) {
   scene.background = color('--ink');
@@ -19,7 +27,7 @@ export function create({ scene, camera, look }) {
   const [sun, steel, sky, night, ink, apple] = ['--sun', '--steel', '--sky', '--night', '--ink', '--apple'].map(color);
   camera.aspect = 1.6; // the shape of the picture, needed now to know which tubes are in it
   camera.updateProjectionMatrix();
-  look(middle, middle, 16, 0.5);
+  look(middle, middle, 18, 0.5);
   camera.updateMatrixWorld();
 
   // A low sun and little light from elsewhere, so that everything throws a long, dark shadow.
@@ -31,7 +39,7 @@ export function create({ scene, camera, look }) {
 
   const spots = Array.from({ length: COLUMNS * ROWS }, (_, n) => {
     const row = Math.floor(n / COLUMNS);
-    return [middle + (n % COLUMNS) - (COLUMNS - 1) / 2 + (row % 2) / 2, middle + (row - (ROWS - 1) / 2) * LINE, row];
+    return [middle + (n % COLUMNS) - (COLUMNS - 1) / 2, middle + row - (ROWS - 1) / 2, row];
   });
   const pose = new Object3D();
   const place = (geometry, material, y, flat) => {
@@ -47,13 +55,14 @@ export function create({ scene, camera, look }) {
     return mesh;
   };
   const metal = paint(sky, { roughness: 0.35, metalness: 0.45, side: DoubleSide });
-  add(scene, new PlaneGeometry(60, 60), paint(steel, { roughness: 0.9 }), middle, 0, middle).rotation.x = -Math.PI / 2;
+  add(scene, new PlaneGeometry(60, 60), paint(steel.clone().lerp(night, 0.55), { roughness: 0.9 }), middle, 0, middle).rotation.x = -Math.PI / 2;
   place(new CylinderGeometry(RADIUS, RADIUS, 0.5, 20, 1, true), metal, 0.25);
   place(new TorusGeometry(RADIUS - 0.03, 0.045, 6, 20), metal, 0.5, true);
   place(new CircleGeometry(RADIUS, 20), paint(ink.clone().multiplyScalar(0.35)), 0.03, true);
 
-  // The marks that stay on the tubes already found.
-  const marks = new InstancedMesh(new TorusGeometry(RADIUS, 0.06, 6, 24), paint(sun, { emissive: sun, emissiveIntensity: 0.5, roughness: 0.25 }), spots.length);
+  // What stays on the tubes already found: their edge and its frame, in green.
+  const mark = mergeGeometries([corners(0.26, 0.065), new TorusGeometry(RADIUS / FRAME, 0.055, 6, 24).rotateX(Math.PI / 2).translate(0, -0.05, 0)]);
+  const marks = new InstancedMesh(mark, paint(sun, { emissive: sun, emissiveIntensity: 0.5, roughness: 0.25 }), spots.length);
   marks.frustumCulled = false;
   marks.receiveShadow = true;
   scene.add(marks);
@@ -85,18 +94,10 @@ export function create({ scene, camera, look }) {
   robot.scale.setScalar(0.95);
   scene.add(robot);
 
-  // A white core in a green glow, and a flare where it hits.
-  const laser = new Group();
-  for (const [thick, tint, opacity] of [[0.028, sun.clone().lerp(apple, 0.75), 1], [0.075, sun, 0.4], [0.17, sun, 0.14]]) {
-    laser.add(new Mesh(
-      new CylinderGeometry(thick, thick, 1, 10, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5),
-      new MeshBasicMaterial({ color: tint, opacity, transparent: true, blending: AdditiveBlending, depthWrite: false }),
-    ));
-  }
-  const flare = glow(sun, 2.4, 0.9);
-  const spark = glow(apple, 0.6, 0.7);
-  scene.add(laser, flare, spark);
-  const lamp = new SpotLight(sun.clone().lerp(apple, 0.55), 70, 0, 0.8, 0.9);
+  // The viewfinder.
+  const finder = new Mesh(corners(0.26, 0.07), new MeshBasicMaterial({ color: sun.clone().lerp(apple, 0.6) }));
+  scene.add(finder);
+  const lamp = new SpotLight(sun.clone().lerp(apple, 0.55), 45, 0, 0.8, 0.9);
   lamp.castShadow = true;
   lamp.shadow.mapSize.set(1024, 1024);
   lamp.shadow.camera.near = 1.2; // past the robot itself
@@ -119,40 +120,36 @@ export function create({ scene, camera, look }) {
     robot.position.set(
       middle + (glide('x') - middle) * 0.76,
       2.4 + 0.12 * Math.sin(seconds * 2.6),
-      Math.max(middle - 2.7, glide('z') - 2.9),
+      Math.max(middle - 3.2, glide('z') - 3.2),
     );
     robot.rotation.z = 0.07 * Math.sin(seconds * 1.7);
 
-    // The laser stays a moment on each tube, then jumps to the next. When all are found, the eye turns to us and blinks.
-    const jump = smooth(Math.max(0, share - 0.6) / 0.4);
+    // The viewfinder closes on a tube, holds it, then opens on its way to the next. When all are found, the eye turns to us and blinks.
+    const jump = ease(share, 0.7, 1);
     target.set(mix(here.x, next.x, jump), 0.4, mix(here.z, next.z, jump));
+    finder.position.copy(target).setY(0.64);
+    finder.scale.setScalar(mix(2.1, 1.1, ease(share, 0, 0.45) - jump)).setY(1);
+    finder.visible = working;
     if (!working) target.lerp(view.copy(camera.position), smooth(Math.min(1, (t - found) / 0.35)) * (1 - back));
     // Turned up a little more than it should be, so that we see it from where we are.
     eye.lookAt(view.copy(target).setY(target.y + (working ? Math.max(0, Math.min(3.4, (target.z - robot.position.z) * 1.2)) : 0)));
     iris.scale.setScalar(1 + (working ? 0.12 * Math.sin(seconds * 9) : 0.25));
     eye.scale.y = working ? 1.25 : 1.25 - 0.9 * Math.max(0, 1 - Math.abs(t - found - 0.9) / 0.12);
     robot.updateMatrixWorld();
-    laser.visible = flare.visible = spark.visible = working;
-    lamp.intensity = working ? 70 : 0;
+    lamp.intensity = working ? 45 : 0;
     if (working) {
       start.set(0, 0, 0.66).applyMatrix4(eye.matrixWorld);
-      laser.position.copy(start);
-      laser.lookAt(target);
-      laser.scale.z = start.distanceTo(target);
-      flare.position.copy(target);
-      spark.position.copy(target);
-      flare.scale.setScalar(2.4 + 0.5 * Math.sin(seconds * 40));
       lamp.position.copy(start);
       lamp.target.position.copy(target);
     }
 
-    pose.rotation.x = -Math.PI / 2;
+    pose.rotation.x = 0;
     const gone = ease(t, found + REST, loop - 0.2);
     marks.count = seen.length;
     seen.forEach(({ x, z }, n) => {
-      const age = t - (n + 0.6) * EACH;
-      pose.position.set(x, 0.52, z);
-      pose.scale.setScalar(age > 0 ? (1 + 0.35 * Math.exp(-age * 9)) * (1 - gone) : 0);
+      const age = t - (n + 0.45) * EACH;
+      pose.position.set(x, 0.56, z);
+      pose.scale.setScalar(age > 0 ? FRAME * (1 + 0.3 * Math.exp(-age * 9)) * (1 - gone) : 0);
       pose.updateMatrix();
       marks.setMatrixAt(n, pose.matrix);
     });

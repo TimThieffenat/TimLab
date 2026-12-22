@@ -1,22 +1,22 @@
 ---
 // One big track. The visitor builds a walker, then watches it walk with the network trained for that shape, at the
 // point of the training they choose. The files are in src/data/timelines/walker, one per shape.
-import { MEASURED, WEIGHTS } from './game.js';
+import { MEASURED } from './game.js';
 import { CHOICES, MODES, fileOf } from './labels.js';
 
-type Snapshot = { generations: number; distances: number[]; times?: (number | null)[]; endless?: { weight: number; speed: number }; model: object };
+type Snapshot = { generations: number; distance: number; time?: number | null; speed?: number; model: object };
 const files = import.meta.glob<Snapshot[]>('../../data/timelines/walker/**/*.json', { eager: true, import: 'default' });
 const first = files[fileOf({ mode: 'endless', body: 'person', legs: 'human', count: 2 })];
 const [bodies, legShapes, counts] = CHOICES.map(({ options }) => options as Record<string, string>);
 
-// The ten best shapes of each mode, each with the weight and the point of its training that did best on average. Endless
+// The ten best shapes of each mode, each at the point of its training that did best on average. Endless
 // ones must cover 10 000 metres at every attempt: train_walker.py writes the speed of the fastest that does.
 const rankings = Object.keys(MODES).map((mode) => {
   const race = mode === '100m';
   const best = [];
   for (const body in bodies) for (const legs in legShapes) for (const count in counts) {
-    const tries = (files[fileOf({ mode, body, legs, count })] ?? []).flatMap(({ generations, times, endless }, stage) =>
-      WEIGHTS.map((weight, i) => ({ body, legs, count, stage, generations, weight, score: race ? times![i] : endless?.weight === weight ? endless.speed : null })));
+    const tries = (files[fileOf({ mode, body, legs, count })] ?? []).map(({ generations, time, speed }, stage) =>
+      ({ body, legs, count, stage, generations, score: race ? time : speed }));
     const [top] = tries.filter(({ score }) => score).sort((a, b) => (race ? a.score! - b.score! : b.score! - a.score!));
     if (top) best.push(top);
   }
@@ -51,18 +51,12 @@ const rankings = Object.keys(MODES).map((mode) => {
         ))}
       </fieldset>
     ))}
-    <fieldset class="pick shape">
-      <legend>Weight of the body</legend>
-      {WEIGHTS.map((weight) => (
-        <label><input type="radio" name="weight" value={weight} checked={weight === 40} /><span>{weight} kg</span></label>
-      ))}
-    </fieldset>
     <fieldset class="pick stages">
       <legend>Generations of training</legend>
-      {first.map(({ generations, distances }, i) => (
+      {first.map(({ generations, distance }, i) => (
         <label>
           <input type="radio" name="stage" value={i} checked={i === first.length - 1} />
-          <span><b>{generations}</b><small>{Math.max(0, distances[1] / MEASURED).toFixed(2)} m/s</small></span>
+          <span><b>{generations}</b><small>{Math.max(0, distance / MEASURED).toFixed(2)} m/s</small></span>
         </label>
       ))}
     </fieldset>
@@ -77,11 +71,11 @@ const rankings = Object.keys(MODES).map((mode) => {
       <h3>{race ? 'The ten fastest runners' : 'The ten fastest walkers'}</h3>
       <p>{race ? 'Average time over 100 metres.' : 'Average speed of those that walk 10 000 metres without falling.'} Pick one to watch it.</p>
       <ol class="best">
-        {best.map(({ body, legs, count, stage, generations, weight, score }) => (
+        {best.map(({ body, legs, count, stage, generations, score }) => (
           <li>
-            <button type="button" data-body={body} data-legs={legs} data-count={count} data-weight={weight} data-stage={stage}>
+            <button type="button" data-body={body} data-legs={legs} data-count={count} data-stage={stage}>
               <b>{score!.toFixed(race ? 1 : 2)} {race ? 's' : 'm/s'}</b>
-              <span>{bodies[body]}, {count} {legShapes[legs].toLowerCase()} legs<small>{weight} kg, {generations} generations</small></span>
+              <span>{bodies[body]}, {count} {legShapes[legs].toLowerCase()} legs<small>{generations} generations</small></span>
             </button>
           </li>
         ))}
@@ -94,11 +88,11 @@ const rankings = Object.keys(MODES).map((mode) => {
   import { runClock } from '../clock.js';
   import { createNetworkView } from '../network.js';
   import { predict } from '../neurotrain.js';
-  import { GOAL, MEASURED, STEP_MS, Walker, WEIGHTS } from './game.js';
+  import { GOAL, MEASURED, STEP_MS, Walker } from './game.js';
   import { CHOICES, fileOf, labels } from './labels.js';
   import { createWalkerView } from './view.js';
 
-  type Snapshot = { generations: number; distances: number[]; times?: (number | null)[]; model: any };
+  type Snapshot = { generations: number; distance: number; time?: number | null; model: any };
   const files = import.meta.glob<Snapshot[]>('../../data/timelines/walker/**/*.json', { import: 'default' });
   const REST = 2500 / STEP_MS; // steps between the end of an attempt and the next one
 
@@ -134,7 +128,7 @@ const rankings = Object.keys(MODES).map((mode) => {
 
   function restart() {
     const body = picked('body');
-    game = new Walker({ body, legs: picked('legs'), count: Number(picked('count')), weight: Number(picked('weight')), race: picked('mode') === '100m' });
+    game = new Walker({ body, legs: picked('legs'), count: Number(picked('count')), race: picked('mode') === '100m' });
     rest = 0;
     remember();
     view?.setWalker(game, body);
@@ -154,14 +148,12 @@ const rankings = Object.keys(MODES).map((mode) => {
     tell();
   }
 
-  // The average results depend on the weight, the network does not: it was trained with all three.
   function showResults() {
-    const weight = WEIGHTS.indexOf(Number(picked('weight')));
     section.querySelectorAll('.stages small').forEach((label, i) => {
-      const { distances, times } = timeline[i];
-      const distance = Math.max(0, distances[weight]);
-      if (!times) label.textContent = `${(distance / MEASURED).toFixed(2)} m/s`;
-      else label.textContent = times[weight] ? `${times[weight].toFixed(1)} s` : `${distance.toFixed(0)} m`;
+      const { distance, time } = timeline[i];
+      const metres = Math.max(0, distance);
+      if (time === undefined) label.textContent = `${(metres / MEASURED).toFixed(2)} m/s`;
+      else label.textContent = time ? `${time.toFixed(1)} s` : `${metres.toFixed(0)} m`;
     });
   }
 
@@ -213,7 +205,7 @@ const rankings = Object.keys(MODES).map((mode) => {
   section.addEventListener('click', (event) => {
     const chosen = (event.target as Element).closest<HTMLElement>('.best button');
     if (!chosen) return;
-    for (const name of ['body', 'legs', 'count', 'weight', 'stage']) {
+    for (const name of ['body', 'legs', 'count', 'stage']) {
       find<HTMLInputElement>(`[name=${name}][value="${chosen.dataset[name]}"]`).checked = true;
     }
     showShape();
@@ -234,8 +226,7 @@ const rankings = Object.keys(MODES).map((mode) => {
 
 <style>
   .walker {
-    margin-inline: calc(-1 * var(--gutter));
-    padding: clamp(1rem, 2.5vw, 2rem) var(--gutter) clamp(1.5rem, 3vw, 2.5rem);
+    padding: clamp(1rem, 2.5vw, 2rem) var(--inside) clamp(1.5rem, 3vw, 2.5rem);
     background: var(--ink);
     color: var(--mist);
   }

@@ -19,7 +19,8 @@ function inTheWind(material, strength) {
     shader.uniforms.breeze = breeze;
     shader.vertexShader = `uniform float breeze;\n${shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vec3 root = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
-      transformed.xz += position.y * ${strength.toFixed(3)} * vec2(sin(breeze * 1.6 + root.x * 0.9 + root.z * 0.6), sin(breeze * 1.1 + root.z));`)}`;
+      transformed.xz += position.y * ${strength.toFixed(3)} * vec2(sin(breeze * 1.6 + root.x * 0.9 + root.z * 0.6), sin(breeze * 1.1 + root.z));`)
+      .replace('#include <color_vertex>', '#include <color_vertex>\nif (uv.x > 1.0) vColor.rgb = color.rgb;')}`; // wood is not tinted green
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>',
       ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));
   };
@@ -32,6 +33,7 @@ let picture;
 const LEAVES = [0, 0.5];
 const NEEDLES = [0.5, 0.5];
 const PLAIN = [0.5, 0.25];
+const WOOD = [2, 0.25]; // plain too, past the edge of the picture: how the shader knows it from leaves
 function sprays() {
   return (picture ??= drawnTexture(512, (ctx) => {
     // Hardly visible, but it keeps the edges of the leaves from turning black.
@@ -77,7 +79,7 @@ export const foliage = (wind) => inTheWind(new MeshLambertMaterial({ color: PALE
 export const blades = (wind) => inTheWind(new MeshLambertMaterial({ color: PALE, side: DoubleSide, vertexColors: true }), wind);
 
 // A solid of one shade at the bottom and another at the top, with nothing cut out of it.
-function plain(geometry, dark, light) {
+function plain(geometry, dark, light, from = PLAIN) {
   const solid = geometry.index ? geometry.toNonIndexed() : geometry;
   solid.computeBoundingBox();
   const { min, max } = solid.boundingBox;
@@ -87,14 +89,14 @@ function plain(geometry, dark, light) {
   for (let n = 0; n < spots.count; n++) {
     const shade = dark.clone().lerp(light, (spots.getY(n) - min.y) / (max.y - min.y));
     colors.push(shade.r, shade.g, shade.b);
-    cut.push(...PLAIN);
+    cut.push(...from);
   }
   solid.setAttribute('uv', new Float32BufferAttribute(cut, 2));
   return solid.setAttribute('color', new Float32BufferAttribute(colors, 3));
 }
 
 const trunk = (height, width) => plain(
-  new CylinderGeometry(width * 0.55, width, height, 7).translate(0, height / 2, 0), new Color(0.42, 0.33, 0.27), new Color(0.62, 0.5, 0.42),
+  new CylinderGeometry(width * 0.55, width, height, 7).translate(0, height / 2, 0), new Color(0.055, 0.031, 0.017), new Color(0.15, 0.086, 0.047), WOOD,
 );
 
 // Flat cards, each with a picture of leaves. They are lit as if they were the round thing they cover.

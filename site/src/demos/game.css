@@ -4,8 +4,7 @@ section.game { /* not the board of the Snake page, also called game */
   grid-template-columns: minmax(0, min(40rem, 80vh)) minmax(16rem, 1fr);
   gap: 2rem clamp(1.5rem, 4vw, 4rem);
   align-items: start;
-  margin-inline: calc(-1 * var(--gutter));
-  padding: clamp(1.5rem, 3vw, 2.5rem) var(--gutter);
+  padding: clamp(1.5rem, 3vw, 2.5rem) var(--inside);
   background: var(--ink);
   color: var(--mist);
 }

@@ -1,21 +1,25 @@
 // Walker, with exactly the same rules as workshop/games/walker.py: change both together. No sin or cos here, because
 // Python and JavaScript round them differently.
-//   const walker = new Walker({ body: 'person', legs: 'human', count: 2, weight: 40 });
+//   const walker = new Walker({ body: 'person', legs: 'human', count: 2 });
 //   walker.step([0.5, -1, ...]);   // one number from -1 to 1 per joint: the hip then the knee of each leg
 
-// Three points of each body besides its hips: back, front and head. hips is half the distance between the end hips.
+// Three points of each body besides its hips: back, front and head. hips is half the distance between the end hips, and
+// the weight does not include the legs.
 const BODIES = {
-  person: { points: [[-0.13, 0.5], [0.13, 0.5], [0, 0.8]], hips: 0.12 },
-  animal: { points: [[-0.5, 0.28], [0.5, 0.28], [0.8, 0.55]], hips: 0.45 },
-  ball: { points: [[-0.36, 0.34], [0.36, 0.34], [0, 0.7]], hips: 0.22 },
+  person: { points: [[-0.13, 0.5], [0.13, 0.5], [0, 0.8]], hips: 0.12, weight: 40 },
+  animal: { points: [[-0.5, 0.28], [0.5, 0.28], [0.8, 0.55]], hips: 0.45, weight: 50 },
+  ball: { points: [[-0.36, 0.34], [0.36, 0.34], [0, 0.7]], hips: 0.22, weight: 40 },
+  worm: { points: [[-0.95, 0.1], [0.95, 0.1], [1.2, 0.3]], hips: 0.8, weight: 50 },
 };
-// Lengths of the thigh, shin and foot. knee is 1 when it points forwards, -1 backwards.
+// Lengths of the thigh, shin and foot. knee is 1 when it points forwards, -1 backwards. hip and fold are the cos and sin of
+// the angles around which the two joints move, and bend the usual bend of the knee. A spider keeps its knees up in the air,
+// those of the back turned backwards.
 const LEGS = {
-  human: { thigh: 0.45, shin: 0.45, foot: 0.18, knee: 1 },
-  bird: { thigh: 0.34, shin: 0.56, foot: 0.22, knee: -1 },
-  short: { thigh: 0.26, shin: 0.24, foot: 0.16, knee: 1 },
+  human: { thigh: 0.45, shin: 0.45, foot: 0.18, knee: 1, hip: [1, 0], fold: [1, 0], bend: 0.42 },
+  bird: { thigh: 0.34, shin: 0.56, foot: 0.22, knee: -1, hip: [1, 0], fold: [1, 0], bend: 0.42 },
+  short: { thigh: 0.26, shin: 0.24, foot: 0.16, knee: 1, hip: [1, 0], fold: [1, 0], bend: 0.42 },
+  spider: { thigh: 0.36, shin: 0.8, foot: 0.1, knee: 1, hip: [-0.28, 0.96], fold: [0, 1], bend: 0.17 },
 };
-export const WEIGHTS = [20, 40, 80]; // of the body, legs not included
 
 const STEPS_PER_SECOND = 30; // decisions
 export const STEP_MS = 1000 / STEPS_PER_SECOND;
@@ -35,6 +39,13 @@ const BEAT_SIN = 0.2306158707424402;
 
 const clamp = (value, most) => Math.min(most, Math.max(-most, value));
 
+// cos and sin of an angle added to another. u is the tangent of half of it, which avoids calling them.
+function around(u, cos, sin) {
+  const c = (1 - u * u) / (1 + u * u);
+  const s = (2 * u) / (1 + u * u);
+  return [c * cos - s * sin, s * cos + c * sin];
+}
+
 // Torque that brings the direction d to the direction e.
 function motor(dx, dy, ex, ey, spin) {
   let gap = dx * ey - dy * ex;
@@ -44,10 +55,10 @@ function motor(dx, dy, ex, ey, spin) {
 
 export class Walker {
   // Points are numbered: back, front, head, then the hips, then knee, heel and toe of each leg. Two legs share a hip.
-  constructor({ body, legs, count, weight, race = false }, rng = Math.random) {
+  constructor({ body, legs, count, race = false }, rng = Math.random) {
     const shape = BODIES[body];
     const leg = LEGS[legs];
-    Object.assign(this, { count, weight, race, leg, steps: 0, fallen: false, beat: [1, 0] });
+    Object.assign(this, { legs, count, weight: shape.weight, race, leg, steps: 0, fallen: false, beat: [1, 0] });
     const x = shape.points.map((point) => point[0]);
     const y = shape.points.map((point) => point[1]);
     const hips = count / 2;
@@ -56,7 +67,9 @@ export class Walker {
       y.push(0);
     }
     this.first = x.length; // the first knee
-    const masses = x.map(() => weight / this.first);
+    // Which way each knee points.
+    this.sides = Array.from({ length: count }, (_, n) => (legs === 'spider' && x[this.hip(n)] < 0 ? -leg.knee : leg.knee));
+    const masses = x.map(() => shape.weight / this.first);
     const rods = [];
     for (let a = 0; a < this.first; a++) for (let b = 0; b < a; b++) rods.push([a, b]);
     for (let n = 0; n < count; n++) {
@@ -88,12 +101,10 @@ export class Walker {
     for (let n = 0; n < this.count; n++) {
       const hip = this.hip(n);
       const knee = this.first + 3 * n;
-      let u = 0.4 * rng() - 0.2;
-      const dx = (2 * u) / (1 + u * u);
-      const dy = (u * u - 1) / (1 + u * u);
-      u = -leg.knee * (0.05 + 0.2 * rng());
-      const c = (1 - u * u) / (1 + u * u);
-      const s = (2 * u) / (1 + u * u);
+      const side = this.sides[n];
+      const [down, dx] = around(0.4 * rng() - 0.2, leg.hip[0], side * leg.hip[1]);
+      const dy = -down;
+      const [c, s] = around(-side * (0.05 + 0.2 * rng()), leg.fold[0], -side * leg.fold[1]);
       const ex = dx * c - dy * s;
       const ey = dx * s + dy * c;
       x[knee] = x[hip] + dx * leg.thigh;
@@ -115,7 +126,7 @@ export class Walker {
     return this.fallen || (this.race && (this.distance >= GOAL || this.steps >= RACE_LIMIT));
   }
 
-  // What the AI sees: 8 numbers about the body, then 3 per leg. labels.js names them.
+  // What the AI sees: 7 numbers about the body, then 3 per leg. labels.js names them.
   observe() {
     const { x, y, vx, vy, leg, down } = this;
     const width = this.rods[0][2]; // the first rod joins the back and the front
@@ -127,7 +138,6 @@ export class Walker {
       (vx[0] + vx[1]) / 4,
       (vy[0] + vy[1]) / 4,
       2 * (y[3] / (leg.thigh + leg.shin) - 0.8),
-      this.weight / 40 - 1,
       ...this.beat,
     ];
     for (let n = 0; n < this.count; n++) {
@@ -137,7 +147,15 @@ export class Walker {
       const ay = (y[knee] - y[hip]) / leg.thigh;
       const bx = (x[knee + 1] - x[knee]) / leg.shin;
       const by = (y[knee + 1] - y[knee]) / leg.shin;
-      seen.push(ax * rx + ay * ry, -leg.knee * (ax * by - ay * bx), Number(down[knee + 1] || down[knee + 2]));
+      // Both angles are felt from the middle of what the joint can do.
+      const side = this.sides[n];
+      const [cos, sin] = [leg.hip[0], side * leg.hip[1]];
+      const [cosFold, sinFold] = [leg.fold[0], -side * leg.fold[1]];
+      seen.push(
+        (ax * cos + ay * sin) * rx + (ay * cos - ax * sin) * ry,
+        -side * (ax * (by * cosFold - bx * sinFold) - ay * (bx * cosFold + by * sinFold)),
+        Number(down[knee + 1] || down[knee + 2]),
+      );
     }
     return seen;
   }
@@ -177,16 +195,12 @@ export class Walker {
       const by = (y[foot] - y[knee]) / shin;
       const swing = (ax * (vy[knee] - vy[hip]) - ay * (vx[knee] - vx[hip])) / thigh;
       const bend = (bx * (vy[foot] - vy[knee]) - by * (vx[foot] - vx[knee])) / shin;
-      // u is the tangent of half the wanted angle, which gives its cos and sin without calling them.
-      let u = 0.45 * clamp(action[2 * n], 1);
-      let c = (1 - u * u) / (1 + u * u);
-      let s = (2 * u) / (1 + u * u);
+      const side = this.sides[n];
+      let [c, s] = around(0.45 * clamp(action[2 * n], 1), leg.hip[0], side * leg.hip[1]);
       let torque = motor(ax, ay, ry * c + rx * s, ry * s - rx * c, swing - turning);
       this.#push(hip, knee, ax, ay, thigh, torque);
       this.#push(0, 1, rx, ry, width, -torque);
-      u = -leg.knee * (0.42 + 0.4 * clamp(action[2 * n + 1], 1));
-      c = (1 - u * u) / (1 + u * u);
-      s = (2 * u) / (1 + u * u);
+      [c, s] = around(-side * (leg.bend + 0.4 * clamp(action[2 * n + 1], 1)), leg.fold[0], -side * leg.fold[1]);
       torque = motor(bx, by, ax * c - ay * s, ax * s + ay * c, bend - swing);
       this.#push(knee, foot, bx, by, shin, torque);
       this.#push(hip, knee, ax, ay, thigh, -torque);

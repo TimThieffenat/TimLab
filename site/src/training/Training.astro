@@ -44,19 +44,21 @@ const shown = history && measures[project] ? measures[project]({ history, stages
     {shown.map((measure, i) => (
       <details data-table hidden={i > 0}>
         <summary>Show the numbers</summary>
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">{measure.xName}</th>
-              {(measure.names.length ? measure.names : [measure.name]).map((name) => <th scope="col">{name}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {measure.lines[0].map(([x], row, all) => (row % Math.ceil(all.length / 20) === 0 || row === all.length - 1) && (
-              <tr><td>{x.toLocaleString('en')}</td>{measure.lines.map((line) => <td>{say(line[row][1], measure)}</td>)}</tr>
-            ))}
-          </tbody>
-        </table>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{measure.xName}</th>
+                {(measure.names.length ? measure.names : [measure.name]).map((name) => <th scope="col">{name}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {measure.lines[0].map(([x], row, all) => (row % Math.ceil(all.length / 20) === 0 || row === all.length - 1) && (
+                <tr><td>{x.toLocaleString('en')}</td>{measure.lines.map((line) => <td>{say(line[row][1], measure)}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </details>
     ))}
     {project === 'pong' && <Rallies />}
@@ -94,8 +96,7 @@ const shown = history && measures[project] ? measures[project]({ history, stages
 
 <style>
   .training {
-    margin: 0 calc(-1 * var(--gutter));
-    padding: var(--space-l) var(--gutter);
+    padding: var(--space-l) var(--inside);
     background: var(--ink);
     color: var(--mist);
   }
@@ -161,6 +162,7 @@ const shown = history && measures[project] ? measures[project]({ history, stages
 
   details { margin-top: 1.25rem; }
   summary { width: fit-content; padding-block: 0.5rem; cursor: pointer; }
+  .scroll { overflow-x: auto; }
   table { margin-top: 0.5rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   th, td { padding: 0.35rem 2rem 0.35rem 0; border-bottom: 1px solid color-mix(in oklab, var(--steel) 30%, var(--ink)); text-align: left; }
 

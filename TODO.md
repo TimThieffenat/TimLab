@@ -22,8 +22,8 @@
 - [x] Choose the hosting: GitHub Pages
 - [x] Create the public GitHub repository
 - [x] Write every internal address with `url()`, so that links work under `/TimLab/`
-- [ ] Add `.github/workflows/deploy.yml`, which tests, builds and publishes the website on every push (Tim)
-- [ ] On GitHub: Settings, Pages, Source: GitHub Actions (Tim)
+- [x] Add `.github/workflows/deploy.yml`, which tests, builds and publishes the website on every push (Tim)
+- [x] On GitHub: Settings, Pages, Source: GitHub Actions (Tim)
 - [ ] Check every page online, on a computer and on a phone
 - [ ] Choose a domain name, optional (Tim)
 
