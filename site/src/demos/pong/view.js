@@ -1,19 +1,47 @@
 // Draws Pong in 3D. The rules are in game.js: nothing here changes them.
 import {
-  AdditiveBlending, Mesh, MeshBasicMaterial, PlaneGeometry, PointLight, RingGeometry, SphereGeometry,
+  AdditiveBlending, Mesh, MeshBasicMaterial, PlaneGeometry, PointLight, RepeatWrapping, RingGeometry, SphereGeometry,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { color, createStage, glow, grain, metal, neon, paint } from '../scene.js';
+import { color, createSparks, createStage, drawnTexture, floatingLights, glow, grain, metal, neon, paint } from '../scene.js';
 import { PADDLE, SIZE } from './game.js';
 
 const TRAIL = 26; // lights behind the ball
-const SPARKS = 14; // per hit
+const SPARKS = 24; // per hit
 const FADE = 220; // ms
+const BLAST = 1500; // ms, light of a goal
+
+const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+const ease = (share) => share * share * (3 - 2 * share);
+
+// Heights of a floor of metal plates: thin seams, and a screw in each corner. Lights that pass reveal them.
+function plates() {
+  const texture = drawnTexture(256, (ctx) => {
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(0, 0, 256, 256);
+    for (const x of [22, 234]) {
+      for (const y of [22, 234]) {
+        ctx.fillStyle = '#383838';
+        ctx.beginPath();
+        ctx.arc(x, y, 5, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+    }
+  });
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.repeat.set((SIZE + 1) / 2.5, (SIZE + 1) / 2.5);
+  texture.offset.set(-0.2, -0.2); // seams on both sides of the middle
+  texture.anisotropy = 4;
+  return texture;
+}
 
 // null without 3D support.
 export function createPongView(canvas) {
   // A dark room, lit by the ball, the paddles and the walls.
-  const stage = createStage(SIZE, 1024, { bloom: 0.55, daylight: 0.3 });
+  const stage = createStage(SIZE, 1024, { bloom: 0.55, daylight: 0.3, vignette: 0.45 });
   if (!stage) return null;
   const { scene, look, render } = stage;
   const middle = SIZE / 2;
@@ -40,11 +68,14 @@ export function createPongView(canvas) {
 
   const floor = add(
     new PlaneGeometry(SIZE + 1, SIZE + 1),
-    paint(color('--night').lerp(color('--steel'), 0.06), { roughness: 1, map: grain(3, 0.12), transparent: true, opacity: 0.86 }),
+    paint(color('--night').lerp(color('--steel'), 0.06), {
+      roughness: 0.62, metalness: 0.35, map: grain(3, 0.12), bumpMap: plates(), bumpScale: 3, transparent: true, opacity: 0.9,
+    }),
     middle, 0, middle,
   );
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
+  floor.renderOrder = -1; // it is see-through: what lies on it must come after
 
   const steel = metal(color('--steel').multiplyScalar(0.55), { roughness: 0.3 });
   const walls = [-0.3, SIZE + 0.3].map((z) => {
@@ -64,6 +95,15 @@ export function createPongView(canvas) {
     const line = add(new PlaneGeometry(0.08, 0.75), dash, middle, 0.005, z + 0.35);
     line.rotation.x = -Math.PI / 2;
   }
+
+  const circle = add(new RingGeometry(1.96, 2.04, 96), dash, middle, 0.005, middle);
+  circle.rotation.x = -Math.PI / 2;
+  // The line each player defends.
+  const goals = ['--sun', '--sky'].map((name, player) => {
+    const line = add(new PlaneGeometry(0.1, SIZE), new MeshBasicMaterial({ color: color(name) }), player ? SIZE + 0.2 : -0.2, 0.006, middle);
+    line.rotation.x = -Math.PI / 2;
+    return { line, value: color(name), flash: 0 };
+  });
 
   const paddles = ['--sun', '--sky'].map((name, player) => {
     const x = player ? SIZE - 0.5 : 0.5;
@@ -94,10 +134,8 @@ export function createPongView(canvas) {
   let past = [];
 
   // A hit throws sparks and sends a ring across the floor.
-  const sparks = Array.from({ length: SPARKS }, () => {
-    const spark = add(new SphereGeometry(0.06, 6, 4), new MeshBasicMaterial({ transparent: true }), 0, 0, 0);
-    return Object.assign(spark, { speed: [0, 0, 0], visible: false });
-  });
+  const sparks = createSparks(scene, SPARKS);
+  const float = floatingLights(scene, SIZE, 50, color('--sky'), 0.13, 0.35);
   const ring = add(
     new RingGeometry(0.86, 1, 64),
     new MeshBasicMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false }),
@@ -105,32 +143,125 @@ export function createPongView(canvas) {
   );
   ring.rotation.x = -Math.PI / 2;
   let age = Infinity; // ms since the last hit
+  let scored = false;
+
+  // A goal: the ball blows up on the line, in the colour of who scored.
+  const embers = createSparks(scene, 130);
+  const fire = [glow(color('--sun'), 1, 0), glow(white, 1, 0)];
+  const waves = [0, 130, 300].map((delay) => {
+    const mesh = add(new RingGeometry(0.94, 1, 96), ring.material.clone(), 0, 0.03, 0);
+    mesh.rotation.x = -Math.PI / 2;
+    return { mesh, delay };
+  });
+  const blastLight = lamp(white, 0, 30);
+  const word = add(new PlaneGeometry(6.4, 6.4), new MeshBasicMaterial({
+    map: drawnTexture(512, (ctx) => {
+      ctx.fillStyle = '#fff';
+      ctx.font = `800 170px ${getComputedStyle(document.documentElement).getPropertyValue('--display')}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('GOAL', 256, 256, 500);
+    }),
+    transparent: true, blending: AdditiveBlending, depthWrite: false,
+  }), 0, 0.04, 0);
+  word.rotation.x = -Math.PI / 2;
+  scene.add(...fire);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let blast = { age: Infinity, side: 0, z: middle };
+
+  function explode(side, z) {
+    const value = goals[1 - side].value;
+    const x = side * SIZE;
+    const inwards = side ? -1 : 1;
+    blast = { age: 0, side, z };
+    goals[side].flash = 1;
+    embers.burst({ x, z }, value.clone().multiplyScalar(2.2), [inwards, 0], 2, BLAST);
+    sparks.burst({ x, z }, white.clone().multiplyScalar(2.5), [0, 0], 1.6, 700);
+    for (const { mesh } of waves) {
+      mesh.position.set(x, 0.03, z);
+      mesh.material.color.copy(value).multiplyScalar(1.6);
+    }
+    for (const light of fire) light.position.set(x, 0.8, z);
+    fire[0].material.color.copy(value);
+    blastLight.color.copy(value).lerp(white, 0.3);
+    blastLight.position.set(x + inwards * 0.8, 2.2, z);
+    word.material.color.copy(value).multiplyScalar(1.5);
+    word.position.set(x + inwards * 4.6, 0.04, clamp(z, 2, SIZE - 2));
+  }
+
+  function burn(elapsed) {
+    blast.age += elapsed;
+    const left = Math.max(0, 1 - blast.age / BLAST);
+    fire[0].scale.setScalar(4 + 9 * (1 - left ** 3));
+    fire[0].material.opacity = 0.9 * left ** 2;
+    fire[1].scale.setScalar(2 + 5 * (1 - left ** 4));
+    fire[1].material.opacity = left ** 5;
+    blastLight.intensity = 500 * left ** 3;
+    for (const { mesh, delay } of waves) {
+      const share = clamp((blast.age - delay) / 900, 0, 1);
+      mesh.visible = share > 0 && share < 1;
+      mesh.scale.setScalar(0.5 + 11 * (1 - (1 - share) ** 2));
+      mesh.material.opacity = 0.7 * (1 - share) ** 2;
+    }
+  }
+
+  function hit({ x, z }, value, direction) {
+    sparks.burst({ x, z }, value, direction);
+    ring.position.set(x, 0.02, z);
+    ring.material.color.copy(value);
+    age = 0;
+  }
 
   look(middle, middle, SIZE + 1.9, 0);
+  let filming = false;
+
+  // The camera swoops down to the goal, shakes, then goes back up. left goes from 1 to 0.
+  function film(left) {
+    word.visible = left > 0;
+    if (left > 0) {
+      const spent = 1 - left;
+      word.material.opacity = ease(clamp(spent / 0.12, 0, 1)) * ease(clamp(left / 0.3, 0, 1));
+      word.scale.setScalar(calm ? 1 : 0.7 + 0.3 * ease(clamp(spent / 0.15, 0, 1)) + 0.1 * spent);
+    }
+    if (calm || (!left && !filming)) return;
+    filming = left > 0;
+    const near = ease(clamp((1 - left) / 0.16, 0, 1)) * ease(clamp(left / 0.32, 0, 1));
+    const shake = 0.35 * Math.max(0, 1 - blast.age / 600) ** 2;
+    const tremble = () => (Math.random() - 0.5) * 2 * shake;
+    const [x, z] = [blast.side ? SIZE - 4.2 : 4.2, clamp(blast.z, 4, SIZE - 4)];
+    look(middle + (x - middle) * near + tremble(), middle + (z - middle) * near + tremble(), (SIZE + 1.9) * (1 - 0.36 * near), 0.6 * near);
+  }
 
   return {
     // Lights up what the ball has just hit: 0 and 1 are the paddles, 2 the top wall and 3 the bottom one.
     flash(what) {
       (paddles[what] ?? walls[what - 2]).flash = 1;
-      const { x, z } = balls[0].position;
       const value = (what === 1 ? color('--sky') : color('--sun')).multiplyScalar(2);
-      const [dx, dz] = [[1, 0], [-1, 0], [0, 1], [0, -1]][what];
-      for (const spark of sparks) {
-        const spread = () => (Math.random() - 0.5) * 9;
-        const push = 2 + Math.random() * 6;
-        spark.position.set(x, 0.5, z);
-        spark.speed = [dx * push + dz * spread(), 2 + Math.random() * 4, dz * push + dx * spread()];
-        spark.material.color.copy(value);
-        spark.visible = true;
-      }
-      ring.position.set(x, 0.02, z);
-      ring.material.color.copy(value);
-      age = 0;
+      hit(balls[0].position, value, [[1, 0], [-1, 0], [0, 1], [0, -1]][what]);
+    },
+    // The ball has crossed the line of player side, z tiles down. Without this call, draw() finds out by itself.
+    goal(side, z) {
+      explode(side, z);
+      scored = true;
     },
     // x, y and paddles are positions in the units of the rules. jumped: the ball was put back in the middle.
-    draw({ x, y, tops, jumped, elapsed }) {
+    // film: from 1 to 0 while the game waits for the end of the explosion.
+    draw({ x, y, tops, jumped, elapsed, film: waiting = 0 }) {
+      // A point: the ball bursts on the line it has crossed.
+      if (jumped && !scored && past.length && Math.abs(past[0].x - middle) > middle - 1.5) {
+        explode(past[0].x > middle ? 1 : 0, past[0].z);
+      }
+      scored = jumped;
       if (jumped) past = [];
-      for (const ball of balls) ball.position.set(x + 0.5, Math.sign(ball.scale.y) * 0.5, y + 0.5);
+      // The next ball grows in the middle at the end of the film.
+      const grown = Math.max(0.001, ease(clamp(1 - waiting / 0.25, 0, 1)));
+      for (const ball of balls) {
+        const up = Math.sign(ball.scale.y);
+        ball.position.set(x + 0.5, up * 0.5, y + 0.5);
+        ball.scale.set(grown, up * grown, grown);
+      }
+      shine.scale.setScalar(2.6 * grown);
+      ballLight.intensity = 30 * grown;
       const now = balls[0].position;
       shine.position.copy(now);
       ballLight.position.set(now.x, 1.4, now.z);
@@ -151,7 +282,9 @@ export function createPongView(canvas) {
       });
 
       paddles.forEach((paddle, player) => {
-        for (const part of paddle.parts) part.position.z = tops[player] + PADDLE / 2;
+        // The one that let the ball through is shaken by the blast.
+        const jolt = player === blast.side && !calm ? 0.5 * Math.exp(-blast.age / 350) * Math.sin(blast.age / 28) : 0;
+        for (const part of paddle.parts) part.position.z = tops[player] + PADDLE / 2 + jolt;
         paddle.flash *= Math.exp(-elapsed / FADE);
         paddle.strip.emissiveIntensity = 1.6 + 4 * paddle.flash;
         paddle.light.intensity = 7 + 40 * paddle.flash;
@@ -162,15 +295,18 @@ export function createPongView(canvas) {
         for (const light of wall.lights) light.intensity = 5 + 40 * wall.flash;
       }
 
+      for (const goal of goals) {
+        goal.flash *= Math.exp(-elapsed / (2 * FADE));
+        goal.line.material.color.copy(goal.value).multiplyScalar(0.35 + 5 * goal.flash);
+      }
+
+      float();
+      sparks.update(elapsed);
+      embers.update(elapsed);
+      burn(elapsed);
+      film(waiting);
       age += elapsed;
       const left = Math.max(0, 1 - age / 500);
-      for (const spark of sparks) {
-        spark.visible = left > 0;
-        spark.position.addScaledVector({ x: spark.speed[0], y: spark.speed[1], z: spark.speed[2] }, elapsed / 1000);
-        spark.speed[1] -= (14 * elapsed) / 1000;
-        if (spark.position.y < 0.06) spark.speed[1] = Math.abs(spark.speed[1]) * 0.5;
-        spark.material.opacity = left;
-      }
       ring.visible = left > 0;
       ring.scale.setScalar(0.5 + 3.5 * (1 - left));
       ring.material.opacity = 0.6 * left ** 2;

@@ -1,5 +1,6 @@
 ---
 import '../game.css';
+import { networkIcon, sightIcon } from '../icons.js';
 
 // Each file in src/data/racer becomes a rival, 10 at most. Until there is one, bots race.
 const trained = Object.entries(import.meta.glob('../../data/racer/*.json', { eager: true, import: 'default' }))
@@ -7,11 +8,13 @@ const trained = Object.entries(import.meta.glob('../../data/racer/*.json', { eag
   .map(([, checkpoint]) => {
     const { games, model } = checkpoint as { games: number; model: { layers: { type: string; in_features: number; out_features: number }[] } };
     const hidden = model.layers.filter(({ type }) => type === 'Linear').slice(0, -1).map((layer) => layer.out_features);
-    return `${hidden.join(' + ')} neurons, ${hidden.length} layer${hidden.length > 1 ? 's' : ''}, ${model.layers[0].in_features - 3} lines of sight, ${games.toLocaleString('en')} runs`;
+    return {
+      name: `${hidden.join(' + ')} neurons`,
+      more: `${hidden.length} layer${hidden.length > 1 ? 's' : ''}, ${model.layers[0].in_features - 3} lines of sight, ${games.toLocaleString('en')} runs`,
+      icon: networkIcon(hidden),
+    };
   });
-const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot'];
-// Three to begin with, from the slowest to the fastest: a full grid hides the road.
-const first = new Set([0, Math.floor((rivals.length - 1) / 2), rivals.length - 1]);
+const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot'].map((name) => ({ name, more: '', icon: '' }));
 ---
 <section class="game racer" aria-labelledby="racer-title">
   <div>
@@ -21,6 +24,38 @@ const first = new Set([0, Math.floor((rivals.length - 1) / 2), rivals.length - 1
       <button type="button" data-hold="right">Right</button>
       <button type="button" data-hold="down">Brake</button>
       <button type="button" data-hold="up">Go</button>
+    </div>
+    <div class="menus">
+      <div>
+        <span aria-hidden="true">Rivals</span>
+        <details>
+          <summary aria-label="Choose your rivals"><span data-count>0</span> chosen</summary>
+          <fieldset>
+            <legend>Top {rivals.length} on this track</legend>
+            <div data-ranking>
+            {rivals.map(({ name, more, icon }) => (
+              <label>
+                <input type="checkbox" data-rival />
+                <span class="number"></span>
+                <span class="glyph" set:html={icon} />
+                <span><b>{name}</b> <small>{more}</small></span>
+                <strong></strong>
+              </label>
+            ))}
+              <p data-yours hidden><span class="number">You</span> <span>Your best run</span> <strong></strong></p>
+            </div>
+          </fieldset>
+        </details>
+      </div>
+      <label>
+        <span>What AIs see</span>
+        <select data-sight title="Show it around your car">
+          <button type="button"><selectedcontent></selectedcontent></button>
+          <option value="0"><Fragment set:html={sightIcon(0)} /> Off</option>
+          {[8, 12, 20, 32].map((rays) => <option value={rays}><Fragment set:html={sightIcon(rays)} /> {rays} lines</option>)}
+        </select>
+      </label>
+      {trained.length > 0 && <label><span>Network of</span> <select data-watched><button type="button"><selectedcontent></selectedcontent></button></select></label>}
     </div>
   </div>
   <div class="side">
@@ -35,34 +70,8 @@ const first = new Set([0, Math.floor((rivals.length - 1) / 2), rivals.length - 1
       {trained.length > 0 && <button type="button" class="button" data-watch>Let the AI drive</button>}
     </div>
     <p class="status" data-status role="status"></p>
-    <div class="menus">
-      <div>
-        <span aria-hidden="true">Rivals</span>
-        <details>
-          <summary aria-label="Choose your rivals"><span data-count>{first.size}</span> chosen</summary>
-          <fieldset>
-            <legend>Your rivals on this track</legend>
-            {rivals.map((name, i) => (
-              <label>
-                <input type="checkbox" checked={first.has(i)} data-rival />
-                <span class="number">{i + 1}</span>
-                <span>{name}</span>
-              </label>
-            ))}
-          </fieldset>
-        </details>
-      </div>
-      <label>
-        <span>What AIs see</span>
-        <select data-sight title="Show it around your car">
-          <option value="0">Off</option>
-          {[8, 12, 20, 32].map((rays) => <option value={rays}>{rays} lines</option>)}
-        </select>
-      </label>
-      {trained.length > 0 && <label><span>Network of</span> <select data-watched></select></label>}
-    </div>
     <ul class="times" aria-label="Rivals in the race">
-      {rivals.map((_, i) => <li hidden={!first.has(i)}><span class="number">{i + 1}</span> <output>ready</output></li>)}
+      {rivals.map(() => <li hidden><span class="number"></span> <output>ready</output></li>)}
     </ul>
     {trained.length > 0 && (
       <canvas class="network" role="img" aria-label="The neural network of this rival, lighting up as it drives"></canvas>
@@ -151,8 +160,44 @@ const first = new Set([0, Math.floor((rivals.length - 1) / 2), rivals.length - 1
   // Following the car moves the whole picture: not for people who asked for less motion.
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // The place of each rival on this track. They always drive the same way, so their race can be run in advance.
+  const places: number[] = [];
+  const shadeOf = (index: number) => 1 - (places[index] - 1) / Math.max(1, boxes.length - 1);
+  const times: number[] = []; // steps, or Infinity for those who leave the road
+  function rank() {
+    const runs = boxes.map((_, index) => {
+      const car = newGame(game.track, models.length ? raysOf(models[index]) : 20);
+      while (!car.done && car.steps < LONGEST) car.step(drivers[index](car));
+      times[index] = car.finished ? car.steps : Infinity;
+      return { index, car };
+    });
+    runs.sort((a, b) => times[a.index] - times[b.index] || b.car.score - a.car.score);
+    runs.forEach(({ index, car }, n) => {
+      places[index] = n + 1;
+      const row = boxes[index].closest('label')!;
+      const chip = outputs[index].closest('li')!;
+      for (const badge of [row.querySelector<HTMLElement>('.number')!, chip.querySelector<HTMLElement>('.number')!]) {
+        badge.textContent = String(n + 1);
+        badge.style.background = `color-mix(in oklab, var(--mist) ${Math.round(100 * shadeOf(index))}%, #66716c)`; // as its car
+      }
+      row.querySelector('strong')!.textContent = car.finished ? `${seconds(car.steps)} s` : `out at ${car.score}%`;
+      row.parentElement!.append(row);
+      chip.parentElement!.append(chip);
+    });
+    rankVisitor();
+  }
+
+  // The best run of the visitor takes its place among them.
+  function rankVisitor() {
+    const row = find('[data-yours]');
+    row.hidden = best === Infinity;
+    row.querySelector('strong')!.textContent = `${seconds(best)} s`;
+    const slower = boxes.map((_, index) => index).filter((index) => times[index] > best).sort((a, b) => places[a] - places[b])[0];
+    find('[data-ranking]').insertBefore(row, slower === undefined ? null : boxes[slower].closest('label'));
+  }
+
   function lineUp() {
-    const chosen = boxes.flatMap((box, index) => (box.checked ? [index] : []));
+    const chosen = boxes.flatMap((box, index) => (box.checked ? [index] : [])).sort((a, b) => places[a] - places[b]);
     outputs.forEach((output, index) => {
       output.textContent = 'ready';
       output.closest('li')!.hidden = !boxes[index].checked;
@@ -162,12 +207,17 @@ const first = new Set([0, Math.floor((rivals.length - 1) / 2), rivals.length - 1
       const car = newGame(game.track, models.length ? raysOf(models[index]) : 20);
       return { index, game: car, before: position(car), action: 0 };
     });
-    view!.setRivals(chosen.map((index) => ({ number: index + 1, shade: index / Math.max(1, boxes.length - 1) })));
+    view!.setRivals(chosen.map((index) => ({ number: places[index], shade: shadeOf(index) })));
     if (!watched) return;
     const wanted = watched.value;
-    watched.replaceChildren(...chosen.map((index) => new Option(`Rival ${index + 1}`, String(index))));
-    // The strongest one, unless the visitor picked another that is still in the race.
-    watched.value = wanted && chosen.includes(Number(wanted)) ? wanted : String(chosen.at(-1) ?? '');
+    for (const option of [...watched.options]) option.remove();
+    for (const index of chosen) {
+      const option = new Option(`Rival ${places[index]}`, String(index));
+      option.prepend(...boxes[index].closest('label')!.querySelector('.glyph')!.cloneNode(true).childNodes);
+      watched.append(option);
+    }
+    // The fastest one, unless the visitor picked another that is still in the race.
+    watched.value = wanted && chosen.includes(Number(wanted)) ? wanted : String(chosen[0] ?? '');
     watched.disabled = !chosen.length;
     find('.network').hidden = !chosen.length;
     watch();
@@ -207,10 +257,12 @@ const first = new Set([0, Math.floor((rivals.length - 1) / 2), rivals.length - 1
     start.textContent = 'Start';
   });
   find('[data-new]').addEventListener('click', () => {
-    run();
+    game = newGame();
+    best = Infinity;
+    rank();
+    run(game.track);
     view!.setTrack(game.track);
     playing = racing = false;
-    best = Infinity;
     find('[data-best]').textContent = 'none';
     start.textContent = 'Start';
   });
@@ -224,7 +276,12 @@ const first = new Set([0, Math.floor((rivals.length - 1) / 2), rivals.length - 1
       start.textContent = 'Start';
     });
   }
-  if (view) lineUp();
+  if (view) {
+    rank();
+    // Three to begin with, spread over the ranking: a full grid hides the road.
+    boxes.forEach((box, index) => (box.checked = [1, 4, 7].includes(places[index])));
+    lineUp();
+  }
 
   // The menu closes like any other: with Escape, or by going elsewhere.
   const menu = find<HTMLDetailsElement>('details');
@@ -264,7 +321,7 @@ const first = new Set([0, Math.floor((rivals.length - 1) / 2), rivals.length - 1
     const { index, game: car } = rivals[spied()];
     find('[data-time]').textContent = seconds(car.steps);
     if (!car.done) view!.mark(car);
-    status.textContent = !car.done ? '' : car.finished ? `Rival ${index + 1} finishes in ${seconds(car.steps)} seconds.` : `Rival ${index + 1} left the road, ${car.score}% of the way.`;
+    status.textContent = !car.done ? '' : car.finished ? `Rival ${places[index]} finishes in ${seconds(car.steps)} seconds.` : `Rival ${places[index]} left the road, ${car.score}% of the way.`;
   }
 
   function drive() {
@@ -287,6 +344,7 @@ const first = new Set([0, Math.floor((rivals.length - 1) / 2), rivals.length - 1
       game.steps < best && best < Infinity ? ' Your best time on this track!' : ''}`;
     best = Math.min(best, game.steps);
     find('[data-best]').textContent = seconds(best);
+    rankVisitor();
   }
 
   function draw(progress: number, elapsed: number) {
@@ -303,38 +361,47 @@ const first = new Set([0, Math.floor((rivals.length - 1) / 2), rivals.length - 1
 </script>
 
 <style>
-  /* The track stays in sight next to the long list of rivals. */
-  @media (min-width: 48.01rem) {
-    .racer { align-items: start; }
-    .racer > :first-child { position: sticky; top: 1rem; }
-  }
   .watching :is(.pedals, .keys, .touch) { display: none; }
-  .menus { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.75rem; width: 100%; }
+  .menus { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.75rem; margin-top: 1rem; }
   .menus > * > span { display: block; margin-bottom: 0.25rem; }
   summary, select { width: 100%; }
   fieldset {
     position: absolute;
     z-index: 1;
-    inset: calc(100% + 0.25rem) 0 auto;
-    display: grid;
-    gap: 0.4rem;
+    inset: auto 0 calc(100% + 0.25rem); /* over the track, whose bottom is often the end of the screen */
     min-width: 0;
     margin: 0;
-    padding: 0.8rem;
-    border: 1px solid var(--steel);
-    background: var(--ink);
+    padding: 0.3rem;
+    border: 0;
+    background: var(--night);
+    box-shadow: 0 0.8rem 2rem rgb(0 0 0 / 0.5);
   }
-  legend { position: absolute; clip-path: inset(50%); }
+  legend { float: left; width: 100%; padding: 0.4rem 0.6rem; font: 700 1.1rem var(--display); }
+  [data-ranking] { clear: both; }
   .times { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0; padding: 0; list-style: none; }
   .times li:not([hidden]) { display: flex; gap: 0.5rem; }
-  fieldset label { display: grid; grid-template-columns: auto auto 1fr; gap: 0.7rem; align-items: center; cursor: pointer; }
-  input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--sun); }
+  fieldset label { display: grid; grid-template-columns: auto auto 2.6rem 1fr auto; gap: 0.7rem; align-items: center; padding: 0.3rem 0.6rem; line-height: 1.25; cursor: pointer; }
+  fieldset strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  [data-yours]:not([hidden]) { display: grid; grid-template-columns: auto 1fr auto; gap: 0.7rem; align-items: center; padding: 0.4rem 0.6rem; color: var(--sun); font-weight: 700; }
+  [data-yours] .number { width: auto; padding-inline: 0.5rem; border-radius: 1rem; background: var(--sun); }
+  fieldset label:hover { background: var(--sun); color: var(--ink); }
+  fieldset b { display: block; font: 650 1rem/1.2 var(--display); }
+  fieldset small { font-size: 0.95rem; }
+  .glyph { display: grid; place-items: center; }
+  /* An empty square that fills up, like the one of the buttons. */
+  input { width: 1.1rem; height: 1.1rem; margin: 0; color: inherit; border: 2px solid currentColor; background: var(--sun) content-box; padding: 0.45rem; appearance: none; cursor: pointer; transition: padding 0.2s; }
+  input:checked { padding: 0.12rem; }
+  label:hover input { background-color: var(--ink); }
+  label:hover input:not(:checked) { background-color: transparent; }
   output { font-variant-numeric: tabular-nums; }
-  .network:not([hidden]) { display: block; width: 100%; height: 34rem; }
+  .network:not([hidden]) { display: block; width: 100%; height: 27rem; }
+  @media (max-width: 48rem) {
+    fieldset { inset: calc(100% + 0.25rem) 0 auto; }
+  }
   .number {
     width: 1.6rem;
     border-radius: 50%;
-    background: var(--night);
+    color: var(--ink);
     font: 700 0.9rem/1.6rem var(--text);
     text-align: center;
   }

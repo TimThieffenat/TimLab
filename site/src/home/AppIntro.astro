@@ -15,14 +15,12 @@ const { id, title } = Astro.props;
 <style>
   .app {
     display: grid;
-    grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
-    gap: 2rem var(--gap);
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: var(--space-l) var(--gap);
     align-items: center;
-    padding: clamp(1.5rem, 3vw, 2.5rem) 0 clamp(2rem, 4vw, 3rem);
+    padding: clamp(1.5rem, 4vw, 3.5rem) 0 var(--space-l);
   }
-  h1 { font-size: clamp(2rem, 5vw, 3.75rem); }
-  .app :global(p) { max-width: 34em; margin-top: 1.25rem; font-size: clamp(1.2rem, 1.7vw, 1.45rem); line-height: 1.5; }
-  .app :global(.scene) { margin: 0; padding: 0; }
+  .app :global(p) { max-width: 46ch; margin-top: var(--space-m); font-size: var(--size-lead); line-height: 1.45; }
   @media (max-width: 48rem) {
     .app { grid-template-columns: minmax(0, 1fr); }
   }

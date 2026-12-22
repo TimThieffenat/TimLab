@@ -1,13 +1,15 @@
 // Draws Snake in 3D. The rules are in game.js: nothing here changes them.
 import {
-  CircleGeometry, Color, CylinderGeometry, Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, NearestFilter, Object3D,
+  BufferAttribute, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DynamicDrawUsage, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, NearestFilter,
   PlaneGeometry, PointLight, RingGeometry, SphereGeometry, SRGBColorSpace,
 } from 'three';
-import { color, createStage, drawnTexture, glow, paint } from '../scene.js';
+import { color, createSparks, createStage, drawnTexture, glow, paint } from '../scene.js';
 import { SIZE } from './game.js';
 
 const RADIUS = 0.37;
-const SPACING = 0.16; // between two beads of the body, close enough to look like a tube
+const SPACING = 0.1; // between two rings of the body, in cells
+const SIDES = 16; // of each ring
+const SWALLOW = 9; // cells per second, for an apple on its way down the body
 
 // Varnished, like the shell of a beetle.
 const shell = (value) => new MeshPhysicalMaterial({ color: value, roughness: 0.45, clearcoat: 1, clearcoatRoughness: 0.2 });
@@ -26,7 +28,7 @@ function along(path, s) {
 
 // size is the number of cells per side. null without 3D support.
 export function createSnakeView(canvas, snakeColor, size = SIZE) {
-  const stage = createStage(size, 1024, { bloom: 0.18, daylight: 0.7 });
+  const stage = createStage(size, 1024, { bloom: 0.18, daylight: 0.7, vignette: 0.3 });
   if (!stage) return null;
   const { scene, look, render, dispose } = stage;
   scene.background = color('--ink');
@@ -65,21 +67,39 @@ export function createSnakeView(canvas, snakeColor, size = SIZE) {
   apple.add(fruit, stem, leaf);
   apple.rotation.x = -0.6; // so that the stem and the leaf show from above
   apple.traverse((part) => (part.castShadow = true));
-  const shine = glow(color('--sun'), 2, 0.4);
-  const lamp = new PointLight(color('--sun'), 5, 5, 1.6); // the apple lights the board and the snake that comes near
+  const shine = glow(color('--sun'), 1.7, 0.3);
+  const lamp = new PointLight(color('--sun'), 3.5, 5, 1.6); // the apple lights the board and the snake that comes near
   lamp.position.y = 1;
   apple.add(shine, lamp);
   scene.add(apple);
 
-  const pose = new Object3D();
+  // The body is a tube whose rings are placed again at every drawing.
+  const rings = Math.ceil((size * size) / SPACING) + 2;
+  const tube = new BufferGeometry();
+  const [spots, normals, tints] = ['position', 'normal', 'color'].map((name) => {
+    const values = new BufferAttribute(new Float32Array(rings * SIDES * 3), 3).setUsage(DynamicDrawUsage);
+    tube.setAttribute(name, values);
+    return values;
+  });
+  tube.setIndex(Array.from({ length: (rings - 1) * SIDES }, (_, n) => {
+    const next = n - (n % SIDES) + ((n + 1) % SIDES);
+    return [n, n + SIDES, next, next, n + SIDES, next + SIDES];
+  }).flat());
+  const circle = Array.from({ length: SIDES }, (_, n) => [Math.cos((n / SIDES) * 2 * Math.PI), Math.sin((n / SIDES) * 2 * Math.PI)]);
   const skin = shell(0xffffff);
-  const body = new InstancedMesh(new SphereGeometry(RADIUS, 20, 14), skin, Math.ceil((size * size) / SPACING));
+  skin.vertexColors = true;
+  const body = new Mesh(tube, skin);
   body.castShadow = body.receiveShadow = true;
   body.frustumCulled = false;
   scene.add(body);
   const light = new Color(snakeColor);
-  const deep = light.clone().lerp(color('--night'), 0.35);
+  const deep = light.clone().lerp(color('--ink'), 0.5);
   const shade = new Color();
+  const sparks = createSparks(scene, 18);
+  let swallowed = []; // distance from the head to each apple being swallowed, in cells
+  let eaten = 0; // length of the body at the last drawing
+  let bite = null; // where the apple was
+  let last = performance.now();
 
   // What the AI sees around its head: a disc of light on the floor.
   const sight = new Group();
@@ -90,6 +110,7 @@ export function createSnakeView(canvas, snakeColor, size = SIZE) {
   };
   sight.add(beam(new CircleGeometry(1, 64), 0.12), beam(new RingGeometry(0.98, 1, 96), 0.8));
   scene.add(sight);
+  const sparkle = color('--sun').lerp(color('--apple'), 0.5).multiplyScalar(1.5);
 
   // Seen from above, it points towards +x: a big round head, big eyes with a sparkle, pink cheeks.
   const head = new Group();
@@ -115,6 +136,17 @@ export function createSnakeView(canvas, snakeColor, size = SIZE) {
     head.add(eye, cheek);
     return eye;
   });
+  // A forked tongue, out now and then.
+  const tongue = new Group();
+  const pink = new MeshBasicMaterial({ color: 0xff7f96 });
+  for (const [x, z, long, turn] of [[0.13, 0, 0.26, 0], [0.31, 0.045, 0.13, -0.6], [0.31, -0.045, 0.13, 0.6]]) {
+    const part = new Mesh(new CylinderGeometry(0.022, 0.022, long, 6).rotateZ(Math.PI / 2), pink);
+    part.position.set(x, 0, z);
+    part.rotation.y = turn;
+    tongue.add(part);
+  }
+  tongue.position.set(0.5, 0, 0);
+  head.add(tongue);
   scene.add(head);
   look(size / 2, size / 2, size + 1.1, 0);
 
@@ -128,22 +160,34 @@ export function createSnakeView(canvas, snakeColor, size = SIZE) {
     const length = game.body.length - 1.5 - (tail ? 0 : 1 - progress);
     const count = Math.max(2, Math.floor(length / SPACING) + 1);
     const alive = !game.done || game.food === null;
+    const now = performance.now();
+    const elapsed = Math.min(100, now - last);
+    last = now;
+    swallowed = swallowed.map((at) => at + (SWALLOW * elapsed) / 1000).filter((at) => at < length);
     for (let n = 0; n < count; n++) {
       const share = n / (count - 1);
       const [x, z] = along(path, start + share * length);
       const left = (1 - share) * length; // cells to the tip of the tail
-      const scale = 0.35 + 0.65 * Math.min(1, left / 1.6);
-      pose.position.set(x, RADIUS * scale, z);
-      pose.scale.setScalar(scale);
-      pose.updateMatrix();
-      body.setMatrixAt(n, pose.matrix);
-      shade.copy(light).lerp(deep, share);
+      const bulge = swallowed.reduce((sum, at) => sum + 0.3 * Math.exp(-(((share * length - at) / 0.45) ** 2)), 0);
+      // Thinner towards the tail, which ends round.
+      const scale = (0.35 + 0.65 * Math.min(1, left / 1.6)) * (1 + bulge) * Math.sqrt(Math.min(1, left / 0.35));
+      const [ax, az] = along(path, start + share * length - 0.02);
+      const [bx, bz] = along(path, start + share * length + 0.02);
+      const step = Math.hypot(bx - ax, bz - az) || 1;
+      const [sx, sz] = [(az - bz) / step, (bx - ax) / step]; // to the side of the body
+      // Darker rings, one per cell or so, softer than a stripe.
+      const ring = Math.max(0, Math.cos(share * length * 6.5)) ** 2;
+      shade.copy(light).lerp(deep, Math.min(1, 0.45 * share + 0.8 * ring));
       if (!alive) shade.multiplyScalar(0.45);
-      body.setColorAt(n, shade);
+      circle.forEach(([side, up], k) => {
+        const spot = n * SIDES + k;
+        normals.setXYZ(spot, sx * side, up, sz * side);
+        spots.setXYZ(spot, x + sx * side * RADIUS * scale, RADIUS * scale * (1 + up), z + sz * side * RADIUS * scale);
+        tints.setXYZ(spot, shade.r, shade.g, shade.b);
+      });
     }
-    body.count = count;
-    body.instanceMatrix.needsUpdate = true;
-    body.instanceColor.needsUpdate = true;
+    tube.setDrawRange(0, (count - 1) * SIDES * 6);
+    for (const values of [spots, normals, tints]) values.needsUpdate = true;
 
     const [hx, hz] = along(path, start);
     const [nx, nz] = along(path, start + 0.1);
@@ -152,14 +196,23 @@ export function createSnakeView(canvas, snakeColor, size = SIZE) {
     sight.position.set(hx, 0.01, hz);
     sight.scale.setScalar(vision + 0.5); // to the far edge of the last cell
     head.rotation.y = -Math.atan2(hz - nz, hx - nx);
-    const blink = performance.now() % 3200 < 130; // now and then
+    const blink = now % 3200 < 130; // now and then
+    tongue.scale.x = alive ? Math.max(0.01, Math.sin((now % 2300) / 110)) * (now % 2300 < 690 ? 1 : 0) : 0;
+    tongue.visible = tongue.scale.x > 0;
     for (const eye of eyes) eye.scale.x = blink || !alive ? 0.2 : 1;
     skull.material.color.copy(light).multiplyScalar(alive ? 1 : 0.45);
 
     // The apple leaves when the mouth gets there, not when the rules say so.
     const shown = tail ? game.food : progress < 0.8 ? food : game.food;
     apple.visible = Boolean(shown);
-    shine.material.opacity = 0.35 + 0.12 * Math.sin(performance.now() / 350);
+    if (bite && String(bite) !== String(shown) && game.body.length > eaten) {
+      sparks.burst({ x: bite[0] + 0.5, z: bite[1] + 0.5 }, sparkle, undefined, 0.5);
+      swallowed.push(0);
+    }
+    if (String(bite) !== String(shown) || game.body.length < eaten) eaten = game.body.length;
+    bite = shown;
+    sparks.update(elapsed);
+    shine.material.opacity = 0.35 + 0.12 * Math.sin(now / 350);
     if (shown) apple.position.set(shown[0] + 0.5, 0.34, shown[1] + 0.5);
     render(canvas);
   }

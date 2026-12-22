@@ -13,17 +13,8 @@ const scenes = {
 const scene = scenes[Astro.props.id];
 ---
 {scene && (
-  <div class="scene">
+  <>
     <Scene name={scene[0]} label={scene[1]} />
     <Motion />
-  </div>
+  </>
 )}
-
-<style>
-  .scene {
-    margin-inline: calc(-1 * var(--gutter));
-    padding: clamp(1rem, 2vw, 2rem) var(--gutter);
-    background: var(--ink);
-  }
-  .scene :global(figure) { max-width: 64rem; margin-inline: auto; }
-</style>

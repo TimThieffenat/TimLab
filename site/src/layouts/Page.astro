@@ -1,15 +1,21 @@
 ---
 import '@fontsource-variable/tektur';
 import '@fontsource-variable/atkinson-hyperlegible-next';
+import { url } from '../url.js';
 import '../styles/global.css';
 
 const { title, description } = Astro.props;
 const { pathname } = Astro.url;
 const menu = [
-  ['TimLab', '/#projects'],
-  ['NeuroTrain', '/projects/neurotrain/'],
-  ['Work', '/#work'],
-  ['About', '/about/'],
+  ['TimLab', url('/#projects')],
+  ['NeuroTrain', url('/projects/neurotrain/')],
+  ['Work', url('/#work')],
+  ['About', url('/about/')],
+  ['GitHub', 'https://github.com/TimThieffenat'],
+];
+const contacts = [
+  ['tim.thieffenat@gmail.com', 'mailto:tim.thieffenat@gmail.com'],
+  ['LinkedIn', 'https://www.linkedin.com/in/timthieffenat'],
   ['GitHub', 'https://github.com/TimThieffenat'],
 ];
 ---
@@ -24,14 +30,14 @@ const menu = [
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     {/* Shared links need a full address, so the image waits for `site` to be set in astro.config.mjs. */}
-    {Astro.site && <meta property="og:image" content={new URL('/share.png', Astro.site)} />}
+    {Astro.site && <meta property="og:image" content={new URL(url('/share.png'), Astro.site)} />}
     {Astro.site && <meta name="twitter:card" content="summary_large_image" />}
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-3 -3 16 16'><path fill='%2318201d' d='M-3-3h16v16H-3z'/><path fill='%23e3e8e5' d='M0 0h10v2.6H0z'/><path fill='%232fb56c' d='M3.7 3.4h2.6v4H10V10H3.7z'/></svg>" />
   </head>
   <body>
     <div class:list={['top', { dark: Astro.slots.has('hero') }]}>
       <header class="header">
-        <a class="name" href="/">
+        <a class="name" href={url('/')}>
           <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0h10v2.6H0z" /><path d="M3.7 3.4h2.6v4H10V10H3.7z" /></svg>
           TimLab
         </a>
@@ -42,5 +48,9 @@ const menu = [
       <slot name="hero" />
     </div>
     <main><slot /></main>
+    <footer class="foot" id="contact">
+      <h2>Say hello</h2>
+      <div class="buttons">{contacts.map(([name, href]) => <a class="button" href={href}>{name}</a>)}</div>
+    </footer>
   </body>
 </html>

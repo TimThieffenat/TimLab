@@ -1,0 +1,115 @@
+---
+// The style guide, read from global.css: change a value there and this page, like the rest of the website, follows.
+import GuitarString from '../home/GuitarString.astro';
+import Motion from '../home/Motion.astro';
+import Page from '../layouts/Page.astro';
+import guide from '../styles/global.css?raw';
+
+const value = (name) => guide.match(new RegExp(`--${name}: ([^;]+);`))[1];
+const colors = [
+  ['sky', 'Metal grey', 'The page. Large, calm, never white.'],
+  ['ink', 'Gunmetal', 'Text on the page, and every dark block.'],
+  ['night', 'Board', 'Controls and game boards, on gunmetal.'],
+  ['mist', 'Mist', 'Text on dark, and the way to the next project.'],
+  ['pine', 'Pine', 'The green of the page: strings and second titles.'],
+  ['sun', 'Signal', 'The green of dark blocks: whatever is alive or chosen.'],
+];
+const sizes = [
+  ['hero', 'Tim Thieffenat', 'The home page, once'],
+  ['page', 'NeuroTrain', 'The title of a page'],
+  ['section', 'How it learned', 'The title of a part'],
+  ['part', 'A track of its own', 'Smaller titles, second titles in green'],
+  ['lead', 'It learned by playing against itself.', 'The first text under a title'],
+  ['body', 'It earns a point when it eats an apple, loses one when it dies, and keeps trying.', 'All other text'],
+];
+const spaces = [['s', 'inside a group'], ['m', 'between groups'], ['l', 'under a title'], ['xl', 'between two parts']];
+const rules = [
+  ['Drawings show something real', 'A game being played, a model being trained, a device I worked on. Never a shape that only decorates.'],
+  ['One engine, one light', 'Every drawing is made in 3D by the same engine, with the colors above. Green marks what matters in it.'],
+  ['Matte and flat', 'No shine, no gradient, no pale edge around a button, no neon.'],
+  ['Smooth lines', 'Letters are square, but nothing imitates pixels.'],
+  ['Text needs no frame', 'An explanation sits on the page, next to what it explains.'],
+  ['Plain words', 'Short sentences that say what a thing does. A button says what happens when it is pressed.'],
+];
+---
+<Page title="Style guide, TimLab" description="Colors, letters, spaces and rules of the TimLab website.">
+  <div class="intro">
+    <h1>Style guide</h1>
+    <p>TimLab is built from two things: a cube, which draws and which fills what you point at, and a guitar string, which opens each part. Everything else stays quiet.</p>
+  </div>
+  <Motion />
+
+  <section class="part" aria-labelledby="colors">
+    <GuitarString gauge={10} />
+    <h2 id="colors">Colors</h2>
+    <ul class="tiles colors">
+      {colors.map(([name, title, use]) => (
+        <li style={`background: var(--${name}); color: var(--${['sky', 'mist', 'sun'].includes(name) ? 'ink' : 'mist'})`}>
+          <h3>{title}</h3><span>{use}</span><span>{value(name)}</span>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="part" aria-labelledby="letters">
+    <GuitarString gauge={9} />
+    <h2 id="letters">Letters</h2>
+    <p class="note">Tektur, square and steady, for titles, buttons and scores. Atkinson Hyperlegible Next, drawn to be easy to read, for everything else.</p>
+    <dl>
+      {sizes.map(([name, sample, use]) => (
+        <div>
+          <dt>{use}</dt>
+          <dd class:list={{ letters: ['hero', 'page', 'section', 'part'].includes(name) }} style={`font-size: var(--size-${name})`}>{sample}</dd>
+        </div>
+      ))}
+    </dl>
+  </section>
+
+  <section class="part" aria-labelledby="cube">
+    <GuitarString gauge={8} />
+    <h2 id="cube">The cube</h2>
+    <p class="note">A small green square means “you can press this”. It grows until it fills the button, the tile or the band it belongs to, and stays full on what is chosen.</p>
+    <div class="buttons">
+      <button class="button">Point at me</button>
+      <button class="button" aria-pressed="true">Chosen</button>
+      <button class="button" disabled>Not available</button>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="string">
+    <GuitarString gauge={7} />
+    <h2 id="string">The string</h2>
+    <p class="note">One above each part, and it vibrates when the pointer crosses it. On a page they get thinner from top to bottom, like the strings of a guitar.</p>
+    {[10, 8, 6, 4].map((gauge) => <GuitarString gauge={gauge} />)}
+  </section>
+
+  <section class="part" aria-labelledby="layout">
+    <GuitarString gauge={6} />
+    <h2 id="layout">Layout</h2>
+    <p class="note">Text is aligned to the left. Drawings are dark and go up to the edges of the screen: in tiles side by side, or on one half of the screen, swapping sides at each row. Only four distances separate things.</p>
+    <ul class="spaces">
+      {spaces.map(([name, use]) => <li><i style={`width: var(--space-${name}); height: var(--space-${name})`}></i>{use}</li>)}
+    </ul>
+  </section>
+
+  <section class="part" aria-labelledby="rules">
+    <GuitarString gauge={4.5} />
+    <h2 id="rules">Rules</h2>
+    <div class="story">{rules.map(([title, text]) => <><h2>{title}</h2><p>{text}</p></>)}</div>
+  </section>
+</Page>
+
+<style>
+  .note { max-width: 62ch; margin-top: var(--space-m); font-size: var(--size-lead); line-height: 1.45; }
+  .buttons { margin-top: var(--space-l); }
+  .colors { --across: 6; }
+  .colors li { min-height: 18rem; padding: var(--space-m) var(--space-m) var(--space-l); }
+  .colors h3 { padding: 0; }
+  dl { margin: var(--space-l) 0 0; }
+  dl div { display: grid; grid-template-columns: var(--columns); gap: 0 var(--gap); align-items: baseline; margin-top: var(--space-m); }
+  dd { margin: 0; line-height: 1.15; }
+  .letters { font-family: var(--display); font-weight: 800; }
+  #string ~ :global(svg) { margin: var(--space-l) 0 0; }
+  .spaces { display: flex; flex-wrap: wrap; gap: var(--space-l); align-items: end; margin: var(--space-l) 0 0; padding: 0; list-style: none; }
+  .spaces i { display: block; margin-bottom: var(--space-s); background: var(--pine); }
+</style>

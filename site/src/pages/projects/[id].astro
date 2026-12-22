@@ -9,6 +9,7 @@ import Making from '../../home/Making.astro';
 import Algorithms from '../../home/Algorithms.astro';
 import AppIntro from '../../home/AppIntro.astro';
 import ProjectScene from '../../home/ProjectScene.astro';
+import { url } from '../../url.js';
 import Page from '../../layouts/Page.astro';
 import Training from '../../training/Training.astro';
 
@@ -40,7 +41,7 @@ const { Content } = await render(project);
       <div class="intro">
         <h1>{title}</h1>
         <p>{summary}</p>
-        {link && <p><a href={link}>View the code on GitHub</a></p>}
+        {link && <p><a class="button" href={link}>View the code on GitHub</a></p>}
       </div>
       {Demo ? <Demo /> : project.id === 'neurotrain' ? <Algorithms /> : <ProjectScene id={project.id} />}
       <article class="story"><Content /></article>
@@ -48,7 +49,7 @@ const { Content } = await render(project);
   )}
   <Training project={project.id} />
   <Making project={project.id} />
-  <a class="next" href={`/projects/${next.id}/`}>
+  <a class="next cube" href={url(`/projects/${next.id}/`)}>
     <span>Next project</span>
     <strong>{next.data.title}</strong>
   </a>

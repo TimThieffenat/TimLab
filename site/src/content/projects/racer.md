@@ -10,9 +10,9 @@ A racing game seen from above, in the spirit of Trackmania. Accelerate on the st
 
 ## Race against the others
 
-Pick your rivals in the menu next to the track, or let the AI drive and follow the one you like. Everyone starts at the same time on the same track, and cars pass through each other, so only speed counts. Their times appear next to their numbers.
+The menu next to the track ranks ten AIs by their time on this very track. Pick your rivals there, or let the AI drive and follow the one you like. Everyone starts at the same time on the same track, and cars pass through each other, so only speed counts. Their times appear next to their numbers.
 
-The ten rivals are AIs, listed from the weakest to the strongest. Their networks have different sizes and lines of sight, and they trained for 100 to 1,000 runs. The first one leaves the road early on. The best two finish in about 14 seconds. The network of the rival you choose lights up as it drives.
+The networks of the ten AIs have different sizes and lines of sight, and they trained for 100 to 1,000 runs. The weakest leaves the road early on. The best two need about 14 seconds on average. The network of the rival you choose lights up as it drives.
 
 ## What an AI sees
 

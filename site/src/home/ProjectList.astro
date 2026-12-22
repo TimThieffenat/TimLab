@@ -1,31 +1,24 @@
 ---
+// The apps on the home page, each one with its animation.
+import { url } from '../url.js';
+import ProjectScene from './ProjectScene.astro';
+
 const { projects } = Astro.props;
 ---
-<ul>
+<ul class="tiles">
   {projects.map(({ id, data }) => (
     <li>
-      <a href={`/projects/${id}/`}>
-        <h3>{data.title}</h3>
-        <span>{data.summary}</span>
+      <a href={url(`/projects/${id}/`)}>
+        <ProjectScene id={id} />
+        <div class="cube">
+          <h3>{data.title}</h3>
+          <span>{data.summary}</span>
+        </div>
       </a>
     </li>
   ))}
 </ul>
 
 <style>
-  /* Every row is as high as the highest one, so a longer text does not change the rhythm. */
-  ul { display: grid; grid-auto-rows: 1fr; margin: clamp(1.5rem, 3vw, 2.25rem) 0 0; padding: 0; list-style: none; }
-  a {
-    height: 100%;
-    display: grid;
-    align-content: start;
-    grid-template-columns: var(--columns);
-    gap: 0.4rem var(--gap);
-    align-items: baseline;
-    margin-inline: calc(-1 * var(--gutter));
-    padding: 0.8rem var(--gutter);
-    text-decoration: none;
-  }
-  a:hover, a:focus-visible { background: var(--sun); outline-offset: -3px; }
-  h3 { margin: 0; font: 700 clamp(1.45rem, 2.4vw, 2.25rem)/1.15 var(--display); }
+  .tiles { --across: 3; --shape: 16 / 10; }
 </style>

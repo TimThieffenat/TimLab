@@ -17,13 +17,13 @@
   --d7: #ff9f1a;
   display: grid;
   gap: clamp(2.5rem, 5vw, 4rem);
-  margin: 0 calc(-1 * var(--gutter)) clamp(3rem, 6vw, 5rem);
+  margin: 0 calc(-1 * var(--gutter));
   padding: clamp(1.75rem, 3.5vw, 3rem) var(--gutter);
   background: #0a0a0c;
   color: var(--text-app);
 }
 .pieces > * { min-width: 0; }
-.pieces h2 { font-size: clamp(1.25rem, 2.2vw, 1.75rem); }
+.pieces h2 { font-size: var(--size-part); }
 .pieces :focus-visible { outline-color: var(--text-app); outline-offset: 2px; }
 .pieces .bar { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin: 1rem 0; }
 .pieces button, .pieces select {

@@ -1,10 +1,11 @@
 ---
 import '../game.css';
+import { levelIcon, speedIcon } from '../icons.js';
 
 // Each file in src/data/pong becomes an opponent. Until there is one, a simple bot plays.
 const opponents = Object.entries(import.meta.glob('../../data/pong/*.json', { eager: true, import: 'default' }))
   .sort(([a], [b]) => a.localeCompare(b))
-  .map(([, checkpoint]) => (checkpoint as { games: number }).games);
+  .map(([, checkpoint]) => checkpoint as { games: number; score: number });
 const easy = Math.floor((opponents.length - 1) / 2);
 ---
 <section class="game pong" aria-labelledby="pong-title">
@@ -18,7 +19,8 @@ const easy = Math.floor((opponents.length - 1) / 2);
     <label>
       Speed
       <select data-speed>
-        {[1, 2, 4, 10].map((times) => <option value={times}>×{times}</option>)}
+        <button type="button"><selectedcontent></selectedcontent></button>
+        {[1, 2, 4, 10].map((times, i) => <option value={times}><Fragment set:html={speedIcon(i + 1)} /> ×{times}</option>)}
       </select>
     </label>
     <p class="status" data-status role="status">You play the paddle on the left.</p>
@@ -30,7 +32,10 @@ const easy = Math.floor((opponents.length - 1) / 2);
         <label>
           <span class="who">Left AI,</span> <span class="trained">trained for</span>
           <select data-left-ai aria-label="Training of the left AI">
-            {opponents.map((games, i) => <option value={i} selected={i === opponents.length - 1}>{games} games</option>)}
+            <button type="button"><selectedcontent></selectedcontent></button>
+            {opponents.map(({ games, score }, i) => (
+              <option value={i} selected={i === opponents.length - 1}>{games} games <small set:html={levelIcon(score / 100)} title={`Wins ${Math.round(score)}% of its games against the others`} /></option>
+            ))}
           </select>
         </label>
         <canvas class="network" role="img" aria-label="The neural network of the left AI, lighting up as it plays"></canvas>
@@ -42,7 +47,10 @@ const easy = Math.floor((opponents.length - 1) / 2);
       <label>
         <span class="who">Right AI,</span> <span class="trained">trained for</span>
         <select data-opponent aria-label="Training of the right AI">
-          {opponents.map((games, i) => <option value={i} selected={i === easy}>{games} games</option>)}
+          <button type="button"><selectedcontent></selectedcontent></button>
+          {opponents.map(({ games, score }, i) => (
+            <option value={i} selected={i === easy}>{games} games <small set:html={levelIcon(score / 100)} title={`Wins ${Math.round(score)}% of its games against the others`} /></option>
+          ))}
         </select>
       </label>
       <canvas class="network" role="img" aria-label="The neural network of the right AI, lighting up as it plays"></canvas>
@@ -61,6 +69,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
   import { createPongView } from './view.js';
 
   const STEP_MS = 65; // slower than in training, to give people time to react
+  const GOAL_MS = 1900; // the game waits while the goal explodes
 
   const root = document.querySelector<HTMLElement>('.pong')!;
   const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
@@ -83,6 +92,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
   let game = new Pong();
   let before = positions();
   let playing = false;
+  let film = 0; // ms left of the goal being shown
   let drawnPoints = 0; // at high speed, a point can be over between two drawings
   let target: number | null = null; // where the pointer wants the middle of the paddle
 
@@ -142,6 +152,11 @@ const easy = Math.floor((opponents.length - 1) / 2);
     const scored = game.score[0] + game.score[1] !== before.points;
     if (!scored && Math.sign(game.vx) !== Math.sign(before.vx)) view!.flash(before.vx < 0 ? 0 : 1);
     else if (!scored && Math.sign(game.vy) !== Math.sign(before.vy)) view!.flash(before.vy < 0 ? 2 : 3);
+    // Those who speed the game up do not want to wait.
+    if (scored && Number(speed.value) <= 2) {
+      film = GOAL_MS;
+      view!.goal(before.vx < 0 ? 0 : 1, Math.min(Math.max(before.y + before.vy, 0), SIZE - 1) + 0.5);
+    }
     if (!game.done) return;
     setPlaying(false);
     const [you, other] = game.score;
@@ -151,6 +166,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
 
   function draw(progress: number, elapsed: number) {
     if (!view || !visible.has(canvas)) return;
+    film = Math.max(0, film - elapsed);
     // After a point the ball is back in the middle: do not slide it there.
     const points = game.score[0] + game.score[1];
     const jumped = before.points !== points;
@@ -162,6 +178,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
       tops: game.paddles.map((top: number, player: number) => between(before.tops[player], top, t)),
       jumped: jumped || drawnPoints !== points,
       elapsed,
+      film: film / GOAL_MS,
     });
     drawnPoints = points;
   }
@@ -169,6 +186,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
   function restart() {
     game = new Pong();
     before = positions();
+    film = 0;
     showScore();
   }
 
@@ -214,7 +232,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
   canvas.addEventListener('pointerdown', aim);
   addEventListener('pointermove', aim);
 
-  runClock({ stepMs: STEP_MS, isPlaying: () => playing, step, draw, speed: () => Number(speed.value) });
+  runClock({ stepMs: STEP_MS, isPlaying: () => playing && !film, step, draw, speed: () => Number(speed.value) });
 </script>
 
 <style>

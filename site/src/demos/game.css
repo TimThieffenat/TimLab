@@ -12,30 +12,49 @@ section.game { /* not the board of the Snake page, also called game */
 .game .field { display: block; width: 100%; aspect-ratio: 1; border-radius: 0.5rem; }
 .game :focus-visible { outline-color: var(--mist); }
 .game .side { display: grid; gap: 1.1rem; justify-items: start; max-width: 32rem; }
-.game h2 { font-size: clamp(1.25rem, 2.2vw, 1.75rem); }
+.game h2 { font-size: var(--size-part); }
 .game .figures { display: flex; gap: 2rem; font-weight: 700; }
 .game .figures b { display: block; min-width: 2ch; font: 800 2.75rem/1 var(--display); font-variant-numeric: tabular-nums; }
 .game .accent { color: var(--sun); }
 .game .buttons { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 .game .button { min-width: 9.5rem; text-align: left; }
-/* Flat menus, the same in every browser. */
+/* Menus look like the buttons: flat, and what is pointed at turns green. */
 .game select, .game summary {
-  height: 2.5rem;
-  padding: 0 1.9rem 0 0.7rem;
-  border: 1px solid var(--steel);
+  height: 2.6rem;
+  padding: 0 1.9rem 0 0.8rem;
+  border: 0;
   border-radius: 0;
-  background: var(--night) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238f9a95' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 0.7rem center;
+  background: var(--night) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%232fb56c' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 0.7rem center;
   color: var(--mist);
-  font: 1rem/2.4rem var(--text);
+  font: 650 1rem/2.6rem var(--display);
+  white-space: nowrap;
   appearance: none;
   cursor: pointer;
 }
-.game summary { list-style: none; }
+.game select:hover, .game summary:hover, .game details[open] summary { box-shadow: inset 0 -3px var(--sun); }
+.game select:disabled { opacity: 0.5; cursor: default; }
+.game summary { display: flex; gap: 0.6rem; align-items: center; list-style: none; }
 .game summary::-webkit-details-marker { display: none; }
+.game .icon { flex: none; color: var(--sun); }
+.game :is(option, fieldset label):hover .icon { color: inherit; }
+/* Browsers that can draw the open list like the rest. The others show their own, with the words alone. */
+@supports (appearance: base-select) {
+  .game select, .game select::picker(select) { appearance: base-select; }
+  .game select { display: inline-flex; align-items: center; overflow: hidden; }
+  .game select::picker-icon { display: none; }
+  .game select button, .game selectedcontent { display: flex; gap: 0.6rem; align-items: center; }
+  .game selectedcontent small { display: none; }
+  .game select::picker(select) { margin-top: 0.25rem; padding: 0.3rem; border: 0; background: var(--night); box-shadow: 0 0.8rem 2rem rgb(0 0 0 / 0.5); }
+  .game option { display: flex; gap: 0.6rem; align-items: center; min-height: 2.4rem; padding: 0 0.8rem; color: var(--mist); }
+  .game option:hover, .game option:focus-visible { background: var(--sun); color: var(--ink); outline: 0; }
+  .game option::checkmark { content: ''; width: 0.5rem; height: 0.5rem; background: currentColor; }
+  .game option small { margin-left: auto; padding-left: 0.6rem; font: 0.95rem var(--text); }
+}
 .game .status { min-height: 1.6em; }
 .game .pedals, .game .touch { display: none; }
 @media (max-width: 48rem) {
   section.game { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  .game selectedcontent .icon { display: none; } /* no room next to the words */
 }
 @media (pointer: coarse) {
   .game .pedals { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.75rem; margin-top: 0.75rem; }
