@@ -41,8 +41,13 @@ const parts = [
       },
       {
         name: 'Optimizers', scene: 'descent',
-        text: 'Learning is like rolling down a hill: the lower the ball, the fewer the mistakes. SGD only follows the slope, so the first hollow stops it. Momentum gathers speed and gets over the bump. Lion walks on with steps of the same length. NeuroTrain also has Nesterov, AdaGrad, RMSProp and Adam, which adjust the speed or the size of the steps.',
+        text: 'Learning is like rolling down a hill: the lower the ball, the fewer the mistakes. SGD only follows the slope, so the first hollow stops it. Momentum gathers speed and gets over the bump. Lion walks on with steps of the same length.',
         label: 'Three balls go down the same hill. SGD stops in a small hollow. Momentum and Lion get over the bump and reach the light line at the bottom.',
+      },
+      {
+        name: 'All seven on a landscape', scene: 'landscape',
+        text: 'With two settings to adjust, the hill becomes a landscape. All seven leave from the same point. Momentum and Nesterov build up speed, and Lion keeps its pace: here they reach the deepest hollow, marked by the ring. AdaGrad, RMSProp and Adam adapt their steps to each direction and take another way. A real network has thousands of directions.',
+        label: 'Seven balls with their names leave the same hilltop and leave trails behind them. Three reach the deepest hollow, the others stop in smaller ones.',
       },
     ],
   },

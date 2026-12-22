@@ -2,7 +2,7 @@
 
 The portfolio of Tim Thieffenat: games, apps, tools, and AIs trained on simple games that visitors watch playing at several points in their training.
 
-![The TimLab home page: a big title with a small game of Snake played by an AI](site/public/share.png)
+![The TimLab home page: the name of its author, next to metal cubes that spell TimLab](site/public/share.png)
 
 ## What is on the website
 
@@ -16,7 +16,7 @@ The portfolio of Tim Thieffenat: games, apps, tools, and AIs trained on simple g
 | RiffFinder | A guitar companion for Android | An animated tuner and a short description |
 | PerfectPitch | An Android game to train your ear | An animated piano and a short description |
 
-The website is not online yet. The next steps are in [TODO.md](TODO.md).
+The next steps are in [TODO.md](TODO.md).
 
 ## How it is organized
 
@@ -38,6 +38,12 @@ npm run dev      # http://localhost:4321
 npm test         # game rules and neural network
 npm run build    # website ready to publish in dist/
 ```
+
+## Publish the website
+
+Every push to `main` runs the tests, builds the website and publishes it on GitHub Pages, with `.github/workflows/deploy.yml`. If a test fails, the version online stays as it was. It needs one setting on GitHub, once: Settings, Pages, Source: GitHub Actions.
+
+GitHub Pages can serve the website from a sub-folder, such as `/TimLab/`. In the code, write every address of this website with `url()` from `site/src/url.js`, for example `href={url('/about/')}`, or it breaks online.
 
 ## Change the home page
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { answer, boost, BOTTOM, chance, convolve, descend, growForest, growTree, hill, HOLLOW, kMeans, mainAxis, neighbors, OPTIMIZERS, pool, remember, spreadGroups } from '../src/home/scenes/algorithms.js';
+import { answer, boost, BOTTOM, chance, convolve, DEEPEST, descend, growForest, growTree, hill, HOLLOW, kMeans, LAND, mainAxis, neighbors, OPTIMIZERS, pool, RACE, remember, spreadGroups, roam, WALKERS } from '../src/home/scenes/algorithms.js';
 import { crescents } from '../src/home/scenes/learner.js';
 
 const sample = crescents(110);
@@ -83,7 +83,16 @@ test('the optimizers move like those of NeuroTrain', () => {
 test('on the hill of the page, SGD stays in the hollow while Momentum and Lion reach the bottom', () => {
   const ends = { SGD: HOLLOW, Momentum: BOTTOM, Lion: BOTTOM };
   for (const [name, end] of Object.entries(ends)) {
-    const path = descend(OPTIMIZERS[name], (x) => 32 * hill(x).slope, 0.7, 200);
+    const path = descend(RACE[name], (x) => hill(x).slope, 0.7, 390);
     assert.ok(path.slice(-15).every((x) => Math.abs(x - end) < 0.12), `${name}: ${path.at(-1)}`);
   }
+});
+
+test('on the landscape, only Momentum, Nesterov and Lion find the deepest hollow, and nobody walks off the edge', () => {
+  const found = Object.keys(WALKERS).filter((name) => {
+    const path = roam(WALKERS[name], 400);
+    assert.ok(path.every((at) => at.every((value, axis) => value > 0.5 && value < LAND[axis] - 0.5)), name);
+    return Math.hypot(path.at(-1)[0] - DEEPEST[0], path.at(-1)[1] - DEEPEST[1]) < 1;
+  });
+  assert.deepEqual(found, ['Momentum', 'Nesterov', 'Lion']);
 });

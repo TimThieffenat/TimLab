@@ -1,22 +1,22 @@
 // NeuroTrain: three optimizers go down the same hill, side by side. A small hollow waits before the real bottom.
 import { BoxGeometry, Color, ExtrudeGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, PlaneGeometry, Shape } from 'three';
 import { color, drawnTexture, neon } from '../../demos/scene.js';
-import { BOTTOM, descend, hill, OPTIMIZERS } from './algorithms.js';
+import { BOTTOM, descend, hill, RACE } from './algorithms.js';
 import { balls, closing, copies, high, low, stand } from './field.js';
 import { add, ease, mix, paint } from './parts.js';
 
-const NAMES = ['SGD', 'Momentum', 'Lion'];
-const STEPS = 200;
-const PACE = 26; // steps in a second
+const NAMES = Object.keys(RACE);
+const STEPS = 390;
+const PACE = 32; // steps in a second
 const WAIT = 0.9; // before they leave
 const LOOP = WAIT + STEPS / PACE + 2.6;
 const [FROM, TO, START] = [-2.9, 10, 0.7]; // the flat top on the left holds the names
 const [WIDE, TALL, BASE] = [2.4, 9, 0.8]; // size of 1 along the hill, of 1 in height, and what is under the bottom
 const [LANE, GAP] = [4.6, 0.35];
 const RADIUS = 0.95;
-const MARK = 5; // steps between two marks: far apart when the ball is fast
+const MARK = 6; // steps between two marks: far apart when the ball is fast
 
-export const still = WAIT + 62 / PACE;
+export const still = WAIT + 95 / PACE;
 export const size = 44;
 export const light = {};
 
@@ -67,7 +67,7 @@ export function create({ scene, look }) {
     const label = sign(name);
     label.position.set(across(-1.45), up(FROM) + 0.03, z);
     scene.add(label);
-    return { z, path: descend(OPTIMIZERS[name], (x) => 32 * hill(x).slope, START, STEPS) };
+    return { z, path: descend(RACE[name], (x) => hill(x).slope, START, STEPS) };
   });
   const count = Math.floor(STEPS / MARK);
   const marks = copies(scene, new BoxGeometry(0.28, 0.1, 0.28), NAMES.length * count);

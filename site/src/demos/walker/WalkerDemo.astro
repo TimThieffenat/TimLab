@@ -7,6 +7,18 @@ import { CHOICES } from './labels.js';
 type Snapshot = { generations: number; distances: number[]; model: object };
 const files = import.meta.glob<Snapshot[]>('../../data/timelines/walker/*.json', { eager: true, import: 'default' });
 const first = files['../../data/timelines/walker/person-human-2.json'];
+
+// The ten best shapes, each with the weight and the point of its training that took it the furthest on average.
+const best = Object.entries(files)
+  .map(([path, timeline]) => {
+    const [body, legs, count] = path.split('/').pop()!.replace('.json', '').split('-');
+    const tries = timeline.flatMap(({ generations, distances }, stage) =>
+      distances.map((distance, i) => ({ body, legs, count, stage, generations, weight: WEIGHTS[i], distance })));
+    return tries.reduce((a, b) => (b.distance > a.distance ? b : a));
+  })
+  .sort((a, b) => b.distance - a.distance)
+  .slice(0, 10);
+const [bodies, legShapes] = CHOICES.map(({ options }) => options as Record<string, string>);
 ---
 <section class="walker" aria-labelledby="walker-title">
   <h2 id="walker-title" class="hidden">Build a walker and watch it learn</h2>
@@ -51,6 +63,19 @@ const first = files['../../data/timelines/walker/person-human-2.json'];
       <button type="button" class="button" data-new>New attempt</button>
     </div>
   </div>
+
+  <h3>The ten best walkers</h3>
+  <p>The average distance in 20 seconds, for the best weight and the best point of the training of each shape. Pick one to watch it.</p>
+  <ol class="best">
+    {best.map(({ body, legs, count, stage, generations, weight, distance }) => (
+      <li>
+        <button type="button" data-body={body} data-legs={legs} data-count={count} data-weight={weight} data-stage={stage}>
+          <b>{distance.toFixed(1)} m</b>
+          <span>{bodies[body]}, {count} {legShapes[legs].toLowerCase()} legs<small>{weight} kg, {generations} generations</small></span>
+        </button>
+      </li>
+    ))}
+  </ol>
 </section>
 
 <script>
@@ -166,6 +191,15 @@ const first = files['../../data/timelines/walker/person-human-2.json'];
     restart();
   });
   section.querySelectorAll('.shape').forEach((choice) => choice.addEventListener('change', showShape));
+  find('.best').addEventListener('click', (event) => {
+    const chosen = (event.target as Element).closest('button');
+    if (!chosen) return;
+    for (const name of ['body', 'legs', 'count', 'weight', 'stage']) {
+      find<HTMLInputElement>(`[name=${name}][value="${chosen.dataset[name]}"]`).checked = true;
+    }
+    showShape();
+    section.scrollIntoView();
+  });
   new IntersectionObserver(([entry]) => (visible = entry.isIntersecting)).observe(section);
   setPaused(paused);
   showShape();
@@ -228,6 +262,32 @@ const first = files['../../data/timelines/walker/person-human-2.json'];
 
   .run { display: flex; flex-wrap: wrap; gap: 0.6rem; }
   .walker .button { background: var(--night); }
+
+  h3 { margin: 2.5rem 0 0.5rem; }
+  .best {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    gap: 0.4rem clamp(1.5rem, 3vw, 3rem);
+    margin: 1rem 0 0;
+    padding-left: 2rem;
+    font-weight: 700;
+  }
+  .best button {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: 0;
+    background: var(--night);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .best button:hover { background: color-mix(in oklab, var(--steel) 45%, var(--night)); }
+  .best b { min-width: 4.5rem; font-size: 1.3rem; color: var(--sun); font-variant-numeric: tabular-nums; }
+  .best small { display: block; }
 
   @media (max-width: 48rem) {
     .live { grid-template-columns: minmax(0, 1fr); }

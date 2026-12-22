@@ -171,41 +171,41 @@ export function mainAxis(points) {
 // The optimizers of NeuroTrain (Core/optimizer.py), each with a learning rate that suits these small examples.
 // A rule turns the slope into a move. It handles one direction, so each direction gets its own.
 export const OPTIMIZERS = {
-  SGD: () => (slope) => -0.04 * slope,
-  Momentum: () => {
+  SGD: (rate = 0.04) => (slope) => -rate * slope,
+  Momentum: (rate = 0.01, keep = 0.9) => {
     let speed = 0;
-    return (slope) => -0.01 * (speed = 0.9 * speed + slope);
+    return (slope) => -rate * (speed = keep * speed + slope);
   },
-  Nesterov: () => {
+  Nesterov: (rate = 0.01, keep = 0.9) => {
     let speed = 0;
     return (slope) => {
-      speed = 0.9 * speed + slope;
-      return -0.01 * (slope + 0.9 * speed);
+      speed = keep * speed + slope;
+      return -rate * (slope + keep * speed);
     };
   },
-  AdaGrad: () => {
+  AdaGrad: (rate = 0.5) => {
     let squares = 0;
-    return (slope) => (-0.5 * slope) / (Math.sqrt((squares += slope ** 2)) + 1e-8);
+    return (slope) => (-rate * slope) / (Math.sqrt((squares += slope ** 2)) + 1e-8);
   },
-  RMSProp: () => {
+  RMSProp: (rate = 0.05) => {
     let squares = 0;
-    return (slope) => (-0.05 * slope) / (Math.sqrt((squares = 0.9 * squares + 0.1 * slope ** 2)) + 1e-8);
+    return (slope) => (-rate * slope) / (Math.sqrt((squares = 0.9 * squares + 0.1 * slope ** 2)) + 1e-8);
   },
-  Adam: () => {
+  Adam: (rate = 0.15) => {
     let [first, second, step] = [0, 0, 0];
     return (slope) => {
       step++;
       first = 0.9 * first + 0.1 * slope;
       second = 0.999 * second + 0.001 * slope ** 2;
-      return (-0.15 * first) / (1 - 0.9 ** step) / (Math.sqrt(second / (1 - 0.999 ** step)) + 1e-8);
+      return (-rate * first) / (1 - 0.9 ** step) / (Math.sqrt(second / (1 - 0.999 ** step)) + 1e-8);
     };
   },
-  Lion: () => {
+  Lion: (rate = 0.05) => {
     let memory = 0;
     return (slope) => {
       const direction = Math.sign(0.9 * memory + 0.1 * slope);
       memory = 0.99 * memory + 0.01 * slope;
-      return -0.05 * direction;
+      return -rate * direction;
     };
   },
 };
@@ -224,6 +224,54 @@ export function hill(x) {
     height: high + ((low - high) * (1 - Math.cos(turn))) / 2,
     slope: ((low - high) * Math.PI * Math.sin(turn)) / 2 / (to - from),
   };
+}
+
+// The three that go down it on the page, with steps small enough to be followed by eye.
+export const RACE = {
+  SGD: () => OPTIMIZERS.SGD(0.05),
+  Momentum: () => OPTIMIZERS.Momentum(0.02, 0.975),
+  Lion: () => OPTIMIZERS.Lion(0.025),
+};
+
+// A landscape of 16 by 10: a bowl with hills and hollows, each [x, y, height, radius]. The last one is the deepest.
+export const LAND = [16, 10];
+const relief = [
+  [3.43, 3.61, 0.76, 2.01], [5.97, 3.56, -0.27, 0.83], [3.95, 8.36, -0.27, 1.37],
+  [8.99, 7.73, 0.5, 1.21], [9.4, 2.35, 0.42, 1.21], [12.73, 4.74, -0.83, 2.54],
+];
+export const DEEPEST = relief.at(-1).slice(0, 2);
+export function landscape(x, y) {
+  let height = 0.55 + 0.003 * (x - 8) ** 2 + 0.006 * (y - 5) ** 2;
+  const slope = [0.006 * (x - 8), 0.012 * (y - 5)];
+  for (const [cx, cy, rise, radius] of relief) {
+    const part = rise * Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (2 * radius ** 2));
+    height += part;
+    slope[0] -= (part * (x - cx)) / radius ** 2;
+    slope[1] -= (part * (y - cy)) / radius ** 2;
+  }
+  return { height, slope };
+}
+
+// All seven on it, each with a learning rate that suits it.
+export const WALKERS = {
+  SGD: () => OPTIMIZERS.SGD(0.1),
+  Momentum: () => OPTIMIZERS.Momentum(0.01, 0.98),
+  Nesterov: () => OPTIMIZERS.Nesterov(0.01, 0.975),
+  AdaGrad: () => OPTIMIZERS.AdaGrad(0.2),
+  RMSProp: () => OPTIMIZERS.RMSProp(0.02),
+  Adam: () => OPTIMIZERS.Adam(0.03),
+  Lion: () => OPTIMIZERS.Lion(0.027),
+};
+
+// The positions of an optimizer walking down the landscape, all from the same point near the top.
+export function roam(optimizer, steps) {
+  const moves = [optimizer(), optimizer()];
+  const path = [[3.89, 3.62]];
+  for (let n = 0; n < steps; n++) {
+    const { slope } = landscape(...path.at(-1));
+    path.push(path.at(-1).map((value, axis) => value + moves[axis](slope[axis])));
+  }
+  return path;
 }
 
 // The positions of an optimizer going down, one per step. slope(x) is all it knows of the ground.

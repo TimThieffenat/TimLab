@@ -12,6 +12,7 @@ import * as dropout from './scenes/dropout.js';
 import * as ear from './scenes/ear.js';
 import * as forest from './scenes/forest.js';
 import * as glasses from './scenes/glasses.js';
+import * as landscape from './scenes/landscape.js';
 import * as learning from './scenes/learning.js';
 import * as means from './scenes/means.js';
 import * as memory from './scenes/memory.js';
@@ -28,7 +29,7 @@ import * as tuner from './scenes/tuner.js';
 const bass = { ...tuner, create: (stage) => tuner.create(stage, 4) };
 const scenes = {
   axis, bass, beacons, boosting, convolution, density, descent, dropout, ear, forest, glasses,
-  learning, means, memory, neighbors, normalization, pixels, steps, tree, tubes, tuner,
+  landscape, learning, means, memory, neighbors, normalization, pixels, steps, tree, tubes, tuner,
 };
 
 // Both return a function that draws the next image, `elapsed` ms after the last one. Null without 3D support.
