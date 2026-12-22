@@ -8,7 +8,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { color, drawnTexture, grain, paint } from './scene.js';
 
-const grey = (value) => new Color(value, value, value);
+const gray = (value) => new Color(value, value, value);
 const between = (low, high) => low + Math.random() * (high - low);
 
 // Bends whatever is drawn with this material in the wind, more at the top. Leaves let light through: both of their sides
@@ -136,7 +136,7 @@ function crown(balls) {
     return { middle, right: right.clone().multiplyScalar(size), up: facing.clone().cross(right).multiplyScalar(size), normal, from: LEAVES, shades: [shade, shade] };
   }));
   return mergeGeometries([
-    ...balls.map(([radius, x, y, z]) => plain(new IcosahedronGeometry(radius * 0.85, 0).translate(x, y, z), grey(0.18), grey(0.5))),
+    ...balls.map(([radius, x, y, z]) => plain(new IcosahedronGeometry(radius * 0.85, 0).translate(x, y, z), gray(0.18), gray(0.5))),
     cards(list),
   ]);
 }
@@ -174,7 +174,7 @@ export function pine() {
       }
     }
   }
-  return mergeGeometries([trunk(0.2, 0.026), plain(new ConeGeometry(0.085, 0.46, 8).translate(0, 0.38, 0), grey(0.16), grey(0.45)), cards(list)]);
+  return mergeGeometries([trunk(0.2, 0.026), plain(new ConeGeometry(0.085, 0.46, 8).translate(0, 0.38, 0), gray(0.16), gray(0.45)), cards(list)]);
 }
 
 // Blades of grass that spread from one spot, 1 tall at most.

@@ -12,7 +12,7 @@ export const still = 4;
 export const size = 44;
 export const light = {};
 
-// One triangle, from the body to the tip of the wing. The nose is towards +x.
+// One triangle, from the body to the tip of the wing. The nose is toward +x.
 const triangle = (...points) => {
   const shape = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
   shape.computeVertexNormals();

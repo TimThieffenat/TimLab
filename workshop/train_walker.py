@@ -1,12 +1,12 @@
 """Teaches every kind of walker to walk, by evolution, and writes its networks for the website.
 
     python train_walker.py endless                    # to walk without ever falling: all of them, on every core
-    python train_walker.py 100m                       # to be the first at 100 metres
+    python train_walker.py 100m                       # to be the first at 100 meters
     python train_walker.py 100m person-human-2        # only this one, in a few minutes
     python train_walker.py 100m 5 person-human-2      # trained 5 times from different random numbers, to keep the best
 
 There is no gradient here, unlike train.py: at each generation, slightly different copies of the network all try to walk,
-and the weights move towards the copies that did best (evolution strategies, arXiv 1703.03864).
+and the weights move toward the copies that did best (evolution strategies, arXiv 1703.03864).
 """
 
 import json
@@ -29,9 +29,9 @@ STAGES = [0, 25, 75, 150, 400]  # generations kept for the website
 PAIRS = 64  # copies per generation, each with its mirror image
 SPREAD = 0.08  # how different the copies are
 RATE = 0.04
-SPEED = 1.2  # metres per second, a brisk walk: in the endless walk, going faster is worth less, so that it does not leap
+SPEED = 1.2  # meters per second, a brisk walk: in the endless walk, going faster is worth less, so that it does not leap
 ATTEMPTS = 20  # to measure a network
-FAR = 10_000  # metres: a walker that gets there every time is taken for endless
+FAR = 10_000  # meters: a walker that gets there every time is taken for endless
 ENDLESS = 180 * STEPS_PER_SECOND  # an endless walk is measured over three minutes
 
 
@@ -115,7 +115,7 @@ def mirror(count):
 
 def measure(net, shape, count, race):
     """Over attempts that are always the same: the average distance, in three minutes at most, or for a race the average
-    distance, 100 metres at most, and the average time of the arrivals. No time if it often falls."""
+    distance, 100 meters at most, and the average time of the arrivals. No time if it often falls."""
     draws = calm(np.random.default_rng(1).random((ATTEMPTS, 2 * count)))
     tries = [walk(net, *shape, count, d, RACE_LIMIT if race else ENDLESS, race)[1:] for d in draws]
     if not race:
@@ -126,12 +126,12 @@ def measure(net, shape, count, race):
 
 
 def endure(tries, shape, count):
-    """Finds the fastest network that covers 10 000 metres at every attempt, from the fastest one to the slowest, and
+    """Finds the fastest network that covers 10,000 meters at every attempt, from the fastest one to the slowest, and
     writes its average speed in its snapshot. tries holds each snapshot with its network."""
     draws = calm(np.random.default_rng(2).random((5, 2 * count)))
     for snapshot, net in sorted(tries, key=lambda t: -t[0]["distance"]):
         if snapshot["distance"] < 0.5 * ENDLESS / STEPS_PER_SECOND:
-            return  # slower than half a metre per second
+            return  # slower than half a meter per second
         steps = []
         for d in draws:
             _, reached, taken = walk(net, *shape, count, d, 4 * FAR * STEPS_PER_SECOND, True, FAR)

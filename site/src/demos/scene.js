@@ -157,13 +157,13 @@ let warming = Promise.resolve(); // scenes get ready one after another
 // in the background, so that the page never freezes. target is where the scene will be drawn, null for the screen.
 function learn(scene, camera, target) {
   renderer.setRenderTarget(target); // colors are not written the same way in all of them
-  const learnt = renderer.compileAsync(scene, camera);
+  const learned = renderer.compileAsync(scene, camera);
   renderer.setRenderTarget(null);
-  return learnt;
+  return learned;
 }
 
 // Three.js forgets how to draw a material as soon as nothing uses it. A new track or a new walker throws away the old one
-// first, and would freeze the page while everything is learnt again: one more use, never given back, prevents it.
+// first, and would freeze the page while everything is learned again: one more use, never given back, prevents it.
 const kept = new WeakSet();
 function keepPrograms() {
   for (const program of renderer.info.programs) {

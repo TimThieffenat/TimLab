@@ -1,7 +1,7 @@
 // What can be chosen, and the names of what the AI sees and does, in the order of observe() and step() in game.js.
 // The networks are in src/data/timelines/walker: person-human-2.json is a person with two human legs.
-// Those of the 100 metres are in the folder 100m.
-export const MODES = { endless: 'Endless', '100m': '100 metres' };
+// Those of the 100 meters are in the folder 100m.
+export const MODES = { endless: 'Endless', '100m': '100 meters' };
 export const CHOICES = [
   { name: 'body', legend: 'Body', options: { person: 'Person', animal: 'Animal', ball: 'Ball', worm: 'Worm' } },
   { name: 'legs', legend: 'Leg shape', options: { human: 'Human', bird: 'Bird', short: 'Short', spider: 'Spider' } },

@@ -17,7 +17,7 @@ export const light = {};
 // Two crescents and a few lonely points, drawn again until each crescent makes one group.
 function scatter() {
   while (true) {
-    // A little further apart than usual, or the groups would touch.
+    // A little farther apart than usual, or the groups would touch.
     const drawn = crescents(130).map(({ at: [x, y], group }) => ({ at: [x, y + (group ? -0.08 : 0.08)], group }));
     const points = drawn.map(({ at }) => at);
     while (points.length < 138) {

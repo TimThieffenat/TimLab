@@ -16,7 +16,7 @@ const GRASS = 0.7; // share of the speed kept at each step on the grass
 const RESPITE = 30; // steps a forgiving run allows on the grass
 const PATIENCE = 120; // steps allowed without reaching a new tile
 const SHORTCUT = 6; // tiles reached at once by cutting across the grass, at most
-// The AI sees inside an oval around the car, longer towards the front.
+// The AI sees inside an oval around the car, longer toward the front.
 const FRONT = 3.1;
 const BACK = 0.7;
 const SIDE = 1.2;
@@ -28,12 +28,12 @@ const RAYS = {
   32: [0.9807852804032304, 0.1950903220161282],
 };
 
-// The end of each ray around a car heading towards +x: from behind it, by its left, its front, then its right.
+// The end of each ray around a car heading toward +x: from behind it, by its left, its front, then its right.
 export function oval(rays) {
   const [cos, sin] = RAYS[rays];
   let [x, y] = [-1, 0];
   return Array.from({ length: rays }, () => {
-    // Points of a circle, stretched: this puts more rays towards the front, where the car needs them.
+    // Points of a circle, stretched: this puts more rays toward the front, where the car needs them.
     const end = [(x * (FRONT + BACK)) / 2 + (FRONT - BACK) / 2, y * SIDE];
     [x, y] = [x * cos - y * sin, x * sin + y * cos];
     return end;
@@ -177,7 +177,7 @@ export class Racer {
     [hx, hy] = [hx - hy * turn, hy + hx * turn];
     const length = Math.sqrt(hx * hx + hy * hy);
     [hx, hy] = this.heading = [hx / length, hy / length];
-    // The car turns first, then its tyres bring its movement back in line.
+    // The car turns first, then its tires bring its movement back in line.
     this.speed = vx * hx + vy * hy;
     this.slide = (vy * hx - vx * hy) * GRIP;
     this.speed += [ACCELERATION, -BRAKE, 0, -BRAKE][pedal] - this.speed * DRAG;

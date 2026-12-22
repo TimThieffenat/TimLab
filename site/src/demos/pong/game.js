@@ -72,7 +72,7 @@ export class Pong {
     return rewards;
   }
 
-  // Sends the ball back if the paddle is there: the further from its middle, the steeper.
+  // Sends the ball back if the paddle is there: the farther from its middle, the steeper.
   hit(player, wall) {
     const offset = (this.y - this.paddles[player] - (PADDLE - 1) / 2) / ((PADDLE + 1) / 2);
     if (Math.abs(offset) >= 1) return;

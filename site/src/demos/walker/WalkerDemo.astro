@@ -1,6 +1,7 @@
 ---
 // One big track. The visitor builds a walker, then watches it walk with the network trained for that shape, at the
 // point of the training they choose. The files are in src/data/timelines/walker, one per shape.
+import SoundButton from '../../SoundButton.astro';
 import { MEASURED } from './game.js';
 import { CHOICES, MODES, fileOf } from './labels.js';
 
@@ -10,7 +11,7 @@ const first = files[fileOf({ mode: 'endless', body: 'person', legs: 'human', cou
 const [bodies, legShapes, counts] = CHOICES.map(({ options }) => options as Record<string, string>);
 
 // The ten best shapes of each mode, each at the point of its training that did best on average. Endless
-// ones must cover 10 000 metres at every attempt: train_walker.py writes the speed of the fastest that does.
+// ones must cover 10,000 meters at every attempt: train_walker.py writes the speed of the fastest that does.
 const rankings = Object.keys(MODES).map((mode) => {
   const race = mode === '100m';
   const best = [];
@@ -27,11 +28,11 @@ const rankings = Object.keys(MODES).map((mode) => {
 <section class="walker" aria-labelledby="walker-title">
   <h2 id="walker-title" class="hidden">Build a walker and watch it learn</h2>
   <div class="track">
-    <canvas class="field" role="img" aria-label="A walker seen from the side, on a track with a sign every five metres"></canvas>
+    <canvas class="field" role="img" aria-label="A walker seen from the side, on a track with a sign every five meters"></canvas>
     <p class="no3d" hidden>The walker needs 3D graphics, which this browser has turned off. It still walks: follow its distance and its network.</p>
   </div>
   <div class="mind">
-    <p class="score"><strong data-distance>0.0</strong> metres <span data-state></span></p>
+    <p class="score"><strong data-distance>0.0</strong> meters <span data-state></span></p>
     <canvas class="network" role="img" aria-label="Its neural network, from what it feels (balance, speed, joints, feet on the ground) to the angle of each hip and knee"></canvas>
     <p><span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.</p>
   </div>
@@ -63,13 +64,14 @@ const rankings = Object.keys(MODES).map((mode) => {
     <div class="run">
       <button type="button" class="button" data-pause>Pause</button>
       <button type="button" class="button" data-new>New attempt</button>
+      <SoundButton />
     </div>
   </div>
 
   {rankings.map(({ mode, race, best }, i) => (
     <div class="ranking" data-mode={mode} hidden={i > 0}>
       <h3>{race ? 'The ten fastest runners' : 'The ten fastest walkers'}</h3>
-      <p>{race ? 'Average time over 100 metres.' : 'Average speed of those that walk 10 000 metres without falling.'} Pick one to watch it.</p>
+      <p>{race ? 'Average time over 100 meters.' : 'Average speed of those that walk 10,000 meters without falling.'} Pick one to watch it.</p>
       <ol class="best">
         {best.map(({ body, legs, count, stage, generations, score }) => (
           <li>
@@ -85,6 +87,7 @@ const rankings = Object.keys(MODES).map((mode) => {
 </section>
 
 <script>
+  import { gameSounds } from '../../sounds.js';
   import { runClock } from '../clock.js';
   import { createNetworkView } from '../network.js';
   import { predict } from '../neurotrain.js';
@@ -105,12 +108,14 @@ const rankings = Object.keys(MODES).map((mode) => {
   field.hidden = !view;
   find<HTMLElement>('.no3d').hidden = Boolean(view);
 
+  const sounds = gameSounds(section);
   let timeline: Snapshot[] = [];
   let network: ReturnType<typeof createNetworkView> | undefined;
   let drawnCount = 0; // legs of the network on screen
   let game: Walker;
   let before: { x: number[]; y: number[] };
   let rest = 0;
+  let airborne: number[] = []; // steps since each foot left the ground
   let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let visible = false;
   let wanted = '';
@@ -130,6 +135,7 @@ const rankings = Object.keys(MODES).map((mode) => {
     const body = picked('body');
     game = new Walker({ body, legs: picked('legs'), count: Number(picked('count')), race: picked('mode') === '100m' });
     rest = 0;
+    airborne = Array(game.count).fill(0);
     remember();
     view?.setWalker(game, body);
     network!.draw(game.observe());
@@ -145,15 +151,23 @@ const rankings = Object.keys(MODES).map((mode) => {
     const seen = game.observe();
     network!.draw(seen);
     game.step(predict(model(), seen));
+    airborne.forEach((steps, leg) => {
+      const heel = game.first + 3 * leg + 1;
+      const down = game.down[heel] || game.down[heel + 1];
+      if (down && steps > 2) sounds.foot(leg); // less is a foot that trembles on the ground
+      airborne[leg] = down ? 0 : steps + 1;
+    });
+    if (game.fallen) sounds.crash();
+    else if (game.done && game.distance >= GOAL) sounds.won();
     tell();
   }
 
   function showResults() {
     section.querySelectorAll('.stages small').forEach((label, i) => {
       const { distance, time } = timeline[i];
-      const metres = Math.max(0, distance);
-      if (time === undefined) label.textContent = `${(metres / MEASURED).toFixed(2)} m/s`;
-      else label.textContent = time ? `${time.toFixed(1)} s` : `${metres.toFixed(0)} m`;
+      const meters = Math.max(0, distance);
+      if (time === undefined) label.textContent = `${(meters / MEASURED).toFixed(2)} m/s`;
+      else label.textContent = time ? `${time.toFixed(1)} s` : `${meters.toFixed(0)} m`;
     });
   }
 
@@ -277,7 +291,7 @@ const rankings = Object.keys(MODES).map((mode) => {
   small { font-size: 0.95rem; font-weight: 400; }
 
   .run { display: flex; flex-wrap: wrap; gap: 0.6rem; }
-  .walker .button { background: var(--night); }
+  .walker :global(.button) { background: var(--night); }
 
   h3 { margin: 0 0 0.25rem; }
   .best { display: grid; gap: 0.4rem; margin: 0.75rem 0 0; padding: 0; list-style: none; counter-reset: rank; }

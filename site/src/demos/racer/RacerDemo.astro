@@ -1,4 +1,5 @@
 ---
+import SoundButton from '../../SoundButton.astro';
 import '../game.css';
 import { networkIcon, sightIcon } from '../icons.js';
 
@@ -18,7 +19,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
 ---
 <section class="game racer" aria-labelledby="racer-title">
   <div>
-    <canvas class="field" role="img" aria-label="A racing track seen from above. Accelerate with the up arrow, steer with left and right, brake with the down arrow."></canvas>
+    <canvas class="field" role="img" aria-label="A racetrack seen from above. Accelerate with the up arrow, steer with left and right, brake with the down arrow."></canvas>
     <div class="pedals">
       <button type="button" data-hold="left">Left</button>
       <button type="button" data-hold="right">Right</button>
@@ -47,7 +48,8 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
           </fieldset>
         </details>
       </div>
-      <label>
+      <button type="button" class="button" data-more aria-expanded="false">More settings</button>
+      <label class="extra">
         <span>What AIs see</span>
         <select data-sight title="Show it around your car">
           <button type="button"><selectedcontent></selectedcontent></button>
@@ -55,11 +57,16 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
           {[8, 12, 20, 32].map((rays) => <option value={rays}><Fragment set:html={sightIcon(rays)} /> {rays} lines</option>)}
         </select>
       </label>
-      {trained.length > 0 && <label><span>Network of</span> <select data-watched><button type="button"><selectedcontent></selectedcontent></button></select></label>}
+      {trained.length > 0 && <label class="extra"><span>Network of</span> <select data-watched><button type="button"><selectedcontent></selectedcontent></button></select></label>}
+    </div>
+    <div class="notes">
+      <p class="keys">Hold the up arrow to accelerate, steer with left and right, and brake with the down arrow before tight turns.</p>
+      <p class="touch">Hold Go to accelerate, Left or Right to steer, and Brake before tight turns.</p>
+      <p>The grass slows you down. Stay on it for more than a second and a half, and you lose.</p>
     </div>
   </div>
   <div class="side">
-    <h2 id="racer-title">15 bends to the finish</h2>
+    <h2 id="racer-title">15 turns to the finish</h2>
     <p class="figures">
       <span>Time <b data-time>0.0</b></span>
       <span class="accent">Best here <b data-best>none</b></span>
@@ -68,6 +75,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
       <button type="button" class="button" data-start>Start</button>
       <button type="button" class="button" data-new>New track</button>
       {trained.length > 0 && <button type="button" class="button" data-watch>Let the AI drive</button>}
+      <SoundButton />
     </div>
     <p class="status" data-status role="status"></p>
     <ul class="times" aria-label="Rivals in the race">
@@ -79,13 +87,11 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
         <p>What this rival sees comes in on the left, and the move it picks lights up on the right. <span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.</p>
       </>
     )}
-    <p class="keys">Hold the up arrow to accelerate, steer with left and right, and brake with the down arrow before tight bends.</p>
-    <p class="touch">Hold Go to accelerate, Left or Right to steer, and Brake before tight bends.</p>
-    <p>The grass slows you down. Stay on it for more than a second and a half, and you lose.</p>
   </div>
 </section>
 
 <script>
+  import { gameSounds } from '../../sounds.js';
   import { runClock } from '../clock.js';
   import { holdDirections } from '../keys.js';
   import { createNetworkView } from '../network.js';
@@ -160,6 +166,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   else status.textContent = 'This game needs 3D graphics, which this browser has turned off.';
   for (const button of root.querySelectorAll<HTMLButtonElement>('.buttons button')) button.disabled = !view;
   const visible = watchVisible([canvas]);
+  const sounds = gameSounds(root);
   // Following the car moves the whole picture: not for people who asked for less motion.
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -245,8 +252,8 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
       return;
     }
     start.textContent = 'Restart';
-    // On a phone the buttons are below the track.
-    canvas.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+    // On a phone the pedals are below the track.
+    canvas.scrollIntoView({ block: matchMedia('(pointer: coarse)').matches ? 'start' : 'nearest', behavior: calm ? 'auto' : 'smooth' });
   }
   start.addEventListener('click', go);
   const watchButton = root.querySelector<HTMLButtonElement>('[data-watch]');
@@ -286,6 +293,14 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     lineUp();
   }
 
+  // On a phone, the settings that few people need are folded.
+  const more = find<HTMLButtonElement>('[data-more]');
+  more.addEventListener('click', () => {
+    const open = find('.menus').classList.toggle('open');
+    more.setAttribute('aria-expanded', String(open));
+    more.textContent = open ? 'Hide settings' : 'More settings';
+  });
+
   // The menu closes like any other: with Escape, or by going elsewhere.
   const menu = find<HTMLDetailsElement>('details');
   addEventListener('pointerdown', (event) => {
@@ -305,6 +320,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
       rival.action = drivers[rival.index](car);
       if (watched && rival.index === Number(watched.value)) network!.draw(car.observe(), rival.action);
       car.step(rival.action);
+      if (watching && car.done && rival === rivals[spied()]) sounds[car.finished ? 'won' : 'crash']();
       outputs[rival.index].textContent = car.finished ? `${seconds(car.steps)} s` : car.done ? 'off the road' : `${car.score}%`;
     }
   }
@@ -339,6 +355,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     playing = false;
     held.clear();
     start.textContent = 'Drive again';
+    sounds[game.finished ? 'won' : 'crash']();
     if (!game.finished) {
       status.textContent = `You lost the road, ${game.score}% of the way.`;
       return;
@@ -351,7 +368,19 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     rankVisitor();
   }
 
+  // The engine of the car that is driven or followed.
+  function hear() {
+    const rival = watching && racing ? rivals[spied()] : undefined;
+    const car = rival ? rival.game : game;
+    if (rival ? car.done : !playing) return null;
+    const [speed, slide] = car.observe().slice(-3);
+    const pedal = Math.floor((rival ? rival.action : action) / 3);
+    return { speed, slide: Math.abs(slide), onGrass: car.lost > 0, gas: pedal === 0 };
+  }
+
   function draw(progress: number, elapsed: number) {
+    sounds.engine(hear);
+    root.classList.toggle('driving', playing);
     if (!view || !visible.has(canvas)) return;
     // The visitor's car, and the AI whose network is showing.
     const other = spied() + 1; // 0 when there is none
@@ -365,10 +394,16 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
 </script>
 
 <style>
+  .racer { grid-template-columns: minmax(0, min(48rem, 80vh)) minmax(16rem, 1fr); }
+  .side { max-width: none; }
+  .side > p { max-width: 40rem; }
+  .notes { display: grid; gap: 0.75rem; margin-top: 1.5rem; }
+  .notes p { margin: 0; }
   .watching :is(.pedals, .keys, .touch) { display: none; }
   .menus { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.75rem; align-items: end; margin-top: 1rem; }
   .menus > * > span { display: block; margin-bottom: 0.25rem; }
   summary, select { width: 100%; }
+  [data-more] { display: none; }
   fieldset {
     position: absolute;
     z-index: 1;
@@ -398,18 +433,43 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   label:hover input { background-color: var(--ink); }
   label:hover input:not(:checked) { background-color: transparent; }
   output { font-variant-numeric: tabular-nums; }
-  .network:not([hidden]) { display: block; width: 100%; height: 27rem; }
+  .network:not([hidden]) { display: block; width: 100%; height: 31rem; }
   .network[hidden] + p { display: none; }
   .push { color: var(--sun); font-weight: 700; }
   .hold { color: var(--apple); font-weight: 700; }
   @media (max-width: 48rem) {
     fieldset { inset: calc(100% + 0.25rem) 0 auto; }
-    /* The start buttons right below the track, before the menus and the network. */
+    .racer { grid-template-columns: minmax(0, 1fr); }
+    /* Under the track: the time, the pedals or the buttons, then one row of settings. The network comes last. */
     .racer > div { display: contents; }
-    .menus { order: 1; margin-top: 0; }
-    .network, .network ~ p { order: 2; }
-    summary, select { padding-left: 0.6rem; }
+    h2 { order: -1; }
+    .figures { order: 1; }
+    .pedals { order: 2; }
+    .buttons { order: 3; }
+    .status { order: 4; }
+    .menus { order: 5; }
+    .times { order: 6; }
+    .network, .network ~ p { order: 7; }
+    .notes { order: 8; margin-top: 0; }
+    .figures > span { display: flex; gap: 0.5rem; align-items: baseline; }
+    .figures b { font-size: 1.6rem; }
+    .field { scroll-margin-top: 0.5rem; }
+    .buttons { display: grid; grid-template-columns: 1fr 1fr; }
+    .buttons button, [data-more] { min-width: 0; padding-right: 0.5rem; white-space: nowrap; }
+    .status:empty { display: none; }
+    .buttons [data-start], .driving .buttons { grid-column: 1 / -1; }
+    .driving :is([data-new], [data-watch]) { display: none; }
+    .menus { grid-auto-flow: row; grid-template-columns: 1fr 1fr; margin-top: 0; }
+    .menus [data-more] { display: block; }
+    .menus:not(.open) .extra { display: none; }
     summary { gap: 0.3rem; }
+  }
+  /* Pedals under the thumbs, one hand steers and the other drives. They only show while driving. */
+  @media (pointer: coarse) {
+    .racer:not(.driving) .pedals { display: none; }
+    .pedals button { padding-block: 2rem; }
+    .pedals [data-hold='down'] { margin-left: 0.75rem; }
+    .pedals [data-hold]:active { background: var(--sun); color: var(--ink); }
   }
   .number {
     width: 1.6rem;

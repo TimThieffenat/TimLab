@@ -108,7 +108,7 @@ The page reads its choices from the file names in `site/src/data/timelines/snake
 
 ```bash
 python train_walker.py endless                  # to never fall: all 52 shapes, more than an hour on 4 cores
-python train_walker.py 100m                     # to be the first at 100 metres
+python train_walker.py 100m                     # to be the first at 100 meters
 python train_walker.py 100m person-human-2      # only one shape, a few minutes
 python train_walker.py 100m 5 person-human-2    # trained 5 times, to keep the best
 ```
@@ -131,7 +131,7 @@ After any change to the rules, change `site/src/demos/flappy/game.js` in the sam
 
 ### Add a game
 
-Create `workshop/games/<game>.py`, modelled on `snake.py`. `train.py` is the same for every game. The file needs:
+Create `workshop/games/<game>.py`, modeled on `snake.py`. `train.py` is the same for every game. The file needs:
 
 - `CHECKPOINTS`: the checkpoints to keep, in games played, starting at 0;
 - `TRAINING`, optional: the training settings to change for this game, among `DEFAULTS` in `train.py`;

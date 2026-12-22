@@ -1,4 +1,5 @@
 ---
+import SoundButton from '../../SoundButton.astro';
 import '../game.css';
 import { levelIcon, speedIcon } from '../icons.js';
 
@@ -23,6 +24,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
         {[1, 2, 4, 10].map((times, i) => <option value={times}><Fragment set:html={speedIcon(i + 1)} /> ×{times}</option>)}
       </select>
     </label>
+    <SoundButton />
     <p class="status" data-status role="status">You play the paddle on the left.</p>
   </div>
   <div class="mind left">
@@ -60,6 +62,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
 </section>
 
 <script>
+  import { gameSounds } from '../../sounds.js';
   import { runClock } from '../clock.js';
   import { holdDirections } from '../keys.js';
   import { createNetworkView } from '../network.js';
@@ -93,6 +96,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
   let before = positions();
   let playing = false;
   let film = 0; // ms left of the goal being shown
+  let rally = 0; // hits since the serve
   let drawnPoints = 0; // at high speed, a point can be over between two drawings
   let target: number | null = null; // where the pointer wants the middle of the paddle
 
@@ -134,6 +138,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
   if (!view) status.textContent = 'This game needs 3D graphics, which this browser has turned off.';
   button.disabled = !view;
   const visible = watchVisible([canvas]);
+  const sounds = gameSounds(root);
 
   function showScore() {
     find('[data-you]').textContent = String(game.score[0]);
@@ -152,8 +157,17 @@ const easy = Math.floor((opponents.length - 1) / 2);
     game.step([visitor(), opponent()]);
     showScore();
     const scored = game.score[0] + game.score[1] !== before.points;
-    if (!scored && Math.sign(game.vx) !== Math.sign(before.vx)) view!.flash(before.vx < 0 ? 0 : 1);
-    else if (!scored && Math.sign(game.vy) !== Math.sign(before.vy)) view!.flash(before.vy < 0 ? 2 : 3);
+    if (!scored && Math.sign(game.vx) !== Math.sign(before.vx)) {
+      view!.flash(before.vx < 0 ? 0 : 1);
+      sounds.hit(Math.sign(before.vx), rally++);
+    } else if (!scored && Math.sign(game.vy) !== Math.sign(before.vy)) {
+      view!.flash(before.vy < 0 ? 2 : 3);
+      sounds.wall((2 * game.x) / SIZE - 1);
+    }
+    if (scored) {
+      sounds.goal(Math.sign(before.vx));
+      rally = 0;
+    }
     // Those who speed the game up do not want to wait.
     if (scored && Number(speed.value) <= 2) {
       film = GOAL_MS;
@@ -162,8 +176,9 @@ const easy = Math.floor((opponents.length - 1) / 2);
     if (!game.done) return;
     setPlaying(false);
     const [you, other] = game.score;
+    sounds[standIn || you >= other ? 'won' : 'lost']();
     const names = standIn ? ['The left AI wins', 'The right AI wins'] : ['You win', `The ${model ? 'AI' : 'computer'} wins`];
-    status.textContent = `${you === other ? 'Draw' : names[you > other ? 0 : 1]}, ${you} to ${other}.`;
+    status.textContent = `${you === other ? 'Tie' : names[you > other ? 0 : 1]}, ${you} to ${other}.`;
   }
 
   function draw(progress: number, elapsed: number) {
@@ -188,7 +203,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
   function restart() {
     game = new Pong();
     before = positions();
-    film = 0;
+    film = rally = 0;
     showScore();
   }
 

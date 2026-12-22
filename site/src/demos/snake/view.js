@@ -115,7 +115,7 @@ export function createSnakeView(canvas, snakeColor, size = SIZE) {
   scene.add(sight);
   const sparkle = color('--sun').lerp(color('--apple'), 0.5).multiplyScalar(1.5);
 
-  // Seen from above, it points towards +x: a big round head, big eyes with a sparkle, pink cheeks.
+  // Seen from above, it points toward +x: a big round head, big eyes with a sparkle, pink cheeks.
   const head = new Group();
   const skull = new Mesh(new SphereGeometry(0.58, 32, 24), shell(light));
   skull.scale.y = 0.8;
@@ -176,7 +176,7 @@ export function createSnakeView(canvas, snakeColor, size = SIZE) {
       const [x, z] = along(path, start + share * length);
       const left = (1 - share) * length; // cells to the tip of the tail
       const bulge = swallowed.reduce((sum, at) => sum + 0.3 * Math.exp(-(((share * length - at) / 0.45) ** 2)), 0);
-      // Thinner towards the tail, which ends round.
+      // Thinner toward the tail, which ends round.
       const scale = (0.35 + 0.65 * Math.min(1, left / 1.6)) * (1 + bulge) * Math.sqrt(Math.min(1, left / 0.35));
       const [ax, az] = along(path, start + share * length - 0.02);
       const [bx, bz] = along(path, start + share * length + 0.02);

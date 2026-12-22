@@ -8,12 +8,12 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { color, createStage, drawnTexture, glow, grain, haloTexture, metal, neon, paint } from '../scene.js';
 import { blades, breeze, bush, foliage, lawn, oak, pine, tuft } from '../trees.js';
 
-const FIELD = 6; // metres seen across a square view
-const MARK = 5; // metres between two signs
-const FINISH = 100; // metres, as GOAL in game.js
+const FIELD = 6; // meters seen across a square view
+const MARK = 5; // meters between two signs
+const FINISH = 100; // meters, as GOAL in game.js
 const EYE = 0.95; // height the camera looks at
 const LANES = 1.7; // half the width of the track
-const REPEAT = 20; // metres after which the scenery starts again
+const REPEAT = 20; // meters after which the scenery starts again
 const STEPS = 16; // footprints kept on the track
 const PRINT = 2600; // ms before a footprint goes out
 
@@ -38,7 +38,7 @@ function sign(text, size, value) {
   return new Mesh(new PlaneGeometry(size, size), new MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
 }
 
-// A piece of armour from one joint to the next, laid along y so that it can be turned: wide at the top, thin at the end.
+// A piece of armor from one joint to the next, laid along y so that it can be turned: wide at the top, thin at the end.
 function limb(length, radius, end, material, dark) {
   const group = new Group();
   const outline = [[0, 0.02], [0.75, 0.05], [1, 0.22], [0.95, 0.42], [0, 1]].map(([share, down], n) =>
@@ -62,7 +62,7 @@ function hub(radius, width, dark, light) {
   return group;
 }
 
-// The body around its frame: x forwards, y up, 0 being the middle of the hips.
+// The body around its frame: x forward, y up, 0 being the middle of the hips.
 function buildBody(body, hips) {
   const group = new Group();
   const shell = metal(color('--mist').lerp(color('--steel'), 0.35), { metalness: 0.25, roughness: 0.38 });
@@ -72,7 +72,7 @@ function buildBody(body, hips) {
   const eyes = [];
   const wagging = [];
   const rings = [];
-  // A face on a ball, turned a little towards us.
+  // A face on a ball, turned a little toward us.
   const addFace = (head, radius) => {
     const visor = solid(new SphereGeometry(radius * 0.95, 40, 28), glass, radius * 0.2, radius * 0.04);
     visor.scale.set(0.95, 0.72, 0.88);
@@ -129,7 +129,7 @@ function buildBody(body, hips) {
       head.add(ear);
     }
   } else if (body === 'worm') {
-    // Rings from the tail to the neck, where they rise towards the head.
+    // Rings from the tail to the neck, where they rise toward the head.
     const count = 19;
     for (let n = 0; n < count; n++) {
       const share = n / (count - 1);
@@ -160,7 +160,7 @@ function buildBody(body, hips) {
   return { group, eyes, wagging, rings };
 }
 
-// The track, the grass, the trees and the lamps. Everything comes back every REPEAT metres, so it never ends.
+// The track, the grass, the trees and the lamps. Everything comes back every REPEAT meters, so it never ends.
 function buildScenery() {
   const group = new Group();
   const night = color('--night');
@@ -176,11 +176,11 @@ function buildScenery() {
   const rubber = grain(1, 0.3);
   rubber.repeat.set(wide / 1.25, (2 * LANES) / 1.25);
   place(new Mesh(flat(wide, 2 * LANES), paint(night.clone().lerp(color('--steel'), 0.16), { roughness: 0.95, map: rubber, bumpMap: rubber, bumpScale: 1.5, envMapIntensity: 0.4 })), 0, 0, 0);
-  // Lines: one on each side, two between the lanes, and a short one every metre.
+  // Lines: one on each side, two between the lanes, and a short one every meter.
   const white = paint(color('--mist'), { roughness: 0.9, envMapIntensity: 0.5 });
   for (const [z, width] of [[-LANES, 0.06], [-0.6, 0.03], [0.6, 0.03], [LANES, 0.06]]) place(new Mesh(flat(wide, width), white), 0, 0.004, z);
-  const kerb = place(new Mesh(new RoundedBoxGeometry(wide, 0.07, 0.09, 2, 0.02), metal(color('--steel').multiplyScalar(0.6))), 0, 0.01, -LANES - 0.1);
-  kerb.castShadow = true;
+  const curb = place(new Mesh(new RoundedBoxGeometry(wide, 0.07, 0.09, 2, 0.02), metal(color('--steel').multiplyScalar(0.6))), 0, 0.01, -LANES - 0.1);
+  curb.castShadow = true;
   place(new Mesh(new RoundedBoxGeometry(wide, 0.02, 0.025, 2, 0.008), neon(color('--sun'), 1.5)), 0, 0.055, -LANES - 0.1);
 
   const many = (geometry, material, spots, shadow = true) => {
@@ -199,7 +199,7 @@ function buildScenery() {
     mesh.frustumCulled = false;
     group.add(mesh);
   };
-  // The same places in each stretch of REPEAT metres.
+  // The same places in each stretch of REPEAT meters.
   const everywhere = (spots) => [-1, 0, 1].flatMap((n) => spots.map((spot) => ({ ...spot, x: spot.x + n * REPEAT })));
   const scatter = (count, near, far, make) => Array.from({ length: count }, (_, n) => {
     const z = near + (far - near) * Math.random();
@@ -271,7 +271,7 @@ export function createWalkerView(canvas) {
   front.target.position.set(FIELD / 2, 0, FIELD / 2);
   scene.add(front, front.target);
 
-  const world = new Group(); // moves back as the walker moves forwards
+  const world = new Group(); // moves back as the walker moves forward
   world.position.set(0, -EYE, FIELD / 2);
   const scenery = buildScenery();
   world.add(scenery);
@@ -281,10 +281,10 @@ export function createWalkerView(canvas) {
     hills(46, 0.9, horizon.clone().lerp(night, 0.5), [[0.9, 7, 1], [0.4, 3, 0]]),
   );
 
-  const posts = new Map(); // metre: its sign, kept while it is around
-  function remove(metre) {
-    const group = posts.get(metre);
-    posts.delete(metre);
+  const posts = new Map(); // meter: its sign, kept while it is around
+  function remove(meter) {
+    const group = posts.get(meter);
+    posts.delete(meter);
     world.remove(group);
     group.traverse((part) => {
       part.geometry?.dispose();
@@ -315,13 +315,13 @@ export function createWalkerView(canvas) {
     group.add(strip, text, ...beams, ...halos, solid(new RoundedBoxGeometry(2.1, 0.6, 0.06, 3, 0.02), neon(color('--mist'), 0.9), 0, 2.36));
   }
 
-  function post(metre) {
+  function post(meter) {
     const group = new Group();
-    group.position.set(metre, 0, -LANES - 0.55);
+    group.position.set(meter, 0, -LANES - 0.55);
     world.add(group);
-    posts.set(metre, group);
-    if (walker.race && metre === FINISH) return finish(group);
-    const text = sign(`${metre} m`, 0.8, color('--mist'));
+    posts.set(meter, group);
+    if (walker.race && meter === FINISH) return finish(group);
+    const text = sign(`${meter} m`, 0.8, color('--mist'));
     text.position.set(0, 2.02, 0.05);
     const steel = metal(color('--night'));
     const strip = new Mesh(flat(0.045, 2 * LANES - 0.1), neon(color('--sun'), 0.8));
@@ -363,7 +363,7 @@ export function createWalkerView(canvas) {
       });
     }
     for (const print of prints) print.age = Infinity;
-    for (const metre of [...posts.keys()]) remove(metre);
+    for (const meter of [...posts.keys()]) remove(meter);
     const group = new Group();
     const hips = Array.from({ length: game.first - 3 }, (_, n) => 3 + n);
     // Positions of the hips in the frame of the body, measured on the walker standing straight.
@@ -467,12 +467,12 @@ export function createWalkerView(canvas) {
     }
 
     const middle = (x(0) + x(1)) / 2;
-    // A new attempt starts back at 0: the camera follows at once instead of travelling.
+    // A new attempt starts back at 0: the camera follows at once instead of traveling.
     eye = eye === null || Math.abs(middle - eye) > 3 ? middle : eye + (middle - eye) * (1 - Math.exp(-elapsed / 180));
     world.position.x = FIELD / 2 - eye;
     scenery.position.x = Math.round(eye / REPEAT) * REPEAT;
     const around = Math.round(eye / MARK) * MARK;
-    for (const metre of [...posts.keys()]) if (Math.abs(metre - around) > 3 * MARK) remove(metre);
+    for (const meter of [...posts.keys()]) if (Math.abs(meter - around) > 3 * MARK) remove(meter);
     for (const near of [around - MARK, around, around + MARK, around + 2 * MARK]) if (near >= 0 && !posts.has(near)) post(near);
     look(FIELD / 2, FIELD / 2, Math.max(3.4, FIELD * Math.min(1.4, canvas.clientWidth / canvas.clientHeight) * 0.56) * walker.span, 1.47);
     render(canvas);

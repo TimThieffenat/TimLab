@@ -11,9 +11,9 @@ const BODIES = {
   ball: { points: [[-0.36, 0.34], [0.36, 0.34], [0, 0.7]], hips: 0.22, weight: 40 },
   worm: { points: [[-0.95, 0.1], [0.95, 0.1], [1.2, 0.3]], hips: 0.8, weight: 50 },
 };
-// Lengths of the thigh, shin and foot. knee is 1 when it points forwards, -1 backwards. hip and fold are the cos and sin of
+// Lengths of the thigh, shin and foot. knee is 1 when it points forward, -1 backward. hip and fold are the cos and sin of
 // the angles around which the two joints move, and bend the usual bend of the knee. A spider keeps its knees up in the air,
-// those of the back turned backwards.
+// those of the back turned backward.
 const LEGS = {
   human: { thigh: 0.45, shin: 0.45, foot: 0.18, knee: 1, hip: [1, 0], fold: [1, 0], bend: 0.42 },
   bird: { thigh: 0.34, shin: 0.56, foot: 0.22, knee: -1, hip: [1, 0], fold: [1, 0], bend: 0.42 },
@@ -24,13 +24,13 @@ const LEGS = {
 const STEPS_PER_SECOND = 30; // decisions
 export const STEP_MS = 1000 / STEPS_PER_SECOND;
 const SUBSTEPS = 16; // physics between two decisions
-export const GOAL = 100; // metres of a race
+export const GOAL = 100; // meters of a race
 export const RACE_LIMIT = 90 * STEPS_PER_SECOND; // then it is stopped. An endless walk only stops at a fall
 export const MEASURED = 180; // seconds, to measure an endless walk in train_walker.py
 const H = 1 / (STEPS_PER_SECOND * SUBSTEPS);
 const GRAVITY = 9.81;
 const FRICTION = 0.9;
-const STRENGTH = 450; // most a joint can push, in newton metres
+const STRENGTH = 450; // most a joint can push, in newton meters
 const STIFFNESS = 1000;
 const DAMPING = 16;
 // The beat: a hand that goes round once every 27 steps. cos and sin of the angle it covers in one step.

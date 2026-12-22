@@ -116,7 +116,7 @@ export function createFlappyView(canvas, most) {
   front.target.position.set(SIZE / 2, 0, SIZE / 2);
   scene.add(front, front.target);
 
-  const world = new Group(); // moves back as the birds move forwards
+  const world = new Group(); // moves back as the birds move forward
   world.position.set(0, -HEIGHT / 2, SIZE / 2);
   const forest = buildForest();
   const ridges = [

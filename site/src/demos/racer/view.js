@@ -10,7 +10,7 @@ import { blades, breeze, bush, foliage, lawn, oak, patches, pine, tuft } from '.
 import { oval, ROAD, SIZE } from './game.js';
 
 const RAYS_MAX = 32;
-const MARKS = 500; // tyre marks kept on the road
+const MARKS = 500; // tire marks kept on the road
 const TILT = 0.42;
 const PUFFS = 40; // clouds of dust
 const CLOSE = 4.6; // tiles seen while driving
@@ -107,7 +107,7 @@ function profile(points, width, bevel, material) {
   return mesh;
 }
 
-// Points towards +x.
+// Points toward +x.
 function buildCar(value) {
   const car = new Group();
   const body = metal(value, { metalness: 0.35, roughness: 0.45 });
@@ -146,12 +146,12 @@ function buildCar(value) {
   shadow.material.blending = NormalBlending;
   shadow.position.y = 0.012;
   car.add(shadow, flat(value, 0.9, 0.6, 0, 0.3), flat(color('--mist'), 0.9, 0.42, 0.42, 0.4));
-  const tyre = new CylinderGeometry(0.052, 0.052, 0.05, 20).rotateX(Math.PI / 2);
+  const tire = new CylinderGeometry(0.052, 0.052, 0.05, 20).rotateX(Math.PI / 2);
   const rubber = paint(color('--ink'), { roughness: 0.9 });
   const rim = new CylinderGeometry(0.03, 0.03, 0.054, 5).rotateX(Math.PI / 2);
   const alloy = metal(color('--mist'), { roughness: 0.2, flatShading: true });
   const wheels = [[0.125, 0.1], [0.125, -0.1], [-0.125, 0.1], [-0.125, -0.1]].map(([x, z]) => {
-    const wheel = new Mesh(tyre, rubber);
+    const wheel = new Mesh(tire, rubber);
     wheel.position.set(x, 0.052, z);
     wheel.castShadow = true;
     wheel.add(new Mesh(rim, alloy));
@@ -425,7 +425,7 @@ export function createRacerView(canvas) {
     const asphalt = color('--ink').lerp(color('--steel'), 0.08);
     const black = new Color(0x000000);
     const earth = color('--ink').lerp(color('--night'), 0.4);
-    const kerb = [color('--sun'), color('--steel')];
+    const curb = [color('--sun'), color('--steel')];
     scenery.add(band(line, -ROAD, ROAD, 0.012, () => asphalt, { map: tar }));
     for (const side of [-1, 1]) {
       scenery.add(
@@ -434,7 +434,7 @@ export function createRacerView(canvas) {
         band(line, side * 0.1, side * 0.19, 0.013, () => black, { fade: [0.32, 0] }),
         band(line, side * 0.1, side * 0.01, 0.013, () => black, { fade: [0.32, 0] }),
         band(line, side * (ROAD - 0.03), side * ROAD, 0.016, () => white),
-        band(line, side * ROAD, side * (ROAD + 0.09), 0.02, (p) => (p.bend ? kerb[Math.floor((p.k - 1) / 2) % 2] : null)),
+        band(line, side * ROAD, side * (ROAD + 0.09), 0.02, (p) => (p.bend ? curb[Math.floor((p.k - 1) / 2) % 2] : null)),
       );
     }
     scenery.add(band(line, -0.012, 0.012, 0.016, (p) => (p.k % 4 === 1 && p.i > 0 && p.i < track.length ? color('--sky') : null)));
@@ -522,10 +522,10 @@ export function createRacerView(canvas) {
     marks.count = 0;
   }
 
-  // Leaves tyre marks behind a car that slides, and dust behind one on the grass. Call it once per step.
+  // Leaves tire marks behind a car that slides, and dust behind one on the grass. Call it once per step.
   function mark(game) {
     const [hx, hy] = game.heading;
-    if ((game.lost && game.speed > 0.035) || Math.abs(game.slide) > 0.016) { // dust, or smoke from the tyres
+    if ((game.lost && game.speed > 0.035) || Math.abs(game.slide) > 0.016) { // dust, or smoke from the tires
       const puff = puffs[puffed++ % PUFFS];
       puff.age = 0;
       puff.position.set(game.x - hx * 0.2, 0.1, game.y - hy * 0.2);
@@ -558,7 +558,7 @@ export function createRacerView(canvas) {
       const shake = now.lost ? (Math.random() - 0.5) * 0.12 : 0;
       car.position.set(between(was.x, now.x) - hy * lane, 0.015, between(was.y, now.y) + hx * lane);
       car.rotation.set(wheel * now.speed * 0.9 + shake, -Math.atan2(hy, hx), 0);
-      for (const tyre of front) tyre.rotation.y = -wheel * 0.5;
+      for (const tire of front) tire.rotation.y = -wheel * 0.5;
       for (const lamp of brakes) lamp.visible = chosen > 2;
     }
     place(mine, before, game, action, 0);

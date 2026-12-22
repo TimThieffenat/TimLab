@@ -1,7 +1,7 @@
 // The computed guitar string plays the right note, then fades away.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { pluckedString } from '../src/home/strings.js';
+import { pluckedString, scale } from '../src/sounds.js';
 
 test('a plucked string repeats at its pitch and dies out', () => {
   const [rate, hertz] = [48000, 110];
@@ -17,4 +17,10 @@ test('a plucked string repeats at its pitch and dies out', () => {
   const loud = (from) => Math.hypot(...sound.slice(from, from + 2000));
   assert.ok(loud(0) > 2 * loud(rate * 2));
   assert.ok(sound.every((value) => Math.abs(value) < 4));
+});
+
+test('the notes of the games climb for ten steps, then start again', () => {
+  const notes = Array.from({ length: 11 }, (_, n) => scale(n));
+  for (let n = 1; n < 10; n++) assert.ok(notes[n] > notes[n - 1]);
+  assert.equal(notes[10], notes[0]);
 });

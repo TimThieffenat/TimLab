@@ -33,7 +33,7 @@ class Flock:
         self.rng = rng
         self.x = 0.0  # the same for all birds
         self.y = np.full(birds, HEIGHT / 2)
-        self.speed = np.zeros(birds)  # upwards
+        self.speed = np.zeros(birds)  # upward
         self.alive = np.ones(birds, dtype=bool)
         self.score = np.zeros(birds, dtype=int)  # gates passed
         self.steps = 0

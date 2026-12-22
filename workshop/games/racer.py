@@ -20,7 +20,7 @@ GRASS = 0.7  # share of the speed kept at each step on the grass
 RESPITE = 30  # steps a forgiving run allows on the grass
 PATIENCE = 120  # steps allowed without reaching a new tile
 SHORTCUT = 6  # tiles reached at once by cutting across the grass, at most
-# The AI sees inside an oval around the car, longer towards the front.
+# The AI sees inside an oval around the car, longer toward the front.
 FRONT = 3.1
 BACK = 0.7
 SIDE = 1.2
@@ -94,12 +94,12 @@ def _draw(rng):
 
 
 def oval(rays):
-    """The end of each ray around a car heading towards +x: from behind it, by its left, its front, then its right."""
+    """The end of each ray around a car heading toward +x: from behind it, by its left, its front, then its right."""
     cos, sin = RAYS[rays]
     x, y = -1.0, 0.0
     ends = []
     for _ in range(rays):
-        # Points of a circle, stretched: this puts more rays towards the front, where the car needs them.
+        # Points of a circle, stretched: this puts more rays toward the front, where the car needs them.
         ends.append((x * (FRONT + BACK) / 2 + (FRONT - BACK) / 2, y * SIDE))
         x, y = x * cos - y * sin, x * sin + y * cos
     return ends
@@ -179,7 +179,7 @@ class Game:
         length = sqrt(hx * hx + hy * hy)
         hx, hy = hx / length, hy / length
         self.heading = hx, hy
-        # The car turns first, then its tyres bring its movement back in line.
+        # The car turns first, then its tires bring its movement back in line.
         self.speed = vx * hx + vy * hy
         self.slide = (vy * hx - vx * hy) * GRIP
         self.speed += (ACCELERATION, -BRAKE, 0, -BRAKE)[pedal] - self.speed * DRAG

@@ -83,7 +83,7 @@ class Game:
         return rewards
 
     def _hit(self, player, wall):
-        """Sends the ball back if the paddle is there: the further from its middle, the steeper."""
+        """Sends the ball back if the paddle is there: the farther from its middle, the steeper."""
         offset = (self.y - self.paddles[player] - (PADDLE - 1) / 2) / ((PADDLE + 1) / 2)
         if abs(offset) >= 1:
             return

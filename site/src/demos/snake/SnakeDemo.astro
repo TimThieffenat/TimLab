@@ -1,6 +1,7 @@
 ---
 // One big game, played by the visitor or by the AI. The visitor chooses its network: how many neurons, and how long it trained.
 // networks.js explains the files in src/data/timelines/snake that it chooses from.
+import SoundButton from '../../SoundButton.astro';
 import { labels } from './labels.js';
 import { BOARDS, CHOICES, describe, optionsOf, TRAINED_ON } from './networks.js';
 
@@ -51,6 +52,7 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
       <div class="run">
         <button type="button" class="button" data-pause>Pause</button>
         <button type="button" class="button" data-new>New game</button>
+        <SoundButton />
       </div>
     </div>
     <div class="group">
@@ -66,7 +68,7 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
               {options.map((value) => (
                 <label><input type="radio" name={name} value={value} checked={value === chosen[name]} /><span>{say(value)}</span></label>
               ))}
-              {name === 'vision' && <button type="button" aria-label="See further">+</button>}
+              {name === 'vision' && <button type="button" aria-label="See farther">+</button>}
             </div>
           </fieldset>
         );
@@ -88,6 +90,7 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
 </section>
 
 <script>
+  import { gameSounds } from '../../sounds.js';
   import { createNetworkView } from '../network.js';
   import { bestAction } from '../neurotrain.js';
   import { Snake } from './game.js';
@@ -115,6 +118,7 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
   const picked = (name: string) => find<HTMLInputElement>(`[name=${name}]:checked`).value;
   const sun = getComputedStyle(document.documentElement).getPropertyValue('--sun').trim();
 
+  const sounds = gameSounds(section);
   let size = Number(picked('board'));
   let drawBoard = createSnakeView(board, sun, size);
   find<HTMLElement>('.no3d').hidden = Boolean(drawBoard);
@@ -185,7 +189,11 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
     const before = game.food;
     const seen = game.observe();
     const choice = bestAction(model(), seen);
-    game.step(yours ? yourAction() : choice);
+    const action = yours ? yourAction() : choice;
+    game.step(action);
+    if (game.done) sounds[game.food ? 'crash' : 'won']();
+    else if (game.body.length > length) sounds.gain(game.score - 1);
+    else if (yours && action) sounds.turn();
     if (!game.done || !game.food) { // otherwise it died without moving
       food = before;
       tail = game.body.length > length ? null : last;
@@ -352,7 +360,7 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
   .networks[hidden] { display: none; }
   .pick legend { padding: 0 0 0.4rem; }
   .pick div, .run { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.4rem; }
-  .run .button { grid-column: span 2; }
+  .run :global(.button) { grid-column: span 2; }
   .pick label { position: relative; cursor: pointer; }
   .pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
   .pick span { display: grid; place-items: center; height: 44px; background: var(--night); font-weight: 700; white-space: nowrap; }
@@ -368,7 +376,7 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
   .steps input, .steps label { cursor: default; }
   .steps input:checked + span, .steps label:hover span { background: none; color: var(--mist); }
   .average strong { color: var(--sun); }
-  .snake .button { min-height: 44px; background: var(--night); }
+  .snake :global(.button) { min-height: 44px; background: var(--night); }
 
   @media (max-width: 64rem) {
     .choices { grid-template-columns: minmax(0, 1fr); }
@@ -388,6 +396,6 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
   @media (max-width: 34rem) {
     .pick div, .run { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .run { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .run .button, .steps label { grid-column: auto; }
+    .run :global(.button), .steps label { grid-column: auto; }
   }
 </style>

@@ -1,6 +1,6 @@
 // How a flock flies. Nobody leads it: each bird looks at its neighbors and follows three rules (Craig Reynolds, 1987):
 // keep some distance, go the same way, stay with the others. Here it also stays in its sky, and flees the pointer.
-// The sky is seen from above: x to the right, z down, y towards the viewer. Speeds are in tiles per second.
+// The sky is seen from above: x to the right, z down, y toward the viewer. Speeds are in tiles per second.
 const SIGHT = 1.5;
 const ROOM = 0.8; // the distance they keep
 const FEAR = 2.6;

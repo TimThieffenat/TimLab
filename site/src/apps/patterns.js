@@ -23,7 +23,7 @@ export const BASS_LINES = [
   { name: 'Gallop', grid: '1-111-111-111-11', about: 'One eighth and two sixteenths on the root: the horse gallop of metal.' },
   { name: 'Bossa nova', grid: '1-----5-5-----1-', about: 'Root and fifth, each one anticipated by an eighth note.' },
 ];
-// The four chords that go round: their notes on the guitar, and their root on the bass.
+// The four chords that go around: their notes on the guitar, and their root on the bass.
 export const CHORDS = [
   { name: 'G', strings: [43, 47, 50, 55, 59, 67], root: 31 },
   { name: 'D', strings: [50, 57, 62, 66], root: 38 },

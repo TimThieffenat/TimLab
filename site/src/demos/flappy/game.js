@@ -23,7 +23,7 @@ export class Flock {
     this.rng = rng;
     this.x = 0; // the same for all birds
     this.y = Array(birds).fill(HEIGHT / 2);
-    this.speed = Array(birds).fill(0); // upwards
+    this.speed = Array(birds).fill(0); // upward
     this.alive = Array(birds).fill(true);
     this.score = Array(birds).fill(0); // gates passed
     this.steps = 0;

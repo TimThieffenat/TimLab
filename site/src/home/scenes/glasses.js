@@ -21,7 +21,7 @@ function rounded(shape, width, height, radius) {
   return shape;
 }
 
-// Everything faces +z, towards the viewer. x is folded: both halves of the face are the same.
+// Everything faces +z, toward the viewer. x is folded: both halves of the face are the same.
 const bump = (x, y) => Math.exp(-(x * x + y * y));
 
 // Pushes a point of a ball to where the skin is.

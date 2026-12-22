@@ -2,7 +2,7 @@
 // The numbers come from src/data/history/<project>.json, written by workshop/train.py: one row every few games,
 // { games, loss, score, decisions }, each value being the mean since the row before.
 // A project with several networks has a folder instead, and gets { <file name>: rows }.
-// Walker is written by workshop/train_walker.py: for each walker, { reward: one per generation, distance: [generation, metres at each weight] }.
+// Walker is written by workshop/train_walker.py: for each walker, { reward: one per generation, distance: [generation, meters at each weight] }.
 
 const STEP_SECONDS = 0.05;
 const HOLD = 4; // steps each decision of Pong lasts in training
@@ -79,7 +79,7 @@ export const measures = {
       moments: [
         { at: 280, line: 0, title: 'Surprised by its own end', text: 'The one that sees 1 cell keeps being wrong: it cannot tell a dead end from a way out, so its death comes as a surprise.' },
         { at: 600, line: 3, title: 'Seeing makes it predictable', text: 'With the whole board in sight, the error stays about three times smaller.' },
-        { at: 900, line: 1, title: 'It settles', text: 'The learning rate falls to almost nothing at the end, and the loss hardly moves any more.' },
+        { at: 900, line: 1, title: 'It settles', text: 'The learning rate falls to almost nothing at the end, and the loss hardly moves anymore.' },
       ],
     },
   ],
@@ -92,9 +92,9 @@ export const measures = {
       text: 'How much of the track the car covers before it leaves the road. Every run is on a new track. The four AIs differ in the size of their network and in how many lines they see the road with.',
       moments: [
         { at: 100, line: 1, title: 'Straight into the grass', text: 'At first most moves are random. The car leaves the road almost at once, and that ends the run.' },
-        { at: 190, line: 1, title: 'It clicks', text: 'In about a hundred runs, 16 neurons go from the first bend to the finish line.' },
+        { at: 190, line: 1, title: 'It clicks', text: 'In about a hundred runs, 16 neurons go from the first turn to the finish line.' },
         { at: 300, line: 0, title: 'The small one takes longer', text: 'With 8 neurons and 8 lines, the same progress comes about 130 runs later.' },
-        { at: 900, line: 2, title: 'Not quite 100%', text: 'A few moves stay random until the end of the training, and one bad move in a bend is enough. Without them, all four finish.' },
+        { at: 900, line: 2, title: 'Not quite 100%', text: 'A few moves stay random until the end of the training, and one bad move in a turn is enough. Without them, all four finish.' },
       ],
     },
     {
@@ -116,14 +116,14 @@ export const measures = {
       name: 'Distance walked',
       xName: 'Generations',
       unit: 'm',
-      lines: ['20 kg', '40 kg', '80 kg'].map((name, i) => ({ name, points: distance.map(([x, metres]) => [x, metres[i]]) })),
+      lines: ['20 kg', '40 kg', '80 kg'].map((name, i) => ({ name, points: distance.map(([x, meters]) => [x, meters[i]]) })),
       raw: true,
       text: 'How far a person on two human legs gets in 20 seconds, on average over 50 attempts, in the endless mode. The same network must carry three different weights.',
       moments: [
         { at: 50, line: 2, title: 'Falling over', text: 'For fifty generations it hardly moves, and sometimes ends up behind its starting point.' },
-        { at: 100, line: 0, title: 'Rushing', text: 'With a light body it now covers 30 metres. That is too fast: at 80 kg, it falls after about 6 metres.' },
+        { at: 100, line: 0, title: 'Rushing', text: 'With a light body it now covers 30 meters. That is too fast: at 80 kg, it falls after about 6 meters.' },
         { at: 225, line: 2, title: 'Carrying 80 kg', text: 'It finally finds steps that hold with the heavy body too. The three weights now get about as far.' },
-        { at: 400, line: 1, title: 'A brisk walk', text: 'The reward asks for 1.2 metres per second, which makes 24 metres. It ends up very close to that, without running.' },
+        { at: 400, line: 1, title: 'A brisk walk', text: 'The reward asks for 1.2 meters per second, which makes 24 meters. It ends up very close to that, without running.' },
       ],
     },
     {
@@ -132,11 +132,11 @@ export const measures = {
       digits: 2,
       reach: 10,
       points: reward.map((value, generation) => [generation, value]),
-      text: 'There is no loss here. At each generation, slightly different copies of the network all try to walk, and the weights move towards the best ones. The reward counts speed, posture and smooth moves. It is not in metres.',
+      text: 'There is no loss here. At each generation, slightly different copies of the network all try to walk, and the weights move toward the best ones. The reward counts speed, posture and smooth moves. It is not in meters.',
       moments: [
         { at: 25, title: 'Nothing to copy yet', text: 'Every copy falls almost at once, so there is little to tell them apart.' },
         { at: 100, title: 'Longer attempts', text: 'From generation 100, attempts last 10 seconds instead of 5. Staying up now matters more than a good start.' },
-        { at: 350, title: 'Slow polishing', text: 'The distance hardly grows any more. What still changes, little by little, is the way of walking.' },
+        { at: 350, title: 'Slow polishing', text: 'The distance hardly grows anymore. What still changes, little by little, is the way of walking.' },
       ],
     },
   ],
@@ -145,7 +145,7 @@ export const measures = {
       name: 'Gates passed',
       xName: 'Generations',
       lines: [['The whole flock, on average', 'average'], ['The best bird', 'best']].map(([name, key]) => ({ name, points: history.map((row) => [row.generation, row[key]]) })),
-      text: 'How many gates the birds pass before they crash. Each generation has 100 birds and flies three new courses, which stop at 100 gates. There is no loss here: evolution only needs to know who flies the furthest.',
+      text: 'How many gates the birds pass before they crash. Each generation has 100 birds and flies three new courses, which stop at 100 gates. There is no loss here: evolution only needs to know who flies the farthest.',
       moments: [
         { at: 10, line: 0, title: 'Almost all of them fall', text: 'Ten generations in, a bird passes less than one gate on average. The best ones pass two or three, and that is enough to choose the parents.' },
         { at: 30, line: 0, title: 'The good weights spread', text: 'The children of the best birds now fill the flock. In twenty generations, the average grows about tenfold.' },

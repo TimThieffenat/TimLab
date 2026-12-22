@@ -106,18 +106,18 @@ export function createPongView(canvas) {
 
   const paddles = players.map((value, player) => {
     const x = player ? SIZE - 0.5 : 0.5;
-    const inwards = player ? -1 : 1;
+    const inward = player ? -1 : 1;
     const strip = neon(player ? color('--sky') : value);
     const shell = metal(value.clone().multiplyScalar(player ? 0.6 : 0.75), { metalness: 0.3, roughness: 0.3 });
     const core = metal(color('--ink'), { roughness: 0.3 });
     const parts = [
-      add(new RoundedBoxGeometry(0.62, 0.7, PADDLE, 6, 0.28), shell, x - inwards * 0.06, 0.4, 0),
-      add(new RoundedBoxGeometry(0.2, 0.1, PADDLE - 0.9, 3, 0.05), core, x - inwards * 0.06, 0.74, 0),
-      add(new RoundedBoxGeometry(0.16, 0.5, PADDLE - 0.35, 4, 0.08), strip, x + inwards * 0.27, 0.4, 0),
+      add(new RoundedBoxGeometry(0.62, 0.7, PADDLE, 6, 0.28), shell, x - inward * 0.06, 0.4, 0),
+      add(new RoundedBoxGeometry(0.2, 0.1, PADDLE - 0.9, 3, 0.05), core, x - inward * 0.06, 0.74, 0),
+      add(new RoundedBoxGeometry(0.16, 0.5, PADDLE - 0.35, 4, 0.08), strip, x + inward * 0.27, 0.4, 0),
     ];
     parts[0].castShadow = true;
     const light = lamp(value, 0, 9);
-    light.position.set(x + inwards * 1.4, 2.6, 0);
+    light.position.set(x + inward * 1.4, 2.6, 0);
     return { parts: [...parts, light], strip, light, flash: 0 };
   });
 
@@ -160,11 +160,11 @@ export function createPongView(canvas) {
   function explode(side, z) {
     const value = players[1 - side];
     const x = side * SIZE;
-    const inwards = side ? -1 : 1;
+    const inward = side ? -1 : 1;
     blast = { age: 0, side, z };
     goals[side].flash = 1;
     wave(x, z, value, 1.6, 0.013);
-    embers.burst({ x, z }, value.clone().multiplyScalar(2.2), [inwards, 0], 2, BLAST);
+    embers.burst({ x, z }, value.clone().multiplyScalar(2.2), [inward, 0], 2, BLAST);
     sparks.burst({ x, z }, white.clone().multiplyScalar(2.5), [0, 0], 1.6, 700);
     for (const { mesh } of rings) {
       mesh.position.set(x, 0.03, z);
@@ -173,9 +173,9 @@ export function createPongView(canvas) {
     for (const light of fire) light.position.set(x, 0.8, z);
     fire[0].material.color.copy(value);
     blastLight.color.copy(value).lerp(white, 0.3);
-    blastLight.position.set(x + inwards * 0.8, 2.2, z);
+    blastLight.position.set(x + inward * 0.8, 2.2, z);
     word.material.color.copy(value).multiplyScalar(1.5);
-    word.position.set(x + inwards * 4.6, 0.04, clamp(z, 2, SIZE - 2));
+    word.position.set(x + inward * 4.6, 0.04, clamp(z, 2, SIZE - 2));
   }
 
   function burn(elapsed) {

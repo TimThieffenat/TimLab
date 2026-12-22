@@ -1,5 +1,5 @@
 // The questions of PerfectPitch, first tier of four of its modes. Each answer knows its own sound, so that the
-// visitor can compare them afterwards. Sounds are lists of { at, notes, length, cents, mark }.
+// visitor can compare them afterward. Sounds are lists of { at, notes, length, cents, mark }.
 import { noteName } from './theory.js';
 
 export const ROUND = 10;

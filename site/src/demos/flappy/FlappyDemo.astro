@@ -1,6 +1,7 @@
 ---
 // A flock of 100 birds, each with its own small network, all in the same sky. The visitor chooses the generation, or
 // joins the flight. The birds are in src/data/timelines/flappy.json, written by workshop/train_flappy.py.
+import SoundButton from '../../SoundButton.astro';
 import '../game.css';
 import { speedIcon } from '../icons.js';
 import { timeline } from './networks.js';
@@ -36,6 +37,7 @@ import { timeline } from './networks.js';
           {[1, 2, 4, 10].map((times, i) => <option value={times}><Fragment set:html={speedIcon(i + 1)} /> ×{times}</option>)}
         </select>
       </label>
+      <SoundButton />
     </div>
   </div>
   <div class="mind">
@@ -46,6 +48,7 @@ import { timeline } from './networks.js';
 </section>
 
 <script>
+  import { gameSounds } from '../../sounds.js';
   import { runClock } from '../clock.js';
   import { createNetworkView } from '../network.js';
   import { bestAction } from '../neurotrain.js';
@@ -70,6 +73,7 @@ import { timeline } from './networks.js';
   const stages = [...root.querySelectorAll<HTMLInputElement>('[name=generation]')];
   const view = createFlappyView(canvas, BIRDS + 1);
   const visible = watchVisible([canvas]);
+  const sounds = gameSounds(root);
 
   let stage = Math.max(0, stages.findIndex((input) => input.checked)); // the browser may remember a choice
   let brains: any[] = [];
@@ -147,11 +151,16 @@ import { timeline } from './networks.js';
       return action;
     });
     const wasFlying = playing && flock.alive[YOU];
+    sounds.wings(flaps.filter(Boolean).length / BIRDS);
     if (playing) flaps.push(Number(flap));
     flap = false;
+    const [birds, gates] = [flying(), flock.passed];
     flock.step(flaps);
+    if (flying() < birds) sounds.bump(birds - flying());
+    if (flock.passed > gates && flock.alive[playing ? YOU : leader]) sounds.gain(gates);
     if (wasFlying && !flock.alive[YOU]) {
       fell();
+      sounds.crash();
       fellAt = performance.now();
     }
     // Once the bird that is followed has fallen, another one takes the light. The first ones are the best parents.
@@ -168,6 +177,7 @@ import { timeline } from './networks.js';
     if (paused) setPaused(false);
     if (!ready) status.textContent = '';
     ready = flap = true;
+    sounds.flap();
   }
 
   function setPaused(value: boolean) {

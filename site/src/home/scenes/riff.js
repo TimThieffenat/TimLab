@@ -129,7 +129,7 @@ function create(stage, { open, thick, wound, frets: [first, last], deep, disc, b
     for (const { body, ring, name } of places.values()) {
       for (const part of [body, ring, name]) part.visible = false;
     }
-    // From the furthest to the one being played, so that the closest wins when a note comes back.
+    // From the farthest to the one being played, so that the closest wins when a note comes back.
     for (let ahead = WAITING; ahead >= 0; ahead--) {
       const { body, ring, name } = notes[(now + ahead) % notes.length].place;
       const near = ahead ? 1 - (ahead - (t - at) / lasts) / (WAITING + 1) : 1; // grows as its turn comes

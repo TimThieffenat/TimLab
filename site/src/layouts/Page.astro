@@ -2,6 +2,7 @@
 import '@fontsource-variable/tektur';
 import '@fontsource-variable/atkinson-hyperlegible-next';
 import Passage from './Passage.astro';
+import SoundButton from '../SoundButton.astro';
 import { url } from '../url.js';
 import '../styles/global.css';
 
@@ -53,7 +54,7 @@ const contacts = [
     <main><slot /></main>
     <footer class="foot" id="contact">
       <h2>Say hello</h2>
-      <div class="buttons">{contacts.map(([name, href]) => <a class="button" href={href}>{name}</a>)}</div>
+      <div class="buttons">{contacts.map(([name, href]) => <a class="button" href={href}>{name}</a>)}<SoundButton /></div>
     </footer>
   </body>
 </html>

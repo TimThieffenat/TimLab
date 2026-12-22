@@ -1,5 +1,5 @@
 // What the scenes of the NeuroTrain page share: points on a ground made of blocks, and links between things.
-// Points go from -1 to 1 from top to bottom, and further sideways when the ground is wider than high.
+// Points go from -1 to 1 from top to bottom, and farther sideways when the ground is wider than high.
 import { BoxGeometry, Color, InstancedMesh, Mesh, Object3D, PlaneGeometry, ShadowMaterial, SphereGeometry } from 'three';
 import { color } from '../../demos/scene.js';
 import { add, ease, paint } from './parts.js';
