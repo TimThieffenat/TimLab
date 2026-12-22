@@ -333,7 +333,8 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     game.step(action);
     view!.mark(game);
     find('[data-time]').textContent = seconds(game.steps);
-    status.textContent = game.lost ? 'Back on the road, quick!' : '';
+    const missed = game.track.at(game.x, game.y)! > game.reached;
+    status.textContent = game.lost ? 'Back on the road, quick!' : missed ? 'Too big a shortcut: go back to the road you left.' : '';
     if (!game.done) return;
     playing = false;
     held.clear();

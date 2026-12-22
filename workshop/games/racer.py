@@ -19,6 +19,7 @@ WHEEL = 0.34  # how much of its way the wheel turns per step
 GRASS = 0.7  # share of the speed kept at each step on the grass
 RESPITE = 30  # steps a forgiving run allows on the grass
 PATIENCE = 120  # steps allowed without reaching a new tile
+SHORTCUT = 6  # tiles reached at once by cutting across the grass, at most
 # The AI sees inside an oval around the car, longer towards the front.
 FRONT = 3.1
 BACK = 0.7
@@ -196,9 +197,10 @@ class Game:
         if self.lost > RESPITE if self.forgiving else not on_road or self.waiting > PATIENCE:
             self.done = True
             return -1.0
-        if not on_road or self.track.index[floor(self.x), floor(self.y)] != self.reached + 1:
+        ahead = self.track.index.get((floor(self.x), floor(self.y)), 0) - self.reached
+        if not 1 <= ahead <= SHORTCUT:
             return 0.0
-        self.reached += 1
+        self.reached += ahead
         self.waiting = 0
         self.finished = self.done = self.reached == self.track.length
         return 1.0

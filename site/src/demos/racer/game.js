@@ -15,6 +15,7 @@ const WHEEL = 0.34; // how much of its way the wheel turns per step
 const GRASS = 0.7; // share of the speed kept at each step on the grass
 const RESPITE = 30; // steps a forgiving run allows on the grass
 const PATIENCE = 120; // steps allowed without reaching a new tile
+const SHORTCUT = 6; // tiles reached at once by cutting across the grass, at most
 // The AI sees inside an oval around the car, longer towards the front.
 const FRONT = 3.1;
 const BACK = 0.7;
@@ -195,8 +196,9 @@ export class Racer {
       this.done = true;
       return -1;
     }
-    if (!onRoad || this.track.at(this.x, this.y) !== this.reached + 1) return 0;
-    this.reached++;
+    const ahead = (this.track.at(this.x, this.y) ?? 0) - this.reached;
+    if (ahead < 1 || ahead > SHORTCUT) return 0;
+    this.reached += ahead;
     this.waiting = 0;
     this.finished = this.done = this.reached === this.track.length;
     return 1;

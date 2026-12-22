@@ -7,7 +7,6 @@ import * as beacons from './scenes/beacons.js';
 import * as boosting from './scenes/boosting.js';
 import * as convolution from './scenes/convolution.js';
 import * as density from './scenes/density.js';
-import * as descent from './scenes/descent.js';
 import * as dropout from './scenes/dropout.js';
 import * as ear from './scenes/ear.js';
 import * as forest from './scenes/forest.js';
@@ -27,7 +26,7 @@ import * as tubes from './scenes/tubes.js';
 // Each file exports the size and the light of its stage, `still` (the second shown first, even when paused) and
 // create(stage), which returns update(seconds, elapsed).
 const scenes = {
-  axis, bass, beacons, boosting, convolution, density, descent, dropout, ear, forest, glasses, guitar,
+  axis, bass, beacons, boosting, convolution, density, dropout, ear, forest, glasses, guitar,
   landscape, learning, means, memory, neighbors, normalization, pixels, steps, tree, tubes,
 };
 

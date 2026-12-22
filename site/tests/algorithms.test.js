@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { answer, boost, BOTTOM, chance, convolve, DEEPEST, descend, growForest, growTree, hill, HOLLOW, kMeans, LAND, mainAxis, neighbors, OPTIMIZERS, pool, RACE, remember, spreadGroups, roam, WALKERS } from '../src/home/scenes/algorithms.js';
+import { answer, boost, chance, convolve, DEEPEST, descend, growForest, growTree, kMeans, LAND, mainAxis, neighbors, OPTIMIZERS, pool, remember, spreadGroups, roam, WALKERS } from '../src/home/scenes/algorithms.js';
 import { crescents } from '../src/home/scenes/learner.js';
 
 const sample = crescents(110);
@@ -77,14 +77,6 @@ test('the optimizers move like those of NeuroTrain', () => {
     // A long narrow valley, 0.5 * (x² + 20 y²), from (-4, 1.5).
     const reached = [[(x) => x, -4], [(y) => 20 * y, 1.5]].map(([slope, start]) => descend(OPTIMIZERS[name], slope, start, 20).at(-1));
     reached.forEach((value, axis) => assert.ok(Math.abs(value - end[axis]) < 0.002, `${name}: ${value}`));
-  }
-});
-
-test('on the hill of the page, SGD stays in the hollow while Momentum and Lion reach the bottom', () => {
-  const ends = { SGD: HOLLOW, Momentum: BOTTOM, Lion: BOTTOM };
-  for (const [name, end] of Object.entries(ends)) {
-    const path = descend(RACE[name], (x) => hill(x).slope, 0.7, 390);
-    assert.ok(path.slice(-15).every((x) => Math.abs(x - end) < 0.12), `${name}: ${path.at(-1)}`);
   }
 });
 

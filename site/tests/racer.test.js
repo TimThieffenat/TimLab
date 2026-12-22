@@ -53,3 +53,16 @@ test('the bots finish every track, the careful one last', () => {
   });
   assert.ok(totals[0] > totals[1] && totals[1] > totals[2], String(totals));
 });
+
+test('cutting a bend across the grass still counts', () => {
+  const game = new Racer(Math.random, undefined, true);
+  const { tiles } = game.track;
+  // Jumps over tile 1, as when the inside of a bend is cut on the grass.
+  [game.x, game.y] = tiles[2].map((value) => value + 0.5);
+  game.step(6);
+  assert.equal(game.reached, 2);
+  // Not over most of the track.
+  [game.x, game.y] = tiles.at(-1).map((value) => value + 0.5);
+  game.step(6);
+  assert.equal(game.finished, false);
+});

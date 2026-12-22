@@ -32,16 +32,18 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
       <h3>The game</h3>
       <fieldset class="pick boards">
         <legend>Board</legend>
-        <div>
+        <div class="steps">
+          <button type="button" aria-label="Smaller board">−</button>
           {BOARDS.map((cells) => (
             <label><input type="radio" name="board" value={cells} checked={cells === TRAINED_ON} /><span>{cells} × {cells}</span></label>
           ))}
+          <button type="button" aria-label="Larger board">+</button>
         </div>
       </fieldset>
       <fieldset class="pick speeds">
         <legend>Speed</legend>
         <div>
-          {[1, 3, 10, 50].map((speed) => (
+          {[1, 3, 10, 50, 100].map((speed) => (
             <label><input type="radio" name="speed" value={speed} checked={speed === 1} /><span>×{speed}</span></label>
           ))}
         </div>
@@ -59,10 +61,12 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
         return (
           <fieldset class="pick networks" hidden={options.length < 2}>
             <legend>{legend}</legend>
-            <div>
+            <div class:list={{ steps: name === 'vision' }}>
+              {name === 'vision' && <button type="button" aria-label="See less far">−</button>}
               {options.map((value) => (
                 <label><input type="radio" name={name} value={value} checked={value === chosen[name]} /><span>{say(value)}</span></label>
               ))}
+              {name === 'vision' && <button type="button" aria-label="See further">+</button>}
             </div>
           </fieldset>
         );
@@ -286,6 +290,16 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
   section.querySelectorAll('.networks').forEach((choice) => {
     choice.addEventListener('change', (event) => showNetwork((event.target as HTMLInputElement).name));
   });
+  // − and + go to the option before or after. Only the chosen one shows between them.
+  section.querySelectorAll('.steps').forEach((steps) => {
+    const options = [...steps.querySelectorAll('input')];
+    const buttons = [...steps.querySelectorAll('button')];
+    const next = (n: number) => options[options.findIndex(({ checked }) => checked) + (n ? 1 : -1)];
+    const refresh = () => buttons.forEach((button, n) => button.setAttribute('aria-disabled', String(!next(n))));
+    buttons.forEach((button, n) => button.addEventListener('click', () => next(n)?.click()));
+    section.addEventListener('change', refresh);
+    refresh();
+  });
   new IntersectionObserver(([entry]) => (visible = entry.isIntersecting)).observe(section);
   setPaused(paused);
   showNetwork();
@@ -341,6 +355,13 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
   .pick:disabled { opacity: 0.45; }
   .pick input:checked + span { background: var(--sun); color: var(--ink); }
   .pick input:focus-visible + span { outline: 3px solid var(--mist); outline-offset: 3px; }
+  .steps button { height: 44px; border: 0; background: var(--night); color: var(--mist); font: 700 var(--size-lead)/1 var(--text); cursor: pointer; }
+  .steps button:hover { background: color-mix(in oklab, var(--steel) 45%, var(--night)); }
+  .steps button[aria-disabled='true'] { opacity: 0.45; cursor: default; }
+  .steps label:not(:has(:checked)) { display: none; }
+  .steps label { grid-column: span 2; } /* room for the longest value */
+  .steps input, .steps label { cursor: default; }
+  .steps input:checked + span, .steps label:hover span { background: none; color: var(--mist); }
   .average strong { color: var(--sun); }
   .snake .button { min-height: 44px; background: var(--night); }
 
@@ -353,6 +374,6 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
   @media (max-width: 34rem) {
     .pick div, .run { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .run { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .run .button { grid-column: auto; }
+    .run .button, .steps label { grid-column: auto; }
   }
 </style>

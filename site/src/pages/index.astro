@@ -145,7 +145,7 @@ const studies = [
   /* A see-through arrow as wide as the games, laid over the bottom of their block.
      Under the pointer it goes up over the texts, and the words appear below it. */
   .games { position: relative; }
-  .games :global(.tiles) { padding-bottom: 5rem; } /* the arrow at rest hides no text */
+  .games :global(.tiles) { padding-bottom: calc(5rem - var(--space-l)); } /* at rest, the ends of the arrow cover a little of the last line of the texts */
   .more {
     position: absolute;
     inset: auto 0 0;
@@ -162,12 +162,12 @@ const studies = [
   .more svg { position: absolute; inset: 1rem 0 auto; width: 100%; height: 4rem; overflow: visible; fill: none; stroke: var(--sun); stroke-width: 1.4rem; opacity: 0.55; transition: opacity 0.3s; }
   .more path { vector-effect: non-scaling-stroke; }
   .more span { transform: translateY(5rem); opacity: 0; transition: transform 0.3s ease-out, opacity 0.3s; }
-  .more:is(:hover, :focus-visible) { height: 13rem; background: color-mix(in srgb, var(--ink) 80%, transparent); }
+  .more:is(:hover, :focus-visible) { height: 11rem; background: color-mix(in srgb, var(--ink) 80%, transparent); }
   .more:is(:hover, :focus-visible) svg { opacity: 0.85; }
   .more:is(:hover, :focus-visible) span { transform: none; opacity: 1; }
   .more:focus-visible { outline-offset: -5px; outline-color: var(--mist); }
   @media (hover: none) { /* a finger cannot point: the words are there from the start */
-    .games :global(.tiles) { padding-bottom: 8.5rem; }
+    .games :global(.tiles) { padding-bottom: calc(8.8rem - var(--space-l)); }
     .more, .more:is(:hover, :focus-visible) { height: 10rem; background: none; }
     .more span { transform: none; opacity: 1; }
   }

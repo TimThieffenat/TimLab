@@ -210,29 +210,6 @@ export const OPTIMIZERS = {
   },
 };
 
-// A hill seen from the side: a slope, a small hollow, a bump, then the real bottom. Each corner is [x, height].
-export const HOLLOW = 2.8;
-export const BOTTOM = 7.2;
-const corners = [[0.2, 1], [HOLLOW, 0.35], [3.8, 0.59], [BOTTOM, 0], [10.2, 1]];
-export function hill(x) {
-  if (x <= corners[0][0]) return { height: 1, slope: 0 };
-  let next = 1;
-  while (next < corners.length - 1 && x > corners[next][0]) next++;
-  const [[from, high], [to, low]] = [corners[next - 1], corners[next]];
-  const turn = Math.PI * Math.min(1, (x - from) / (to - from));
-  return {
-    height: high + ((low - high) * (1 - Math.cos(turn))) / 2,
-    slope: ((low - high) * Math.PI * Math.sin(turn)) / 2 / (to - from),
-  };
-}
-
-// The three that go down it on the page, with steps small enough to be followed by eye.
-export const RACE = {
-  SGD: () => OPTIMIZERS.SGD(0.05),
-  Momentum: () => OPTIMIZERS.Momentum(0.02, 0.975),
-  Lion: () => OPTIMIZERS.Lion(0.025),
-};
-
 // A landscape of 16 by 10: a bowl with hills and hollows, each [x, y, height, radius]. The last one is the deepest.
 export const LAND = [16, 10];
 const relief = [

@@ -5,7 +5,7 @@ import {
   Object3D, PlaneGeometry, Shape, ShapeGeometry, SpotLight, Sprite, SpriteMaterial, Vector2,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { color, createStage, drawnTexture, floatingLights, glow, grain, haloTexture, metal, neon, paint } from '../scene.js';
+import { color, createSparks, createStage, drawnTexture, floatingLights, glow, grain, haloTexture, metal, neon, paint } from '../scene.js';
 import { blades, breeze, bush, foliage, lawn, oak, patches, pine, tuft } from '../trees.js';
 import { oval, ROAD, SIZE } from './game.js';
 
@@ -180,6 +180,114 @@ function numberTexture(number) {
 // From dark to light, away from the green of the visitor's car.
 export const rivalColor = (shade) => color('--night').lerp(color('--steel'), 0.6).lerp(color('--mist'), shade);
 
+// Paint on the road or on a banner. What is drawn is kept from one track to the next.
+const drawn = {};
+function painted(name, width, depth, drawing, { bright = false } = {}) {
+  drawn[name] ??= Object.assign(drawnTexture(256, drawing), { anisotropy: 8 });
+  const material = bright
+    ? new MeshBasicMaterial({ map: drawn[name], transparent: true, depthWrite: false })
+    : paint(0xffffff, { map: drawn[name], transparent: true, depthWrite: false, roughness: 0.9 });
+  const mesh = new Mesh(new PlaneGeometry(width, depth).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2), material); // read by the drivers
+  mesh.receiveShadow = !bright;
+  return mesh;
+}
+const css = (name) => `#${color(name).getHexString()}`;
+const word = (text) => (ctx) => {
+  ctx.fillStyle = css('--mist');
+  ctx.font = `800 100px ${getComputedStyle(document.documentElement).getPropertyValue('--display')}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.setTransform(1, 0, 0, 2.6, 0, 0); // long letters, like on real tracks
+  ctx.fillText(text, 128, 51, 246);
+};
+const squares = (ctx) => {
+  for (let n = 0; n < 32; n++) {
+    ctx.fillStyle = css((n + (n >> 3)) % 2 ? '--mist' : '--ink');
+    ctx.fillRect((n % 8) * 32, (n >> 3) * 64, 32, 64);
+  }
+};
+
+// Both ends of the track: a round-cornered platform in the middle of a tile, the driving direction being +x.
+function platform() {
+  const group = new Group();
+  const size = 0.98;
+  const slab = (width, height, material) => {
+    const shape = new Mesh(new RoundedBoxGeometry(width, height, width, 4, height / 2), material);
+    shape.receiveShadow = true;
+    return shape;
+  };
+  group.add(slab(size, 0.02, metal(color('--steel').multiplyScalar(0.35), { roughness: 0.6 })));
+  return group;
+}
+
+// A beam over the road, on two pillars.
+function arch(x, top) {
+  const group = new Group();
+  const post = metal(color('--night').lerp(color('--steel'), 0.35));
+  for (const side of [-1, 1]) {
+    group.add(
+      box(0.12, 0.05, 0.12, post, 0, 0.03, side * (ROAD + 0.07)),
+      box(0.07, 0.6, 0.07, post, 0, 0.3, side * (ROAD + 0.07)),
+    );
+  }
+  group.add(box(0.19, 0.08, 2 * ROAD + 0.28, post, 0, 0.62, 0));
+  top.position.y = 0.665;
+  group.add(top);
+  group.position.x = x;
+  return group;
+}
+
+// Boxes painted for the cars, and a row of lamps that turn green when the race starts.
+function buildStart() {
+  const group = platform();
+  const white = paint(color('--mist'), { roughness: 0.9 });
+  const mark = (width, depth, x, z) => {
+    const mesh = new Mesh(new PlaneGeometry(width, depth).rotateX(-Math.PI / 2), white);
+    mesh.position.set(x, 0.024, z);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  };
+  mark(0.05, 2 * ROAD - 0.06, 0.34, 0);
+  for (const z of [-0.2, 0.2]) {
+    mark(0.02, 0.26, 0.27, z);
+    for (const side of [-0.13, 0.13]) mark(0.12, 0.02, 0.21, z + side);
+  }
+  const text = painted('start', 0.6, 0.16, word('START'));
+  text.position.set(-0.4, 0.025, 0);
+  const row = new Group();
+  const lights = [-0.28, -0.14, 0, 0.14, 0.28].map((z) => {
+    const lamp = new Mesh(new CylinderGeometry(0.05, 0.05, 0.02, 24), neon(color('--sun'), 1));
+    lamp.position.set(0, 0.005, z);
+    const halo = glow(color('--sun'), 0.55, 0);
+    halo.position.set(0, 0.06, z);
+    row.add(lamp, halo);
+    return { lamp, halo };
+  });
+  group.add(text, arch(0.5, row));
+  return { group, text, lights };
+}
+
+// The run ends when the car enters the tile: squares across the road there, under a banner with the same ones.
+function buildFinish() {
+  const group = platform();
+  const line = painted('squares', 2 * ROAD, 0.38, squares);
+  line.position.set(-0.3, 0.024, 0);
+  const text = painted('finish', 0.7, 0.3, word('FINISH'));
+  text.position.set(0.12, 0.025, 0);
+  const banner = new Group();
+  banner.add(painted('squares', 2 * ROAD + 0.2, 0.13, squares, { bright: true }));
+  for (const side of [-1, 1]) banner.add(box(0.025, 0.03, 2 * ROAD + 0.28, neon(color('--sun'), 2.2), side * 0.09, 0, 0));
+  group.add(line, text, arch(-0.46, banner));
+  // A wall of light stops the cars at the end, and a beacon stands on each side.
+  group.add(box(0.06, 0.09, 2 * ROAD, metal(color('--night')), 0.42, 0.045, 0), box(0.03, 0.03, 2 * ROAD - 0.06, neon(color('--sun'), 2.2), 0.42, 0.1, 0));
+  for (const side of [-1, 1]) {
+    const halo = glow(color('--sun'), 1.1, 0.45);
+    halo.position.set(-0.46, 0.62, side * (ROAD + 0.07));
+    group.add(halo);
+  }
+  return { group, text };
+}
+
 // null without 3D support.
 export function createRacerView(canvas) {
   const stage = createStage(SIZE, 2048, { bloom: 0.45, daylight: 0.72, vignette: 0.4 });
@@ -293,6 +401,14 @@ export function createRacerView(canvas) {
   scene.add(marks);
   let marked = 0;
 
+  // Sparks when the car that is followed crosses the finish line.
+  const party = new Group();
+  party.scale.setScalar(0.55);
+  scene.add(party);
+  const sparks = [-0.8, 0.8].map((z) => ({ z, ...createSparks(party, 40) }));
+  let celebrated = false;
+  let lights = []; // of the start
+
   let scenery = new Group();
   function setTrack(track) {
     scenery.traverse((part) => {
@@ -321,37 +437,21 @@ export function createRacerView(canvas) {
         band(line, side * ROAD, side * (ROAD + 0.09), 0.02, (p) => (p.bend ? kerb[Math.floor((p.k - 1) / 2) % 2] : null)),
       );
     }
-    scenery.add(band(line, -0.012, 0.012, 0.016, (p) => (p.k % 4 === 1 ? color('--sky') : null)));
+    scenery.add(band(line, -0.012, 0.012, 0.016, (p) => (p.k % 4 === 1 && p.i > 0 && p.i < track.length ? color('--sky') : null)));
 
-    // The run ends when the car enters the last tile: a checkered line under an arch.
-    const [fx, fy] = track.tiles.at(-1);
-    const [dx, dy] = track.exits.at(-1);
-    const finish = new Group();
-    const squares = 8;
-    const square = (2 * ROAD) / squares;
-    for (let row = 0; row < 2; row++) {
-      for (let n = 0; n < squares; n++) {
-        const tile = new Mesh(new PlaneGeometry(square, square).rotateX(-Math.PI / 2), paint((row + n) % 2 ? white : color('--ink')));
-        tile.position.set(row * square, 0.024, -ROAD + (n + 0.5) * square);
-        tile.receiveShadow = true;
-        finish.add(tile);
-      }
-    }
-    const post = metal(color('--steel'));
-    finish.add(
-      box(0.08, 0.62, 0.08, post, 0, 0.31, ROAD + 0.12),
-      box(0.08, 0.62, 0.08, post, 0, 0.31, -ROAD - 0.12),
-      box(0.1, 0.14, 2 * ROAD + 0.36, post, 0, 0.62, 0),
-      box(0.12, 0.05, 2 * ROAD + 0.2, neon(color('--sun'), 2.2), 0, 0.64, 0),
-    );
-    for (const z of [-0.35, 0, 0.35]) {
-      const light = glow(color('--sun'), 0.9, 0.35);
-      light.position.set(0, 0.6, z);
-      finish.add(light);
-    }
-    finish.position.set(fx + 0.5 - dx / 2, 0, fy + 0.5 - dy / 2);
-    finish.rotation.y = -Math.atan2(dy, dx);
-    scenery.add(finish);
+    const [start, finish] = [buildStart(), buildFinish()];
+    lights = start.lights;
+    [[start, 0], [finish, -1]].forEach(([{ group, text }, end]) => {
+      const [x, y] = track.tiles.at(end);
+      const [dx, dy] = track.exits.at(end);
+      group.position.set(x + 0.5, 0, y + 0.5);
+      group.rotation.y = -Math.atan2(dy, dx);
+      if (dy > 0) text.rotation.y = Math.PI; // never upside down for us
+      scenery.add(group);
+    });
+    party.position.set(finish.group.position.x, 0, finish.group.position.z);
+    party.rotation.y = finish.group.rotation.y;
+    celebrated = false;
 
     // The view from far away shows the track as large as it can.
     const [[left, right], [top, bottom]] = [0, 1].map((axis) => {
@@ -491,6 +591,18 @@ export function createRacerView(canvas) {
       ? { x: x + hx, z: z + hy, width: CLOSE * (1 + 1.2 * target.game.speed) }
       : whole;
     for (const key in eye) eye[key] += (wanted[key] - eye[key]) * ease(close ? 260 : 500);
+    // The lamps light up when the race starts.
+    const steps = Math.max(game.steps, ...rivals.map((rival) => rival.game.steps));
+    for (const { lamp, halo } of lights) {
+      lamp.material.color.copy(color(steps ? '--sun' : '--steel')).multiplyScalar(steps ? 2.4 : 0.5);
+      halo.material.opacity = steps ? 0.5 : 0;
+    }
+    if (!target.game.finished) celebrated = false;
+    else if (!celebrated) {
+      celebrated = true;
+      if (!calm) for (const { z, burst } of sparks) burst({ x: -0.8, z }, color('--sun').lerp(color('--mist'), 0.5).multiplyScalar(4), [0.6, 0], 0.4, 1500);
+    }
+    for (const { update } of sparks) update(elapsed);
     breeze.value = calm ? 0 : performance.now() / 1000;
     float();
     look(eye.x, eye.z, eye.width, TILT);
