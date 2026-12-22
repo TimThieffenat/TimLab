@@ -1,17 +1,33 @@
 # TimLab
 
-The portfolio of Tim Thieffenat.
+The portfolio of Tim Thieffenat: games, apps, tools, and AIs trained on simple games that visitors watch playing at several points in their training.
 
-Two parts that work together:
+![The TimLab home page: the same AI playing Snake at five points in its training](site/public/share.png)
+
+## What is on the website
+
+| Project | What it is | On its page |
+| --- | --- | --- |
+| Self-taught Snake | An AI that learns Snake from scratch | The AI playing live at five points in its training |
+| Pong | The two-paddle classic | Playable against a simple computer opponent, not an AI yet |
+| NeuroTrain | A deep learning library written in Python | Description and link to the code |
+| RiffFinder | A guitar companion for Android | Short description |
+| PerfectPitch | An Android game to train your ear | Short description |
+
+The website is not online yet. The next steps are in [TODO.md](TODO.md).
+
+## How it is organized
 
 - `site/`: the website, static, built with [Astro](https://astro.build).
 - `workshop/`: the Python workspace for making games and training AIs on them with [NeuroTrain](https://github.com/TimThieffenat/NeuroTrain).
 
-The website shows games, apps, simulations, and AIs trained locally that visitors watch playing at several points in their training. What is left to do is in [TODO.md](TODO.md).
+AIs are trained in the workshop, on your own computer. Each checkpoint is saved as a JSON file, and the visitor's browser runs it: there is no server and no video.
 
 ## Run the website
 
 Requires Node 22.23.4 or newer.
+
+On Windows, double-click `start.bat`: it installs what is missing the first time, then opens the website in your browser. Otherwise:
 
 ```bash
 cd site
@@ -82,7 +98,7 @@ For two players, start from `pong.py` instead. Player 0 is on the left, player 1
 - `step([left, right])` plays both moves at once and returns both rewards;
 - `action_for_keys(held, player)` replaces `action_for_key` and receives the set of keys held down.
 
-`train.py`, `play.py` and `publish.py` then work with that game. A game must always end, otherwise training never stops.
+`play.py` works with both kinds of game. `train.py` and `publish.py` only support one-player games for now. A game must always end, otherwise training never stops.
 
 To show it on the website, its rules must also be rewritten in JavaScript in `site/src/demos/<game>/`, with a test like `site/tests/snake.test.js`: the same games are replayed there and must match exactly.
 
