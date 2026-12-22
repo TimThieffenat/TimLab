@@ -30,33 +30,42 @@ const first = new Set([0, Math.floor((rivals.length - 1) / 2), rivals.length - 1
       <span class="accent">Best here <b data-best>none</b></span>
     </p>
     <div class="buttons">
-      <button type="button" data-start>Start</button>
-      <button type="button" class="second" data-new>New track</button>
+      <button type="button" class="button" data-start>Start</button>
+      <button type="button" class="button" data-new>New track</button>
+      {trained.length > 0 && <button type="button" class="button" data-watch>Let the AI drive</button>}
     </div>
     <p class="status" data-status role="status"></p>
-    <fieldset>
-      <legend>Your rivals on this track</legend>
-      {rivals.map((name, i) => (
-        <label>
-          <input type="checkbox" checked={first.has(i)} data-rival />
-          <span class="number">{i + 1}</span>
-          <span>{name}</span>
-          <output></output>
-        </label>
-      ))}
-    </fieldset>
-    <label>
-      Show what an AI would see from your car{' '}
-      <select data-sight>
-        <option value="0">Off</option>
-        {[8, 12, 20, 32].map((rays) => <option value={rays}>{rays} lines</option>)}
-      </select>
-    </label>
-    {trained.length > 0 && (
-      <div class="mind">
-        <p><label for="racer-mind">Watch the network of</label> <select id="racer-mind" data-watched></select></p>
-        <canvas class="network" role="img" aria-label="The neural network of this rival, lighting up as it drives"></canvas>
+    <div class="menus">
+      <div>
+        <span aria-hidden="true">Rivals</span>
+        <details>
+          <summary aria-label="Choose your rivals"><span data-count>{first.size}</span> chosen</summary>
+          <fieldset>
+            <legend>Your rivals on this track</legend>
+            {rivals.map((name, i) => (
+              <label>
+                <input type="checkbox" checked={first.has(i)} data-rival />
+                <span class="number">{i + 1}</span>
+                <span>{name}</span>
+              </label>
+            ))}
+          </fieldset>
+        </details>
       </div>
+      <label>
+        <span>What AIs see</span>
+        <select data-sight title="Show it around your car">
+          <option value="0">Off</option>
+          {[8, 12, 20, 32].map((rays) => <option value={rays}>{rays} lines</option>)}
+        </select>
+      </label>
+      {trained.length > 0 && <label><span>Network of</span> <select data-watched></select></label>}
+    </div>
+    <ul class="times" aria-label="Rivals in the race">
+      {rivals.map((_, i) => <li hidden={!first.has(i)}><span class="number">{i + 1}</span> <output>ready</output></li>)}
+    </ul>
+    {trained.length > 0 && (
+      <canvas class="network" role="img" aria-label="The neural network of this rival, lighting up as it drives"></canvas>
     )}
     <p class="keys">Hold the up arrow to accelerate, steer with left and right, and brake with the down arrow before tight bends.</p>
     <p class="touch">Hold Go to accelerate, Left or Right to steer, and Brake before tight bends.</p>
@@ -87,6 +96,7 @@ const first = new Set([0, Math.floor((rivals.length - 1) / 2), rivals.length - 1
   let game = newGame();
   let before = position(game);
   let playing = false;
+  let watching = false; // the visitor follows an AI instead of driving
   let best = Infinity; // steps, on this track
   let action = 0;
 
@@ -97,7 +107,7 @@ const first = new Set([0, Math.floor((rivals.length - 1) / 2), rivals.length - 1
     ? models.map((model) => (car: Racer) => bestAction(model, car.observe()))
     : [0.045, 0.06, 0.08].map((speed) => (car: Racer) => botAction(car, speed));
   const boxes = [...root.querySelectorAll<HTMLInputElement>('[data-rival]')];
-  const outputs = boxes.map((box) => box.closest('label')!.querySelector('output')!);
+  const outputs = [...root.querySelectorAll<HTMLOutputElement>('.times output')];
   // The network of one rival in the race. Bots have none.
   const watched = root.querySelector<HTMLSelectElement>('[data-watched]');
   const raysOf = (model: any) => model.layers[0].in_features - 3;
@@ -143,7 +153,11 @@ const first = new Set([0, Math.floor((rivals.length - 1) / 2), rivals.length - 1
 
   function lineUp() {
     const chosen = boxes.flatMap((box, index) => (box.checked ? [index] : []));
-    outputs.forEach((output) => (output.textContent = ''));
+    outputs.forEach((output, index) => {
+      output.textContent = 'ready';
+      output.closest('li')!.hidden = !boxes[index].checked;
+    });
+    find('[data-count]').textContent = String(chosen.length);
     rivals = chosen.map((index) => {
       const car = newGame(game.track, models.length ? raysOf(models[index]) : 20);
       return { index, game: car, before: position(car), action: 0 };
@@ -154,7 +168,8 @@ const first = new Set([0, Math.floor((rivals.length - 1) / 2), rivals.length - 1
     watched.replaceChildren(...chosen.map((index) => new Option(`Rival ${index + 1}`, String(index))));
     // The strongest one, unless the visitor picked another that is still in the race.
     watched.value = wanted && chosen.includes(Number(wanted)) ? wanted : String(chosen.at(-1) ?? '');
-    watched.closest<HTMLElement>('.mind')!.hidden = !chosen.length;
+    watched.disabled = !chosen.length;
+    find('.network').hidden = !chosen.length;
     watch();
   }
 
@@ -168,12 +183,28 @@ const first = new Set([0, Math.floor((rivals.length - 1) / 2), rivals.length - 1
     status.textContent = '';
   }
 
-  start.addEventListener('click', () => {
+  function go() {
     run(game.track);
-    playing = racing = true;
+    racing = !watching || rivals.length > 0;
+    playing = !watching;
+    if (!racing) {
+      status.textContent = 'Choose at least one rival to watch.';
+      return;
+    }
     start.textContent = 'Restart';
     // On a phone the buttons are below the track.
     canvas.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+  }
+  start.addEventListener('click', go);
+  const watchButton = root.querySelector<HTMLButtonElement>('[data-watch]');
+  watchButton?.addEventListener('click', () => {
+    watching = !watching;
+    root.classList.toggle('watching', watching);
+    watchButton.textContent = watching ? 'Drive yourself' : 'Let the AI drive';
+    if (watching) return go();
+    run(game.track);
+    playing = racing = false;
+    start.textContent = 'Start';
   });
   find('[data-new]').addEventListener('click', () => {
     run();
@@ -195,6 +226,17 @@ const first = new Set([0, Math.floor((rivals.length - 1) / 2), rivals.length - 1
   }
   if (view) lineUp();
 
+  // The menu closes like any other: with Escape, or by going elsewhere.
+  const menu = find<HTMLDetailsElement>('details');
+  addEventListener('pointerdown', (event) => {
+    if (!menu.contains(event.target as Node)) menu.open = false;
+  });
+  menu.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !menu.open) return;
+    menu.open = false;
+    menu.querySelector('summary')!.focus();
+  });
+
   function moveRivals() {
     for (const rival of rivals) {
       const { game: car } = rival;
@@ -209,9 +251,20 @@ const first = new Set([0, Math.floor((rivals.length - 1) / 2), rivals.length - 1
 
   function step() {
     moveRivals();
+    if (watching) follow();
     if (playing) drive();
     else before = position(game);
     racing = playing || (game.steps < LONGEST && rivals.some(({ game: car }) => !car.done && car.steps < LONGEST));
+    if (watching && !racing) start.textContent = 'Race again';
+  }
+
+  const spied = () => rivals.findIndex(({ index }) => watched && index === Number(watched.value));
+
+  function follow() {
+    const { index, game: car } = rivals[spied()];
+    find('[data-time]').textContent = seconds(car.steps);
+    if (!car.done) view!.mark(car);
+    status.textContent = !car.done ? '' : car.finished ? `Rival ${index + 1} finishes in ${seconds(car.steps)} seconds.` : `Rival ${index + 1} left the road, ${car.score}% of the way.`;
   }
 
   function drive() {
@@ -239,23 +292,45 @@ const first = new Set([0, Math.floor((rivals.length - 1) / 2), rivals.length - 1
   function draw(progress: number, elapsed: number) {
     if (!view || !visible.has(canvas)) return;
     // The visitor's car, and the AI whose network is showing.
-    const spied = rivals.findIndex(({ index }) => watched && index === Number(watched.value));
-    const seen = Number(sight.value) ? [0, spied + 1].slice(0, spied < 0 ? 1 : 2) : [];
-    view.draw({ seen, before, game, action, rivals, progress: racing ? progress : 1, close: playing && !calm, elapsed });
+    const other = spied() + 1; // 0 when there is none
+    const followed = watching ? other : 0;
+    const seen = Number(sight.value) ? [...new Set([followed, other])] : [];
+    const close = !calm && (followed ? racing && !rivals[followed - 1].game.done : playing);
+    view.draw({ seen, followed, before, game, action, rivals, progress: racing ? progress : 1, close, elapsed });
   }
 
   runClock({ stepMs: STEP_MS, isPlaying: () => racing, step, draw });
 </script>
 
 <style>
-  fieldset { display: grid; gap: 0.4rem; width: 100%; margin: 0; padding: 0; border: 0; }
-  legend { margin-bottom: 0.5rem; padding: 0; font-weight: 700; }
-  fieldset label { display: grid; grid-template-columns: auto auto 1fr auto; gap: 0.7rem; align-items: center; cursor: pointer; }
+  /* The track stays in sight next to the long list of rivals. */
+  @media (min-width: 48.01rem) {
+    .racer { align-items: start; }
+    .racer > :first-child { position: sticky; top: 1rem; }
+  }
+  .watching :is(.pedals, .keys, .touch) { display: none; }
+  .menus { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.75rem; width: 100%; }
+  .menus > * > span { display: block; margin-bottom: 0.25rem; }
+  summary, select { width: 100%; }
+  fieldset {
+    position: absolute;
+    z-index: 1;
+    inset: calc(100% + 0.25rem) 0 auto;
+    display: grid;
+    gap: 0.4rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0.8rem;
+    border: 1px solid var(--steel);
+    background: var(--ink);
+  }
+  legend { position: absolute; clip-path: inset(50%); }
+  .times { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0; padding: 0; list-style: none; }
+  .times li:not([hidden]) { display: flex; gap: 0.5rem; }
+  fieldset label { display: grid; grid-template-columns: auto auto 1fr; gap: 0.7rem; align-items: center; cursor: pointer; }
   input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--sun); }
   output { font-variant-numeric: tabular-nums; }
-  .mind { width: 100%; }
-  .network { display: block; width: 100%; height: 34rem; }
-  select { padding: 0.35rem 0.5rem; border: 1px solid var(--steel); background: var(--night); color: var(--mist); font: 1rem var(--text); }
+  .network:not([hidden]) { display: block; width: 100%; height: 34rem; }
   .number {
     width: 1.6rem;
     border-radius: 50%;

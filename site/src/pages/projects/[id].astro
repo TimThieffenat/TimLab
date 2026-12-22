@@ -1,14 +1,16 @@
 ---
 import { getCollection, render } from 'astro:content';
+import AppPieces from '../../apps/AppPieces.astro';
 import PongDemo from '../../demos/pong/PongDemo.astro';
 import RacerDemo from '../../demos/racer/RacerDemo.astro';
 import SnakeDemo from '../../demos/snake/SnakeDemo.astro';
+import WalkerDemo from '../../demos/walker/WalkerDemo.astro';
 import Making from '../../home/Making.astro';
 import Algorithms from '../../home/Algorithms.astro';
 import AppIntro from '../../home/AppIntro.astro';
 import ProjectScene from '../../home/ProjectScene.astro';
-import Screenshots from '../../home/Screenshots.astro';
 import Page from '../../layouts/Page.astro';
+import Training from '../../training/Training.astro';
 
 export async function getStaticPaths() {
   const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
@@ -19,18 +21,19 @@ export async function getStaticPaths() {
   });
 }
 
-const demos = { snake: SnakeDemo, pong: PongDemo, racer: RacerDemo };
+const apps = ['rifffinder', 'rifffinder-bass', 'perfectpitch'];
+const demos = { snake: SnakeDemo, pong: PongDemo, racer: RacerDemo, walker: WalkerDemo };
 
 const { project, next } = Astro.props;
-const { title, summary, link, demo, screenshots } = project.data;
+const { title, summary, link, demo } = project.data;
 const Demo = demo && demos[demo];
 const { Content } = await render(project);
 ---
 <Page title={`${title}, on TimLab`} description={summary}>
-  {screenshots.length > 0 ? (
+  {apps.includes(project.id) ? (
     <>
       <AppIntro id={project.id} title={title}><Content /></AppIntro>
-      <Screenshots images={screenshots} />
+      <AppPieces id={project.id} />
     </>
   ) : (
     <>
@@ -43,6 +46,7 @@ const { Content } = await render(project);
       <article class="story"><Content /></article>
     </>
   )}
+  <Training project={project.id} />
   <Making project={project.id} />
   <a class="next" href={`/projects/${next.id}/`}>
     <span>Next project</span>

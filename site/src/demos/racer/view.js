@@ -396,7 +396,8 @@ export function createRacerView(canvas) {
 
   // before and game are the last two steps, progress goes from 0 to 1 between them, elapsed is in ms.
   // seen lists the cars to draw with their sight: 0 for the visitor's, then 1 for the first rival, and so on.
-  function draw({ before, game, action, rivals, progress, close, elapsed, seen = [] }) {
+  // followed is the car the camera follows, counted the same way. The visitor's is only there when it is that one.
+  function draw({ before, game, action, rivals, progress, close, elapsed, seen = [], followed = 0 }) {
     const between = (a, b) => a + (b - a) * progress;
     const ease = (rate) => 1 - Math.exp(-elapsed / rate);
     function place({ car, front, brakes }, was, now, chosen, lane) {
@@ -411,6 +412,7 @@ export function createRacerView(canvas) {
       for (const lamp of brakes) lamp.visible = chosen > 2;
     }
     place(mine, before, game, action, 0);
+    mine.car.visible = !followed;
     // Cars go through each other: a small shift to the side keeps rivals visible when they are level.
     others.forEach((built, n) => place(built, rivals[n].before, rivals[n].game, rivals[n].action, [0.14, -0.14, 0.07, -0.07][n % 4]));
     for (const { group } of sights) group.visible = false;
@@ -421,10 +423,11 @@ export function createRacerView(canvas) {
       sights[n].group.visible = true;
     });
 
-    const x = between(before.x, game.x);
-    const z = between(before.y, game.y);
-    const hx = between(before.heading[0], game.heading[0]);
-    const hy = between(before.heading[1], game.heading[1]);
+    const target = followed ? rivals[followed - 1] : { before, game };
+    const x = between(target.before.x, target.game.x);
+    const z = between(target.before.y, target.game.y);
+    const hx = between(target.before.heading[0], target.game.heading[0]);
+    const hy = between(target.before.heading[1], target.game.heading[1]);
     for (const puff of puffs) {
       puff.age += elapsed;
       const life = Math.min(1, puff.age / 700);

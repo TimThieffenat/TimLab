@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { answer, boost, chance, convolve, growForest, growTree, kMeans, mainAxis, neighbors, pool, remember, spreadGroups } from '../src/home/scenes/algorithms.js';
+import { answer, boost, BOTTOM, chance, convolve, descend, growForest, growTree, hill, HOLLOW, kMeans, mainAxis, neighbors, OPTIMIZERS, pool, remember, spreadGroups } from '../src/home/scenes/algorithms.js';
 import { crescents } from '../src/home/scenes/learner.js';
 
 const sample = crescents(110);
@@ -59,4 +59,31 @@ test('PCA finds the direction of the points', () => {
   const { middle, angle } = mainAxis([[0, 0], [1, 1], [2, 2]]);
   assert.deepEqual(middle, [1, 1]);
   assert.ok(Math.abs(angle - Math.PI / 4) < 1e-9);
+});
+
+test('the optimizers move like those of NeuroTrain', () => {
+  // Positions after 20 steps, computed with Core/optimizer.py.
+  const expected = {
+    SGD: [-1.768, 0.0],
+    Momentum: [-0.471, -0.524],
+    Nesterov: [-0.461, -0.059],
+    AdaGrad: [-1.085, 0.005],
+    RMSProp: [-2.661, 0.366],
+    Adam: [-1.213, -0.407],
+    Lion: [-3.0, 0.5],
+  };
+  assert.deepEqual(Object.keys(OPTIMIZERS), Object.keys(expected));
+  for (const [name, end] of Object.entries(expected)) {
+    // A long narrow valley, 0.5 * (x² + 20 y²), from (-4, 1.5).
+    const reached = [[(x) => x, -4], [(y) => 20 * y, 1.5]].map(([slope, start]) => descend(OPTIMIZERS[name], slope, start, 20).at(-1));
+    reached.forEach((value, axis) => assert.ok(Math.abs(value - end[axis]) < 0.002, `${name}: ${value}`));
+  }
+});
+
+test('on the hill of the page, SGD stays in the hollow while Momentum and Lion reach the bottom', () => {
+  const ends = { SGD: HOLLOW, Momentum: BOTTOM, Lion: BOTTOM };
+  for (const [name, end] of Object.entries(ends)) {
+    const path = descend(OPTIMIZERS[name], (x) => 32 * hill(x).slope, 0.7, 200);
+    assert.ok(path.slice(-15).every((x) => Math.abs(x - end) < 0.12), `${name}: ${path.at(-1)}`);
+  }
 });

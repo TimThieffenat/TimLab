@@ -3,7 +3,7 @@
 import { BoxGeometry, Color } from 'three';
 import { color } from '../../demos/scene.js';
 import { convolve, pool } from './algorithms.js';
-import { closing, createGround, low } from './field.js';
+import { closing, createGround, low, stand } from './field.js';
 import { add, ease, paint } from './parts.js';
 
 const PICTURE = [
@@ -36,7 +36,8 @@ export const size = 32;
 export const light = {};
 
 export function create({ scene, look }) {
-  look(size / 2, size / 2, 34.5, 0.55);
+  stand(scene);
+  look(size / 2, size / 2, 36, 0.55);
   const maps = FILTERS.map((filter) => convolve(PICTURE, filter));
   const pools = maps.map(pool);
   const [side, small] = [maps[0].length, pools[0].length];

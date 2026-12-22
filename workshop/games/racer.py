@@ -30,7 +30,16 @@ RAYS = {
     20: (0.9510565162951535, 0.3090169943749474),
     32: (0.9807852804032304, 0.1950903220161282),
 }
-CHECKPOINTS = [0, 100, 200, 400, 800]  # runs driven; provisional, no AI has been trained yet
+CHECKPOINTS = [0, 100, 150, 200, 300, 500, 1000]  # runs driven
+# Settings of train.py that suit this game.
+TRAINING = {"gamma": 0.95, "exploration": 200, "memory": 200_000, "hold": 3}
+# The networks of the website: neurons and options of Game.
+NETWORKS = [("8", {"rays": 8}), ("16", {"rays": 12}), ("32", {"rays": 20}), ("32x32", {"rays": 32})]
+# The rivals on the website, slowest first: folder in models/racer and games played. The first one leaves the road.
+RIVALS = [
+    ("8-8", 100), ("20-32", 200), ("12-16", 200), ("20-32", 300), ("32-32x32", 150),
+    ("8-8", 300), ("8-8", 1000), ("12-16", 300), ("12-16", 1000), ("32-32x32", 500),
+]  # fmt: skip
 
 
 class Track:

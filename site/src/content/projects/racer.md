@@ -10,11 +10,11 @@ A racing game seen from above, in the spirit of Trackmania. Accelerate on the st
 
 ## Race against the others
 
-Pick your rivals under the track. Everyone starts at the same time on the same track, and cars pass through each other, so only speed counts. Their times appear next to their names.
+Pick your rivals in the menu next to the track, or let the AI drive and follow the one you like. Everyone starts at the same time on the same track, and cars pass through each other, so only speed counts. Their times appear next to their numbers.
 
-Until AIs are trained, the rivals are simple bots that know the track: they steer towards the next stretch of road and brake more or less late.
+The ten rivals are AIs, listed from the weakest to the strongest. Their networks have different sizes and lines of sight, and they trained for 100 to 1,000 runs. The first one leaves the road early on. The best two finish in about 14 seconds. The network of the rival you choose lights up as it drives.
 
-## What an AI will see
+## What an AI sees
 
 Lines leave the center of the car in every direction, inside an oval that reaches further ahead than behind. Each line measures how far the edge of the road is, or says that there is none that close. The AI gets these distances, its speed, its slide and the position of its wheel, and nothing else: it does not know the track. You can show these lines around your own car, from 8 to 32 of them.
 
@@ -22,6 +22,4 @@ Lines leave the center of the car in every direction, inside an oval that reache
 
 Each track starts from a random spot and moves forward one to three tiles at a time, turning left or right after each stretch. If it runs into itself or into the edge, it is thrown away and another one is tried, until 15 bends fit.
 
-## Next
-
-AIs will learn to drive on many of these tracks at once, so that they learn to drive and not to memorise a single track. They will then take the place of the bots.
+The AIs trained on a new track at every run, so they learned to drive and not to memorise a single track.

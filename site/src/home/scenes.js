@@ -7,6 +7,7 @@ import * as beacons from './scenes/beacons.js';
 import * as boosting from './scenes/boosting.js';
 import * as convolution from './scenes/convolution.js';
 import * as density from './scenes/density.js';
+import * as descent from './scenes/descent.js';
 import * as dropout from './scenes/dropout.js';
 import * as ear from './scenes/ear.js';
 import * as forest from './scenes/forest.js';
@@ -16,6 +17,7 @@ import * as means from './scenes/means.js';
 import * as memory from './scenes/memory.js';
 import * as neighbors from './scenes/neighbors.js';
 import * as normalization from './scenes/normalization.js';
+import * as pixels from './scenes/pixels.js';
 import * as steps from './scenes/steps.js';
 import * as tree from './scenes/tree.js';
 import * as tubes from './scenes/tubes.js';
@@ -25,8 +27,8 @@ import * as tuner from './scenes/tuner.js';
 // create(stage), which returns update(seconds, elapsed).
 const bass = { ...tuner, create: (stage) => tuner.create(stage, 4) };
 const scenes = {
-  axis, bass, beacons, boosting, convolution, density, dropout, ear, forest, glasses,
-  learning, means, memory, neighbors, normalization, steps, tree, tubes, tuner,
+  axis, bass, beacons, boosting, convolution, density, descent, dropout, ear, forest, glasses,
+  learning, means, memory, neighbors, normalization, pixels, steps, tree, tubes, tuner,
 };
 
 // Both return a function that draws the next image, `elapsed` ms after the last one. Null without 3D support.

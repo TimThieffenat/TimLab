@@ -1,8 +1,9 @@
 // The games of the home page. They use the rules and the views of demos/, and play by themselves:
-// Snake with its trained AI, Pong and Racer with simple drivers.
+// Snake and Walker with their trained AIs, Pong and Racer with simple drivers.
 // Each one takes its canvas and returns { stepMs, step(), draw(progress, elapsed) }, or null without 3D support.
 import snakeAI from '../data/snake/00100.json';
-import { bestAction } from '../demos/neurotrain.js';
+import walkerAI from '../data/timelines/walker/person-human-2.json';
+import { bestAction, predict } from '../demos/neurotrain.js';
 import { PADDLE, Pong } from '../demos/pong/game.js';
 import { createPongView } from '../demos/pong/view.js';
 import { botAction } from '../demos/racer/bots.js';
@@ -11,6 +12,8 @@ import { createRacerView } from '../demos/racer/view.js';
 import { color } from '../demos/scene.js';
 import { Snake } from '../demos/snake/game.js';
 import { createSnakeView } from '../demos/snake/view.js';
+import { STEP_MS as WALKER_MS, Walker } from '../demos/walker/game.js';
+import { createWalkerView } from '../demos/walker/view.js';
 
 const REST = 8; // steps between the end of a game and the next one
 const mix = (a, b, share) => a + (b - a) * share;
@@ -105,4 +108,27 @@ function racer(canvas) {
   };
 }
 
-export const games = { snake, pong, racer };
+function walker(canvas) {
+  const view = createWalkerView(canvas);
+  if (!view) return null;
+  let game, before, wait;
+  const look = () => ({ x: [...game.x], y: [...game.y] });
+  const restart = () => {
+    game = new Walker({ body: 'person', legs: 'human', count: 2, weight: 40 });
+    [before, wait] = [look(), 0];
+    view.setWalker(game, 'person');
+  };
+  restart();
+  return {
+    stepMs: WALKER_MS,
+    step() {
+      before = look();
+      if (!game.done) game.step(predict(walkerAI.at(-1).model, game.observe()));
+      else if (++wait > REST * 5) restart();
+    },
+    draw: (progress, elapsed) => view.draw({ before, game, progress, elapsed }),
+  };
+}
+
+export { snakeAI }; // also plays at the top of the home page (scenes/pixels.js)
+export const games = { snake, pong, racer, walker };

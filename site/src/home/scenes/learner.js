@@ -1,7 +1,6 @@
-// A tiny neural network (2 inputs, two layers of 10, 1 output) that learns to tell two groups of points apart.
-// It really trains, in the page, one small batch at a time.
+// A tiny neural network (2 inputs, the hidden layers it is given, 1 output) that learns to tell two groups of points
+// apart. It really trains, in the page, one small batch at a time.
 
-const LAYERS = [2, 10, 10, 1];
 const BATCH = 16;
 const RATE = 0.12;
 
@@ -16,10 +15,41 @@ export function crescents(count) {
   });
 }
 
+const { PI, random, sin, cos, sqrt } = Math;
+const blur = (size) => (random() - 0.5) * size;
+
+// How the two groups can be laid out: a random point of group 0 or 1, in the same square.
+export const SHAPES = {
+  Crescents: null, // crescents() above
+  Ring(group) {
+    const [angle, far] = [2 * PI * random(), group ? 0.32 * sqrt(random()) : 0.62 + 0.2 * random()];
+    return [far * cos(angle), far * sin(angle)];
+  },
+  Corners(group) {
+    const [x, y, side] = [0.2 + 0.6 * random(), 0.2 + 0.6 * random(), random() < 0.5 ? -1 : 1];
+    return [side * x, (group ? side : -side) * y];
+  },
+  Waves(group) {
+    const x = random() * 2 - 1;
+    return [x, 0.42 * sin(x * 5) + (group ? 0.24 : -0.24) + blur(0.14)];
+  },
+  Spirals(group) {
+    const along = sqrt(random());
+    const [angle, far] = [along * 2.25 * PI + group * PI, 0.1 + 0.78 * along];
+    return [far * cos(angle) + blur(0.06), far * sin(angle) + blur(0.06)];
+  },
+};
+
+// The groups alternate, whatever the shape.
+export const examples = (shape, count) =>
+  SHAPES[shape] ? Array.from({ length: count }, (_, n) => ({ at: SHAPES[shape](n % 2), group: n % 2 })) : crescents(count);
+
 export class Learner {
-  constructor() {
-    this.weights = LAYERS.slice(1).map((outputs, l) =>
-      Array.from({ length: outputs }, () => Array.from({ length: LAYERS[l] + 1 }, () => (Math.random() * 2 - 1) * (l ? 0.7 : 1.6))),
+  // hidden: the number of neurons of each layer between the inputs and the output.
+  constructor(hidden) {
+    const layers = [2, ...hidden, 1];
+    this.weights = layers.slice(1).map((outputs, l) =>
+      Array.from({ length: outputs }, () => Array.from({ length: layers[l] + 1 }, () => (random() * 2 - 1) * (l ? 0.7 : 1.6))),
     ); // the last weight of each neuron is its bias
   }
 
@@ -39,6 +69,11 @@ export class Learner {
 
   guess(input) {
     return this.forward(input).at(-1)[0];
+  }
+
+  // How many of the points it puts in their own group.
+  score(points) {
+    return points.filter(({ at, group }) => this.guess(at) > 0.5 === Boolean(group)).length;
   }
 
   train(points) {

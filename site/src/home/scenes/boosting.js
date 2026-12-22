@@ -1,7 +1,7 @@
 // NeuroTrain: gradient boosting. On the left, the points still wrong are big and a small tree learns to correct them.
 // Its correction is then added to the total, on the right.
 import { answer, boost, chance } from './algorithms.js';
-import { balls, closing, createGround, groups } from './field.js';
+import { balls, closing, createGround, groups, stand } from './field.js';
 import { crescents } from './learner.js';
 import { ease, mix } from './parts.js';
 
@@ -15,7 +15,8 @@ export const size = 32;
 export const light = {};
 
 export function create({ scene, look }) {
-  look(size / 2, size / 2 + 0.2, 38.5, 0.6);
+  stand(scene);
+  look(size / 2, size / 2 + 0.2, 39.5, 0.6);
   const points = crescents(90);
   const { trees, errors } = boost(points.map(({ at }) => at), points.map(({ group }) => group), ROUNDS, 2, RATE);
   const left = createGround(scene, { x: 6.6, z: 16, cols: 13, rows: 13 });

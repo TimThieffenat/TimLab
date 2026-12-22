@@ -1,0 +1,170 @@
+---
+// "How it learned": the curves recorded during training, with the moments that matter. Only for projects with a history.
+import { measures, prepare, say } from './measures.js';
+import Rallies from './Rallies.astro';
+
+const { project } = Astro.props;
+const histories = import.meta.glob('../data/history/**/*.json', { eager: true, import: 'default' });
+const checkpoints = import.meta.glob<{ games: number; score: number }>('../data/*/*.json', { eager: true, import: 'default' });
+const folder = `../data/history/${project}/`;
+const variants = Object.keys(histories).filter((path) => path.startsWith(folder));
+const history = histories[`../data/history/${project}.json`]
+  ?? (variants.length && Object.fromEntries(variants.map((path) => [path.slice(folder.length, -'.json'.length), histories[path]])));
+const stages = Object.keys(checkpoints)
+  .filter((path) => path.startsWith(`../data/${project}/`))
+  .sort()
+  .map((path) => ({ games: checkpoints[path].games, score: checkpoints[path].score }));
+const shown = history && measures[project] ? measures[project]({ history, stages }).map(prepare) : [];
+---
+{shown.length > 0 && (
+  <section class="training" aria-labelledby="training">
+    <h2 id="training">How it learned</h2>
+    <fieldset class="tabs">
+      <legend>Curve</legend>
+      {shown.map(({ name }, i) => (
+        <label><input type="radio" name="measure" value={i} checked={i === 0} /><span>{name}</span></label>
+      ))}
+    </fieldset>
+    <div class="body">
+      <div>
+        <p class="reading" data-reading></p>
+        <svg tabindex="0" role="img" aria-label="Training curve. Its numbers are in the table below."></svg>
+      </div>
+      {shown.map(({ name, names, text, moments }, i) => (
+        <div class="note" data-story hidden={i > 0}>
+          <h3>{name}</h3>
+          <p>{text}</p>
+          {names.length > 0 && <ul>{names.map((line, n) => <li><i class={`line-${n}`} />{line} <b data-value></b></li>)}</ul>}
+          <ol>
+            {moments.map((moment) => <li><strong>{moment.title}</strong><p>{moment.text}</p></li>)}
+          </ol>
+        </div>
+      ))}
+    </div>
+    {shown.map((measure, i) => (
+      <details data-table hidden={i > 0}>
+        <summary>Show the numbers</summary>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{measure.xName}</th>
+              {(measure.names.length ? measure.names : [measure.name]).map((name) => <th scope="col">{name}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {measure.lines[0].map(([x], row, all) => (row % Math.ceil(all.length / 20) === 0 || row === all.length - 1) && (
+              <tr><td>{x.toLocaleString('en')}</td>{measure.lines.map((line) => <td>{say(line[row][1], measure)}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    ))}
+    {project === 'pong' && <Rallies />}
+    <script type="application/json" data-curves set:html={JSON.stringify(shown).replaceAll('<', '\\u003c')}></script>
+  </section>
+)}
+
+<script>
+  import { say } from './measures.js';
+  import { createPlot } from './plot.js';
+
+  const section = document.querySelector<HTMLElement>('.training');
+  if (section) {
+    const shown = JSON.parse(section.querySelector('[data-curves]')!.textContent!);
+    const reading = section.querySelector('[data-reading]')!;
+    let current = shown[0];
+    const show = createPlot(section.querySelector('svg')!, (points: [number, number][] | null) => {
+      const values = points?.map(([, y]) => say(y, current)) ?? [];
+      const where = points ? `${current.xName}: ${points[0][0].toLocaleString('en')}` : '';
+      reading.textContent = current.names.length ? where : [where, ...values].filter(Boolean).join(', ');
+      // With several lines, each value goes next to the name of its line.
+      section.querySelectorAll('.note:not([hidden]) [data-value]').forEach((slot, i) => (slot.textContent = values[i] ?? ''));
+    });
+    const choose = (index: number) => {
+      current = shown[index];
+      for (const kind of ['story', 'table']) {
+        section.querySelectorAll<HTMLElement>(`[data-${kind}]`).forEach((part, i) => (part.hidden = i !== index));
+      }
+      show(current);
+    };
+    section.querySelector('.tabs')!.addEventListener('change', (event) => choose(Number((event.target as HTMLInputElement).value)));
+    choose(Number(section.querySelector<HTMLInputElement>('.tabs :checked')!.value)); // the browser may remember a choice
+  }
+</script>
+
+<style>
+  .training {
+    margin: 0 calc(-1 * var(--gutter)) clamp(4rem, 9vw, 7rem);
+    padding: clamp(2rem, 4vw, 3.5rem) var(--gutter);
+    background: var(--ink);
+    color: var(--mist);
+  }
+  .training :focus-visible { outline-color: var(--mist); }
+  h2 { font-size: clamp(1.5rem, 3vw, 2.4rem); }
+  h3 { margin: 0; font: 700 1.25rem/1.3 var(--display); }
+
+  .tabs { display: flex; flex-wrap: wrap; gap: 0.4rem; min-width: 0; margin: 1.5rem 0 0; padding: 0; border: 0; }
+  legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tabs label { position: relative; cursor: pointer; }
+  .tabs input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .tabs span { display: grid; place-items: center; min-height: 44px; padding: 0.4rem 1rem; background: var(--night); font-weight: 700; }
+  .tabs label:hover span { background: color-mix(in oklab, var(--steel) 45%, var(--night)); }
+  .tabs input:checked + span { background: var(--sun); color: var(--ink); }
+  .tabs input:focus-visible + span { outline: 3px solid var(--mist); outline-offset: 3px; }
+
+  .body { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 1rem var(--gap); margin-top: 1rem; }
+  .reading { min-height: 1.6em; text-align: right; font-weight: 700; }
+  svg { display: block; width: 100%; height: clamp(19rem, 34vw, 30rem); touch-action: pan-y; }
+  svg :global(text) { fill: var(--sky); font: 1rem var(--text); font-variant-numeric: tabular-nums; }
+  svg :global(.grid) { stroke: color-mix(in oklab, var(--steel) 30%, var(--ink)); }
+  svg :global(path) { fill: none; stroke: var(--sun); stroke-linejoin: round; stroke-linecap: round; }
+  svg :global(.noise) { stroke-width: 1; opacity: 0.35; }
+  svg :global(.curve) { stroke-width: 2.5; }
+  /* Several lines are steps of one scale, from the darkest to the brightest. */
+  .training { --step-0: #24774a; --step-1: #2aa161; --step-2: #7fcfa2; --step-3: #dff1e7; }
+  svg :global(.line-0) { stroke: var(--step-0); }
+  svg :global(.line-1) { stroke: var(--step-1); }
+  svg :global(.line-2) { stroke: var(--step-2); }
+  svg :global(.line-3) { stroke: var(--step-3); }
+  ul { display: grid; gap: 0.2rem; margin: 1rem 0 0; padding: 0; list-style: none; font-weight: 700; }
+  b { color: var(--sky); font-variant-numeric: tabular-nums; }
+  i { display: inline-block; width: 1.5rem; height: 3px; margin-right: 0.5rem; vertical-align: middle; }
+  i.line-0 { background: var(--step-0); }
+  i.line-1 { background: var(--step-1); }
+  i.line-2 { background: var(--step-2); }
+  i.line-3 { background: var(--step-3); }
+  svg :global(.cursor line) { stroke: var(--sky); }
+  svg :global(.cursor circle) { fill: var(--sun); stroke: var(--ink); stroke-width: 2; }
+  svg :global(.moment) { fill: var(--mist); stroke: var(--ink); stroke-width: 3; }
+  svg :global(.number) { fill: var(--ink); font-weight: 700; pointer-events: none; }
+
+  .note[hidden] { display: none; }
+  .note > p { margin-top: 0.6rem; }
+  ol { margin: 1.5rem 0 0; padding: 0; list-style: none; counter-reset: moment; }
+  ol li { position: relative; margin-top: 1.1rem; padding-left: 2.6rem; counter-increment: moment; }
+  ol p { margin-top: 0.2rem; }
+  ol li::before {
+    content: counter(moment);
+    position: absolute;
+    top: 0.1rem;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--mist);
+    color: var(--ink);
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  details { margin-top: 1.25rem; }
+  summary { width: fit-content; padding-block: 0.5rem; cursor: pointer; }
+  table { margin-top: 0.5rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 0.35rem 2rem 0.35rem 0; border-bottom: 1px solid color-mix(in oklab, var(--steel) 30%, var(--ink)); text-align: left; }
+
+  @media (max-width: 60rem) {
+    .body { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>

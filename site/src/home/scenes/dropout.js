@@ -1,7 +1,7 @@
 // NeuroTrain: dropout. At each training step, some neurons go dark and lose their connections. In the end, all of them work.
 import { BoxGeometry, Color, InstancedMesh, Object3D } from 'three';
 import { color } from '../../demos/scene.js';
-import { balls } from './field.js';
+import { balls, stand } from './field.js';
 import { ease, mix, paint } from './parts.js';
 
 const LAYERS = [4, 8, 8, 3];
@@ -14,7 +14,8 @@ export const size = 32;
 export const light = {};
 
 export function create({ scene, look }) {
-  look(size / 2, size / 2, 36, 0.35);
+  stand(scene, [size / 2, size / 2, 33, 20.5]);
+  look(size / 2, size / 2, 39, 0.4);
   const neurons = LAYERS.flatMap((count, layer) =>
     Array.from({ length: count }, (_, n) => ({ layer, x: 2 + layer * 9.33, z: size / 2 + (n - (count - 1) / 2) * 2.35 })));
   const links = neurons.flatMap((from) => neurons.filter((to) => to.layer === from.layer + 1).map((to) => [from, to]));
@@ -52,7 +53,7 @@ export function create({ scene, look }) {
       const [dx, dz] = [to.x - from.x, to.z - from.z];
       pose.position.set((from.x + to.x) / 2, 0.5, (from.z + to.z) / 2);
       pose.rotation.y = -Math.atan2(dz, dx);
-      pose.scale.set(Math.hypot(dx, dz) * alive, 1, 1);
+      pose.scale.set(Math.hypot(dx, dz) * alive, alive, alive);
       pose.updateMatrix();
       lines.setMatrixAt(n, pose.matrix);
       lines.setColorAt(n, tint.copy(faint).lerp(lit, 0.45 * signal(from.layer + 0.6)));

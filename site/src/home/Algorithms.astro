@@ -4,6 +4,7 @@
 import GuitarString from './GuitarString.astro';
 import Motion from './Motion.astro';
 import Scene from './Scene.astro';
+import { SHAPES } from './scenes/learner.js';
 
 const parts = [
   {
@@ -26,7 +27,7 @@ const parts = [
   {
     title: 'Helping a network learn',
     gauge: 4.5,
-    intro: 'Two kinds of layers that go between the others.',
+    intro: 'Two kinds of layers that go between the others, and seven ways to correct mistakes.',
     items: [
       {
         name: 'Dropout', scene: 'dropout',
@@ -37,6 +38,11 @@ const parts = [
         name: 'Normalization', scene: 'normalization',
         text: 'Huge values next to tiny ones slow learning down. Batch normalization puts each neuron, a column here, back on the same scale. Layer normalization does it for each example, a row.',
         label: 'Bars of very different heights are brought to the same scale, first column by column, then row by row.',
+      },
+      {
+        name: 'Optimizers', scene: 'descent',
+        text: 'Learning is like rolling down a hill: the lower the ball, the fewer the mistakes. SGD only follows the slope, so the first hollow stops it. Momentum gathers speed and gets over the bump. Lion walks on with steps of the same length. NeuroTrain also has Nesterov, AdaGrad, RMSProp and Adam, which adjust the speed or the size of the steps.',
+        label: 'Three balls go down the same hill. SGD stops in a small hollow. Momentum and Lion get over the bump and reach the light line at the bottom.',
       },
     ],
   },
@@ -95,15 +101,42 @@ const parts = [
     ],
   },
 ] as const;
+
+// Animations take turns on the left and on the right, all the way down the page.
+const order = parts.flatMap(({ items }) => items.map(({ scene }) => scene));
 ---
 <section aria-labelledby="dense">
-  <div class="text">
+  <div class="opening">
     <h2 id="dense">Neural network</h2>
-    <p>Each neuron adds up what the layer before sends it, more or less strongly depending on the connection. After every mistake, the connections change a little. The ground is what the network thinks: high and green where it expects the green points. The large point is the one going through it.</p>
+    <p>Each neuron adds up what the layer before sends it, more or less strongly depending on the connection. After every mistake, the connections change a little. The ground is what the network thinks: high and green where it expects the green points. Change the shape and watch it adapt, or see how far it gets with only two neurons.</p>
   </div>
   <div class="band">
     <Scene name="learning" label="A small neural network learns to tell two groups of points apart: the ground rises under one group and falls under the other." />
-    <canvas id="network" role="img" aria-label="The same network, with two inputs, two layers of 10 neurons and one output. Its neurons light up as a point goes through it."></canvas>
+    <form class="choices" autocomplete="off">
+      <fieldset>
+        <legend>Shape to learn</legend>
+        {Object.keys(SHAPES).map((shape, n) => (
+          <label><input type="radio" name="shape" value={shape} checked={!n} /><span>{shape}</span></label>
+        ))}
+      </fieldset>
+      <fieldset>
+        <legend>Neurons in each layer</legend>
+        {[2, 4, 8, 16].map((count) => (
+          <label><input type="radio" name="neurons" value={count} checked={count === 8} /><span>{count}</span></label>
+        ))}
+      </fieldset>
+      <fieldset>
+        <legend>Layers</legend>
+        {[1, 2, 3].map((count) => (
+          <label><input type="radio" name="layers" value={count} checked={count === 2} /><span>{count}</span></label>
+        ))}
+      </fieldset>
+      <button class="button">Start again</button>
+    </form>
+    <div class="mind">
+      <p><strong id="right">0%</strong> of the points in the right group</p>
+      <canvas id="network" role="img" aria-label="The same network, from its two inputs to its output. Its neurons light up as a point goes through it."></canvas>
+    </div>
   </div>
 </section>
 
@@ -114,7 +147,7 @@ const parts = [
     <p class="lead">{intro}</p>
     <div class="list">
       {items.map(({ name, scene, text, label }) => (
-        <article>
+        <article class:list={{ flipped: order.indexOf(scene) % 2 }}>
           <Scene name={scene} label={label} />
           <div>
             <h3>{name}</h3>
@@ -131,6 +164,8 @@ const parts = [
   // Loaded after the page, like the 3D engine it follows.
   const [{ createNetworkView }, { live }] = await Promise.all([import('../demos/network.js'), import('./scenes/learning.js')]);
   const canvas = document.querySelector<HTMLCanvasElement>('#network')!;
+  const right = document.querySelector('#right')!;
+  const form = document.querySelector<HTMLFormElement>('.choices')!;
 
   // The network in the format of NeuroTrain, whose weights go from each input to each output.
   const exported = () => ({
@@ -150,30 +185,81 @@ const parts = [
     if (view) view.setModel(model);
     else view = createNetworkView(canvas, model, { inputs: ['Across', 'Down'], outputs: ['Green'] });
     view.draw(live.point.at, live.learner.guess(live.point.at) > 0.5 ? 0 : -1);
+    right.textContent = `${Math.floor((live.right / live.count) * 100)}%`;
+    (form.elements.namedItem('shape') as RadioNodeList).value = live.shape;
   };
   if (live.learner) live.changed();
+
+  const renew = () => {
+    const chosen = new FormData(form);
+    live.choose({ hidden: Array(Number(chosen.get('layers'))).fill(Number(chosen.get('neurons'))) });
+  };
+  form.addEventListener('change', (event) => {
+    const { name, value } = event.target as HTMLInputElement;
+    if (name === 'shape') live.choose({ shape: value });
+    else renew();
+  });
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    renew();
+  });
 </script>
 
 <style>
-  section { margin-bottom: clamp(3rem, 5vw, 4.5rem); }
-  h2 { font-size: clamp(1.7rem, 2.8vw, 2.5rem); }
-  h3 { margin: 0; font: 700 clamp(1.3rem, 1.9vw, 1.7rem)/1.15 var(--display); }
-  p { max-width: 58ch; margin-top: 0.75rem; font-size: 1.25rem; line-height: 1.5; }
+  section { margin-bottom: clamp(3.5rem, 6vw, 5.5rem); }
+  h2 { font-size: clamp(1.9rem, 4vw, 3.5rem); }
+  h3 { margin: 0; font: 750 clamp(1.45rem, 2.4vw, 2.25rem)/1.1 var(--display); }
+  p { max-width: 58ch; margin-top: 0.9rem; font-size: 1.25rem; line-height: 1.5; }
+  .opening { display: grid; grid-template-columns: var(--columns); gap: 0.9rem var(--gap); align-items: baseline; }
+  .opening p { margin-top: 0; }
   .band {
     display: grid;
-    grid-template-columns: minmax(0, 36rem) minmax(0, 32rem);
+    grid-template-columns: minmax(0, 40rem) minmax(0, 32rem);
     justify-content: center;
     gap: 1rem 3rem;
     align-items: center;
-    margin: 1.75rem calc(-1 * var(--gutter)) 0;
-    padding: 1.25rem var(--gutter);
+    margin: 2rem calc(-1 * var(--gutter)) 0;
+    padding: 1.25rem var(--gutter) 2rem;
     background: var(--ink);
+    color: var(--mist);
   }
-  #network { display: block; width: 100%; height: 21rem; }
-  .list { display: grid; gap: 2.25rem; margin-top: 2rem; }
-  article { display: grid; grid-template-columns: minmax(0, 26rem) minmax(0, 1fr); gap: 1rem clamp(1.5rem, 3vw, 3rem); align-items: center; }
+  .band :focus-visible { outline-color: var(--mist); }
+  .mind p { margin: 0; font-size: 1.125rem; }
+  #right { margin-right: 0.3rem; font: 800 2.75rem/1 var(--display); font-variant-numeric: tabular-nums; color: var(--sun); }
+  #network { display: block; width: 100%; height: 20rem; margin-top: 0.75rem; }
+  /* The same buttons as on the Snake page. */
+  .choices { display: flex; flex-wrap: wrap; align-items: end; gap: 1.25rem 2.5rem; }
+  fieldset { display: flex; flex-wrap: wrap; gap: 0.4rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+  legend { margin-bottom: 0.4rem; padding: 0; }
+  label { position: relative; }
+  input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  label span { display: grid; place-items: center; min-width: 3.2rem; height: 44px; padding-inline: 0.75rem; background: var(--night); font-weight: 700; }
+  label:hover span { background: color-mix(in oklab, var(--steel) 45%, var(--night)); }
+  input:checked + span { background: var(--sun); color: var(--ink); }
+  input:focus-visible + span { outline: 3px solid var(--mist); outline-offset: 3px; }
+  .choices .button { min-height: 44px; background: var(--night); } /* the band is as dark as the button */
+  @media (min-width: 48.01rem) {
+    .choices { grid-row: 2; grid-column: 1 / -1; }
+  }
+  .list { display: grid; gap: 2.5rem; margin-top: 2rem; }
+  /* These scenes stand on the page itself (stand() in scenes/field.js). */
+  article :global(canvas:not([hidden])) { aspect-ratio: 16 / 9; background: none; }
   @media (max-width: 48rem) {
-    .band, article { grid-template-columns: minmax(0, 1fr); }
+    .band { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+    article div { margin-top: 0.75rem; }
     p { font-size: 1.125rem; }
+  }
+  @media (min-width: 48.01rem) {
+    .list { gap: 2rem; }
+    article { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 6fr); gap: var(--gap); align-items: center; }
+    article.flipped { grid-template-columns: minmax(0, 6fr) minmax(0, 7fr); }
+    article.flipped > :global(figure) { order: 1; }
+    article.flipped > div { justify-self: end; }
+    article p { max-width: 46ch; }
+  }
+  /* With enough room, each animation starts beside the end of the one before. */
+  @media (min-width: 80rem) {
+    .list { gap: 0; }
+    article + article { margin-top: -2.5rem; }
   }
 </style>

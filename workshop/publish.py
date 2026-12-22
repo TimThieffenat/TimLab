@@ -1,6 +1,9 @@
-"""Sends an AI's checkpoints to the website, with recorded games for its tests.
+"""Sends the AIs of a game to the website, with recorded games for its tests and the curves of their training.
 
     python publish.py snake
+
+In site/src/data/: <game>/ gets the checkpoints, or the RIVALS of the game if it has some; timelines/<game>/ gets one
+file for each network trained with options; history/ gets the loss and the scores of each training.
 
 The website replays the recorded games with its JavaScript version of the game (npm test):
 if the rules of the two versions differ, the test fails.
@@ -16,7 +19,7 @@ from brain import ROOT, best_action, checkpoints, is_duel, load_checkpoint, load
 SITE = ROOT.parent / "site"
 
 
-def record_game(Game, model, seed, **options):
+def record_game(Game, model, seed, options):
     rng = random.Random(seed)
     draws = []
 
@@ -36,38 +39,58 @@ def record_game(Game, model, seed, **options):
     return {"options": options, "draws": draws, "turns": turns, "score": game.score}
 
 
-def publish_snake_variants(Game):
-    """Writes the networks of the Snake page, one file each. Returns a recorded game for each board and vision."""
-    folder = SITE / "src" / "data" / "timelines" / "snake"
+def shortest(Game, path, options, count):
+    """The shortest of 20 games: they are enough for the tests, and keep the file small."""
+    model = load_checkpoint(path)
+    games = [record_game(Game, model, seed, options) for seed in range(20)]
+    return sorted(games, key=lambda game: len(game["turns"]))[:count]
+
+
+def refill(folder, files):
+    """Puts these texts in a folder, by file name, and nothing else."""
     folder.mkdir(parents=True, exist_ok=True)
-    games = {}
-    for variant in sorted(path for path in (ROOT / "models" / "snake").iterdir() if path.is_dir()):
-        files = sorted(variant.glob("*.json"))
-        steps = [json.loads(path.read_text("utf-8")) for path in files]
-        (folder / f"{variant.name}.json").write_text(json.dumps(steps), encoding="utf-8")
-        size, vision, _ = variant.name.split("-")
-        if (size, vision) not in games:
-            games[size, vision] = record_game(Game, load_checkpoint(files[2]), 0, size=int(size), vision=int(vision))
-    return list(games.values())
+    for old in folder.glob("*.json"):
+        old.unlink()
+    for name, text in files.items():
+        (folder / name).write_text(text, encoding="utf-8")
 
 
 def main(name):
-    Game = load_game(name).Game
-    files = checkpoints(name)
-    best = load_checkpoint(files[-1])
-    # A few short games are enough, and keep the file small.
-    games = sorted((record_game(Game, best, seed) for seed in range(20)), key=lambda game: len(game["turns"]))[:2]
-    if name == "snake":
-        games += publish_snake_variants(Game)
+    module = load_game(name)
+    models, data = ROOT / "models" / name, SITE / "src" / "data"
+    variants = {}
+    for neurons, options in getattr(module, "NETWORKS", []):
+        folder = models / "-".join(map(str, [*options.values(), neurons]))
+        if folder.is_dir():
+            variants[folder] = options
 
-    data = SITE / "src" / "data" / name
-    data.mkdir(parents=True, exist_ok=True)
-    for old in data.glob("*.json"):
-        old.unlink()
-    for path in files:
-        shutil.copy(path, data)
-    (SITE / "tests" / f"{name}-games.json").write_text(json.dumps(games), encoding="utf-8")
-    print(f"{len(files)} checkpoints copied to {data}. Check with npm test in the site folder.")
+    recorded = []
+    if rivals := getattr(module, "RIVALS", None):
+        files = {f"{i:02d}.json": models / variant / f"{games:05d}.json" for i, (variant, games) in enumerate(rivals)}
+    else:
+        files = {path.name: path for path in checkpoints(name)}
+        recorded += shortest(module.Game, files[max(files)], {}, 2)
+        if variants:
+            lists = {}
+            for folder in variants:
+                steps = [json.loads(path.read_text("utf-8")) for path in sorted(folder.glob("*.json"))]
+                lists[f"{folder.name}.json"] = json.dumps(steps)
+            refill(data / "timelines" / name, lists)
+    seen = []
+    for folder, options in variants.items():
+        if options not in seen:  # one game is enough for each way to set the rules
+            seen.append(options)
+            recorded += shortest(module.Game, max(folder.glob("*.json")), options, 1)
+
+    refill(data / name, {file: path.read_text("utf-8") for file, path in files.items()})
+    (SITE / "tests" / f"{name}-games.json").write_text(json.dumps(recorded), encoding="utf-8")
+    history = ROOT / "history"
+    for path in [history / f"{name}.json", *(history / name).glob("*.json")]:
+        if path.is_file():
+            target = data / "history" / path.relative_to(history)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(path, target)
+    print(f"{len(files)} checkpoints and {len(variants)} networks sent to {data}. Check with npm test in the site folder.")
 
 
 if __name__ == "__main__":

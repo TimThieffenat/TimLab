@@ -1,11 +1,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { crescents, Learner } from '../src/home/scenes/learner.js';
+import { examples, Learner, SHAPES } from '../src/home/scenes/learner.js';
 
-test('the tiny network learns to tell the two groups apart', () => {
-  const points = crescents(160);
-  const learner = new Learner();
-  for (let n = 0; n < 1200; n++) learner.train(points);
-  const right = points.filter(({ at, group }) => learner.guess(at) > 0.5 === Boolean(group)).length;
-  assert.ok(right / points.length > 0.95, `${right} of ${points.length}`);
+for (const shape of Object.keys(SHAPES)) {
+  test(`the tiny network learns this shape: ${shape}`, () => {
+    const points = examples(shape, 160);
+    assert.ok(points.every(({ at }) => at.every((value) => Math.abs(value) < 1.05)));
+    const learner = new Learner([10, 10]);
+    for (let n = 0; n < 2500; n++) learner.train(points);
+    assert.ok(learner.score(points) > 145, `${learner.score(points)} of 160`);
+  });
+}
+
+test('two neurons are not enough for the spirals', () => {
+  const points = examples('Spirals', 160);
+  const learner = new Learner([2]);
+  for (let n = 0; n < 2500; n++) learner.train(points);
+  assert.ok(learner.score(points) < 145);
 });

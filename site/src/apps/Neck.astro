@@ -1,0 +1,145 @@
+---
+// The neck of RiffFinder: choose a scale, see its notes, tap one to hear it.
+import { ROOTS, SCALES, TUNINGS } from './theory.js';
+
+const { instrument, root, scale } = Astro.props;
+const sizes = Object.keys(TUNINGS[instrument]);
+---
+<section data-neck={instrument}>
+  <h2>Scales on the neck</h2>
+  <div class="bar">
+    <select class="root" aria-label="Root note">{ROOTS.map((name) => <option selected={name === root}>{name}</option>)}</select>
+    <select class="scale" aria-label="Scale">{Object.keys(SCALES).map((name) => <option selected={name === scale}>{name}</option>)}</select>
+    {sizes.length > 1 && (
+      <select class="size" aria-label="Strings">{sizes.map((n) => <option value={n}>{n} strings</option>)}</select>
+    )}
+    <button class="degrees" type="button" aria-pressed="false">Degrees</button>
+    <button class="main" type="button">Play</button>
+  </div>
+  <p class="error" role="alert"></p>
+  <div class="scroll"><div class="neck" role="group" aria-label="Notes on the neck. Arrow keys go from one to the next."></div></div>
+</section>
+
+<style>
+  .scroll { overflow-x: auto; }
+  .neck { position: relative; min-width: 42rem; height: calc(var(--strings) * var(--space) + 1.75rem); --space: 2.5rem; }
+  .neck :global(*) { position: absolute; }
+  .neck :global(.board) { top: 0; right: 0; bottom: 1.75rem; left: 6%; border: 1px solid #24242b; border-left: 5px solid #4a4a55; border-radius: 0 6px 6px 0; background: #121216; }
+  .neck :global(.fret) { top: 0; bottom: 1.75rem; width: 2px; background: #30303a; }
+  .neck :global(.inlay) { width: 0.8rem; height: 0.8rem; margin: -0.4rem; border-radius: 50%; background: #2c2c35; }
+  .neck :global(.string) { right: 0; left: 6%; background: #5c5c68; }
+  .neck :global(.number) { bottom: 0; color: var(--muted); font-size: 0.9rem; line-height: 1.4; transform: translateX(-50%); }
+  .neck :global(button) {
+    width: 2.75rem;
+    height: var(--space);
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    transform: translate(-50%, -50%);
+  }
+  .neck :global(button span) {
+    inset: 50% auto auto 50%;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border: 2px solid var(--color);
+    border-radius: 50%;
+    background: #0d0d10;
+    box-shadow: 0 0 10px color-mix(in srgb, var(--color) 45%, transparent);
+    color: var(--color);
+    font-size: 0.9rem;
+    line-height: 1;
+    transform: translate(-50%, -50%);
+  }
+  .neck :global(button.first span) { background: var(--color); color: #0d0d10; }
+  .neck :global(button:hover span) { background: var(--raised); }
+  .neck :global(button.first:hover span) { background: #ff7cc2; }
+  .neck :global(button.on span) { outline: 3px solid var(--text-app); outline-offset: 2px; }
+</style>
+
+<script>
+  import { playOnce, stop } from './sound.js';
+  import { noteName, octave, places, scaleNotes, TUNINGS } from './theory.js';
+
+  const FRETS = 12;
+  // Frets get closer together, as on a real neck. In percent of the width, after the nut.
+  const wire = (fret) => 6 + (94 * (1 - 2 ** (-fret / 12))) / (1 - 2 ** (-FRETS / 12));
+  const middle = (fret) => (fret ? wire(fret - 1) + (wire(fret) - wire(fret - 1)) * 0.55 : 3);
+
+  for (const section of document.querySelectorAll('[data-neck]')) {
+    const find = (selector) => section.querySelector(selector);
+    const [neck, root, scale, size, degrees, button, error] = ['.neck', '.root', '.scale', '.size', '.degrees', '.main', '.error'].map(find);
+    const instrument = section.dataset.neck;
+    const part = (tag, className, style, text = '') => {
+      const element = Object.assign(document.createElement(tag), { className, textContent: text });
+      Object.assign(element.style, style);
+      neck.append(element);
+      return element;
+    };
+    let spots;
+
+    const failed = () => (error.textContent = 'The sound could not be loaded. Try again.');
+    function hear(list, step, length) {
+      error.textContent = '';
+      const hits = list.map((spot, n) => ({ at: n * step, notes: [spot.midi], length, gain: 0.7, spot }));
+      const light = (lit) => spots.forEach((spot) => spot.dot.classList.toggle('on', spot === lit));
+      return playOnce(instrument, hits, { onHit: ({ spot }) => light(spot), onEnd: () => light(null) }).catch(failed);
+    }
+
+    function draw() {
+      stop();
+      const tuning = TUNINGS[instrument][size?.value ?? 6];
+      const row = (string) => `calc(${tuning.length - string - 0.5} * var(--space))`; // the lowest string is at the bottom
+      neck.replaceChildren();
+      neck.style.setProperty('--strings', tuning.length);
+      part('div', 'board');
+      for (let fret = 1; fret <= FRETS; fret++) part('div', 'fret', { left: `${wire(fret)}%` });
+      for (const fret of [3, 5, 7, 9, 12]) {
+        for (const [y] of fret === 12 ? [[0.25], [0.75]] : [[0.5]]) {
+          part('div', 'inlay', { left: `${middle(fret)}%`, top: `calc(${y * tuning.length} * var(--space))` });
+        }
+        part('div', 'number', { left: `${middle(fret)}%` }, fret);
+      }
+      tuning.forEach((_, string) => part('div', 'string', { top: row(string), height: `${1 + (tuning.length - string) * 0.35}px` }));
+
+      spots = places(scaleNotes(root.value, scale.value), tuning, FRETS);
+      const named = degrees.getAttribute('aria-pressed') === 'true' ? 'degree' : 'name';
+      spots.forEach((spot, n) => {
+        spot.dot = part('button', spot.number === 1 ? 'first' : '', { left: `${middle(spot.fret)}%`, top: row(spot.string) });
+        spot.dot.style.setProperty('--color', `var(--d${spot.number})`);
+        spot.dot.type = 'button';
+        spot.dot.tabIndex = n ? -1 : 0; // one stop for the Tab key, then the arrows
+        spot.dot.ariaLabel = `${spot.name}, degree ${spot.degree}, ${noteName(tuning[spot.string])} string, ${spot.fret ? `fret ${spot.fret}` : 'open'}`;
+        spot.dot.append(Object.assign(document.createElement('span'), { textContent: spot[named] }));
+        spot.dot.addEventListener('click', () => hear([spot], 0, 1.8));
+      });
+    }
+
+    neck.addEventListener('keydown', (event) => {
+      const from = spots.findIndex(({ dot }) => dot === event.target);
+      const move = { ArrowRight: 1, ArrowLeft: -1, ArrowUp: 0, ArrowDown: 0 }[event.key];
+      if (from < 0 || move === undefined) return;
+      event.preventDefault();
+      let to = spots[from + move];
+      if (!move) {
+        const string = spots[from].string + (event.key === 'ArrowUp' ? 1 : -1);
+        const near = spots.filter((spot) => spot.string === string);
+        const gap = ({ fret }) => Math.abs(fret - spots[from].fret);
+        to = near.length ? near.reduce((a, b) => (gap(b) < gap(a) ? b : a)) : undefined;
+      }
+      if (!to) return;
+      spots[from].dot.tabIndex = -1;
+      to.dot.tabIndex = 0;
+      to.dot.focus();
+    });
+    for (const select of [root, scale, size]) select?.addEventListener('change', draw);
+    degrees.addEventListener('click', () => {
+      degrees.setAttribute('aria-pressed', String(degrees.getAttribute('aria-pressed') !== 'true'));
+      draw();
+    });
+    button.addEventListener('click', () => hear(octave(spots), 0.32, 0.45));
+    draw();
+  }
+</script>

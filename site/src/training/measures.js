@@ -1,0 +1,143 @@
+// What the "How it learned" section shows for each project: its curves and the moments worth pointing at.
+// The numbers come from src/data/history/<project>.json, written by workshop/train.py: one row every few games,
+// { games, loss, score, decisions }, each value being the mean since the row before.
+// A project with several networks has a folder instead, and gets { <file name>: rows }.
+// Walker is written by workshop/train_walker.py: for each walker, { reward: one per generation, distance: [generation, metres at each weight] }.
+
+const STEP_SECONDS = 0.05;
+const HOLD = 4; // steps each decision of Pong lasts in training
+
+// The networks of Racer, from the smallest to the largest.
+const drivers = (history, value) => [
+  ['8 neurons, 8 lines of sight', '8-8'],
+  ['16 neurons, 12 lines', '12-16'],
+  ['32 neurons, 20 lines', '20-32'],
+  ['2 × 32 neurons, 32 lines', '32-32x32'],
+].map(([name, file]) => ({ name, points: history[file].map((row) => [row.games, row[value]]) }));
+
+// history: the rows above. stages: the checkpoints of src/data/<project>, { games, score }.
+export const measures = {
+  pong: ({ history, stages }) => [
+    {
+      name: 'Length of a game',
+      unit: 's',
+      points: history.map(({ games, decisions }) => [games, decisions * HOLD * STEP_SECONDS]),
+      text: 'Playing against itself, the AI wins as much as it loses, so its score says nothing. What shows its progress is how long both sides keep the ball in play.',
+      moments: [
+        { at: 50, title: 'Points end at once', text: 'Most moves are still random, to try everything. The ball goes past the paddles almost every time.' },
+        { at: 135, title: 'Everything takes off', text: 'The random moves fade out by game 150, and what it has learned finally shows. Games get about four times longer.' },
+        { at: 390, title: 'As good as it gets', text: 'Games now last around a minute. More training no longer changes much.' },
+      ],
+    },
+    {
+      name: 'Loss',
+      points: history.map(({ games, loss }) => [games, loss]),
+      digits: 3,
+      reach: 1,
+      text: 'The loss measures how wrong the AI is when it predicts how a point will end. Each lesson moves the weights a little to bring it down.',
+      moments: [
+        { at: 72, title: 'Up is not always bad', text: 'It starts to return the ball and discovers situations it has never seen. Its predictions get worse while its game gets better.' },
+        { at: 150, title: 'The fastest progress', text: 'Rallies are now part of what it knows, and its mistakes shrink quickly.' },
+        { at: 500, title: 'Never zero', text: 'It cannot fully guess what the other side will do, so a small error always remains.' },
+      ],
+    },
+    {
+      name: 'Wins against its other stages',
+      unit: '%',
+      points: stages.map(({ games, score }) => [games, score]),
+      raw: true,
+      text: 'Ten versions of the AI were saved during training. At the end, each one played all the others, twenty games per pair.',
+      moments: [
+        { at: 0, title: 'A beginner', text: 'Before any training, it wins about one game in a hundred.' },
+        { at: 150, title: 'The best of the ten', text: 'With 69% of wins, this early version beats the later ones on average.' },
+        { at: 600, title: 'Longer is not always better', text: 'The last version wins 59% of its games. Most of the skill was there by game 150.' },
+      ],
+    },
+  ],
+  racer: ({ history }) => [
+    {
+      name: 'Road covered',
+      xName: 'Runs',
+      unit: '%',
+      lines: drivers(history, 'score'),
+      text: 'How much of the track the car covers before it leaves the road. Every run is on a new track. The four AIs differ in the size of their network and in how many lines they see the road with.',
+      moments: [
+        { at: 100, line: 1, title: 'Straight into the grass', text: 'At first most moves are random. The car leaves the road almost at once, and that ends the run.' },
+        { at: 190, line: 1, title: 'It clicks', text: 'In about a hundred runs, 16 neurons go from the first bend to the finish line.' },
+        { at: 300, line: 0, title: 'The small one takes longer', text: 'With 8 neurons and 8 lines, the same progress comes about 130 runs later.' },
+        { at: 900, line: 2, title: 'Not quite 100%', text: 'A few moves stay random until the end of the training, and one bad move in a bend is enough. Without them, all four finish.' },
+      ],
+    },
+    {
+      name: 'Loss',
+      xName: 'Runs',
+      digits: 3,
+      reach: 1,
+      lines: drivers(history, 'loss'),
+      text: 'The loss measures how wrong the AI is when it predicts the points it will still earn on the road.',
+      moments: [
+        { at: 170, line: 0, title: 'Easy to predict', text: 'The car goes off the road almost every time. A bad driver is no surprise.' },
+        { at: 400, line: 0, title: 'It drives better, the loss goes up', text: 'It now goes far, so there are many more points to predict, and more room for error. In this kind of training, a rising loss can be good news.' },
+        { at: 900, line: 3, title: 'It settles', text: 'The learning rate falls to almost nothing at the end, and the loss stops moving.' },
+      ],
+    },
+  ],
+  walker: ({ history: { 'person-human-2': { reward, distance } } }) => [
+    {
+      name: 'Distance walked',
+      xName: 'Generations',
+      unit: 'm',
+      lines: ['20 kg', '40 kg', '80 kg'].map((name, i) => ({ name, points: distance.map(([x, metres]) => [x, metres[i]]) })),
+      raw: true,
+      text: 'How far a person on two human legs gets in 20 seconds, on average over 50 attempts. The same network must carry three different weights.',
+      moments: [
+        { at: 50, line: 2, title: 'Falling over', text: 'For fifty generations it hardly moves, and sometimes ends up behind its starting point.' },
+        { at: 100, line: 0, title: 'Rushing', text: 'With a light body it now covers 30 metres. That is too fast: at 80 kg, it falls after about 6 metres.' },
+        { at: 225, line: 2, title: 'Carrying 80 kg', text: 'It finally finds steps that hold with the heavy body too. The three weights now get about as far.' },
+        { at: 400, line: 1, title: 'A brisk walk', text: 'The reward asks for 1.2 metres per second, which makes 24 metres. It ends up very close to that, without running.' },
+      ],
+    },
+    {
+      name: 'Reward',
+      xName: 'Generations',
+      digits: 2,
+      reach: 10,
+      points: reward.map((value, generation) => [generation, value]),
+      text: 'There is no loss here. At each generation, slightly different copies of the network all try to walk, and the weights move towards the best ones. The reward counts speed, posture and smooth moves. It is not in metres.',
+      moments: [
+        { at: 25, title: 'Nothing to copy yet', text: 'Every copy falls almost at once, so there is little to tell them apart.' },
+        { at: 100, title: 'Longer attempts', text: 'From generation 100, attempts last 10 seconds instead of 5. Staying up now matters more than a good start.' },
+        { at: 350, title: 'Slow polishing', text: 'The distance hardly grows any more. What still changes, little by little, is the way of walking.' },
+      ],
+    },
+  ],
+};
+
+// Mean of each point and its neighbors, so that the trend shows through the noise.
+export function smooth(points, reach = 3) {
+  return points.map(([x], i) => {
+    const near = points.slice(Math.max(0, i - reach), i + reach + 1);
+    return [x, near.reduce((sum, [, y]) => sum + y, 0) / near.length];
+  });
+}
+
+// Everything the page needs to draw a measure. Rows without a value are left out: nothing was measured there.
+// A measure has either points, or several named lines with the same x.
+export function prepare({ points, lines = [{ points }], raw = false, reach, digits = 0, unit = '', xName = 'Games played', ...rest }) {
+  const known = (_, row) => lines.every((line) => line.points[row][1] !== null);
+  const measured = lines.map((line) => line.points.filter(known));
+  const drawn = raw ? measured : measured.map((line) => smooth(line, reach));
+  const nearest = ({ at, line = 0 }) => drawn[line].reduce((best, point) => (Math.abs(point[0] - at) < Math.abs(best[0] - at) ? point : best));
+  return {
+    ...rest,
+    unit,
+    digits,
+    xName,
+    names: lines.map(({ name }) => name).filter(Boolean),
+    lines: drawn,
+    noise: raw || lines.length > 1 ? [] : measured[0],
+    moments: rest.moments.map((moment) => ({ ...moment, point: nearest(moment) })),
+  };
+}
+
+export const say = (value, { digits, unit }) => value.toFixed(digits) + (unit === '%' ? '%' : unit && ` ${unit}`);

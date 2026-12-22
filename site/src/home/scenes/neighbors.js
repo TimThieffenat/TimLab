@@ -2,7 +2,7 @@
 import { TorusGeometry } from 'three';
 import { color } from '../../demos/scene.js';
 import { neighbors } from './algorithms.js';
-import { balls, createGround, groups, link, pulse } from './field.js';
+import { balls, createGround, groups, link, pulse, stand } from './field.js';
 import { crescents } from './learner.js';
 import { add, ease, paint } from './parts.js';
 
@@ -14,7 +14,8 @@ export const size = 32;
 export const light = {};
 
 export function create({ scene, look }) {
-  look(size / 2, size / 2 + 0.2, 30, 0.5);
+  stand(scene);
+  look(size / 2, size / 2 + 0.2, 33, 0.5);
   const points = crescents(70);
   const places = points.map(({ at }) => at);
   const ground = createGround(scene, { x: size / 2, z: size / 2, cols: 27, rows: 18, rise: 0 });

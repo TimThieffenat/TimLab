@@ -3,12 +3,10 @@
 // Nothing moves for visitors whose device asks for less motion.
 ---
 <script>
-  import snake from '../data/snake/00100.json';
-  import { start as startInsets } from './insets.js';
   import { start as startStrings } from './strings.js';
 
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const runs = [startInsets(snake.model), startStrings()];
+  const runs = [startStrings()];
   const apply = () => {
     for (const run of runs) run(!calm.matches);
   };

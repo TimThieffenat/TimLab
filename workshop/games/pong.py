@@ -9,6 +9,11 @@ MAX_SPEED = 0.9  # below 1, so the ball cannot jump over a paddle
 WIN = 5
 MAX_STEPS = 3000  # two and a half minutes: two perfect players would never stop
 CHECKPOINTS = [0, 100, 150, 200, 250, 300, 350, 400, 500, 600]  # games played
+# Settings of train.py that suit this game. One step changes so little that the network could not tell a good move from
+# a bad one: hold makes each decision last.
+TRAINING = {
+    "neurons": "12", "gamma": 0.97, "rate": 0.001, "exploration": 150, "memory": 500_000, "hold": 4,
+}  # fmt: skip
 
 
 class Game:

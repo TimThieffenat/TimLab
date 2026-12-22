@@ -1,17 +1,18 @@
-"""Trains an AI on a game (DQN) and saves a snapshot of its network at each checkpoint.
+"""Trains an AI on any game of games/ (DQN) and saves a snapshot of its network at each checkpoint.
 
-    python train.py snake
     python train.py pong
-    python train.py snake --board 8 --vision 3 --neurons 32x32   one network of the Snake page
-    python train.py snake --all                                  all of them, several at once: about an hour
+    python train.py snake --neurons 32x32 size=8 vision=3   one network, with options of the game
+    python train.py snake --all                             every network the website offers, several at once
 
+The game file brings its rules, what the AI sees, and what suits its training: CHECKPOINTS, TRAINING and NETWORKS.
+Snapshots go to models/, the loss and the scores along the way to history/.
 In a two-player game, one network plays both sides and learns from both.
 """
 
 import argparse
 import copy
 import functools
-import itertools
+import json
 import multiprocessing
 import os
 import random
@@ -37,43 +38,40 @@ from Core.loss import mse_loss  # from NeuroTrain, which brain makes importable
 from Core.optimizer import Adam
 
 BATCH = 128
-SETTINGS = {
+DEFAULTS = {
     "neurons": "32",
-    "gamma": 0.99,  # weight of the future: 0.9 only gets Snake to 40 apples
+    "gamma": 0.99,  # weight of the future
     "rate": 0.0005,  # learning rate, falling to almost nothing at the last game
-    "exploration": 80,  # games before it almost stops playing at random
-    "chance": 0.002,  # share of random moves left after that
+    "exploration": 100,  # games before it almost stops playing at random
+    "chance": 0.02,  # share of random moves left after that
     "memory": 50_000,  # moves remembered
     "hold": 1,  # steps each decision lasts
-    "every": 2,  # decisions between two lessons
+    "every": 1,  # decisions between two lessons
 }
-GAME_SETTINGS = {
-    # One step of Pong changes so little that the network cannot tell a good move from a bad one, hence hold.
-    "pong": {
-        "neurons": "12", "gamma": 0.97, "rate": 0.001, "exploration": 150, "chance": 0.02,
-        "memory": 500_000, "hold": 4, "every": 1,
-    },
-}  # fmt: skip
-# Networks of the Snake page. Sight 10 covers a board of 8 entirely, like 0.
-BOARDS, VISIONS, NEURONS = (12, 8), (1, 2, 3, 5, 10, 0), ("8", "16", "32", "64", "16x16", "32x32")
 
 
-def train(name, neurons=None, folder=None, **options):
-    """options are passed to the game, for example vision=3."""
+def train(name, neurons=None, options=None):
+    """options are passed to the game, for example {"vision": 3}. A network with options gets its own folder."""
     module = load_game(name)
+    options = options or {}
     Game = functools.partial(module.Game, **options)
-    use = SETTINGS | GAME_SETTINGS.get(name, {})
+    use = DEFAULTS | getattr(module, "TRAINING", {})
+    neurons = neurons or use["neurons"]
     random.seed(0)
     np.random.seed(0)
-    folder = folder or ROOT / "models" / name
+    folder = ROOT / "models" / name
+    if options:
+        folder /= "-".join(map(str, [*options.values(), neurons]))
     folder.mkdir(parents=True, exist_ok=True)
 
-    model = new_model(Game(random.Random(0).random), neurons or use["neurons"])
+    model = new_model(Game(random.Random(0).random), neurons)
     # A slow copy of the network, less erratic: it sets the goals, and it is the one saved.
     steady = copy.deepcopy(model)
     optimizer = Adam(model.parameters(), lr=use["rate"])
     memory = []
     saved = {}
+    history = []  # one line for every 1% of the training
+    losses, scores, lengths = [], [], []
     duel = is_duel(module.Game)
     last = max(module.CHECKPOINTS)
     decisions = 0
@@ -94,6 +92,7 @@ def train(name, neurons=None, folder=None, **options):
         if duel and random.random() < 0.5:  # half of the duels are against an earlier checkpoint
             players[random.randrange(2)] = random.choice(list(saved.values()))[0]
         states = observe_all(game)
+        before = decisions
         while not game.done:
             actions = [
                 random.randrange(game.actions) if random.random() < explore else best_action(player, state)
@@ -121,10 +120,23 @@ def train(name, neurons=None, folder=None, **options):
             wanted = predicted.numpy().copy()
             wanted[np.arange(BATCH), played] = goal
             optimizer.zero_grad()
-            mse_loss(Tensor(wanted), predicted).backward()
+            loss = mse_loss(Tensor(wanted), predicted)
+            loss.backward()
+            losses.append(float(loss.numpy()))
             optimizer.step()
             for slow, fast in zip(steady.parameters(), model.parameters()):
                 slow.data = slow.data + 0.005 * (fast.data - slow.data)
+        lengths.append(decisions - before)
+        if not duel:
+            scores.append(game.score)
+        if games % max(1, last // 100) == 0:
+            history.append({
+                "games": games,
+                "loss": round(sum(losses) / len(losses), 6) if losses else None,
+                "score": round(sum(scores) / len(scores), 2) if scores else None,  # none in a duel
+                "decisions": round(sum(lengths) / len(lengths), 1),
+            })  # fmt: skip
+            losses, scores, lengths = [], [], []
         if games in module.CHECKPOINTS:
             checkpoint(games)
 
@@ -139,34 +151,33 @@ def train(name, neurons=None, folder=None, **options):
         old.unlink()
     for games, (snapshot, score) in saved.items():
         save_checkpoint(folder / f"{games:05d}.json", snapshot, games, score)
+    curves = ROOT / "history" / folder.relative_to(ROOT / "models").with_suffix(".json")
+    curves.parent.mkdir(parents=True, exist_ok=True)
+    curves.write_text(json.dumps(history), encoding="utf-8")
     print(f"Done in {time.time() - start:.0f} s, {decisions} decisions. Checkpoints in {folder}", flush=True)
 
 
-def train_snake(board, vision, neurons):
-    folder = ROOT / "models" / "snake" / f"{board}-{vision}-{neurons}"
-    train("snake", neurons, folder, size=board, vision=vision)
+def option(text):
+    """Turns "vision=3" into ("vision", 3)."""
+    key, value = text.split("=")
+    return key, int(value)
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("game")
-    parser.add_argument("--neurons")
-    parser.add_argument("--board", type=int, help="Snake only")
-    parser.add_argument("--vision", type=int, help="Snake only, 0 for the whole board")
-    parser.add_argument("--all", action="store_true", help="Snake only")
-    options = parser.parse_args()
-    variant = options.all or options.board is not None or options.vision is not None
-    if variant and options.game != "snake":
-        parser.error("--board, --vision and --all are for snake")
+    parser.add_argument("options", nargs="*", type=option, metavar="option=number", help="for example vision=3")
+    parser.add_argument("--neurons", help="size of each hidden layer, for example 32x32")
+    parser.add_argument("--all", action="store_true", help="train everything listed in NETWORKS")
+    chosen = parser.parse_args()
+    if not chosen.all:
+        return train(chosen.game, chosen.neurons, dict(chosen.options))
 
-    if options.all:
-        jobs = [(b, v, n) for b, v, n in itertools.product(BOARDS, VISIONS, NEURONS) if v < b]
-        with multiprocessing.Pool(max(1, (os.cpu_count() or 2) - 1)) as pool:
-            pool.starmap(train_snake, jobs, chunksize=1)
-    elif variant:
-        train_snake(options.board or 12, options.vision or 0, options.neurons or SETTINGS["neurons"])
-    else:
-        train(options.game, options.neurons)
+    jobs = [(chosen.game, neurons, options) for neurons, options in getattr(load_game(chosen.game), "NETWORKS", [])]
+    if not jobs:
+        parser.error(f"games/{chosen.game}.py has no NETWORKS")
+    with multiprocessing.Pool(max(1, (os.cpu_count() or 2) - 1)) as pool:
+        pool.starmap(train, jobs, chunksize=1)
 
 
 if __name__ == "__main__":

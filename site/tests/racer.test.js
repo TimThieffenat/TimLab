@@ -7,9 +7,9 @@ import { Racer } from '../src/demos/racer/game.js';
 test('the website Racer follows the same rules as the training one', () => {
   const games = JSON.parse(readFileSync(new URL('./racer-games.json', import.meta.url), 'utf8'));
   assert.ok(games.length > 0);
-  for (const { rays, draws, turns, score } of games) {
+  for (const { options, draws, turns, score } of games) {
     const queue = [...draws];
-    const game = new Racer(() => queue.shift(), undefined, false, rays);
+    const game = new Racer(() => queue.shift(), undefined, false, options.rays);
     assert.equal(queue.length, 0);
     for (const [action, reward, seen] of turns) {
       assert.equal(game.step(action), reward);

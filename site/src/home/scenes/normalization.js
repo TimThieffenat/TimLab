@@ -2,7 +2,7 @@
 // back on the same scale, one by one, then layer normalization does it with the rows.
 import { BoxGeometry, Color } from 'three';
 import { color } from '../../demos/scene.js';
-import { closing, copies, high, low, pulse } from './field.js';
+import { closing, copies, high, low, pulse, stand } from './field.js';
 import { ease, mix } from './parts.js';
 
 const [COLUMNS, ROWS] = [12, 7];
@@ -22,7 +22,8 @@ function normalize(values) {
 }
 
 export function create({ scene, look }) {
-  look(size / 2, size / 2 - 1.6, 42, 0.8);
+  stand(scene);
+  look(size / 2 + 0.7, size / 2 - 1.6, 44, 0.8);
   const neurons = Array.from({ length: COLUMNS }, () => ({ middle: Math.random() * 6 - 2.2, spread: 0.3 + Math.random() * 1.8 }));
   const raw = Array.from({ length: ROWS }, () => {
     const example = noise() * 1.5;

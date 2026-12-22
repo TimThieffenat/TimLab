@@ -2,6 +2,7 @@
 //
 //   const view = createNetworkView(canvas, model, { inputs: ['Ball x', ...], outputs: ['Stay', ...] });
 //   view.draw(input, action);  // at every move: light follows what the network sees and decides
+//                              // leave action out when the outputs all act at once
 //   view.setModel(model);      // another point in the training: the weights that change light up
 //                              // a network of another size simply takes its place
 import { predict } from './neurotrain.js';
@@ -67,7 +68,8 @@ export function createNetworkView(canvas, model, labels) {
     const flow = linears(model).map((layer, l) => layer.weight.map((row, i) => row.map((w) => w * columns[l][i])));
     targets = {
       neurons: columns.map((values, c) => {
-        if (c === columns.length - 1) return values.map((_, i) => Number(i === chosen));
+        // Without a chosen move, every output counts, such as the joints of a walker.
+        if (c === columns.length - 1) return values.map((v, i) => (chosen === undefined ? Math.min(1, Math.abs(v)) : Number(i === chosen)));
         const top = Math.max(1e-6, ...values.map(Math.abs));
         return values.map((v) => Math.abs(v) / (c ? top : Math.max(1, top)));
       }),

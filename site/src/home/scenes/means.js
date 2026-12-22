@@ -2,7 +2,7 @@
 import { Color, OctahedronGeometry } from 'three';
 import { color } from '../../demos/scene.js';
 import { kMeans, nearest } from './algorithms.js';
-import { balls, closing, createGround, low, waiting } from './field.js';
+import { balls, closing, createGround, low, stand, waiting } from './field.js';
 import { add, ease, mix, paint } from './parts.js';
 
 const TURN = 1.9; // seconds to join, then to move
@@ -15,7 +15,8 @@ export const light = {};
 const noise = () => (Math.random() + Math.random() + Math.random() - 1.5) * 0.36;
 
 export function create({ scene, look }) {
-  look(size / 2, size / 2 + 0.2, 31, 0.5);
+  stand(scene);
+  look(size / 2, size / 2 + 0.2, 34, 0.5);
   const points = MIDDLES.flatMap(([x, y]) => Array.from({ length: 32 }, () => [x + noise(), y + noise()]));
   // Among several random starts, a long one that ends well: some starts settle on bad groups.
   const loss = (steps) => {

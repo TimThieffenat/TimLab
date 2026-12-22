@@ -2,7 +2,7 @@
 import { BoxGeometry, Color } from 'three';
 import { color } from '../../demos/scene.js';
 import { growTree, walk } from './algorithms.js';
-import { balls, closing, copies, high, low, pulse } from './field.js';
+import { balls, closing, copies, high, low, pulse, stand } from './field.js';
 import { ease, mix } from './parts.js';
 
 const BARS = 64;
@@ -14,6 +14,7 @@ export const size = 32;
 export const light = {};
 
 export function create({ scene, look }) {
+  stand(scene, [size / 2, size / 2 - 0.4, 34, 19.6]);
   look(size / 2, size / 2, 38, 0.45);
   const points = Array.from({ length: 90 }, () => {
     const x = Math.random() * 2 - 1;

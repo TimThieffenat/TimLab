@@ -3,7 +3,7 @@
 import { BoxGeometry, Color } from 'three';
 import { color } from '../../demos/scene.js';
 import { remember } from './algorithms.js';
-import { balls, closing, copies, groups } from './field.js';
+import { balls, closing, copies, groups, stand } from './field.js';
 import { add, ease, paint } from './parts.js';
 
 const STEPS = 18;
@@ -18,7 +18,8 @@ export const size = 32;
 export const light = {};
 
 export function create({ scene, look }) {
-  look(size / 2, size / 2, 34, 0.4);
+  stand(scene, [size / 2, size / 2, 34, 20]);
+  look(size / 2, size / 2, 39, 0.4);
   const signals = Array.from({ length: STEPS }, (_, n) => STRONG[n] ?? (Math.random() - 0.5) * 0.5);
   const states = remember(signals);
   const across = (n) => size / 2 + (n - (STEPS - 1) / 2) * 1.75;

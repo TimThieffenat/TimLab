@@ -2,7 +2,6 @@
 import { getCollection } from 'astro:content';
 import GameList from '../home/GameList.astro';
 import GuitarString from '../home/GuitarString.astro';
-import Inset from '../home/Inset.astro';
 import Motion from '../home/Motion.astro';
 import ProjectList from '../home/ProjectList.astro';
 import Scene from '../home/Scene.astro';
@@ -10,7 +9,7 @@ import Page from '../layouts/Page.astro';
 
 const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
 const lab = projects.filter(({ data }) => data.demo); // games and AIs that run on this website
-const others = projects.filter(({ data }) => !data.demo);
+const others = projects.filter(({ id, data }) => !data.demo && id !== 'neurotrain'); // NeuroTrain has its own part
 
 const email = 'tim.thieffenat@gmail.com';
 
@@ -48,24 +47,40 @@ const studies = [
 ];
 ---
 <Page title="TimLab, by Tim Thieffenat, AI engineer" description="Tim Thieffenat, AI engineer in deep learning: work, studies, and projects you can play with.">
-  <div class="hero">
-    <h1>I teach machines to see, sense and <span class="together">play <Inset name="snake" /></span></h1>
-    <p>I’m Tim Thieffenat, an AI engineer. I specialize in deep learning for time series, motion detection and pattern recognition.</p>
+  <div class="hero" slot="hero">
+    <Scene name="pixels" label="A floor of metal cubes that rise to draw, one after another: the name TimLab, a game of Snake and a game of Pong played by AIs, points sorted into groups, and a filter that finds the lines of a picture." />
+    <h1>Tim<br />Thieffenat</h1>
+    <p class="title">AI engineer</p>
+    <p>I specialize in deep learning for time series, motion detection and pattern recognition.</p>
+    <p class="picture" data-picture aria-hidden="true"></p>
     <Motion />
   </div>
 
   <section aria-labelledby="projects">
     <GuitarString gauge={10} />
     <h2 id="projects">TimLab</h2>
-    <div class="job">
-      <p class="role">Personal project<br />In progress</p>
-      <p>I train AIs on small games, on my own computer, with a deep learning library I wrote. The one that plays Snake is trained. You can already play Pong and Racer: training AIs for them comes next.</p>
+    <div class="lab">
+      <p class="title">Personal project, in progress</p>
+      <p>I train AIs on small games, on my own computer, with a deep learning library I wrote. They now play Snake, Pong and Racer. You can watch them, or play yourself.</p>
     </div>
     <GameList projects={lab} />
   </section>
 
+  <section aria-labelledby="neurotrain">
+    <GuitarString gauge={9} />
+    <h2 id="neurotrain">NeuroTrain</h2>
+    <article class="work library">
+      <div>
+        <p class="title">My own deep learning library</p>
+        <p>Written in Python from scratch, without any machine learning library. It trains the AIs of TimLab: networks, trees, clustering and more, each with its animation.</p>
+        <p><a class="button" href="/projects/neurotrain/">See how it learns</a></p>
+      </div>
+      <Scene name="learning" label="A small network learns to separate two groups of points: the border between them moves until each group is on its own side." />
+    </article>
+  </section>
+
   <section aria-labelledby="work">
-    <GuitarString gauge={8.5} />
+    <GuitarString gauge={8} />
     <h2 id="work">Work</h2>
     {work.map(({ company, scene, label, role, dates, text }) => (
       <article class="work">
@@ -107,30 +122,37 @@ const studies = [
 </Page>
 
 <style>
-  .hero { padding: clamp(1.5rem, 4vw, 3.5rem) 0 0; }
-  h1 { font-size: clamp(2.3rem, 6vw, 6rem); line-height: 1.05; }
-  .together { white-space: nowrap; }
-  .hero p { max-width: 36ch; margin-top: clamp(1.75rem, 4vw, 3rem); font-size: clamp(1.25rem, 2vw, 1.65rem); line-height: 1.4; }
+  .hero {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: clamp(30rem, 42vw, 48rem);
+    padding: 0 var(--gutter) 6rem;
+  }
+  .hero > :global(figure) { position: absolute; inset: 0; } /* up to the edges of the screen, behind the header */
+  .hero > :global(figure canvas) { height: 100%; aspect-ratio: auto; }
+  .hero > :is(h1, p) { position: relative; }
+  h1 { font-size: clamp(2.6rem, 5.2vw, 5.6rem); line-height: 1.02; }
+  .hero p { max-width: 30ch; margin-top: 1.5rem; font-size: clamp(1.25rem, 2vw, 1.65rem); line-height: 1.4; }
+  .hero .title, .lab .title, .library .title { font: 700 clamp(1.4rem, 2.2vw, 2rem)/1.2 var(--display); color: var(--green); }
+  .hero .title { color: var(--sun); }
+  .hero .picture { position: absolute; right: var(--gutter); bottom: 1.5rem; max-width: none; font-size: 1.1rem; }
+  .library .title { margin-top: 0; }
   section { margin-top: clamp(3.5rem, 7vw, 6rem); }
   h2 { font-size: clamp(1.9rem, 4vw, 3.75rem); scroll-margin-top: 2rem; }
 
   h3 { margin: 0; font: 700 clamp(1.45rem, 2.4vw, 2.25rem)/1.15 var(--display); }
-  .job {
-    display: grid;
-    grid-template-columns: var(--columns);
-    gap: 1rem var(--gap);
-    margin-top: clamp(2rem, 4vw, 3.25rem);
-  }
-  .job p { max-width: 58ch; }
+  .lab p { max-width: 52ch; margin-top: 1rem; font-size: clamp(1.2rem, 1.8vw, 1.6rem); line-height: 1.45; }
   .role { font-weight: 700; }
   .work {
     display: grid;
-    grid-template-columns: var(--columns);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1.5rem var(--gap);
     align-items: center;
     margin-top: clamp(2rem, 4vw, 3.25rem);
   }
-  .work p { max-width: 44ch; margin-top: 1rem; }
+  .work h3 { font-size: clamp(1.7rem, 3vw, 2.9rem); }
+  .work p { max-width: 36ch; margin-top: 1.25rem; font-size: clamp(1.2rem, 1.8vw, 1.6rem); line-height: 1.45; }
 
   ul { display: grid; grid-auto-rows: 1fr; gap: 1.75rem; margin: clamp(2rem, 4vw, 3.5rem) 0 0; padding: 0; list-style: none; }
   .studies li {
@@ -146,7 +168,13 @@ const studies = [
   .contact > :global(svg) { grid-column: 1 / -1; }
   .contact p { max-width: 40ch; margin: 0 0 1.25rem; font-size: clamp(1.25rem, 2vw, 1.65rem); line-height: 1.4; }
 
+  @media (min-width: 48.01rem) {
+    .work:nth-of-type(even) > :global(figure) { order: -1; } /* one on the right, one on the left */
+  }
   @media (max-width: 48rem) {
+    .hero { justify-content: start; min-height: 46rem; padding-top: 1.5rem; }
+    .hero .picture { left: var(--gutter); }
+    .work { grid-template-columns: minmax(0, 1fr); }
     .contact h2 { margin-bottom: 1.5rem; }
   }
 </style>

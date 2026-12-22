@@ -1,6 +1,6 @@
 // NeuroTrain: a random forest. Nine trees, each trained on its own random draw of the points, are averaged on the right.
 import { answer, growForest } from './algorithms.js';
-import { balls, closing, createGround, groups, pulse } from './field.js';
+import { balls, closing, createGround, groups, pulse, stand } from './field.js';
 import { crescents } from './learner.js';
 import { ease } from './parts.js';
 
@@ -13,7 +13,8 @@ export const size = 32;
 export const light = {};
 
 export function create({ scene, look }) {
-  look(size / 2, size / 2 + 0.2, 39, 0.6);
+  stand(scene);
+  look(size / 2, size / 2 + 0.2, 40, 0.6);
   const points = crescents(80);
   const forest = growForest(points.map(({ at }) => at), points.map(({ group }) => group), TREES, 4).map(({ drawn, nodes }, n) => {
     const ground = createGround(scene, { x: 2.2 + (n % 3) * 5.7, z: 10.1 + Math.floor(n / 3) * 5.9, cols: 9, rows: 9, tile: 0.56, rise: 3 });

@@ -1,6 +1,6 @@
 // What the scenes of the NeuroTrain page share: points on a ground made of blocks, and links between things.
 // Points go from -1 to 1 from top to bottom, and further sideways when the ground is wider than high.
-import { BoxGeometry, Color, InstancedMesh, Object3D, SphereGeometry } from 'three';
+import { BoxGeometry, Color, InstancedMesh, Mesh, Object3D, PlaneGeometry, ShadowMaterial, SphereGeometry } from 'three';
 import { color } from '../../demos/scene.js';
 import { add, ease, paint } from './parts.js';
 
@@ -10,6 +10,20 @@ export const waiting = color('--steel').lerp(color('--ink'), 0.35); // points wi
 
 const pose = new Object3D();
 const shade = new Color();
+
+// Puts the scene on the page itself, without a frame: the page shows through and only receives the shadows.
+// A tray, [x, z, width, depth], gives a dark base to what would be hard to see on the light page.
+export function stand(scene, tray) {
+  scene.background = null;
+  const floor = new Mesh(new PlaneGeometry(90, 90), new ShadowMaterial({ opacity: 0.3 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = tray ? -0.5 : 0;
+  floor.receiveShadow = true;
+  scene.add(floor);
+  if (!tray) return;
+  const [x, z, width, depth] = tray;
+  add(scene, new BoxGeometry(width, 0.5, depth), paint(color('--ink')), x, -0.26, z);
+}
 
 // Many copies of a shape. put(n, x, y, z, scale, color) places one, done() shows the changes.
 export function copies(scene, geometry, count, options) {
@@ -38,6 +52,8 @@ export const balls = (scene, count, radius) => copies(scene, new SphereGeometry(
 // A ground centered on (x, z). draw(value) raises each block by value(n), from 0 to 1, and tints it from dark to green.
 export function createGround(scene, { x, z, cols, rows, tile = 1, rise = 3 }) {
   const blocks = copies(scene, new BoxGeometry(0.94, 1, 0.94), cols * rows, { roughness: 0.8 });
+  // Keeps the page from showing between the blocks.
+  add(scene, new BoxGeometry((cols - 0.1) * tile, 0.2, (rows - 0.1) * tile), paint(color('--ink')), x, 0.12, z);
   const unit = (rows * tile) / 2;
   const heights = new Float32Array(cols * rows);
   const spots = Array.from({ length: cols * rows }, (_, n) => [

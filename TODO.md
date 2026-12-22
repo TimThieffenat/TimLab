@@ -36,8 +36,12 @@
 - [x] Train an AI on Pong and play against it on the website
 - [x] Let two Pong AIs face each other on the website
 - [x] Racer: random tracks with 15 bends, in Python and on the website
-- [x] Race against several rivals on the same track, simple bots for now
-- [ ] Train AIs on many Racer tracks at once and let them take the place of the bots
-- [ ] More games: Flappy Bird, Connect Four
+- [x] Race against several rivals on the same track
+- [x] Train AIs on many Racer tracks at once and race against them
+- [x] Walker: AIs that learn to walk with the body, legs and weight you choose
+- [ ] Flappy Bird: a population of AIs that evolves with a genetic algorithm
+- [ ] Maze: an agent that learns with Q-learning, its map of values shown live
+- [ ] Digits: the visitor draws one, and the CNN of NeuroTrain recognises it in the browser
+- [ ] More games: Connect Four
 - [ ] Share what Snake and Pong really have in common
 - [ ] First simulation without AI: flocking birds, fluid or Game of Life

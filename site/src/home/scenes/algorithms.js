@@ -167,3 +167,69 @@ export function mainAxis(points) {
   const [xx, xy, yy] = [[0, 0], [0, 1], [1, 1]].map(([a, b]) => mean(points.map((point) => (point[a] - middle[a]) * (point[b] - middle[b]))));
   return { middle, angle: Math.atan2(2 * xy, xx - yy) / 2 };
 }
+
+// The optimizers of NeuroTrain (Core/optimizer.py), each with a learning rate that suits these small examples.
+// A rule turns the slope into a move. It handles one direction, so each direction gets its own.
+export const OPTIMIZERS = {
+  SGD: () => (slope) => -0.04 * slope,
+  Momentum: () => {
+    let speed = 0;
+    return (slope) => -0.01 * (speed = 0.9 * speed + slope);
+  },
+  Nesterov: () => {
+    let speed = 0;
+    return (slope) => {
+      speed = 0.9 * speed + slope;
+      return -0.01 * (slope + 0.9 * speed);
+    };
+  },
+  AdaGrad: () => {
+    let squares = 0;
+    return (slope) => (-0.5 * slope) / (Math.sqrt((squares += slope ** 2)) + 1e-8);
+  },
+  RMSProp: () => {
+    let squares = 0;
+    return (slope) => (-0.05 * slope) / (Math.sqrt((squares = 0.9 * squares + 0.1 * slope ** 2)) + 1e-8);
+  },
+  Adam: () => {
+    let [first, second, step] = [0, 0, 0];
+    return (slope) => {
+      step++;
+      first = 0.9 * first + 0.1 * slope;
+      second = 0.999 * second + 0.001 * slope ** 2;
+      return (-0.15 * first) / (1 - 0.9 ** step) / (Math.sqrt(second / (1 - 0.999 ** step)) + 1e-8);
+    };
+  },
+  Lion: () => {
+    let memory = 0;
+    return (slope) => {
+      const direction = Math.sign(0.9 * memory + 0.1 * slope);
+      memory = 0.99 * memory + 0.01 * slope;
+      return -0.05 * direction;
+    };
+  },
+};
+
+// A hill seen from the side: a slope, a small hollow, a bump, then the real bottom. Each corner is [x, height].
+export const HOLLOW = 2.8;
+export const BOTTOM = 7.2;
+const corners = [[0.2, 1], [HOLLOW, 0.35], [3.8, 0.59], [BOTTOM, 0], [10.2, 1]];
+export function hill(x) {
+  if (x <= corners[0][0]) return { height: 1, slope: 0 };
+  let next = 1;
+  while (next < corners.length - 1 && x > corners[next][0]) next++;
+  const [[from, high], [to, low]] = [corners[next - 1], corners[next]];
+  const turn = Math.PI * Math.min(1, (x - from) / (to - from));
+  return {
+    height: high + ((low - high) * (1 - Math.cos(turn))) / 2,
+    slope: ((low - high) * Math.PI * Math.sin(turn)) / 2 / (to - from),
+  };
+}
+
+// The positions of an optimizer going down, one per step. slope(x) is all it knows of the ground.
+export function descend(optimizer, slope, x, steps) {
+  const move = optimizer();
+  const path = [x];
+  for (let n = 0; n < steps; n++) path.push((x += move(slope(x))));
+  return path;
+}

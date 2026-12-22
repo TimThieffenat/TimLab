@@ -1,0 +1,18 @@
+---
+// The parts of each app that a visitor can try on its page.
+import './apps.css';
+import EarGame from './EarGame.astro';
+import Neck from './Neck.astro';
+import Patterns from './Patterns.astro';
+
+const { id } = Astro.props;
+---
+<div class="pieces">
+  {id === 'rifffinder' && <><Neck instrument="guitar" root="A" scale="Minor pentatonic" /><Patterns kind="guitar" /></>}
+  {id === 'rifffinder-bass' && <><Neck instrument="bass" root="E" scale="Minor pentatonic" /><Patterns kind="bass" /></>}
+  {id === 'perfectpitch' && <EarGame />}
+  <p class="credit">
+    Sounds: <a href="https://github.com/gleitz/midi-js-soundfonts">FluidR3 GM</a> by Frank Wen,{' '}
+    <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, shortened.
+  </p>
+</div>

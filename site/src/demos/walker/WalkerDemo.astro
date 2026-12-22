@@ -1,0 +1,236 @@
+---
+// One big track. The visitor builds a walker, then watches it walk with the network trained for that shape, at the
+// point of the training they choose. The files are in src/data/timelines/walker, one per shape.
+import { WEIGHTS } from './game.js';
+import { CHOICES } from './labels.js';
+
+type Snapshot = { generations: number; distances: number[]; model: object };
+const files = import.meta.glob<Snapshot[]>('../../data/timelines/walker/*.json', { eager: true, import: 'default' });
+const first = files['../../data/timelines/walker/person-human-2.json'];
+---
+<section class="walker" aria-labelledby="walker-title">
+  <h2 id="walker-title" class="hidden">Build a walker and watch it learn</h2>
+  <div class="live">
+    <div class="track">
+      <canvas class="field" role="img" aria-label="A walker seen from the side, on a track with a sign every five metres"></canvas>
+      <p class="no3d" hidden>The walker needs 3D graphics, which this browser has turned off. It still walks: follow its distance and its network.</p>
+    </div>
+    <div class="mind">
+      <p class="score"><strong data-distance>0.0</strong> metres <span data-state></span></p>
+      <canvas class="network" role="img" aria-label="Its neural network, from what it feels (balance, speed, joints, feet on the ground) to the angle of each hip and knee"></canvas>
+      <p><span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.</p>
+    </div>
+  </div>
+
+  <div class="choices">
+    {CHOICES.map(({ name, legend, options }) => (
+      <fieldset class="pick shape">
+        <legend>{legend}</legend>
+        {Object.entries(options).map(([value, label], i) => (
+          <label><input type="radio" name={name} value={value} checked={i === 0} /><span>{label}</span></label>
+        ))}
+      </fieldset>
+    ))}
+    <fieldset class="pick shape">
+      <legend>Weight of the body</legend>
+      {WEIGHTS.map((weight) => (
+        <label><input type="radio" name="weight" value={weight} checked={weight === 40} /><span>{weight} kg</span></label>
+      ))}
+    </fieldset>
+    <fieldset class="pick stages">
+      <legend>Generations of training</legend>
+      {first.map(({ generations, distances }, i) => (
+        <label>
+          <input type="radio" name="stage" value={i} checked={i === first.length - 1} />
+          <span><b>{generations}</b><small>{distances[1].toFixed(1)} m</small></span>
+        </label>
+      ))}
+    </fieldset>
+    <div class="run">
+      <button type="button" class="button" data-pause>Pause</button>
+      <button type="button" class="button" data-new>New attempt</button>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { runClock } from '../clock.js';
+  import { createNetworkView } from '../network.js';
+  import { predict } from '../neurotrain.js';
+  import { STEP_MS, Walker, WEIGHTS } from './game.js';
+  import { CHOICES, labels } from './labels.js';
+  import { createWalkerView } from './view.js';
+
+  type Snapshot = { generations: number; distances: number[]; model: any };
+  const files = import.meta.glob<Snapshot[]>('../../data/timelines/walker/*.json', { import: 'default' });
+  const REST = 2500 / STEP_MS; // steps between the end of an attempt and the next one
+
+  const section = document.querySelector<HTMLElement>('.walker')!;
+  const find = <T extends Element>(selector: string) => section.querySelector<T>(selector)!;
+  const pause = find<HTMLButtonElement>('[data-pause]');
+  const picked = (name: string) => find<HTMLInputElement>(`[name=${name}]:checked`).value;
+  const field = find<HTMLCanvasElement>('.field');
+  const view = createWalkerView(field);
+  field.hidden = !view;
+  find<HTMLElement>('.no3d').hidden = Boolean(view);
+
+  let timeline: Snapshot[] = [];
+  let network: ReturnType<typeof createNetworkView> | undefined;
+  let drawnCount = 0; // legs of the network on screen
+  let game: Walker;
+  let before: { x: number[]; y: number[] };
+  let rest = 0;
+  let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let visible = false;
+  let wanted = '';
+
+  const model = () => timeline[Number(picked('stage'))].model;
+  const remember = () => (before = { x: [...game.x], y: [...game.y] });
+
+  function tell() {
+    find('[data-distance]').textContent = Math.max(0, game.distance).toFixed(1);
+    find('[data-state]').textContent = game.fallen ? 'before falling' : game.done ? 'in 20 seconds, still standing' : '';
+  }
+
+  function restart() {
+    const body = picked('body');
+    game = new Walker({ body, legs: picked('legs'), count: Number(picked('count')), weight: Number(picked('weight')) });
+    rest = 0;
+    remember();
+    view?.setWalker(game, body);
+    network!.draw(game.observe());
+    tell();
+  }
+
+  function step() {
+    remember();
+    if (game.done) {
+      if (++rest > REST) restart();
+      return;
+    }
+    const seen = game.observe();
+    network!.draw(seen);
+    game.step(predict(model(), seen));
+    tell();
+  }
+
+  // The average distances depend on the weight, the network does not: it was trained with all three.
+  function showDistances() {
+    const weight = WEIGHTS.indexOf(Number(picked('weight')));
+    section.querySelectorAll('.stages small').forEach((label, i) => {
+      label.textContent = `${timeline[i].distances[weight].toFixed(1)} m`;
+    });
+  }
+
+  // A shape can only be chosen once it is trained.
+  function offerTrained() {
+    for (const { name, options } of CHOICES) {
+      for (const value of Object.keys(options)) {
+        const shape = CHOICES.map((choice) => (choice.name === name ? value : picked(choice.name))).join('-');
+        find<HTMLInputElement>(`[name=${name}][value="${value}"]`).disabled = !files[`../../data/timelines/walker/${shape}.json`];
+      }
+    }
+  }
+
+  async function showShape() {
+    offerTrained();
+    const name = CHOICES.map((choice) => picked(choice.name)).join('-');
+    wanted = name;
+    const loaded = await files[`../../data/timelines/walker/${name}.json`]();
+    if (wanted !== name) return; // another one was chosen meanwhile
+    timeline = loaded;
+    const count = Number(picked('count'));
+    if (count === drawnCount) network!.setModel(model());
+    else {
+      // Other inputs and outputs: a new drawing takes the place of the old one.
+      const old = find<HTMLCanvasElement>('.network');
+      const canvas = old.cloneNode() as HTMLCanvasElement;
+      old.replaceWith(canvas);
+      network = createNetworkView(canvas, model(), labels(count));
+      drawnCount = count;
+    }
+    showDistances();
+    restart();
+  }
+
+  function setPaused(value: boolean) {
+    paused = value;
+    pause.textContent = paused ? 'Play' : 'Pause';
+  }
+
+  pause.addEventListener('click', () => setPaused(!paused));
+  find('[data-new]').addEventListener('click', () => timeline.length && restart());
+  find('.stages').addEventListener('change', () => {
+    if (!timeline.length) return;
+    network!.setModel(model());
+    restart();
+  });
+  section.querySelectorAll('.shape').forEach((choice) => choice.addEventListener('change', showShape));
+  new IntersectionObserver(([entry]) => (visible = entry.isIntersecting)).observe(section);
+  setPaused(paused);
+  showShape();
+  runClock({
+    stepMs: STEP_MS,
+    isPlaying: () => visible && !paused && timeline.length > 0,
+    step,
+    draw(progress, elapsed) {
+      if (visible && timeline.length) view?.draw({ before, game, progress: game.done ? 1 : progress, elapsed });
+    },
+  });
+</script>
+
+<style>
+  .walker {
+    margin-inline: calc(-1 * var(--gutter));
+    padding: clamp(1rem, 2.5vw, 2rem) var(--gutter) clamp(1.5rem, 3vw, 2.5rem);
+    background: var(--ink);
+    color: var(--mist);
+  }
+  .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .walker :focus-visible { outline-color: var(--mist); }
+  .live {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(22rem, 2fr);
+    gap: clamp(1rem, 2.5vw, 2.5rem);
+  }
+  .field { display: block; width: 100%; height: clamp(24rem, 78vh, 46rem); }
+  .field[hidden] { display: none; }
+  .mind { display: flex; flex-direction: column; min-width: 0; }
+  .score { font-size: 1.3rem; line-height: 1.2; }
+  .score strong { font: 800 clamp(2.5rem, 5vw, 4rem)/1 var(--display); font-variant-numeric: tabular-nums; color: var(--sun); }
+  .network { display: block; flex: 1; width: 100%; min-height: 30rem; height: 0; margin-block: 0.75rem; }
+  .push { color: var(--sun); font-weight: 700; }
+  .hold { color: var(--apple); font-weight: 700; }
+
+  .choices { display: flex; flex-wrap: wrap; align-items: end; gap: 1.25rem clamp(1.5rem, 3vw, 3rem); margin-top: 1.5rem; }
+  fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+  legend { padding: 0; }
+  .pick { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .pick legend { margin-bottom: 0.4rem; }
+  .pick label { position: relative; cursor: pointer; }
+  .pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .pick span {
+    display: grid;
+    place-items: center;
+    min-width: 3.2rem;
+    height: 44px;
+    padding-inline: 0.75rem;
+    background: var(--night);
+    font-weight: 700;
+  }
+  .pick label:hover span { background: color-mix(in oklab, var(--steel) 45%, var(--night)); }
+  .pick input:disabled { cursor: default; }
+  .pick input:disabled + span { opacity: 0.4; }
+  .pick input:checked + span { background: var(--sun); color: var(--ink); }
+  .pick input:focus-visible + span { outline: 3px solid var(--mist); outline-offset: 3px; }
+  .stages span { min-width: 5.5rem; height: 64px; align-content: center; line-height: 1.2; }
+  small { font-size: 0.95rem; font-weight: 400; }
+
+  .run { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+  .walker .button { background: var(--night); }
+
+  @media (max-width: 48rem) {
+    .live { grid-template-columns: minmax(0, 1fr); }
+    .field { height: 70vw; }
+  }
+</style>

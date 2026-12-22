@@ -1,0 +1,160 @@
+---
+// A round of PerfectPitch: ten questions, listen then answer.
+import { MODES, ROUND } from './questions.js';
+---
+<section data-ear>
+  <div>
+    <h2>Train your ear</h2>
+    <p class="about">Ten questions. Listen as often as you like, then choose.</p>
+    <div class="bar">{Object.entries(MODES).map(([mode, name], n) => <button class="mode" type="button" data-mode={mode} aria-pressed={String(n === 0)}>{name}</button>)}</div>
+  </div>
+  <div class="card">
+    <div class="top"><div class="dots" aria-hidden="true">{Array.from({ length: ROUND }, () => <i />)}</div><span class="xp"></span></div>
+    <div class="ask">
+      <button class="listen" type="button" aria-label="Listen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM15 9a4 4 0 0 1 0 6M17.5 6.5a8 8 0 0 1 0 11" /></svg></button>
+      <div><h3></h3><p class="about"></p></div>
+    </div>
+    <div class="answers"></div>
+    <div class="end"><p class="feedback" role="status"></p><button class="main go" type="button">Next</button></div>
+    <p class="error" role="alert"></p>
+  </div>
+</section>
+
+<style>
+  section { display: grid; grid-template-columns: var(--columns); gap: 1.5rem var(--gap); align-items: center; }
+  h2 { margin-bottom: 0.5rem; }
+  .card { display: grid; gap: 1.5rem; padding: clamp(1rem, 3vw, 2rem); border-radius: 16px; background: var(--surface); }
+  .top, .end { display: flex; justify-content: space-between; gap: 1rem; align-items: center; }
+  .dots { display: flex; gap: 0.4rem; }
+  i { width: 0.8rem; height: 0.8rem; border-radius: 50%; background: #2c2c35; }
+  i:global(.now) { box-shadow: 0 0 0 2px var(--text-app); }
+  i:global(.right) { background: var(--accent); }
+  i:global(.wrong) { background: var(--pink); }
+  .xp { color: #ffd23f; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .ask { display: flex; gap: 1.25rem; align-items: center; }
+  .listen.listen { flex: none; width: 5rem; height: 5rem; padding: 1.1rem; border: 0; border-radius: 50%; background: var(--accent); }
+  .listen.listen:hover { background: #7ff8ea; }
+  .listen svg { display: block; fill: none; stroke: #06201e; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  h3 { margin: 0; font: 700 clamp(1.25rem, 2.5vw, 1.6rem)/1.25 var(--text); }
+  .answers { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.75rem; }
+  .answers :global(button) { display: grid; align-content: center; min-height: 5rem; padding: 0.5rem; background: var(--raised); font-size: 1.15rem; line-height: 1.25; }
+  .answers :global(button:hover) { background: #26262e; }
+  .answers :global(small) { color: var(--muted); font-weight: 400; }
+  .answers :global(button:disabled) { cursor: default; opacity: 0.5; }
+  .answers :global(button.heard) { border-color: var(--text-app); }
+  .answers :global(button.right) { border-color: var(--accent); background: var(--soft); color: var(--accent); }
+  .answers :global(button.wrong) { border-color: var(--pink); background: #2a1220; color: var(--pink); }
+  .end { min-height: 3.5rem; }
+</style>
+
+<script>
+  import { bonus, points, question, ROUND } from './questions.js';
+  import { playOnce, stop } from './sound.js';
+
+  for (const section of document.querySelectorAll('[data-ear]')) {
+    const find = (selector) => section.querySelector(selector);
+    const [listen, title, detail, answers, feedback, next, xpText, error] =
+      ['.listen', 'h3', '.ask .about', '.answers', '.feedback', '.go', '.xp', '.error'].map(find);
+    const modes = [...section.querySelectorAll('.mode')];
+    const dots = [...section.querySelectorAll('i')];
+    let mode = 'notes';
+    let results; // true or false for each question answered
+    let asked;
+    let chosen;
+    let listens;
+    let inARow;
+    let xp;
+
+    const hear = (sound) => {
+      error.textContent = '';
+      const mark = (now) => [...answers.children].forEach((button, n) => button.classList.toggle('heard', n === now));
+      return playOnce('guitar', sound, { onHit: (hit) => mark(hit.mark), onEnd: () => mark(null) })
+        .catch(() => (error.textContent = 'The sound could not be loaded. Try again.'));
+    };
+
+    function update() {
+      const at = chosen === null ? results.length : results.length - 1;
+      dots.forEach((dot, n) => (dot.className = [n === at ? 'now' : '', results[n] === undefined ? '' : results[n] ? 'right' : 'wrong'].join(' ')));
+      xpText.textContent = `${xp} XP`;
+      next.style.visibility = chosen === null ? 'hidden' : 'visible';
+    }
+
+    function ask() {
+      asked = question(mode);
+      chosen = null;
+      listens = 0;
+      title.textContent = asked.prompt;
+      detail.textContent = asked.detail;
+      feedback.textContent = 'Listen, then choose.';
+      answers.replaceChildren(...asked.answers.map(({ text, sub }, n) => {
+        const button = Object.assign(document.createElement('button'), { type: 'button', textContent: text, disabled: true });
+        if (sub && mode !== 'tuning') button.append(Object.assign(document.createElement('small'), { textContent: sub }));
+        button.addEventListener('click', () => (chosen === null ? answer(n) : hear(asked.answers[n].sound)));
+        return button;
+      }));
+      listen.disabled = false;
+      next.textContent = 'Next';
+      update();
+    }
+
+    function answer(n) {
+      stop();
+      chosen = n;
+      const right = n === asked.right;
+      inARow = right ? inARow + 1 : 0;
+      const won = right ? points(inARow, listens) : 0;
+      xp += won;
+      results.push(right);
+      answers.children[n].classList.add('wrong');
+      answers.children[asked.right].classList.remove('wrong');
+      answers.children[asked.right].classList.add('right');
+      feedback.textContent = right ? `Right! ${asked.reveal} +${won} XP` : `${asked.reveal} Tap the answers to compare them.`;
+      if (results.length === ROUND) next.textContent = 'See results';
+      update();
+    }
+
+    function begin() {
+      stop();
+      results = [];
+      inARow = 0;
+      xp = 0;
+      ask();
+    }
+
+    function finish() {
+      const right = results.filter(Boolean).length;
+      xp += bonus(right);
+      title.textContent = `${right} out of ${ROUND}`;
+      detail.textContent = right === ROUND ? 'Flawless round!' : 'The app goes on with harder tiers.';
+      feedback.textContent = `Round bonus: +${bonus(right)} XP`;
+      answers.replaceChildren();
+      listen.disabled = true;
+      next.textContent = 'Play again';
+      update();
+      results = [];
+    }
+
+    function play() {
+      listens += 1;
+      for (const button of answers.children) button.disabled = false;
+      hear(asked.sound);
+    }
+
+    listen.addEventListener('click', play);
+    next.addEventListener('click', () => {
+      if (!results.length) begin();
+      else if (results.length === ROUND) return finish();
+      else ask();
+      play();
+      listen.focus();
+    });
+    for (const button of modes) {
+      button.addEventListener('click', () => {
+        modes.forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
+        mode = button.dataset.mode;
+        begin();
+      });
+    }
+    begin();
+  }
+</script>

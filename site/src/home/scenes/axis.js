@@ -2,7 +2,7 @@
 import { Color } from 'three';
 import { color } from '../../demos/scene.js';
 import { mainAxis } from './algorithms.js';
-import { balls, createGround, groups, link } from './field.js';
+import { balls, createGround, groups, link, stand } from './field.js';
 import { ease, mix, paint } from './parts.js';
 
 const LOOP = 10;
@@ -15,7 +15,8 @@ export const light = {};
 const noise = () => Math.random() + Math.random() + Math.random() - 1.5;
 
 export function create({ scene, look }) {
-  look(size / 2, size / 2 + 0.2, 31, 0.5);
+  stand(scene);
+  look(size / 2, size / 2 + 0.2, 34, 0.5);
   const ground = createGround(scene, { x: size / 2, z: size / 2, cols: 28, rows: 18, rise: 0 });
   ground.draw(() => 0);
   const slope = -0.35 - Math.random() * 0.3;

@@ -3,7 +3,7 @@
 import { BoxGeometry } from 'three';
 import { color } from '../../demos/scene.js';
 import { growTree, walk } from './algorithms.js';
-import { balls, closing, createGround, groups, high, link, low, pulse } from './field.js';
+import { balls, closing, createGround, groups, high, link, low, pulse, stand } from './field.js';
 import { crescents } from './learner.js';
 import { add, ease, mix, paint } from './parts.js';
 
@@ -16,7 +16,8 @@ export const size = 32;
 export const light = {};
 
 export function create({ scene, look }) {
-  look(size / 2, size / 2 + 0.2, 37, 0.6);
+  stand(scene, [size / 2, size / 2, 34, 19]);
+  look(size / 2, size / 2 + 0.2, 38, 0.6);
   const points = crescents(110);
   const nodes = growTree(points.map(({ at }) => at), points.map(({ group }) => group), 3);
   const cuts = nodes.filter((node) => node.left);

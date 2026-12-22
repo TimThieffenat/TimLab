@@ -12,8 +12,8 @@
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {
-    "@fontsource-variable/anybody": "^5.3.1",
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
+    "@fontsource-variable/tektur": "^5.3.1",
     "astro": "^7.5.3",
     "three": "^0.188.0"
   }

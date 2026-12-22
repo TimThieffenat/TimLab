@@ -2,7 +2,7 @@
 import { Color, CylinderGeometry } from 'three';
 import { color } from '../../demos/scene.js';
 import { neighbors, spreadGroups } from './algorithms.js';
-import { balls, closing, copies, createGround, low, waiting } from './field.js';
+import { balls, closing, copies, createGround, low, stand, waiting } from './field.js';
 import { crescents } from './learner.js';
 import { ease } from './parts.js';
 
@@ -31,7 +31,8 @@ function scatter() {
 }
 
 export function create({ scene, look }) {
-  look(size / 2, size / 2 + 0.2, 31, 0.5);
+  stand(scene);
+  look(size / 2, size / 2 + 0.2, 34, 0.5);
   const { points, found } = scatter();
   const loop = 1 + Math.max(...found.map(({ step }) => step)) * WAVE + 4;
   const ground = createGround(scene, { x: size / 2, z: size / 2, cols: 28, rows: 18, rise: 0 });

@@ -1,0 +1,46 @@
+/* Pieces of the Android apps, with the dark colors of the apps. */
+.pieces {
+  --surface: #131317;
+  --raised: #1c1c22;
+  --edge: #3a3a44;
+  --text-app: #e9e9ef;
+  --muted: #a0a0ac;
+  --accent: #14f1d9;
+  --soft: #10292a;
+  --pink: #ff5cb3;
+  --d1: #ff3ea5;
+  --d2: #3d9bff;
+  --d3: #14f1d9;
+  --d4: #a6ff3d;
+  --d5: #a970ff;
+  --d6: #ffe347;
+  --d7: #ff9f1a;
+  display: grid;
+  gap: clamp(2.5rem, 5vw, 4rem);
+  margin: 0 calc(-1 * var(--gutter)) clamp(3rem, 6vw, 5rem);
+  padding: clamp(1.75rem, 3.5vw, 3rem) var(--gutter);
+  background: #0a0a0c;
+  color: var(--text-app);
+}
+.pieces > * { min-width: 0; }
+.pieces h2 { font-size: clamp(1.25rem, 2.2vw, 1.75rem); }
+.pieces :focus-visible { outline-color: var(--text-app); outline-offset: 2px; }
+.pieces .bar { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin: 1rem 0; }
+.pieces button, .pieces select {
+  min-height: 2.75rem;
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-app);
+  font: 600 1rem var(--text);
+  cursor: pointer;
+}
+.pieces button:hover, .pieces select:hover { background: var(--raised); }
+.pieces button[aria-pressed='true'], .pieces .main { border-color: transparent; background: var(--soft); color: var(--accent); }
+.pieces .main { min-width: 6.5rem; }
+.pieces .main:hover { background: #153637; }
+.pieces .about { color: var(--muted); }
+.pieces .error { color: var(--pink); }
+.pieces .error:empty { display: none; }
+.pieces .credit { color: var(--muted); font-size: 0.95rem; }

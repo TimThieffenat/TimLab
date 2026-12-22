@@ -2,11 +2,11 @@
 // One big game, played by the visitor or by the AI. The visitor chooses its network: how many neurons, and how long it trained.
 // networks.js explains the files in src/data/timelines/snake that it chooses from.
 import { labels } from './labels.js';
-import { CHOICES, describe, optionsOf } from './networks.js';
+import { BOARDS, CHOICES, describe, optionsOf, TRAINED_ON } from './networks.js';
 
 type Timeline = { games: number; score: number }[];
-const files = import.meta.glob<Timeline>('../../data/timelines/snake/*-*-*.json', { eager: true, import: 'default' });
-const networks = Object.keys(files).map(describe);
+const files = import.meta.glob<Timeline>('../../data/timelines/snake/*-*.json', { eager: true, import: 'default' });
+const networks = Object.keys(files).map(describe).filter((network) => network !== undefined);
 // The AI with the best score is the one shown first.
 const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.path].at(-1)!.score ? b : a));
 ---
@@ -20,14 +20,20 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
     <div class="mind">
       <div class="top">
         <p class="score"><strong data-score>0</strong> <span data-state></span></p>
-        <button type="button" data-turn>Play yourself</button>
+        <button type="button" class="button" data-turn>Play yourself</button>
       </div>
       <canvas class="network" role="img" aria-label={`Its neural network, from what it sees (${labels.inputs.join(', ')}) to its move (${labels.outputs.join(', ')})`}></canvas>
-      <p class="key"><span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back. <span data-hint></span></p>
+      <p class="reading"><span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back. <span data-hint></span></p>
     </div>
   </div>
 
   <div class="choices">
+    <fieldset class="pick boards">
+      <legend>Board</legend>
+      {BOARDS.map((cells) => (
+        <label><input type="radio" name="board" value={cells} checked={cells === TRAINED_ON} /><span>{cells} × {cells}</span></label>
+      ))}
+    </fieldset>
     {CHOICES.map(({ name, legend, say }) => {
       const options = optionsOf(networks, name);
       // Nothing to choose from: the control only appears once there are networks for it.
@@ -41,7 +47,7 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
       );
     })}
     <fieldset class="pick stages">
-      <legend>Games played in training</legend>
+      <legend>Games played in training, and average score on a {TRAINED_ON} × {TRAINED_ON} board</legend>
       {files[chosen.path].map(({ games, score }, i) => (
         <label>
           <input type="radio" name="stage" value={i} checked={i === files[chosen.path].length - 1} />
@@ -56,8 +62,8 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
           <label><input type="radio" name="speed" value={speed} checked={speed === 1} /><span>×{speed}</span></label>
         ))}
       </fieldset>
-      <button type="button" data-pause>Pause</button>
-      <button type="button" class="quiet" data-new>New game</button>
+      <button type="button" class="button" data-pause>Pause</button>
+      <button type="button" class="button" data-new>New game</button>
     </div>
   </div>
 </section>
@@ -71,8 +77,8 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
   import { createSnakeView } from './view.js';
 
   type Snapshot = { games: number; score: number; model: any };
-  const files = import.meta.glob<Snapshot[]>('../../data/timelines/snake/*-*-*.json', { import: 'default' });
-  const networks = Object.keys(files).map(describe);
+  const files = import.meta.glob<Snapshot[]>('../../data/timelines/snake/*-*.json', { import: 'default' });
+  const networks = Object.keys(files).map(describe).filter((network) => network !== undefined);
 
   const STEP_MS = 110;
   const YOUR_STEP_MS = 170; // slower for a human
@@ -185,18 +191,12 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
     const loaded = await files[wanted.path]();
     if (network !== wanted) return; // another one was chosen meanwhile
     timeline = loaded;
-    const resized = Number(wanted.board) !== size;
-    if (resized) {
-      size = Number(wanted.board);
-      drawBoard?.dispose();
-      drawBoard = createSnakeView(board, sun, size);
-    }
     section.querySelectorAll('.stages label').forEach((label, i) => {
       label.querySelector('b')!.textContent = timeline[i].games.toLocaleString('en');
       label.querySelector('small')!.textContent = `${timeline[i].score.toFixed(1)} apples`;
     });
     view ??= createNetworkView(find<HTMLCanvasElement>('.network'), model(), labels);
-    showStage(resized || changed === 'vision');
+    showStage(changed === 'vision');
   }
 
   let lastFrame = 0;
@@ -246,6 +246,14 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
   for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => (touch = null));
 
   find('[data-new]').addEventListener('click', () => timeline.length && newGame());
+  // The AI stays the same: any network plays on any board.
+  find('.boards').addEventListener('change', () => {
+    size = Number(picked('board'));
+    drawBoard?.dispose();
+    drawBoard = createSnakeView(board, sun, size);
+    if (timeline.length) newGame();
+    if (yours) board.focus({ preventScroll: true });
+  });
   find('.stages').addEventListener('change', () => timeline.length && showStage());
   section.querySelectorAll('.networks').forEach((choice) => {
     choice.addEventListener('change', (event) => showNetwork((event.target as HTMLInputElement).name));
@@ -280,7 +288,7 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
   .score { font-size: 1.3rem; line-height: 1.2; }
   .score strong { font: 800 clamp(2.5rem, 5vw, 4rem)/1 var(--display); font-variant-numeric: tabular-nums; color: var(--sun); }
   .network { display: block; flex: 1; width: 100%; min-height: 22rem; height: 0; margin-block: 0.75rem; }
-  .key { min-height: 3.2em; } /* the hint must not move the page */
+  .reading { min-height: 3.2em; text-align: center; } /* the hint must not move the page */
   .push { color: var(--sun); font-weight: 700; }
   .hold { color: var(--apple); font-weight: 700; }
 
@@ -317,18 +325,7 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
 
   .run { display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem; }
   .run fieldset { margin-right: 0.75rem; }
-  button {
-    min-width: 6rem;
-    height: 44px;
-    padding-inline: 1.1rem;
-    border: 0;
-    background: var(--sun);
-    color: var(--ink);
-    font: 700 1rem var(--text);
-    cursor: pointer;
-  }
-  .quiet { background: var(--night); color: var(--mist); }
-  button:hover { background: var(--mist); color: var(--ink); }
+  .snake .button { background: var(--night); }
 
   @media (max-width: 48rem) {
     .live { grid-template-columns: minmax(0, 1fr); }
