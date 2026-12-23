@@ -5,10 +5,10 @@ const NETWORK = 'A neural network: small units called neurons, linked together, 
 const facts = {
   snake: {
     is: `${NETWORK} what the snake sees into a move: straight on, left or right. Nobody wrote a strategy into it.`,
-    learns: 'By trial and error. It first plays almost at random. At each move it guesses how many points are still to come, compares the guess with what happens next, and corrects itself a little. This is called deep Q-learning.',
-    aims: 'Eat as many apples as it can without dying.',
-    rewarded: 'one point for each apple.',
-    penalized: 'one point lost if it hits a wall or its own body, or goes too long without eating.',
+    learns: 'By evolution. 64 copies of the network, each a little different, play the same 16 games. The network then moves a little toward the copies that did best, and it starts again, 200 times. This is called an evolution strategy.',
+    aims: 'Fill the whole board.',
+    rewarded: 'every apple, and a big prize for a full board: more than all its apples together, and a little more if it is quick.',
+    penalized: 'no points are taken away, but the game ends if it hits a wall or its own body, or goes too long without eating.',
   },
   pong: {
     is: `${NETWORK} the position of the ball and the paddles into a move: stay, up or down. This one is tiny, with 12 neurons in the middle.`,

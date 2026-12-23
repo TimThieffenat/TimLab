@@ -177,6 +177,7 @@ const studies = [
   @media (prefers-reduced-motion: reduce) { .more, .more > * { transition: none; } }
 
   .studies { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-l) var(--gap); margin: var(--space-l) 0 0; padding: 0; list-style: none; }
+  .studies li { display: grid; grid-row: span 3; grid-template-rows: subgrid; gap: 0; } /* courses and dates line up, whatever the length of the names */
   .studies p { margin-top: var(--space-s); }
   @media (max-width: 48rem) {
     .hero { justify-content: start; min-height: 46rem; padding-top: var(--space-m); }

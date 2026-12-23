@@ -78,8 +78,8 @@ export const values = {
   },
 };
 
-// Average apples of the best network for each sight, from data/timelines/snake/ (1,000 games). A full board is 141.
-const SCORES = [29, 29, 36, 45, 56, 114];
+// Average apples of the best network for each sight, from data/timelines/snake/ (200 generations). A full board is 141.
+const SCORES = [69, 84, 88, 88, 122, 141];
 
 export const reach = {
   size, light, still: 6,
@@ -102,7 +102,7 @@ export const reach = {
       const open = closing(t, LOOP);
       SCORES.forEach((score, n) => {
         const length = Math.max(0.05, score * long * open * ease(t, 0.3 + n * 0.45, 1.7 + n * 0.45));
-        bars.put(n, across(n), 0.6, base - length / 2, [2.8, 1.2, length], shade.copy(high).lerp(sun, score / 114));
+        bars.put(n, across(n), 0.6, base - length / 2, [2.8, 1.2, length], shade.copy(high).lerp(sun, score / 141));
       });
       bars.done();
     };

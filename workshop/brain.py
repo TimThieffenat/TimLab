@@ -73,6 +73,19 @@ def average_score(Game, model, games=40):
     return total / games
 
 
+def quality(Game, model, games=100):
+    """How good a model is, to compare trainings: games finished, then average score, then speed. Games no training uses."""
+    finished = score = steps = 0
+    for seed in range(1000, 1000 + games):
+        game = Game(random.Random(seed).random)
+        while not game.done:
+            game.step(best_action(model, game.observe()))
+            steps += 1
+        finished += game.finished
+        score += game.score
+    return finished, score / games, -steps
+
+
 def win_rates(Game, models, games=10):
     """Plays every model against every other, on both sides. Returns the % of wins of each, a draw being half a win."""
     wins = [0] * len(models)
@@ -97,14 +110,15 @@ def checkpoints(name):
     return files
 
 
-def save_checkpoint(path, model, games, score):
+def save_checkpoint(path, model, **marks):
+    """marks: what the website shows with it, at least games and score."""
     with tempfile.TemporaryDirectory() as folder:
         payload = json.loads(save_model(model, Path(folder) / "model.json").read_text("utf-8"))
     for layer in payload["layers"]:
         for key in ("weight", "bias"):
             if key in layer:
                 layer[key] = np.round(layer[key], 4).tolist()
-    path.write_text(json.dumps({"games": games, "score": score, "model": payload}), encoding="utf-8")
+    path.write_text(json.dumps({**marks, "model": payload}), encoding="utf-8")
 
 
 def load_checkpoint(path):

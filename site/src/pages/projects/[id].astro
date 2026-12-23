@@ -8,6 +8,7 @@ import RacerDemo from '../../demos/racer/RacerDemo.astro';
 import SnakeDemo from '../../demos/snake/SnakeDemo.astro';
 import WalkerDemo from '../../demos/walker/WalkerDemo.astro';
 import Algorithms from '../../home/Algorithms.astro';
+import GuitarString from '../../home/GuitarString.astro';
 import AppIntro from '../../home/AppIntro.astro';
 import ProjectScene from '../../home/ProjectScene.astro';
 import Story from '../../home/Story.astro';
@@ -45,7 +46,7 @@ const { Content } = await render(project);
         {link && <p><a class="button" href={link}>View the code on GitHub</a></p>}
       </div>
       {Demo ? <Demo /> : project.id === 'neurotrain' ? <Algorithms /> : <ProjectScene id={project.id} />}
-      {Demo ? <Story project={project} /> : <article class="story"><Content /></article>}
+      {Demo ? <Story project={project} /> : <section class="end"><GuitarString gauge={2} /><article class="story"><Content /></article></section>}
     </>
   )}
   <a class="next cube" href={url(`/projects/${next.id}/`)}>
@@ -53,3 +54,8 @@ const { Content } = await render(project);
     <strong>{next.data.title}</strong>
   </a>
 </Page>
+
+<style>
+  .end .story { margin-top: 0; }
+  .end :global(h2) { font-size: var(--size-section); }
+</style>

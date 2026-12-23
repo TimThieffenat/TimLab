@@ -1,10 +1,15 @@
 """Snake rules. site/src/demos/snake/game.js is an exact copy for the website."""
 
 SIZE = 12
-CHECKPOINTS = [0, 100, 200, 500, 1000]  # games played
-# Settings of train.py that suit this game. With gamma at 0.9, it stops at 40 apples.
-TRAINING = {"gamma": 0.99, "rate": 0.0005, "exploration": 80, "chance": 0.002, "every": 2}
-# The networks of the website: neurons and options of Game. All train on a board of 12, and play on any other.
+HUNGER = 2  # it starves after this many boards of moves without an apple. With 1, a long snake has no time to tidy up.
+CHECKPOINTS = [0, 20, 40, 80, 200]  # generations
+# Settings of evolve.py: pairs of copies at each generation, games each copy plays, size of its differences, learning
+# rate, and the boards they play on in turn. Games on a small board are ten times faster, and what they teach works on the
+# others, except with a short sight: 10 cells see all of a small board, and learn nothing about what is hidden.
+EVOLUTION = {
+    "pairs": 32, "games": 16, "spread": 0.2, "rate": 0.05, "boards": (8, 8, 8, 12), "short_sight_boards": (8, 12),
+}  # fmt: skip
+# The networks of the website: neurons and options of Game. They play on any board.
 NETWORKS = [
     (neurons, {"vision": vision})
     for neurons in ("8", "16", "32", "64", "16x16", "32x32")
@@ -49,38 +54,58 @@ class Game:
         return not (0 <= x < self.size and 0 <= y < self.size) or cell in self.body[:-1]
 
     def _explore(self, start):
-        """What moving to a cell leads to, within sight: steps to the apple, steps to a way out, free cells within reach.
+        """What moving to a cell leads to, within sight: steps to the apple if the snake can get out
+        after eating it, steps to a way out, free cells within reach.
 
         A way out is the tail, which moves away as the snake follows it, or anywhere out of sight.
         Without one the snake is locked in. The steps are 0 when there is no way.
         """
+        body = [start] + (self.body if start == self.food else self.body[:-1])
+        steps, _, way_out = self._reach(body)
+        if start == self.food:
+            return 1 if way_out else 0, way_out, len(steps)
+        early, before, _ = self._reach(body, moving=True)
+        apple = early.get(self.food, 0) if way_out else 0
+        if apple:  # the snake as it will be once the apple is eaten
+            path = [self.food]
+            while path[-1] != start:
+                path.append(before[path[-1]])
+            if not self._reach((path + body[1:])[: len(body) + 1])[2]:
+                apple = 0
+        return apple, way_out, len(steps)
+
+    def _reach(self, body, moving=False):
+        """Spreads from the head of a body to the free cells in sight. Returns the steps to each, the cell before each,
+        and the steps to a way out. moving: also uses the cells that the body will have left by then."""
         size, sight = self.size, self.vision * self.vision
         head_x, head_y = self.body[0]
-        body = [start] + (self.body if start == self.food else self.body[:-1])
-        tail = body[-1]
-        walls = set(body[:-1])
-        steps = {start: 1}
+        start, tail = body[0], body[-1]
+        leaves = {cell: i for i, cell in enumerate(reversed(body))}  # steps before each cell is free
+        steps, before = {start: 1}, {}
         queue = [start]
-        way_out = 1 if len(body) == size * size else 0
+        way_out = 1 if len(body) >= size * size else 0
         for cell in queue:  # the queue grows during the loop
             x, y = cell
             for near in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
                 nx, ny = near
-                if near in steps or near in walls or not (0 <= nx < size and 0 <= ny < size):
+                if near in steps or not (0 <= nx < size and 0 <= ny < size):
+                    continue
+                if leaves.get(near, 0) > (steps[cell] - 1 if moving else 0):
                     continue
                 if sight and (nx - head_x) ** 2 + (ny - head_y) ** 2 > sight:
                     way_out = size * size + 1
                     continue
                 steps[near] = steps[cell] + 1
+                before[near] = cell
                 queue.append(near)
                 if near == tail:
                     way_out = max(way_out, steps[near])
-        return steps.get(self.food, 0) if way_out else 0, way_out, len(steps)
+        return steps, before, way_out
 
     def observe(self):
         """What the AI sees, 18 numbers from 0 to 1. The first 12 come in threes: straight on, right, left.
 
-        Danger; apple path, 1 for the shortest, halved for each extra step, 0 if there is none or if it locks the snake in;
+        Danger; apple path, 1 for the shortest, halved for each extra step, 0 if there is none or if eating it locks the snake in;
         way out, from 1 for the longest down to 0.5, 0 if there is none; share of the free cells within reach;
         apple ahead, right, behind, left; length; hunger.
         """
@@ -101,7 +126,7 @@ class Game:
             + [0.5 + 0.5 * 2.0 ** max(steps - longest, -50) if steps else 0.0 for steps in out]
             + [min(count / (cells - len(self.body) + 1), 1.0) for count in room]
             + [float(ahead > 0), float(right > 0), float(ahead < 0), float(right < 0)]
-            + [len(self.body) / cells, self.hunger / cells]
+            + [len(self.body) / cells, self.hunger / (HUNGER * cells)]
         )
 
     def step(self, action):
@@ -109,7 +134,7 @@ class Game:
         self.direction = (self.direction + (0, 1, 3)[action]) % 4
         head = self._next_head(self.direction)
         self.hunger += 1
-        if self._is_deadly(head) or self.hunger > self.size * self.size:
+        if self._is_deadly(head) or self.hunger > HUNGER * self.size * self.size:
             self.done = True
             return -1.0
         self.body.insert(0, head)

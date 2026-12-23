@@ -1,9 +1,5 @@
 # To do
 
-## In progress
-
-- [ ] Snake: train again, it should fill the board much more often
-
 ## Go live
 
 - [x] GitHub Pages, with a build on every push
@@ -28,6 +24,7 @@
 - [x] Workshop: one training program for Snake, Pong and Racer, which records loss and scores
 - [x] Same rules in Python and JavaScript for Snake, Pong and Racer, with tests
 - [x] Snake: 36 networks (six ranges of sight, six sizes), page updated, "How it learned" curves
+- [x] Snake: trained again with the evolution strategy of NeuroTrain, three times each. The best networks now fill 9 boards out of 10 or more, against 23% before
 - [x] Pong: ten stages of training to play against, AI against AI, better graphics
 - [x] Racer: random tracks with 5 to 30 turns, up to ten AIs, top 10 with their times on the current track
 - [x] Walker: physics, 52 shapes, endless and 100 meters, each with its own top 10, redrawn with the 3D engine

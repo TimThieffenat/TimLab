@@ -79,11 +79,11 @@ cd workshop
 pip install -r requirements.txt
 
 python play.py snake           # play with the arrow keys
-python train.py snake          # train the AI, about ten minutes for Snake
+python train.py snake          # train the AI three times and keep the best, about 40 minutes for Snake
 python play.py snake --ai      # watch it play
-python play.py snake --ai 200  # watch it as it was after 200 games
+python play.py snake --ai 40   # watch it as it was after 40 generations
 python publish.py snake        # send it to the website
-python train.py snake --all    # train every network of the Snake page, one to ten minutes each
+python train.py snake --all    # train every network of the Snake page, about eight hours on 4 cores
 
 python play.py pong            # two players: W/S (Z/S on AZERTY) and the up/down arrows
 python train.py pong           # train the AI, about two minutes
@@ -94,11 +94,11 @@ python play.py racer           # up accelerates, down brakes, left and right ste
 python -m unittest             # check the rules and what training relies on
 ```
 
-Training writes the networks to `workshop/models/`, and the loss and the scores along the way to `workshop/history/`. The website only changes when you run `publish.py`. If the scores change, check the numbers quoted in `site/src/content/projects/snake.md`.
+Training writes the networks to `workshop/models/`, and the scores and, except for Snake, the loss along the way to `workshop/history/`. The website only changes when you run `publish.py`. If the scores change, check the numbers quoted in `site/src/content/projects/snake.md`.
 
 ### Networks of the Snake page
 
-The page reads its choices from the file names in `site/src/data/timelines/snake/`: `<vision>-<neurons>.json`. For example `1-32x32.json` sees 1 cell around its head (0 means the whole board) and has two hidden layers of 32 neurons. The networks are listed in `NETWORKS` in `workshop/games/snake.py`, and all of them train on a board of 12 by 12. The board size is only a setting of the page: the same network plays on every board. A choice only shows on the page once there are networks for at least two of its values. Each file is a list of five `{games, score, model}`, one per training step, with the same `games` in every file. `publish.py` writes these files.
+The page reads its choices from the file names in `site/src/data/timelines/snake/`: `<vision>-<neurons>.json`. For example `1-32x32.json` sees 1 cell around its head (0 means the whole board) and has two hidden layers of 32 neurons. The networks are listed in `NETWORKS` in `workshop/games/snake.py`, and all of them train on boards of 8 by 8 and 12 by 12. The board size is only a setting of the page: the same network plays on every board. A choice only shows on the page once there are networks for at least two of its values. Each file is a list of five `{games, score, full, model}` (games are generations here, and full is the percentage of boards filled), one per training step, with the same `games` in every file. `publish.py` writes these files.
 
 `site/src/demos/network.js` draws any network next to a game: the comment at the top of the file shows how.
 
@@ -147,6 +147,7 @@ Create `workshop/games/<game>.py`, modeled on `snake.py`. `train.py` is the same
 
 - `CHECKPOINTS`: the checkpoints to keep, in games played, starting at 0;
 - `TRAINING`, optional: the training settings to change for this game, among `DEFAULTS` in `train.py`;
+- `EVOLUTION`, optional: trains by evolution (`evolve.py`) instead of deep Q-learning. It also needs `games/<game>_fast.py`, the same rules compiled with Numba, like `snake_fast.py`;
 - `NETWORKS`, optional: the networks the website offers, each with its neurons and the options of `Game`, for `train.py <game> --all`;
 - `RIVALS`, optional: the checkpoints of these networks to publish as opponents;
 - a `Game(rng)` class, where all randomness goes through `rng()`, with:

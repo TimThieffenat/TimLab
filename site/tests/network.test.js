@@ -10,7 +10,7 @@ import { closest, describe, optionsOf } from '../src/demos/snake/networks.js';
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 
 test('the values drawn are the ones the AI uses to choose', () => {
-  const { model } = read('../src/data/snake/00100.json');
+  const { model } = read('../src/data/timelines/snake/0-32.json').at(-1);
   const input = new Snake().observe();
   const columns = activations(model, input);
   assert.deepEqual(columns.map((values) => values.length), [18, 32, 3]);

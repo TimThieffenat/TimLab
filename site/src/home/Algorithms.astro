@@ -283,7 +283,6 @@ const slug = (title) => title.toLowerCase().replaceAll(' ', '-');
     article { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 6fr); gap: var(--gap); align-items: center; }
     article.flipped { grid-template-columns: minmax(0, 6fr) minmax(0, 7fr); }
     article.flipped > :global(figure) { order: 1; }
-    article.flipped > div { justify-self: end; }
     article p { max-width: 46ch; }
   }
   /* With enough room, each animation starts beside the end of the one before. */

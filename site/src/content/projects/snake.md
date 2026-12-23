@@ -1,16 +1,16 @@
 ---
 title: Snake
-summary: Deep Q-learning teaches an AI to eat as many apples as it can without dying.
+summary: An evolution strategy teaches an AI to fill the whole board without dying.
 kind: AI
 order: 1
 demo: snake
 drawings: # one for each title below, from src/home/scenes/story/
   - scene: sight
     label: "A circle of lit cells around the head of a snake grows from 1 cell to the whole board."
-  - scene: values
-    label: "A reward spreads from the apple over the board, higher and higher near it. A ball that wandered then climbs straight to the apple."
+  - scene: strategy
+    label: "A white ball climbs a hill. At each step, twelve copies leave in pairs on opposite sides of it, the higher half light up, and the ball moves toward them."
   - scene: reach
-    label: "Six bars, one for each sight, from 1 cell to the whole board: 29, 29, 36, 45, 56 and 114 apples. A line marks a full board, 141."
+    label: "Six bars, one for each sight, from 1 cell to the whole board: 69, 84, 88, 88, 122 and 141 apples. The last one reaches the line that marks a full board."
   - scene: trapped
     label: "A snake turns inward in a spiral until no free cell is left around its head."
 ---
@@ -21,16 +21,16 @@ Nobody explained the rules to this AI. Choose how far it sees, how big its netwo
 
 Eighteen numbers. For each of its three moves: whether it is deadly, whether it leads to the apple, whether it leaves a way out, and how much room is left behind it. Then the direction of the apple, its own length and its hunger. All of this comes only from what is within its sight: 1, 2, 3, 5 or 10 cells around its head, or the whole board. The direction of the apple is always known.
 
-## A thousand games
+## Two hundred generations
 
-The neural network is small: one or two hidden layers of 8 to 64 neurons, as you choose, built with [NeuroTrain](../neurotrain/). Every network trained for 1,000 games on a board of 12 by 12, and plays on the others without any new training.
+The neural network is small: one or two hidden layers of 8 to 64 neurons, as you choose, built and trained with [NeuroTrain](../neurotrain/). In each generation, 64 slightly different copies of it play the same 16 games, and it moves toward the ones that did best. Filling the board is worth more than all the apples together, so the copies that win lead the way.
 
-The average score shown under the choices comes from 40 games on that same board.
+The training games are on boards of 8 by 8 and 12 by 12, and the network plays on the others without any new training. Each one was trained three times, and only the best is here. The average score under the choices comes from 300 games on a board of 12 by 12.
 
 ## What sight changes
 
-With 1 cell of sight, the AI stops between 20 and 30 apples, whatever the size of its network. With 5 cells it reaches 40 to 45. With the whole board, the best ones pass 110 out of 141, and now and then fill the board.
+With the whole board in sight, all six networks fill it in about 9 games out of 10 or more, and the best one in about 97 out of 100. With 10 cells, the best ones manage 3 games out of 4. With 5 cells or fewer, a full board is almost unheard of: they stop between 35 and 88 apples out of 141.
 
 ## Why it still loses
 
-A snake that sees little locks itself inside its own body without seeing it coming. One that sees everything rarely does: it mostly starves, going around in circles when it finds no safe way to the apple.
+A snake that sees little locks itself inside its own body without seeing it coming. One that sees everything rarely does. When it loses, it usually starves: it has two moves per cell to find each apple, 288 on a board of 12 by 12, and it can end up going around in circles with the last apple just out of its loop.

@@ -1,7 +1,7 @@
 // The games of the home page. They use the rules and the views of demos/, and play by themselves:
 // Snake, Walker, Flappy and Maze with their trained AIs, Pong and Racer with simple drivers.
 // Each one takes its canvas and returns { stepMs, step(), draw(progress, elapsed) }, or null without 3D support.
-import snakeAI from '../data/snake/01000.json';
+import snakeAI from '../data/snake/00200.json';
 import walkerAI from '../data/timelines/walker/person-human-2.json';
 import { Flock, STEP_MS as FLAPPY_MS } from '../demos/flappy/game.js';
 import { brainOf, likeness, timeline as flocks } from '../demos/flappy/networks.js';

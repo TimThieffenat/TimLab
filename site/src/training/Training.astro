@@ -106,7 +106,7 @@ const shown = history && measures[project] ? measures[project]({ history, stages
 
   .pick { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 1.5rem; }
   .pick[hidden] { display: none; }
-  .pick span { padding-inline: 1rem; }
+  .pick span { height: auto; min-height: 44px; padding-inline: 1rem; text-align: center; white-space: normal; } /* a long name wraps on a small phone */
   legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
   .body { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 1rem var(--gap); margin-top: 1rem; }

@@ -1,7 +1,9 @@
 // Snake rules: exact copy of workshop/games/snake.py. Change one and you must change the other.
 
 export const SIZE = 12;
+const HUNGER = 2; // it starves after this many boards of moves without an apple
 const MOVES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // up, right, down, left
+const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1]]; // the order of snake.py: it decides between two paths as short
 const TURNS = [0, 1, 3]; // straight on, right, left
 
 const same = (a, b) => a[0] === b[0] && a[1] === b[1];
@@ -43,45 +45,64 @@ export class Snake {
       || this.body.slice(0, -1).some((cell) => same(cell, [x, y]));
   }
 
-  // What moving to a cell leads to, within sight: steps to the apple, steps to a way out, free cells within reach.
+  // What moving to a cell leads to, within sight: steps to the apple if the snake can get out after eating it,
+  // steps to a way out, free cells within reach.
   // A way out is the tail, which moves away as the snake follows it, or anywhere out of sight.
   // Without one the snake is locked in. The steps are 0 when there is no way.
   explore(start) {
     // Cells are numbered row by row, and kept in flat arrays: the largest boards have thousands of them.
-    const { size, body, food } = this;
+    const at = ([x, y]) => y * this.size + x;
+    const food = this.food ? at(this.food) : -1;
+    const body = [start, ...this.body].map(at);
+    if (body[0] !== food) body.pop();
+    const { wayOut, count } = this.reach(body);
+    if (body[0] === food) return [wayOut && 1, wayOut, count];
+    if (!wayOut || food < 0) return [0, wayOut, count];
+    const { steps, before } = this.reach(body, true);
+    if (!steps[food]) return [0, wayOut, count];
+    const path = [food]; // the snake as it will be once the apple is eaten
+    while (path.at(-1) !== body[0]) path.push(before[path.at(-1)]);
+    const fed = [...path, ...body.slice(1)].slice(0, body.length + 1);
+    return [this.reach(fed).wayOut ? steps[food] : 0, wayOut, count];
+  }
+
+  // Spreads from the head of a body to the free cells in sight. steps: to each cell, 0 where it has not been.
+  // before: the cell before each. wayOut: steps to a way out. moving: also uses the cells that the body will have left by then.
+  reach(body, moving = false) {
+    const { size } = this;
     const sight = this.vision ** 2 || Infinity;
-    const [headX, headY] = body[0];
-    const eats = food && same(start, food);
-    const at = ([x, y]) => y * size + x;
-    const walls = new Uint8Array(size * size);
-    for (const cell of body.slice(0, eats ? -1 : -2)) walls[at(cell)] = 1;
-    walls[at(start)] = 1;
-    const tail = at(body.at(eats ? -1 : -2));
-    const steps = new Int32Array(size * size); // 0 where it has not been
+    const [headX, headY] = this.body[0];
+    const leaves = new Int32Array(size * size); // steps before each cell is free
+    for (let i = body.length - 1; i >= 0; i--) leaves[body[i]] = body.length - 1 - i;
+    const tail = body.at(-1);
+    const steps = new Int32Array(size * size);
+    const before = new Int32Array(size * size);
     const queue = new Int32Array(size * size);
     let count = 1;
-    queue[0] = at(start);
-    steps[queue[0]] = 1;
-    let wayOut = body.length + (eats ? 1 : 0) === size * size ? 1 : 0;
+    queue[0] = body[0];
+    steps[body[0]] = 1;
+    let wayOut = body.length >= size * size ? 1 : 0;
     for (let i = 0; i < count; i++) { // the queue grows during the loop
-      const next = steps[queue[i]] + 1;
-      const x = queue[i] % size;
-      const y = (queue[i] - x) / size;
+      const cell = queue[i];
+      const x = cell % size;
+      const y = (cell - x) / size;
       for (let way = 0; way < 4; way++) { // no list made here: this runs millions of times per second on the largest boards
-        const nx = x + MOVES[way][0];
-        const ny = y + MOVES[way][1];
+        const nx = x + AROUND[way][0];
+        const ny = y + AROUND[way][1];
         const near = ny * size + nx;
-        if (nx < 0 || ny < 0 || nx >= size || ny >= size || steps[near] || walls[near]) continue;
+        if (nx < 0 || ny < 0 || nx >= size || ny >= size || steps[near]) continue;
+        if (leaves[near] > (moving ? steps[cell] - 1 : 0)) continue;
         if ((nx - headX) ** 2 + (ny - headY) ** 2 > sight) {
           wayOut = size * size + 1;
           continue;
         }
-        steps[near] = next;
+        steps[near] = steps[cell] + 1;
+        before[near] = cell;
         queue[count++] = near;
-        if (near === tail) wayOut = Math.max(wayOut, next);
+        if (near === tail) wayOut = Math.max(wayOut, steps[near]);
       }
     }
-    return [(wayOut && food && steps[at(food)]) || 0, wayOut, count];
+    return { steps, before, wayOut, count };
   }
 
   // What the AI sees, 18 numbers from 0 to 1: see observe() in snake.py, and labels.js for their names.
@@ -104,7 +125,7 @@ export class Snake {
       ...out.map((steps) => (steps ? 0.5 + 0.5 * 2 ** Math.max(steps - longest, -50) : 0)),
       ...room.map((count) => Math.min(count / (cells - this.body.length + 1), 1)),
       ahead > 0, right > 0, ahead < 0, right < 0,
-      this.body.length / cells, this.hunger / cells,
+      this.body.length / cells, this.hunger / (HUNGER * cells),
     ].map(Number);
   }
 
@@ -112,7 +133,7 @@ export class Snake {
     this.direction = (this.direction + TURNS[action]) % 4;
     const head = this.nextHead(this.direction);
     this.hunger++;
-    if (this.isDeadly(head) || this.hunger > this.size * this.size) {
+    if (this.isDeadly(head) || this.hunger > HUNGER * this.size * this.size) {
       this.done = true;
       return -1;
     }

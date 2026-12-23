@@ -1,9 +1,9 @@
 // The networks of src/data/timelines/snake. A file name tells what is inside, <vision>-<neurons>.json:
 // 1-32x32.json sees 1 cell around its head and has two hidden layers of 32 neurons. A vision of 0 is the whole board.
-// All of them trained on a board of 12 by 12, and play on any board.
+// All of them trained on boards of 8 by 8 and 12 by 12, and play on any board. Their scores come from 12 by 12.
 
 export const BOARDS = [8, 12, 16, 32, 64, 100]; // cells per side
-export const TRAINED_ON = 12;
+export const TRAINED_ON = 12; // the board of the scores
 
 export const CHOICES = [
   { name: 'vision', legend: 'Vision', say: (value) => (value === '0' ? 'All' : value === '1' ? '1 cell' : `${value} cells`) },

@@ -66,25 +66,29 @@ export const measures = {
   snake: ({ history }) => [
     {
       name: 'Apples eaten',
+      xName: 'Generations',
+      reach: 1,
       lines: snakes(history, 'score'),
-      text: 'How many apples the AI eats in a game, on a board of 12 by 12. These four networks have the same size, one layer of 32 neurons. Only their sight differs.',
+      text: 'How many apples the AI eats in a game, on a board of 12 by 12, where a full board is 141. These four networks have the same size, one layer of 32 neurons. Only their sight differs.',
       moments: [
-        { at: 40, line: 3, title: 'Playing at random', text: 'At first, almost every move is random, to try everything. The snake dies before it eats anything.' },
-        { at: 130, line: 3, title: 'It takes off', text: 'By game 100, nearly all the moves are its own. What it has learned finally shows.' },
-        { at: 400, line: 0, title: 'A short sight stops early', text: 'With 1 cell of sight, it stays around 25 apples. It cannot see that it is locking itself in, and more training does not help.' },
-        { at: 850, line: 3, title: 'Better than it looks', text: 'Two moves in a hundred stay random, and one can be enough to die. Without them, this network averages about 109 apples.' },
+        { at: 10, line: 3, title: 'The first apples', text: 'After ten generations, it lives a little longer and eats a few apples.' },
+        { at: 40, line: 3, title: 'It takes off', text: 'By generation 40, the one that sees the whole board averages 136 apples. It took 40,000 games: 64 copies, 16 games each, 40 times.' },
+        { at: 52, line: 2, title: 'One step back', text: 'With 10 cells of sight, the score falls from 44 apples to 24. Each generation is judged on only 16 games, so luck can point the wrong way. It recovers within twenty generations.' },
+        { at: 150, line: 0, title: 'A short sight stops early', text: 'With 1 cell of sight, it stays under 40 apples. It cannot see that it is locking itself in, and more training hardly helps.' },
       ],
     },
     {
-      name: 'Loss',
-      digits: 3,
-      reach: 1,
-      lines: snakes(history, 'loss'),
-      text: 'The loss measures how wrong the AI is when it predicts the apples it will still eat.',
+      name: 'Boards filled',
+      xName: 'Generations',
+      unit: '%',
+      reach: 2,
+      lines: snakes(history, 'full'),
+      text: 'How many games end with a full board, the only way to win. There is no loss here: evolution only needs to know which copies did best. Each point comes from 50 games, so the curves are smoothed.',
       moments: [
-        { at: 280, line: 0, title: 'Surprised by its own end', text: 'The one that sees 1 cell keeps being wrong: it cannot tell a dead end from a way out, so its death comes as a surprise.' },
-        { at: 600, line: 3, title: 'Seeing makes it predictable', text: 'With the whole board in sight, the error stays about three times smaller.' },
-        { at: 900, line: 1, title: 'It settles', text: 'The learning rate falls to almost nothing at the end, and the loss hardly moves anymore.' },
+        { at: 30, line: 3, title: 'The first full board', text: 'At generation 30, 1 game out of 50 ends with a full board. From here on, the big reward for winning has something to push.' },
+        { at: 60, line: 3, title: 'From rare to usual', text: 'Thirty generations later, it wins more than 4 games out of 5. The rest of the training goes into the last few.' },
+        { at: 140, line: 2, title: '10 cells are not quite enough', text: 'It wins 3 games out of 4. What lies beyond its sight still catches it out now and then.' },
+        { at: 190, line: 1, title: 'Never once', text: 'With 3 cells of sight or fewer, not one of the test games ends with a full board.' },
       ],
     },
   ],
@@ -215,4 +219,4 @@ export function prepare({ points, lines = [{ points }], raw = false, reach, digi
 // The color of a line, from 0, the darkest, to 3, the brightest: as far apart as their number allows.
 export const stepOf = (line, count) => Math.round((line * 3) / (count - 1));
 
-export const say = (value, { digits, unit }) => value.toFixed(digits) + (unit === '%' ? '%' : unit && ` ${unit}`);
+export const say = (value, { digits, unit }) => value.toLocaleString('en', { minimumFractionDigits: digits, maximumFractionDigits: digits }) + (unit === '%' ? '%' : unit && ` ${unit}`);

@@ -1,12 +1,17 @@
-"""Trains an AI on any game of games/ (DQN) and saves a snapshot of its network at each checkpoint.
+"""Trains an AI on any game of games/ and saves a snapshot of its network at each checkpoint.
 
     python train.py pong
     python train.py snake --neurons 32x32 vision=3   one network, with options of the game
-    python train.py snake --all                             every network the website offers, several at once
+    python train.py snake --all                      every network the website offers, several at once
+    python train.py snake --tries 5                  five trainings that only differ by their random numbers
+
+Each network is trained several times, and the best one is kept. They are compared on games no training has seen.
 
 The game file brings its rules, what the AI sees, and what suits its training: CHECKPOINTS, TRAINING and NETWORKS.
 Snapshots go to models/, the loss and the scores along the way to history/.
 In a two-player game, one network plays both sides and learns from both.
+
+The AIs learn by deep Q-learning (DQN), below, or by evolution, in evolve.py, if the game file has an EVOLUTION.
 """
 
 import argparse
@@ -29,10 +34,14 @@ from brain import (
     load_game,
     new_model,
     observe_all,
+    quality,
     save_checkpoint,
     step_all,
     win_rates,
 )
+
+from evolve import evolve
+from evolve import quality as evolved_quality
 
 from Core.loss import mse_loss  # from NeuroTrain, which brain makes importable
 from Core.optimizer import Adam
@@ -50,19 +59,16 @@ DEFAULTS = {
 }
 
 
-def train(name, neurons=None, options=None):
-    """options are passed to the game, for example {"vision": 3}. A network with options gets its own folder."""
+def train(name, neurons, options, seed):
+    """Trains a network once. Returns its checkpoints, as {games: (weights, marks)}, and the history of its training."""
     module = load_game(name)
-    options = options or {}
+    if hasattr(module, "EVOLUTION"):
+        return evolve(name, neurons, options, seed)
     Game = functools.partial(module.Game, **options)
     use = DEFAULTS | getattr(module, "TRAINING", {})
-    neurons = neurons or use["neurons"]
-    random.seed(0)
-    np.random.seed(0)
-    folder = ROOT / "models" / name
-    if options:
-        folder /= "-".join(map(str, [*options.values(), neurons]))
-    folder.mkdir(parents=True, exist_ok=True)
+    label = "-".join(map(str, [name, *options.values(), neurons, f"try {seed + 1}"]))
+    random.seed(seed)
+    np.random.seed(seed)
 
     model = new_model(Game(random.Random(0).random), neurons)
     # A slow copy of the network, less erratic: it sets the goals, and it is the one saved.
@@ -81,7 +87,7 @@ def train(name, neurons=None, options=None):
         # A duel has no score of its own: checkpoints are compared with each other at the end.
         score = None if duel else average_score(Game, steady)
         saved[games] = (copy.deepcopy(steady), score)
-        print(f"{folder.name}: {games:5d} games" + ("" if duel else f", average score {score:.1f}"), flush=True)
+        print(f"{label}: {games:5d} games" + ("" if duel else f", average score {score:.1f}"), flush=True)
 
     checkpoint(0)
     for games in range(1, last + 1):
@@ -140,21 +146,53 @@ def train(name, neurons=None, options=None):
         if games in module.CHECKPOINTS:
             checkpoint(games)
 
-    if duel:
-        rates = win_rates(Game, [snapshot for snapshot, _ in saved.values()])
-        for games, rate in zip(list(saved), rates):
-            saved[games] = (saved[games][0], rate)
-            print(f"{games:5d} games: wins {rate:.0f}% against the other checkpoints")
+    print(f"{label}: done in {time.time() - start:.0f} s, {decisions} decisions", flush=True)
+    # A network does not travel between processes, but its weights do.
+    weights = {
+        games: ([part.data for part in model.parameters()], {"score": score}) for games, (model, score) in saved.items()
+    }
+    return weights, history
 
+
+def keep_best(name, neurons, options, tries):
+    """Compares the trainings of a network and writes the best one."""
+    module = load_game(name)
+    Game = functools.partial(module.Game, **options)
+
+    def rebuild(weights):
+        model = new_model(Game(random.Random(0).random), neurons)
+        for part, values in zip(model.parameters(), weights):
+            part.data = values
+        return model
+
+    lasts = [saved[max(saved)][0] for saved, _ in tries]
+    duel = is_duel(module.Game)
+    if hasattr(module, "EVOLUTION"):
+        grades = [evolved_quality(name, last, neurons, options) for last in lasts]
+    elif duel:
+        grades = win_rates(Game, [rebuild(last) for last in lasts]) if len(lasts) > 1 else [0]
+    else:
+        grades = [quality(Game, rebuild(last)) for last in lasts]
+    best = grades.index(max(grades))
+    saved, history = tries[best]
+    saved = {games: (rebuild(weights), marks) for games, (weights, marks) in saved.items()}
+    if duel:
+        rates = win_rates(Game, [model for model, _ in saved.values()])
+        saved = {games: (model, {"score": rate}) for (games, (model, _)), rate in zip(saved.items(), rates)}
+
+    folder = ROOT / "models" / name
+    if options:
+        folder /= "-".join(map(str, [*options.values(), neurons]))
+    folder.mkdir(parents=True, exist_ok=True)
     # Previous checkpoints are only replaced once training has finished.
     for old in folder.glob("*.json"):
         old.unlink()
-    for games, (snapshot, score) in saved.items():
-        save_checkpoint(folder / f"{games:05d}.json", snapshot, games, score)
+    for games, (model, marks) in saved.items():
+        save_checkpoint(folder / f"{games:05d}.json", model, games=games, **marks)
     curves = ROOT / "history" / folder.relative_to(ROOT / "models").with_suffix(".json")
     curves.parent.mkdir(parents=True, exist_ok=True)
     curves.write_text(json.dumps(history), encoding="utf-8")
-    print(f"Done in {time.time() - start:.0f} s, {decisions} decisions. Checkpoints in {folder}", flush=True)
+    print(f"Kept try {best + 1} of {grades}. Checkpoints in {folder}", flush=True)
 
 
 def option(text):
@@ -169,15 +207,23 @@ def main():
     parser.add_argument("options", nargs="*", type=option, metavar="option=number", help="for example vision=3")
     parser.add_argument("--neurons", help="size of each hidden layer, for example 32x32")
     parser.add_argument("--all", action="store_true", help="train everything listed in NETWORKS")
+    parser.add_argument("--tries", type=int, default=3, help="trainings of each network, to keep the best (3)")
     chosen = parser.parse_args()
-    if not chosen.all:
-        return train(chosen.game, chosen.neurons, dict(chosen.options))
-
-    jobs = [(chosen.game, neurons, options) for neurons, options in getattr(load_game(chosen.game), "NETWORKS", [])]
-    if not jobs:
+    module = load_game(chosen.game)
+    usual = (DEFAULTS | getattr(module, "TRAINING", {}))["neurons"]
+    networks = getattr(module, "NETWORKS", []) if chosen.all else [(chosen.neurons or usual, dict(chosen.options))]
+    if not networks:
         parser.error(f"games/{chosen.game}.py has no NETWORKS")
+    if chosen.tries < 1:
+        parser.error("--tries must be 1 or more")
+
     with multiprocessing.Pool(max(1, (os.cpu_count() or 2) - 1)) as pool:
-        pool.starmap(train, jobs, chunksize=1)
+        running = [
+            [pool.apply_async(train, (chosen.game, neurons, options, seed)) for seed in range(chosen.tries)]
+            for neurons, options in networks
+        ]
+        for (neurons, options), tries in zip(networks, running):
+            keep_best(chosen.game, neurons, options, [one.get() for one in tries])
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { bestAction, predict } from '../src/demos/neurotrain.js';
 import { Snake } from '../src/demos/snake/game.js';
@@ -41,9 +41,7 @@ test('predict computes Linear then relu, and rejects an unknown layer', () => {
 });
 
 test('each checkpoint plays on the website at the level measured in training', () => {
-  const folder = '../src/data/snake/';
-  for (const file of readdirSync(new URL(folder, import.meta.url))) {
-    const { score, model } = read(folder + file);
+  for (const { games, score, model } of read('../src/data/timelines/snake/0-32.json')) {
     let total = 0;
     for (let i = 0; i < 40; i++) {
       const game = new Snake();
@@ -51,6 +49,6 @@ test('each checkpoint plays on the website at the level measured in training', (
       total += game.score;
     }
     const average = total / 40;
-    assert.ok(Math.abs(average - score) < Math.max(1, score * 0.3), `${file}: ${average} instead of ${score}`);
+    assert.ok(Math.abs(average - score) < Math.max(1, score * 0.3), `${games} generations: ${average} instead of ${score}`);
   }
 });

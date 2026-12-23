@@ -6,11 +6,12 @@ import '../controls.css';
 import { labels } from './labels.js';
 import { BOARDS, CHOICES, describe, optionsOf, TRAINED_ON } from './networks.js';
 
-type Timeline = { games: number; score: number }[];
+type Timeline = { games: number; score: number; full: number }[]; // full: percentage of boards filled
 const files = import.meta.glob<Timeline>('../../data/timelines/snake/*-*.json', { eager: true, import: 'default' });
 const networks = Object.keys(files).map(describe).filter((network) => network !== undefined);
-// The AI with the best score is the one shown first.
-const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.path].at(-1)!.score ? b : a));
+// The AI that fills the most boards is the one shown first.
+const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.full > files[a.path].at(-1)!.full ? b : a));
+const last = files[chosen.path].at(-1)!;
 ---
 <section class="snake" aria-labelledby="snake-title">
   <h2 id="snake-title" class="hidden">Play Snake, or watch the AI you choose</h2>
@@ -75,7 +76,7 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
         );
       })}
       <fieldset class="pick stages">
-        <legend>Training games</legend>
+        <legend>Generations</legend>
         <div>
           {files[chosen.path].map(({ games }, i) => (
             <label>
@@ -85,7 +86,7 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
           ))}
         </div>
       </fieldset>
-      <p class="average">Average score of this AI on a {TRAINED_ON} × {TRAINED_ON} board: <strong data-average>{files[chosen.path].at(-1)!.score.toFixed(1)}</strong> apples.</p>
+      <p class="average">Average score of this AI on a {TRAINED_ON} × {TRAINED_ON} board: <strong data-average>{last.score.toFixed(1)}</strong> apples. It fills <strong data-full>{Math.round(last.full)}%</strong> of its boards.</p>
     </div>
   </div>
 </section>
@@ -99,7 +100,7 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
   import { CHOICES, closest, describe } from './networks.js';
   import { createSnakeView } from './view.js';
 
-  type Snapshot = { games: number; score: number; model: any };
+  type Snapshot = { games: number; score: number; full: number; model: any };
   const files = import.meta.glob<Snapshot[]>('../../data/timelines/snake/*-*.json', { import: 'default' });
   const networks = Object.keys(files).map(describe).filter((network) => network !== undefined);
 
@@ -207,7 +208,9 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
 
   function showStage(restart = false) {
     view!.setModel(model());
-    find('[data-average]').textContent = timeline[Number(picked('stage'))].score.toFixed(1);
+    const { score, full } = timeline[Number(picked('stage'))];
+    find('[data-average]').textContent = score.toFixed(1);
+    find('[data-full]').textContent = `${Math.round(full)}%`;
     if (yours && !restart) { // their game goes on with another adviser
       think();
     } else newGame();
@@ -329,7 +332,7 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
   .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .snake :focus-visible { outline-color: var(--mist); }
   .live {
-    --side: min(max(26rem, 100vh - 16rem), 57vw); /* the whole board shows under the title */
+    --side: min(max(26rem, 100vh - 15rem), 57vw); /* the whole board shows under the title */
     display: grid;
     grid-template-columns: minmax(0, var(--side)) minmax(22rem, 1fr);
     gap: clamp(1rem, 2.5vw, 2.5rem);
@@ -383,8 +386,9 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
     .game { position: sticky; z-index: 1; top: 0; background: var(--ink); }
   }
   @media (max-width: 34rem) {
-    .pick div, .run { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .run { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .run :global(.button), .steps label { grid-column: auto; }
+    .pick div { grid-template-columns: none; grid-auto-columns: auto; grid-auto-flow: column; } /* each setting fills one line */
+    .steps label { grid-column: auto; }
+    .run { display: flex; flex-wrap: wrap; }
+    .run :global(.button) { flex: 1; padding-inline: 1.65rem 0.3rem; font-size: 0.95rem; white-space: nowrap; }
   }
 </style>
