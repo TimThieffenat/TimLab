@@ -1,7 +1,9 @@
 ---
-import SoundButton from '../../SoundButton.astro';
 import '../game.css';
 import { networkIcon, sightIcon } from '../icons.js';
+import { language } from '../../language.js';
+
+const { t, number } = language(Astro);
 
 // Each file in src/data/racer becomes a rival, 10 at most. Until there is one, bots race.
 const trained = Object.entries(import.meta.glob('../../data/racer/*.json', { eager: true, import: 'default' }))
@@ -10,29 +12,31 @@ const trained = Object.entries(import.meta.glob('../../data/racer/*.json', { eag
     const { games, model } = checkpoint as { games: number; model: { layers: { type: string; in_features: number; out_features: number }[] } };
     const hidden = model.layers.filter(({ type }) => type === 'Linear').slice(0, -1).map((layer) => layer.out_features);
     return {
-      name: `${hidden.join(' + ')} neurons`,
-      more: `<span class="wide">${hidden.length} layer${hidden.length > 1 ? 's' : ''}, </span>${model.layers[0].in_features - 3} lines<span class="wide"> of sight</span>, ${games.toLocaleString('en')} runs`,
+      name: t('{n} neurons', { n: hidden.join(' + ') }),
+      more: t(hidden.length > 1 ? '<span class="wide">{layers} layers, </span>{lines} lines<span class="wide"> of sight</span>, {runs} runs' : '<span class="wide">1 layer, </span>{lines} lines<span class="wide"> of sight</span>, {runs} runs', {
+        layers: hidden.length, lines: model.layers[0].in_features - 3, runs: number(games),
+      }),
       icon: networkIcon(hidden),
     };
   });
-const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot'].map((name) => ({ name, more: '', icon: '' }));
+const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot'].map((name) => ({ name: t(name), more: '', icon: '' }));
 ---
 <section class="game racer" aria-labelledby="racer-title">
   <div>
-    <canvas class="field" role="img" aria-label="A racetrack seen from above. Accelerate with the up arrow, steer with left and right, brake with the down arrow."></canvas>
+    <canvas class="field" role="img" aria-label={t('A racetrack seen from above. Accelerate with the up arrow, steer with left and right, brake with the down arrow.')}></canvas>
     <div class="pedals">
-      <button type="button" data-hold="left">Left</button>
-      <button type="button" data-hold="right">Right</button>
-      <button type="button" data-hold="down">Brake</button>
-      <button type="button" data-hold="up">Go</button>
+      <button type="button" data-hold="left">{t('Left')}</button>
+      <button type="button" data-hold="right">{t('Right')}</button>
+      <button type="button" data-hold="down">{t('Brake')}</button>
+      <button type="button" data-hold="up">{t('Go')}</button>
     </div>
     <div class="menus">
       <div>
-        <span aria-hidden="true">Rivals</span>
+        <span aria-hidden="true">{t('Rivals')}</span>
         <details>
-          <summary aria-label="Choose your rivals"><span data-count>0</span> chosen</summary>
+          <summary aria-label={t('Choose your rivals')}><span data-count>0</span> {t('chosen')}</summary>
           <fieldset>
-            <legend>Top {rivals.length} on this track</legend>
+            <legend>{t('Top {n} on this track', { n: rivals.length })}</legend>
             <div data-ranking>
             {rivals.map(({ name, more, icon }) => (
               <label>
@@ -43,48 +47,47 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
                 <strong></strong>
               </label>
             ))}
-              <p data-yours hidden><span class="number">You</span> <span>Your best run</span> <strong></strong></p>
+              <p data-yours hidden><span class="number">{t('You')}</span> <span>{t('Your best run')}</span> <strong></strong></p>
             </div>
           </fieldset>
         </details>
       </div>
-      <button type="button" class="button" data-more aria-expanded="false">More settings</button>
+      <button type="button" class="button" data-more aria-expanded="false">{t('More settings')}</button>
       <label class="extra">
-        <span>What AIs see</span>
-        <select data-sight title="Show it around your car">
+        <span>{t('What AIs see')}</span>
+        <select data-sight title={t('Show it around your car')}>
           <button type="button"><selectedcontent></selectedcontent></button>
-          <option value="0"><Fragment set:html={sightIcon(0)} /> Off</option>
-          {[8, 12, 20, 32].map((rays) => <option value={rays}><Fragment set:html={sightIcon(rays)} /> {rays} lines</option>)}
+          <option value="0"><Fragment set:html={sightIcon(0)} /> {t('Off')}</option>
+          {[8, 12, 20, 32].map((rays) => <option value={rays}><Fragment set:html={sightIcon(rays)} /> {t('{n} lines', { n: rays })}</option>)}
         </select>
       </label>
-      {trained.length > 0 && <label class="extra"><span>Network of</span> <select data-watched><button type="button"><selectedcontent></selectedcontent></button></select></label>}
+      {trained.length > 0 && <label class="extra"><span>{t('Network of')}</span> <select data-watched><button type="button"><selectedcontent></selectedcontent></button></select></label>}
     </div>
     <div class="notes">
-      <p class="keys">Hold the up arrow to accelerate, steer with left and right, and brake with the down arrow before tight turns.</p>
-      <p class="touch">Hold Go to accelerate, Left or Right to steer, and Brake before tight turns.</p>
-      <p>The grass slows you down. Stay on it for more than a second and a half, and you lose.</p>
+      <p class="keys">{t('Hold the up arrow to accelerate, steer with left and right, and brake with the down arrow before tight turns.')}</p>
+      <p class="touch">{t('Hold Go to accelerate, Left or Right to steer, and Brake before tight turns.')}</p>
+      <p>{t('The grass slows you down. Stay on it for more than a second and a half, and you lose.')}</p>
     </div>
   </div>
   <div class="side">
-    <h2 id="racer-title"><span data-bends>5 to 30</span> turns to the finish</h2>
+    <h2 id="racer-title"><span data-bends>{t('5 to 30')}</span> {t('turns to the finish')}</h2>
     <p class="figures">
-      <span>Time <b data-time>0.0</b></span>
-      <span class="accent" hidden>Best here <b data-best></b></span>
+      <span>{t('Time')} <b data-time>{number(0, 1)}</b></span>
+      <span class="accent" hidden>{t('Best here')} <b data-best></b></span>
     </p>
     <div class="buttons">
-      <button type="button" class="button" data-start>Start</button>
-      <button type="button" class="button" data-new>New track</button>
-      {trained.length > 0 && <button type="button" class="button" data-watch>Let the AI drive</button>}
-      <SoundButton />
+      <button type="button" class="button" data-start>{t('Start')}</button>
+      <button type="button" class="button" data-new>{t('New track')}</button>
+      {trained.length > 0 && <button type="button" class="button" data-watch>{t('Let the AI drive')}</button>}
     </div>
     <p class="status" data-status role="status"></p>
-    <ul class="times" aria-label="Rivals in the race">
-      {rivals.map(() => <li hidden><span class="number"></span> <output>ready</output></li>)}
+    <ul class="times" aria-label={t('Rivals in the race')}>
+      {rivals.map(() => <li hidden><span class="number"></span> <output>{t('ready')}</output></li>)}
     </ul>
     {trained.length > 0 && (
       <>
-        <canvas class="network" role="img" aria-label="The neural network of this rival, lighting up as it drives"></canvas>
-        <p>What this rival sees comes in on the left, and the move it picks lights up on the right. <span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.</p>
+        <canvas class="network" role="img" aria-label={t('The neural network of this rival, lighting up as it drives')}></canvas>
+        <p set:html={t('What this rival sees comes in on the left, and the move it picks lights up on the right. <span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.')} />
       </>
     )}
   </div>
@@ -92,6 +95,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
 
 <script>
   import { gameSounds } from '../../sounds.js';
+  import { number, t } from '../../translate.js';
   import { runClock } from '../clock.js';
   import { holdDirections } from '../keys.js';
   import { createNetworkView } from '../network.js';
@@ -106,7 +110,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   const canvas = find<HTMLCanvasElement>('.field');
   const start = find<HTMLButtonElement>('[data-start]');
   const status = find('[data-status]');
-  const seconds = (steps: number) => ((steps * STEP_MS) / 1000).toFixed(1);
+  const seconds = (steps: number) => number((steps * STEP_MS) / 1000, 1);
 
   const sight = find<HTMLSelectElement>('[data-sight]');
   const newGame = (track?: Racer['track'], rays = Number(sight.value) || 20) => new Racer(Math.random, track, true, rays);
@@ -163,7 +167,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
 
   const view = createRacerView(canvas);
   if (view) view.setTrack(game.track);
-  else status.textContent = 'This game needs 3D graphics, which this browser has turned off.';
+  else status.textContent = t('This game needs 3D graphics, which this browser has turned off.');
   for (const button of root.querySelectorAll<HTMLButtonElement>('.buttons button')) button.disabled = !view;
   const visible = watchVisible([canvas]);
   const sounds = gameSounds(root);
@@ -190,7 +194,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
         badge.textContent = String(n + 1);
         badge.style.background = `color-mix(in oklab, var(--mist) ${Math.round(100 * shadeOf(index))}%, #66716c)`; // as its car
       }
-      row.querySelector('strong')!.textContent = car.finished ? `${seconds(car.steps)} s` : `out at ${car.score}%`;
+      row.querySelector('strong')!.textContent = car.finished ? `${seconds(car.steps)} s` : t('out at {n}%', { n: car.score });
       row.parentElement!.append(row);
       chip.parentElement!.append(chip);
     });
@@ -210,7 +214,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     find('[data-bends]').textContent = String(game.track.bends);
     const chosen = boxes.flatMap((box, index) => (box.checked ? [index] : [])).sort((a, b) => places[a] - places[b]);
     outputs.forEach((output, index) => {
-      output.textContent = 'ready';
+      output.textContent = t('ready');
       output.closest('li')!.hidden = !boxes[index].checked;
     });
     find('[data-count]').textContent = String(chosen.length);
@@ -223,7 +227,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     const wanted = watched.value;
     for (const option of [...watched.options]) option.remove();
     for (const index of chosen) {
-      const option = new Option(`Rival ${places[index]}`, String(index));
+      const option = new Option(t('Rival {n}', { n: places[index] }), String(index));
       option.prepend(...boxes[index].closest('label')!.querySelector('.glyph')!.cloneNode(true).childNodes);
       watched.append(option);
     }
@@ -240,7 +244,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     lineUp();
     action = 0;
     view!.clearMarks();
-    find('[data-time]').textContent = '0.0';
+    find('[data-time]').textContent = seconds(0);
     status.textContent = '';
   }
 
@@ -249,10 +253,10 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     racing = !watching || rivals.length > 0;
     playing = !watching;
     if (!racing) {
-      status.textContent = 'Choose at least one rival to watch.';
+      status.textContent = t('Choose at least one rival to watch.');
       return;
     }
-    start.textContent = 'Restart';
+    start.textContent = t('Restart');
     // On a phone the pedals are below the track.
     canvas.scrollIntoView({ block: matchMedia('(pointer: coarse)').matches ? 'start' : 'nearest', behavior: calm ? 'auto' : 'smooth' });
   }
@@ -261,11 +265,11 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   watchButton?.addEventListener('click', () => {
     watching = !watching;
     root.classList.toggle('watching', watching);
-    watchButton.textContent = watching ? 'Drive yourself' : 'Let the AI drive';
+    watchButton.textContent = watching ? t('Drive yourself') : t('Let the AI drive');
     if (watching) return go();
     run(game.track);
     playing = racing = false;
-    start.textContent = 'Start';
+    start.textContent = t('Start');
   });
   find('[data-new]').addEventListener('click', () => {
     game = newGame();
@@ -275,7 +279,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     view!.setTrack(game.track);
     playing = racing = false;
     find('[data-best]').parentElement!.hidden = true;
-    start.textContent = 'Start';
+    start.textContent = t('Start');
   });
 
   // Another line-up starts a new race.
@@ -284,7 +288,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     box.addEventListener('change', () => {
       run(game.track);
       playing = racing = false;
-      start.textContent = 'Start';
+      start.textContent = t('Start');
     });
   }
   if (view) {
@@ -299,7 +303,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   more.addEventListener('click', () => {
     const open = find('.menus').classList.toggle('open');
     more.setAttribute('aria-expanded', String(open));
-    more.textContent = open ? 'Hide settings' : 'More settings';
+    more.textContent = open ? t('Hide settings') : t('More settings');
   });
 
   // The menu closes like any other: with Escape, or by going elsewhere.
@@ -322,7 +326,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
       if (watched && rival.index === Number(watched.value)) network!.draw(car.observe(), rival.action);
       car.step(rival.action);
       if (watching && car.done && rival === rivals[spied()]) sounds[car.finished ? 'won' : 'crash']();
-      outputs[rival.index].textContent = car.finished ? `${seconds(car.steps)} s` : car.done ? 'off the road' : `${car.score}%`;
+      outputs[rival.index].textContent = car.finished ? `${seconds(car.steps)} s` : car.done ? t('off the road') : t('{n}%', { n: car.score });
     }
   }
 
@@ -332,7 +336,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     if (playing) drive();
     else before = position(game);
     racing = playing || (game.steps < LONGEST && rivals.some(({ game: car }) => !car.done && car.steps < LONGEST));
-    if (watching && !racing) start.textContent = 'Race again';
+    if (watching && !racing) start.textContent = t('Race again');
   }
 
   const spied = () => rivals.findIndex(({ index }) => watched && index === Number(watched.value));
@@ -341,7 +345,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     const { index, game: car } = rivals[spied()];
     find('[data-time]').textContent = seconds(car.steps);
     if (!car.done) view!.mark(car);
-    status.textContent = !car.done ? '' : car.finished ? `Rival ${places[index]} finishes in ${seconds(car.steps)} seconds.` : `Rival ${places[index]} left the road, ${car.score}% of the way.`;
+    status.textContent = !car.done ? '' : car.finished ? t('Rival {n} finishes in {time} seconds.', { n: places[index], time: seconds(car.steps) }) : t('Rival {n} left the road, {part}% of the way.', { n: places[index], part: car.score });
   }
 
   function drive() {
@@ -351,19 +355,19 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     view!.mark(game);
     find('[data-time]').textContent = seconds(game.steps);
     const missed = game.track.at(game.x, game.y)! > game.reached;
-    status.textContent = game.lost ? 'Back on the road, quick!' : missed ? 'Too big a shortcut: go back to the road you left.' : '';
+    status.textContent = game.lost ? t('Back on the road, quick!') : missed ? t('Too big a shortcut: go back to the road you left.') : '';
     if (!game.done) return;
     playing = false;
     held.clear();
-    start.textContent = 'Drive again';
+    start.textContent = t('Drive again');
     sounds[game.finished ? 'won' : 'crash']();
     if (!game.finished) {
-      status.textContent = `You lost the road, ${game.score}% of the way.`;
+      status.textContent = t('You lost the road, {n}% of the way.', { n: game.score });
       return;
     }
     const place = 1 + rivals.filter(({ game: car }) => car.finished && car.steps < game.steps).length;
-    status.textContent = `${rivals.length ? `You finish ${place} out of ${rivals.length + 1}.` : 'Finished!'}${
-      game.steps < best && best < Infinity ? ' Your best time on this track!' : ''}`;
+    status.textContent = `${rivals.length ? t('You finish {n} out of {all}.', { n: place, all: rivals.length + 1 }) : t('Finished!')} ${
+      game.steps < best && best < Infinity ? t('Your best time on this track!') : ''}`;
     best = Math.min(best, game.steps);
     find('[data-best]').textContent = seconds(best);
     find('[data-best]').parentElement!.hidden = false;

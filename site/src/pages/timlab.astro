@@ -4,15 +4,17 @@ import { getCollection } from 'astro:content';
 import GameList from '../home/GameList.astro';
 import Motion from '../home/Motion.astro';
 import Scene from '../home/Scene.astro';
+import { language } from '../language.js';
 import Page from '../layouts/Page.astro';
 
+const { t } = language(Astro);
 const lab = (await getCollection('projects', ({ data }) => data.demo)).sort((a, b) => b.data.order - a.data.order);
 ---
-<Page title="TimLab, games and AIs to play with" description="Games made by Tim Thieffenat, and the AIs that learned to play them. Watch them, or take their place.">
+<Page title={t('TimLab, games and AIs to play with')} description={t('Games made by Tim Thieffenat, and the AIs that learned to play them. Watch them, or take their place.')}>
   <div class="opening" slot="opening">
     <Scene name="birds" label="A flock of birds flies over the page and flees the pointer." />
     <h1>TimLab</h1>
-    <p>I train AIs on small games, on my own computer, with a deep learning library I wrote. Watch them, or take their place.</p>
+    <p>{t('I train AIs on small games, on my own computer, with a deep learning library I wrote. Watch them, or take their place.')}</p>
   </div>
   <div class="large"><GameList projects={lab} Title="h2" /></div>
   <Motion />
@@ -31,7 +33,7 @@ const lab = (await getCollection('projects', ({ data }) => data.demo)).sort((a, 
   .opening p { max-width: 34ch; margin-top: var(--space-m); font-size: var(--size-part); line-height: 1.35; }
 
   /* On this page only, the games take the whole width of the screen, with black all around them. */
-  .large { margin: 0 calc(-1 * var(--gutter)); padding: var(--space-m); background: var(--ink); }
+  .large { margin: 0 calc(-1 * var(--gutter)) calc(-1 * var(--space-xl)); padding: var(--space-m); background: var(--ink); }
   .large > :global(.tiles) { gap: var(--space-m); margin-top: 0; }
   .large :global(li:last-child) { grid-column: auto; } /* black on black, a hole at the end does not show */
   @media (max-width: 34rem) { .large { padding: var(--space-s); } .large > :global(.tiles) { gap: var(--space-s); } }

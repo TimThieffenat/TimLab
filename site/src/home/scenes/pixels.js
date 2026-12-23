@@ -3,6 +3,7 @@
 import { BoxGeometry, Color, InstancedMesh, Object3D, Plane, Raycaster, Vector2, Vector3 } from 'three';
 import pongAI from '../../data/pong/00150.json';
 import { color } from '../../demos/scene.js';
+import { t } from '../../translate.js';
 import { snakeAI } from '../games.js';
 import { ease, mix, paint } from './parts.js';
 import { COLUMNS, filter, groups, pong, ROWS, snake, timLab } from './pictures.js';
@@ -90,7 +91,7 @@ export function create({ scene, camera, look }) {
       picture = PICTURES[++turn % PICTURES.length]();
       since = 0;
     }
-    if (caption && caption.textContent !== picture.name) caption.textContent = picture.name;
+    if (caption && caption.textContent !== t(picture.name)) caption.textContent = t(picture.name);
     // The change crosses the picture from the top left: until it comes, a cube keeps what it had.
     const reached = (x, y) => since > (x + y) * 0.022;
     if (since > 1) picture.step(elapsed);

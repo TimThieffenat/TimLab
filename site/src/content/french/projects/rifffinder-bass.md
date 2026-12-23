@@ -1,0 +1,1 @@
+RiffFinder Bass est une application Android à part, partie de RiffFinder et adaptée à la basse. Les suites d’accords y sont jouées en lignes de basse, des simples fondamentales à la walking bass, et l’accordeur descend jusqu’au si grave d’une basse à 5 cordes. Elle non plus ne demande pas de compte, et n’a pas accès à Internet.

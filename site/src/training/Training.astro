@@ -3,6 +3,9 @@
 import { measures, prepare, say, stepOf } from './measures.js';
 import Rallies from './Rallies.astro';
 import '../demos/controls.css';
+import { language } from '../language.js';
+
+const { t, lang, number } = language(Astro);
 
 const { project } = Astro.props;
 const histories = import.meta.glob('../data/history/**/*.json', { eager: true, import: 'default' });
@@ -15,13 +18,21 @@ const stages = Object.keys(checkpoints)
   .filter((path) => path.startsWith(`../data/${project}/`))
   .sort()
   .map((path) => ({ games: checkpoints[path].games, score: checkpoints[path].score }));
-const shown = history && measures[project] ? measures[project]({ history, stages }).map(prepare) : [];
+const shown = history && measures[project] ? measures[project]({ history, stages }).map(prepare).map((measure) => ({
+  ...measure,
+  lang,
+  name: t(measure.name),
+  xName: t(measure.xName),
+  names: measure.names.map((name) => t(name)),
+  text: t(measure.text),
+  moments: measure.moments.map((moment) => ({ ...moment, title: t(moment.title), text: t(moment.text) })),
+})) : [];
 ---
 {shown.length > 0 && (
   <section class="training" aria-labelledby="training">
-    <h2 id="training">How it learned</h2>
+    <h2 id="training">{t('How it learned')}</h2>
     <fieldset class="pick" hidden={shown.length === 1}>
-      <legend>Curve</legend>
+      <legend>{t('Curve')}</legend>
       {shown.map(({ name }, i) => (
         <label><input type="radio" name="measure" value={i} checked={i === 0} /><span>{name}</span></label>
       ))}
@@ -29,7 +40,7 @@ const shown = history && measures[project] ? measures[project]({ history, stages
     <div class="body">
       <div class="chart">
         <p class="reading" data-reading></p>
-        <svg tabindex="0" role="img" aria-label="Training curve. Its numbers are in the table below."></svg>
+        <svg tabindex="0" role="img" aria-label={t('Training curve. Its numbers are in the table below.')}></svg>
       </div>
       {shown.map(({ name, names, text, moments }, i) => (
         <div class="note" data-story hidden={i > 0}>
@@ -44,7 +55,7 @@ const shown = history && measures[project] ? measures[project]({ history, stages
     </div>
     {shown.map((measure, i) => (
       <details data-table hidden={i > 0}>
-        <summary>Show the numbers</summary>
+        <summary>{t('Show the numbers')}</summary>
         <div class="scroll">
           <table>
             <thead>
@@ -55,7 +66,7 @@ const shown = history && measures[project] ? measures[project]({ history, stages
             </thead>
             <tbody>
               {measure.lines[0].map(([x], row, all) => (row % Math.ceil(all.length / 20) === 0 || row === all.length - 1) && (
-                <tr><td>{x.toLocaleString('en')}</td>{measure.lines.map((line) => <td>{say(line[row][1], measure)}</td>)}</tr>
+                <tr><td>{number(x)}</td>{measure.lines.map((line) => <td>{say(line[row][1], measure)}</td>)}</tr>
               ))}
             </tbody>
           </table>
@@ -68,6 +79,7 @@ const shown = history && measures[project] ? measures[project]({ history, stages
 )}
 
 <script>
+  import { number, t } from '../translate.js';
   import { say } from './measures.js';
   import { createPlot } from './plot.js';
 
@@ -78,7 +90,7 @@ const shown = history && measures[project] ? measures[project]({ history, stages
     let current = shown[0];
     const show = createPlot(section.querySelector('svg')!, (points: [number, number][] | null) => {
       const values = points?.map(([, y]) => say(y, current)) ?? [];
-      const where = points ? `${current.xName}: ${points[0][0].toLocaleString('en')}` : '';
+      const where = points ? t('{name}: {n}', { name: current.xName, n: number(points[0][0]) }) : '';
       reading.textContent = current.names.length ? where : [where, ...values].filter(Boolean).join(', ');
       // With several lines, each value goes next to the name of its line.
       section.querySelectorAll('.note:not([hidden]) [data-value]').forEach((slot, i) => (slot.textContent = values[i] ?? ''));

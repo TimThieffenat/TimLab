@@ -1,6 +1,10 @@
 ---
 // What the AI of each game is, for someone who knows nothing about AI: the same three questions on every page.
+// Digits has no rewards: it learns from examples with their answers.
 // The answers come from the training code, workshop/train*.py and workshop/games/: check them there after any change.
+import { language } from '../language.js';
+
+const { t } = language(Astro);
 const NETWORK = 'A neural network: small units called neurons, linked together, that turn';
 const facts = {
   snake: {
@@ -38,6 +42,13 @@ const facts = {
     rewarded: 'every moment of flight, on average over three courses.',
     penalized: 'no points are taken away, but a crash ends the flight, and with it the chance to earn more.',
   },
+  parkour: {
+    is: `${NETWORK} what the block sees around it into a push and a jump. It has 32 neurons, and half of them are the mirror image of the others.`,
+    learns: 'By evolution. 128 copies of the network, each a little different, try the same courses. The network then moves a little toward the copies that did best, and it starts again. This is called an evolution strategy.',
+    aims: 'Touch every checkpoint, as fast as it can, without falling into the void.',
+    rewarded: 'every meter closer to the checkpoint, every checkpoint touched, and the time left at the end of the course.',
+    penalized: 'a fall costs points and ends the attempt, so it earns nothing more.',
+  },
   maze: {
     is: 'A table of numbers, not a neural network. For each square and each direction, it holds one number: how good it is to go that way.',
     learns: 'By trial and error, 200 times in the same maze. After each step, it looks at the best number of the square it has reached, and corrects the number of the move it just made. This is called Q-learning.',
@@ -45,21 +56,33 @@ const facts = {
     rewarded: 'one point at the exit.',
     penalized: 'a thousandth of a point lost at every other step, even when it only bumps into a wall.',
   },
+  mover: {
+    is: `${NETWORK} what the cube sees into four things to do: push ahead, push to the side, jump, and hold on.`,
+    learns: 'By evolution, starting from a network that already knew how to jump from platform to platform. 128 copies, each a little different, try the six rooms in changing sizes. The network then moves a little toward the copies that did best, and it starts again. This is called an evolution strategy.',
+    aims: 'Bring the green block to the green square, as fast as it can.',
+    rewarded: 'every step of the plan it completes, sooner rather than later, and a block put down close to the right place.',
+    penalized: 'a block dropped on the way, and a fall that forces it to climb again.',
+  },
+  digits: {
+    is: 'A convolutional neural network, made for pictures. Small filters slide over the drawing and light up where they find their pattern. A last layer weighs what they found, and gives a score to each digit.',
+    learns: 'From examples with their answers: 55,000 digits written by hand and 2,000 that I added, each shown about 35 times. After each group of 50, it compares its answers with the right ones and corrects itself a little. This is called supervised learning.',
+    aims: 'Give the right digit a share as close to 100% as it can, and the nine others as little as possible.',
+  },
 };
 
 const ai = facts[Astro.props.project];
 ---
 {ai && (
   <section class="ai" aria-labelledby="ai">
-    <h2 id="ai">The AI</h2>
+    <h2 id="ai">{t('The AI')}</h2>
     <div>
-      <div><h3>What it is</h3><p>{ai.is}</p></div>
-      <div><h3>How it learns</h3><p>{ai.learns}</p></div>
+      <div><h3>{t('What it is')}</h3><p>{t(ai.is)}</p></div>
+      <div><h3>{t('How it learns')}</h3><p>{t(ai.learns)}</p></div>
       <div>
-        <h3>What it aims for</h3>
-        <p>{ai.aims}</p>
-        <p><strong>Rewarded:</strong> {ai.rewarded}</p>
-        <p><strong>Penalized:</strong> {ai.penalized}</p>
+        <h3>{t('What it aims for')}</h3>
+        <p>{t(ai.aims)}</p>
+        {ai.rewarded && <p><strong>{t('Rewarded:')}</strong> {t(ai.rewarded)}</p>}
+        {ai.penalized && <p><strong>{t('Penalized:')}</strong> {t(ai.penalized)}</p>}
       </div>
     </div>
   </section>

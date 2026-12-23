@@ -7,7 +7,9 @@ import ProjectList from '../home/ProjectList.astro';
 import Scene from '../home/Scene.astro';
 import Page from '../layouts/Page.astro';
 
-import { url } from '../url.js';
+import { language } from '../language.js';
+
+const { t, url } = language(Astro);
 
 const projects = (await getCollection('projects')).sort((a, b) => b.data.order - a.data.order);
 const games = projects.filter(({ data }) => data.demo);
@@ -47,12 +49,12 @@ const studies = [
   ['Vaugelas', 'Preparatory classes for engineering schools, MPSI and MP', '2020 to 2022'],
 ];
 ---
-<Page title="TimLab, by Tim Thieffenat, AI engineer" description="Tim Thieffenat, AI engineer in deep learning: work, studies, and projects you can play with.">
+<Page title={t('TimLab, by Tim Thieffenat, AI engineer')} description={t('Tim Thieffenat, AI engineer in deep learning: work, studies, and projects you can play with.')}>
   <div class="hero" slot="hero">
     <Scene name="pixels" label="A floor of metal cubes that rise to draw, one after another: the name TimLab, a game of Snake and a game of Pong played by AIs, points sorted into groups, and a filter that finds the lines of a picture." />
     <h1>Tim<br />Thieffenat</h1>
-    <p class="second">AI engineer</p>
-    <p>I specialize in deep learning for time series, motion detection and pattern recognition.</p>
+    <p class="second">{t('AI engineer')}</p>
+    <p>{t('I specialize in deep learning for time series, motion detection and pattern recognition.')}</p>
     <p class="picture" data-picture aria-hidden="true"></p>
     <Motion />
   </div>
@@ -61,14 +63,14 @@ const studies = [
     <GuitarString gauge={10} />
     <h2 id="projects">TimLab</h2>
     <div class="lab">
-      <p class="second">Personal project, in progress</p>
-      <p class="lead">I train AIs on small games, on my own computer, with a deep learning library I wrote. They now play Snake, Pong, Racer and Flappy Bird, find their way out of a maze, and learn to walk. You can watch them, or take their place.</p>
+      <p class="second">{t('Personal project, in progress')}</p>
+      <p class="lead">{t('I train AIs on small games, on my own computer, with a deep learning library I wrote. They now play Snake, Pong, Racer and Flappy Bird, find their way out of a maze, learn to walk, jump from platform to platform, carry blocks across a room, and read the digits you draw. You can watch them, or take their place.')}</p>
     </div>
     <div class="games">
       <GameList projects={lab} />
       {games.length > lab.length && (
         <a class="more" href={url('/timlab/')}>
-          <span>See more</span>
+          <span>{t('See more')}</span>
           <svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0L50 10L100 0" /></svg>
         </a>
       )}
@@ -80,9 +82,9 @@ const studies = [
     <article class="half">
       <div>
         <h2 id="neurotrain">NeuroTrain</h2>
-        <p class="second">My own deep learning library</p>
-        <p class="lead">Written in Python from scratch, without any machine learning library. It trains every AI on this site, from Snake to Walker, and covers networks, trees, clustering and more, each with its animation.</p>
-        <p><a class="button" href={url('/projects/neurotrain/')}>See how it learns</a></p>
+        <p class="second">{t('My own deep learning library')}</p>
+        <p class="lead">{t('Written in Python from scratch, without any machine learning library. It trains every AI on this site, from Snake to Walker, and covers networks, trees, clustering and more, each with its animation.')}</p>
+        <p><a class="button" href={url('/projects/neurotrain/')}>{t('See how it learns')}</a></p>
       </div>
       <Scene name="learning" label="A small network learns to separate two groups of points: the border between them moves until each group is on its own side." />
     </article>
@@ -90,15 +92,15 @@ const studies = [
 
   <section class="part" aria-labelledby="work">
     <GuitarString gauge={8} />
-    <h2 id="work">Work</h2>
+    <h2 id="work">{t('Work')}</h2>
     <div class="rows">
     {work.map(({ company, scene, label, role, dates, text }) => (
       <article class="half">
         <div>
           <h3>{company}</h3>
-          <p class="second">{role}</p>
-          <p class="lead">{text}</p>
-          <p>{dates}</p>
+          <p class="second">{t(role)}</p>
+          <p class="lead">{t(text)}</p>
+          <p>{t(dates)}</p>
         </div>
         <Scene name={scene} label={label} />
       </article>
@@ -108,16 +110,16 @@ const studies = [
 
   <section class="part" aria-labelledby="other">
     <GuitarString gauge={7} />
-    <h2 id="other">Other projects</h2>
+    <h2 id="other">{t('Other projects')}</h2>
     <ProjectList projects={others} />
   </section>
 
   <section class="part" aria-labelledby="studies">
     <GuitarString gauge={6} />
-    <h2 id="studies">Studies</h2>
+    <h2 id="studies">{t('Studies')}</h2>
     <ul class="studies">
       {studies.map(([school, course, dates]) => (
-        <li><h3>{school}</h3><p>{course}</p><p>{dates}</p></li>
+        <li><h3>{t(school)}</h3><p>{t(course)}</p><p>{t(dates)}</p></li>
       ))}
     </ul>
   </section>
@@ -148,7 +150,7 @@ const studies = [
   /* A see-through arrow as wide as the games, laid over the bottom of their block.
      Under the pointer it goes up over the texts, and the words appear below it. */
   .games { position: relative; }
-  .games:has(.more) :global(.tiles) { padding-bottom: calc(5rem - var(--space-l)); } /* at rest, the ends of the arrow cover a little of the last line of the texts */
+  .games:has(.more) :global(.tiles) { padding-bottom: calc(5.7rem - var(--space-l)); } /* at rest, the ends of the arrow cover a little of the last line of the texts */
   .more {
     position: absolute;
     inset: auto 0 0;
@@ -170,7 +172,7 @@ const studies = [
   .more:is(:hover, :focus-visible) span { transform: none; opacity: 1; }
   .more:focus-visible { outline-offset: -5px; outline-color: var(--mist); }
   @media (hover: none) { /* a finger cannot point: the words are there from the start */
-    .games:has(.more) :global(.tiles) { padding-bottom: calc(8.8rem - var(--space-l)); }
+    .games:has(.more) :global(.tiles) { padding-bottom: calc(9.5rem - var(--space-l)); }
     .more, .more:is(:hover, :focus-visible) { height: 10rem; background: none; }
     .more span { transform: none; opacity: 1; }
   }

@@ -4,6 +4,9 @@ import './apps.css';
 import EarGame from './EarGame.astro';
 import Neck from './Neck.astro';
 import Patterns from './Patterns.astro';
+import { language } from '../language.js';
+
+const { t } = language(Astro);
 
 const { id } = Astro.props;
 ---
@@ -12,7 +15,7 @@ const { id } = Astro.props;
   {id === 'rifffinder-bass' && <><Neck instrument="bass" root="E" scale="Minor pentatonic" /><Patterns kind="bass" /></>}
   {id === 'perfectpitch' && <EarGame />}
   <p class="credit">
-    Sounds: <a href="https://github.com/gleitz/midi-js-soundfonts">FluidR3 GM</a> by Frank Wen,{' '}
-    <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, shortened.
+    {t('Sounds:')} <a href="https://github.com/gleitz/midi-js-soundfonts">FluidR3 GM</a> {t('by Frank Wen,')}{' '}
+    <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>{t(', shortened.')}
   </p>
 </div>

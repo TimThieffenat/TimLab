@@ -11,7 +11,7 @@ const projects = defineCollection({
     kind: z.enum(['AI', 'Game', 'Simulation', 'App', 'Tool']),
     order: z.number(), // the highest is the most recent, and comes first; the home page shows the first four with a demo
     link: z.url().optional(),
-    demo: z.enum(['snake', 'pong', 'racer', 'walker', 'flappy', 'maze']).optional(), // wire it up in src/pages/projects/[id].astro
+    demo: z.enum(['snake', 'pong', 'racer', 'walker', 'flappy', 'maze', 'digits', 'parkour', 'mover']).optional(), // wire it up in src/pages/projects/[id].astro
     drawings: z.array(z.object({ scene: z.enum(stories), label: z.string() })).optional(), // beside the texts of a game, one per title
   }),
 });
@@ -25,4 +25,11 @@ const making = defineCollection({
   }),
 });
 
-export const collections = { projects, making };
+// The same texts in French, under the same names. What is not here is the same in both languages, or in french.js.
+const frenchProjects = defineCollection({ loader: glob({ pattern: '*.md', base: './src/content/french/projects' }) });
+const frenchMaking = defineCollection({
+  loader: glob({ pattern: '*/*.md', base: './src/content/french/making' }),
+  schema: z.object({ title: z.string() }),
+});
+
+export const collections = { projects, making, frenchProjects, frenchMaking };

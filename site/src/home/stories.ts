@@ -1,4 +1,6 @@
 // The drawings that go with the texts under each game (scenes/story/).
 export const stories = [
-  'angles', 'backward', 'drawn', 'elsewhere', 'evolution', 'feels', 'gates', 'gaze', 'night', 'numbers', 'rays', 'reach', 'rivals', 'rods', 'selfplay', 'sight', 'strategy', 'trapped', 'values',
+  'across', 'angles', 'backward', 'centered', 'drawn', 'edges', 'elsewhere', 'evolution', 'feels', 'filters', 'gates', 'gaze', 'helped', 'holes', 'ice', 'misreads', 'night', 'numbers', 'rays', 'reach', 'rivals', 'rods', 'selfplay', 'sight', 'strategy', 'trapped', 'values',
 ] as const;
+// Those that lie on a square tray: a frame nearly as square lets them be as large as the others.
+export const squares = ['across', 'backward', 'drawn', 'elsewhere', 'helped', 'night', 'numbers', 'rivals'];

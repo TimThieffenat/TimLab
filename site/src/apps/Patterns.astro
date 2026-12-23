@@ -1,19 +1,22 @@
 ---
 // The strumming patterns of RiffFinder, or the bass lines of RiffFinder Bass, played on four chords.
 import { BASS_LINES, CHORDS, STRUMMING } from './patterns.js';
+import { language } from '../language.js';
+
+const { t } = language(Astro);
 
 const { kind } = Astro.props;
 const patterns = kind === 'bass' ? BASS_LINES : STRUMMING;
 ---
 <section data-patterns={kind}>
-  <h2>{kind === 'bass' ? 'Bass lines' : 'Strumming patterns'}</h2>
-  <div class="bar">{patterns.map(({ name }, n) => <button class="pattern" type="button" aria-pressed={String(n === 0)}>{name}</button>)}</div>
+  <h2>{kind === 'bass' ? t('Bass lines') : t('Strumming patterns')}</h2>
+  <div class="bar">{patterns.map(({ name }, n) => <button class="pattern" type="button" aria-pressed={String(n === 0)}>{t(name)}</button>)}</div>
   <p class="about"></p>
   <div class="slots" aria-hidden="true"></div>
   <div class="bar">
-    <button class="main" type="button">Play</button>
+    <button class="main" type="button">{t('Play')}</button>
     <label><input type="range" min="50" max="160" value="90" /> <span><b>90</b> BPM</span></label>
-    <ol aria-label="Chords">{CHORDS.map(({ name }) => <li>{name}</li>)}</ol>
+    <ol aria-label={t('Chords')}>{CHORDS.map(({ name }) => <li>{name}</li>)}</ol>
   </div>
   <p class="error" role="alert"></p>
 </section>
@@ -37,6 +40,7 @@ const patterns = kind === 'bass' ? BASS_LINES : STRUMMING;
 
 <script>
   import { bar, BASS_LINES, bassNote, CHORDS, STRUMMING } from './patterns.js';
+  import { t } from '../translate.js';
   import { play, stop } from './sound.js';
   import { noteName } from './theory.js';
 
@@ -60,7 +64,7 @@ const patterns = kind === 'bass' ? BASS_LINES : STRUMMING;
 
     // The hands of the pattern: arrows to strum, names of notes on the bass.
     function draw(chord = 0) {
-      about.textContent = pattern.about;
+      about.textContent = t(pattern.about);
       slots.replaceChildren(...[...pattern.grid].map((symbol, slot) => {
         const box = document.createElement('div');
         const sign = document.createElement('b');
@@ -72,7 +76,7 @@ const patterns = kind === 'bass' ? BASS_LINES : STRUMMING;
         } else if ('DUduPSsXBb'.includes(symbol)) {
           sign.innerHTML = arrow(symbol);
           const note = { P: 'PM', S: 'short', s: 'short', B: 'bass', b: 'bass' }[symbol];
-          if (note) below.textContent = note;
+          if (note) below.textContent = t(note);
         } else if (symbol !== '-') sign.textContent = symbol; // one string
         box.append(sign, below);
         return box;
@@ -85,7 +89,7 @@ const patterns = kind === 'bass' ? BASS_LINES : STRUMMING;
       let next = 0;
       let drawn = 0;
       playing = true;
-      button.textContent = 'Stop';
+      button.textContent = t('Stop');
       const phrase = () => {
         const chord = next++ % CHORDS.length;
         const length = 240 / Number(tempo.value); // four beats
@@ -100,11 +104,11 @@ const patterns = kind === 'bass' ? BASS_LINES : STRUMMING;
       };
       const onEnd = () => {
         playing = false;
-        button.textContent = 'Play';
+        button.textContent = t('Play');
         lightChord(null);
         draw();
       };
-      play(kind, phrase, { onHit, onEnd }).catch(() => (error.textContent = 'The sound could not be loaded. Try again.'));
+      play(kind, phrase, { onHit, onEnd }).catch(() => (error.textContent = t('The sound could not be loaded. Try again.')));
     }
 
     button.addEventListener('click', () => (playing ? stop() : start()));

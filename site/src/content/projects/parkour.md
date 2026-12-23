@@ -1,0 +1,32 @@
+---
+title: Parkour
+summary: A sliding block learns to jump from platform to platform, above the void.
+kind: AI
+order: 11
+demo: parkour
+drawings: # one for each title below, from src/home/scenes/story/
+  - scene: ice
+    label: "A block slides around four spots. A white line shows its speed and a green one its push: it starts to push the other way long before each turn."
+  - scene: edges
+    label: "Seen from above, a block goes from platform to platform. A white line goes to its checkpoint, and eight green ones to the edges around it."
+  - scene: holes
+    label: "Seen from the side, a block jumps over a row of holes, each a little wider than the one before, and leaves a trail of dots."
+---
+
+Pick a course and watch. The column of light is the next checkpoint, and the network has one goal: to touch it as soon as it can, then the next one. Nothing tells it when to jump or when to slow down.
+
+## A floor like ice
+
+The block glides without friction: if it does nothing, it keeps its speed forever. To brake or to turn, it has to push the other way, and it takes 1.5 meters to stop at full speed. In the air, its push is three times weaker. So a good jump is decided long before the edge.
+
+## It follows a target
+
+The network sees everything from the block, in the direction of the checkpoint: how far it is, how high, where the next platform starts, and how close the edges are on eight sides. It also knows which way the course goes after that, so it can cut its turns.
+
+The checkpoint could be anything, even something that moves. That is the idea: this block will play other games with what it learned here. Some of its inputs stay gray for now, because they wait for objects to carry.
+
+## Holes from the first try
+
+The network was trained with my own library, [NeuroTrain](../neurotrain/), by an evolution strategy. The courses are drawn at random, so it cannot learn one by heart. Each time it reaches most of the platforms, the holes get wider, the platforms smaller and the turns sharper.
+
+The number under each generation is the share of 1,000 new courses that it finishes, all at the hardest level: 16 platforms, and holes of up to 2.4 meters.

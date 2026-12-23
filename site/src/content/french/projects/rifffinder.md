@@ -1,0 +1,1 @@
+RiffFinder est une application Android pour les guitaristes. Elle montre n’importe quelle gamme ou n’importe quel accord sur le manche et les joue, aide à écrire des morceaux en tablature, et contient un accordeur et un métronome. Elle ne demande pas de compte, n’affiche pas de publicité et n’a pas accès à Internet.

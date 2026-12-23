@@ -1,8 +1,15 @@
 // The games of the home page. They use the rules and the views of demos/, and play by themselves:
-// Snake, Walker, Flappy and Maze with their trained AIs, Pong and Racer with simple drivers.
+// Snake, Walker, Flappy, Maze, Digits, Parkour and Mover with their trained AIs, Pong and Racer with simple drivers.
 // Each one takes its canvas and returns { stepMs, step(), draw(progress, elapsed) }, or null without 3D support.
 import snakeAI from '../data/snake/00200.json';
+import parkourAI from '../data/timelines/parkour.json';
+import { STEP_MS as PARKOUR_MS } from '../demos/blocks/physics.js';
+import { createBlocksView } from '../demos/blocks/view.js';
 import walkerAI from '../data/timelines/walker/person-human-2.json';
+import digitsAI from '../data/digits/2000000.json';
+import { createReader } from '../demos/digits/cnn.js';
+import { createWriter, ink, prepared } from '../demos/digits/pen.js';
+import { createDigitsView } from '../demos/digits/view.js';
 import { Flock, STEP_MS as FLAPPY_MS } from '../demos/flappy/game.js';
 import { brainOf, likeness, timeline as flocks } from '../demos/flappy/networks.js';
 import { createFlappyView } from '../demos/flappy/view.js';
@@ -10,7 +17,10 @@ import { STEP_MS as MAZE_MS } from '../demos/maze/game.js';
 import { Learner } from '../demos/maze/learner.js';
 import { mazesOf } from '../demos/maze/mazes.js';
 import { createMazeView } from '../demos/maze/view.js';
+import { Mover, ROOMS, STEP_MS as MOVER_MS } from '../demos/mover/game.js';
+import { timeline as movers } from '../demos/mover/networks.js';
 import { bestAction, predict } from '../demos/neurotrain.js';
+import { blocks, COURSES, Runner } from '../demos/parkour/game.js';
 import { PADDLE, Pong } from '../demos/pong/game.js';
 import { createPongView } from '../demos/pong/view.js';
 import { botAction } from '../demos/racer/bots.js';
@@ -186,5 +196,77 @@ function maze(canvas) {
   };
 }
 
+// The page writes digits, and the network looks at them.
+function digits(canvas) {
+  const view = createDigitsView(canvas, digitsAI.model);
+  if (!view) return null;
+  view.setModel(digitsAI.model);
+  const read = createReader(digitsAI.model);
+  const writer = createWriter();
+  let drawn = 0; // points on the board
+  const look = (strokes) => {
+    const count = strokes.flat().length;
+    if (count === drawn && strokes.length === writer.whole.length) return;
+    drawn = count;
+    view.show(ink(strokes), read(prepared(strokes)));
+  };
+  look(writer.whole);
+  return { stepMs: 40, step: () => look(writer.next(40)), draw: (_, elapsed) => view.draw(elapsed || 1000) }; // without motion, the digit is there at once
+}
+
+function parkour(canvas) {
+  const view = createBlocksView(canvas);
+  if (!view) return null;
+  let game, before, wait;
+  const restart = () => {
+    game = new Runner(COURSES.slalom);
+    [before, wait] = [[...game.slider], 0];
+    view.setPlace({ blocks: blocks(game.course) });
+  };
+  restart();
+  return {
+    stepMs: PARKOUR_MS,
+    step() {
+      before = [...game.slider];
+      if (game.done) return ++wait > REST * 3 && restart();
+      game.step(predict(parkourAI.at(-1).model, game.observe()));
+    },
+    draw(progress, elapsed) {
+      const [x, y, z, vx, , vz] = game.slider.map((value, i) => mix(before[i], value, progress));
+      view.draw({ players: [{ kind: 'runner', at: [x, y, z], way: [vx, vz] }], goal: game.course[game.target]?.slice(0, 3), elapsed });
+    },
+  };
+}
+
+function mover(canvas) {
+  const view = createBlocksView(canvas);
+  if (!view) return null;
+  let game, before, now, wait, round = 2; // the first room with a gap
+  const look = () => [game.slider.slice(0, 3), ...game.world.falling.map((_, block) => game.where(block))];
+  const restart = () => {
+    game = new Mover(ROOMS[round++ % ROOMS.length]);
+    const [wide, deep] = game.size;
+    view.setPlace({ room: [-wide, -deep, wide, deep, 3], blocks: game.blocks });
+    before = now = look();
+    wait = 0;
+  };
+  restart();
+  return {
+    stepMs: MOVER_MS,
+    step() {
+      if (game.done) return ++wait > REST * 3 && restart();
+      game.step(predict(movers.at(-1).model, game.observe()));
+      [before, now] = [now, look()];
+    },
+    draw(progress, elapsed) {
+      const [at, ...crates] = now.map((end, n) => end.map((value, axis) => mix(before[n][axis], value, game.done ? 1 : progress)));
+      view.draw({
+        players: [{ kind: 'runner', at, way: [game.slider[3], game.slider[5]], holds: game.held >= 0 }],
+        crates: crates.map((spot, block) => ({ at: spot, cargo: block === 0 })), goal: game.goal, elapsed,
+      });
+    },
+  };
+}
+
 export { snakeAI }; // also plays at the top of the home page (scenes/pixels.js)
-export const games = { snake, pong, racer, walker, flappy, maze };
+export const games = { snake, pong, racer, walker, flappy, maze, digits, parkour, mover };

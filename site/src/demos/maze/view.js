@@ -7,7 +7,7 @@
 import { DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Shape, ShapeGeometry, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { color, createSparks, createStage, glow, metal, neon, paint } from '../scene.js';
+import { color, createSparks, createStage, glow, metal, neon, paint, worn } from '../scene.js';
 import { MOVES } from './game.js';
 
 const SIDE = 12; // of the board, whatever the number of squares
@@ -47,7 +47,7 @@ export function createMazeView(canvas) {
   const pads = crowd(new RoundedBoxGeometry(0.92, 0.5, 0.92, 2, 0.04).translate(0, -0.25, 0), light, MOST ** 2);
   const head = new Shape([[-0.2, 0.1], [0, -0.12], [0.2, 0.1], [0.2, 0.19], [0, -0.02], [-0.2, 0.19]].map(([x, y]) => new Vector3(x, -y)));
   const arrows = crowd(new ShapeGeometry(head).rotateX(-Math.PI / 2), paint(0xffffff, { roughness: 0.8 }), MOST ** 2);
-  const walls = crowd(new RoundedBoxGeometry(1.1, 0.42, 0.1, 2, 0.03).translate(0, 0.21, 0), metal(0xffffff, { metalness: 0.55, roughness: 0.42 }), WALLS, true);
+  const walls = crowd(new RoundedBoxGeometry(1.1, 0.42, 0.1, 2, 0.03).translate(0, 0.21, 0), worn(metal(0xffffff, { metalness: 0.55, roughness: 0.42 }), 1.5), WALLS, true);
 
   const walker = new Group();
   const band = CUBE + 0.012;
@@ -70,6 +70,7 @@ export function createMazeView(canvas) {
   const [unknown, tired] = [ink.clone().lerp(night, 0.5), night.clone().lerp(steel, 0.1)];
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let size = 0;
+  let side = CUBE; // of the walker
   let places = []; // of the walls: { x, z, turned }
   let shown = []; // the worth of each square on the picture, which follows the real one smoothly
   let flash = []; // a square that has just learned shines for a moment
@@ -88,6 +89,9 @@ export function createMazeView(canvas) {
       if (x === size - 1) places.push({ x: x + 0.5, z, turned: true });
     }
     board.scale.setScalar(SIDE / size);
+    side = CUBE + 0.035 * (size - 8); // larger in its square when squares are smaller
+    walker.scale.setScalar(side / CUBE);
+    aura.scale.setScalar(2.4 * (size / 8));
     board.position.set(SIDE / size / 2, 0, SIDE / size / 2); // the middle of the first square is 0, 0
     pads.count = arrows.count = size ** 2;
     walls.count = places.length;
@@ -116,15 +120,16 @@ export function createMazeView(canvas) {
     if (from !== maze.square) roll = progress * (Math.PI / 2);
     else if (progress < 1) { // it knocks on a wall
       const knock = Math.sin(progress * Math.PI);
-      x += dx * 0.16 * knock;
-      z += dz * 0.16 * knock;
+      const reach = 0.39 - side / 2;
+      x += dx * reach * knock;
+      z += dz * reach * knock;
       roll = 0.2 * knock;
     }
     const lying = learner ? 0.05 + 0.16 * clamp(shown[maze.square]) : 0.05; // the squares rise with their worth
-    walker.position.set(x, lying + (CUBE / 2) * (Math.cos(roll) + Math.sin(roll)), z);
+    walker.position.set(x, lying + (side / 2) * (Math.cos(roll) + Math.sin(roll)), z);
     walker.quaternion.setFromAxisAngle(axis.set(dz, 0, -dx), dx || dz ? roll : 0);
     aura.position.set(x, 0.45, z);
-    aura.material.opacity = learner ? 0.16 : 0.35;
+    aura.material.opacity = learner ? 0.02 * size : 0.35;
 
     // In the dark: 1 next to the walker, a dim memory of what was seen, 0 for the rest.
     const lit = (memory, n, px, pz) => {

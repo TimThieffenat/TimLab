@@ -6,7 +6,7 @@ import { COLUMNS, filter, groups, pong, ROWS, snake, timLab } from '../src/home/
 const model = (path) => JSON.parse(readFileSync(new URL(`../src/data/${path}`, import.meta.url))).model;
 
 test('every picture stays on the floor from its beginning to its end', () => {
-  for (const create of [timLab, () => snake(model('snake/00100.json')), groups, () => pong(model('pong/00600.json')), filter]) {
+  for (const create of [timLab, () => snake(model('snake/00200.json')), groups, () => pong(model('pong/00600.json')), filter]) {
     const picture = create();
     for (let seconds = 0; seconds < picture.seconds; seconds += 1 / 30) {
       picture.step(1 / 30);

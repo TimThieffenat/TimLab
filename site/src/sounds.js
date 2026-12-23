@@ -1,8 +1,8 @@
 // Every sound of the website except the recorded instruments of the apps (apps/sound.js). All computed here, no file to
-// download: plucked strings, like those between the sections, and puffs of noise.
+// download: plucked strings, like those between the sections, puffs of noise and chirps.
 //   const sounds = gameSounds(section);   // one per game, see the list below
-// A game is silent until the visitor clicks or types in it, and while its field is off the screen. The buttons of
-// SoundButton.astro turn everything on or off, and the browser remembers.
+// A game is silent until the visitor clicks or types in it, and while its field is off the screen. The button of
+// SoundButton.astro, in the menu of every page, turns everything on or off, and the browser remembers.
 
 let ctx;
 let output;
@@ -55,11 +55,11 @@ function free(name, gap) {
 }
 
 // Plays a source that fades away in `length` seconds. side goes from -1, left, to 1, right.
-function voice(source, { gain, length, side = 0, after = 0, filter }) {
+function voice(source, { gain, length, side = 0, after = 0, attack = 0.003, filter }) {
   const at = ctx.currentTime + after;
   const volume = new GainNode(ctx, { gain: 0 });
   volume.gain.setValueAtTime(0, at);
-  volume.gain.linearRampToValueAtTime(gain, at + 0.003); // a sudden start clicks
+  volume.gain.linearRampToValueAtTime(gain, at + attack); // a sudden start clicks
   volume.gain.exponentialRampToValueAtTime(0.0005, at + length);
   (filter ? source.connect(filter) : source).connect(volume).connect(new StereoPannerNode(ctx, { pan: side })).connect(output);
   source.start(at);
@@ -93,6 +93,18 @@ function thud([from, to], how) {
   source.frequency.setValueAtTime(from, ctx.currentTime);
   source.frequency.exponentialRampToValueAtTime(to, ctx.currentTime + how.length);
   voice(source, how);
+}
+
+// "Tweet tweet", like a sparrow: very short whistles that leap up, then drop. `high` is the top of the leap, in hertz.
+function chirp({ high = 3200 + 1800 * Math.random(), times = 2, gain, side }) {
+  const length = 0.08 + 0.03 * Math.random();
+  for (let n = 0; n < times; n++) {
+    const source = new OscillatorNode(ctx, { type: 'triangle' });
+    const top = high * (0.95 + 0.1 * Math.random()); // never twice the same
+    const after = n * (length + 0.045);
+    source.frequency.setValueCurveAtTime([0.6, 0.85, 1, 0.97, 0.8, 0.62].map((part) => part * top), ctx.currentTime + after, length);
+    voice(source, { gain, length, side, after, attack: 0.025 });
+  }
 }
 
 const run = (notes) => notes.forEach((midi, n) => note(midi, { gain: 0.12, length: 1.2, after: n * 0.09 }));
@@ -152,10 +164,14 @@ const recipes = {
     const loud = free('light', 0.09);
     if (loud) note(scale(count), { gain: 0.18 * loud, length: 0.9 });
   },
-  // Flappy: the wings of the visitor, then of the whole flock. share: how many birds flap, from 0 to 1.
-  flap: () => puff([420, 1100], { gain: 0.7, length: 0.13 }),
-  wings(share) {
-    if (share && free('wings', 0.05)) puff([500, 900], { gain: 0.3 * Math.sqrt(share), length: 0.09, side: Math.random() - 0.5 });
+  // Flappy: the visitor chirps once at each flap, higher than the flock. birds: how many of the flock still fly.
+  flap() {
+    const loud = free('flap', 0.05);
+    if (loud) chirp({ high: 4600 + 500 * Math.random(), times: 1, gain: 0.2 * loud });
+  },
+  chirps(birds) {
+    const loud = birds && free('chirps', (0.6 + 1.2 * Math.random()) / (1 + Math.sqrt(birds)));
+    if (loud) chirp({ gain: 0.07 * loud, side: 1.4 * Math.random() - 0.7 });
   },
   bump(birds) {
     if (free('bump', 0.06)) thud([240, 90], { gain: Math.min(0.25, 0.08 * Math.sqrt(birds)), length: 0.08 });
@@ -232,15 +248,14 @@ export function playString(midi, place) {
   source.start();
 }
 
-// The wings of the flock of the TimLab page. scare: from 0, calm and silent, to 1, when all of it flees.
+// The flock of the TimLab page, which chirps in alarm. scare: from 0, calm and silent, to 1, when all of it flees.
 // It flees a pointer that only moves. A browser that has seen no click on the website yet refuses the sound until there is one.
 export function playFlight(scare, side) {
   if (!on || scare < 0.02) return;
   if (!ctx) wake();
-  // Uneven, like many wings that do not beat together.
-  if (ctx.state !== 'running' || !free('flight', 0.02 + Math.random() * 0.05)) return;
-  const low = 450 + 500 * Math.random();
-  puff([low, low * 1.8], { gain: 0.9 * Math.sqrt(scare) * (0.4 + 0.6 * Math.random()), length: 0.1, side });
+  // Uneven, like many birds that do not wait for each other. The more of them flee, the more chirps.
+  if (ctx.state !== 'running' || !free('flight', (0.03 + 0.12 * Math.random()) / Math.sqrt(scare))) return;
+  chirp({ times: 1 + Math.floor(3 * Math.random()), gain: 0.12 * Math.sqrt(scare) * (0.3 + 0.7 * Math.random()), side });
 }
 
 function show() {
@@ -261,7 +276,7 @@ if (globalThis.document) {
   const press = ({ type, pointerType, target }) => {
     if (!on || (type === 'pointerdown') !== (pointerType === 'mouse')) return;
     const pressed = target.closest?.('.button, .cube');
-    if (!pressed || pressed.disabled || pressed.matches('[data-sound]')) return;
+    if (!pressed || pressed.disabled) return;
     wake();
     if (free('press', 0.3)) note(52, { gain: 0.14, length: 0.09 });
   };

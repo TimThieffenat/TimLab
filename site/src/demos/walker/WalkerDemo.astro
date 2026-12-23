@@ -1,10 +1,12 @@
 ---
 // One big track. The visitor builds a walker, then watches it walk with the network trained for that shape, at the
 // point of the training they choose. The files are in src/data/timelines/walker, one per shape.
-import SoundButton from '../../SoundButton.astro';
 import '../controls.css';
 import { MEASURED } from './game.js';
 import { CHOICES, MODES, fileOf } from './labels.js';
+import { language } from '../../language.js';
+
+const { t, number } = language(Astro);
 
 type Snapshot = { generations: number; distance: number; time?: number | null; speed?: number; model: object };
 const files = import.meta.glob<Snapshot[]>('../../data/timelines/walker/**/*.json', { eager: true, import: 'default' });
@@ -27,60 +29,59 @@ const rankings = Object.keys(MODES).map((mode) => {
 });
 ---
 <section class="walker" aria-labelledby="walker-title">
-  <h2 id="walker-title" class="hidden">Build a walker and watch it learn</h2>
+  <h2 id="walker-title" class="hidden">{t('Build a walker and watch it learn')}</h2>
   <div class="track">
-    <canvas class="field" role="img" aria-label="A walker seen from the side, on a track with a sign every five meters"></canvas>
-    <p class="no3d" hidden>The walker needs 3D graphics, which this browser has turned off. It still walks: follow its distance and its network.</p>
-    <p class="score"><strong data-distance>0.0</strong> meters <span data-state></span></p>
+    <canvas class="field" role="img" aria-label={t('A walker seen from the side, on a track with a sign every five meters')}></canvas>
+    <p class="no3d" hidden>{t('The walker needs 3D graphics, which this browser has turned off. It still walks: follow its distance and its network.')}</p>
+    <p class="score"><strong data-distance>{number(0, 1)}</strong> {t('meters')} <span data-state></span></p>
   </div>
 
   <div class="choices">
     <fieldset class="pick shape mode">
-      <legend>Mode</legend>
+      <legend>{t('Mode')}</legend>
       {Object.entries(MODES).map(([value, label], i) => (
-        <label><input type="radio" name="mode" value={value} checked={i === 0} /><span>{label}</span></label>
+        <label><input type="radio" name="mode" value={value} checked={i === 0} /><span>{t(label)}</span></label>
       ))}
     </fieldset>
     {CHOICES.map(({ name, legend, options }) => (
       <fieldset class="pick shape">
-        <legend>{legend}</legend>
+        <legend>{t(legend)}</legend>
         {Object.entries(options).map(([value, label], i) => (
-          <label hidden={value === '8'}><input type="radio" name={name} value={value} checked={i === 0} /><span>{label}</span></label>
+          <label hidden={value === '8'}><input type="radio" name={name} value={value} checked={i === 0} /><span>{t(label)}</span></label>
         ))}
       </fieldset>
     ))}
     <fieldset class="pick stages">
-      <legend>Generations of training</legend>
+      <legend>{t('Generations of training')}</legend>
       {first.map(({ generations, distance }, i) => (
         <label>
           <input type="radio" name="stage" value={i} checked={i === first.length - 1} />
-          <span><b>{generations}</b><small>{Math.max(0, distance / MEASURED).toFixed(2)} m/s</small></span>
+          <span><b>{generations}</b><small>{number(Math.max(0, distance / MEASURED), 2)} m/s</small></span>
         </label>
       ))}
     </fieldset>
     <div class="run">
-      <button type="button" class="button" data-pause>Pause</button>
-      <button type="button" class="button" data-new>New attempt</button>
-      <SoundButton />
+      <button type="button" class="button" data-pause>{t('Pause')}</button>
+      <button type="button" class="button" data-new>{t('New attempt')}</button>
     </div>
   </div>
 
   <div class="side">
     <div class="mind">
-      <canvas class="network" role="img" aria-label="Its neural network, from what it feels (balance, speed, joints, feet on the ground) to the angle of each hip and knee"></canvas>
-      <p class="reading"><span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.</p>
+      <canvas class="network" role="img" aria-label={t('Its neural network, from what it feels (balance, speed, joints, feet on the ground) to the angle of each hip and knee')}></canvas>
+      <p class="reading" set:html={t('<span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.')} />
     </div>
 
     {rankings.map(({ mode, race, best }, i) => (
       <div class="ranking" data-mode={mode} hidden={i > 0}>
-        <h3>{race ? 'The ten fastest runners' : 'The ten fastest walkers'}</h3>
-        <p>{race ? 'Average time over 100 meters.' : 'Average speed of those that walk 10,000 meters without falling.'} Pick one to watch it.</p>
+        <h3>{t(race ? 'The ten fastest runners' : 'The ten fastest walkers')}</h3>
+        <p>{t(race ? 'Average time over 100 meters.' : 'Average speed of those that walk 10,000 meters without falling.')} {t('Pick one to watch it.')}</p>
         <ol class="best">
           {best.map(({ body, legs, count, stage, generations, score }) => (
             <li>
               <button type="button" data-body={body} data-legs={legs} data-count={count} data-stage={stage}>
-                <b>{score!.toFixed(race ? 1 : 2)} {race ? 's' : 'm/s'}</b>
-                <span>{bodies[body]}, {count} {legShapes[legs].toLowerCase()} legs<small>{generations} gen.</small></span>
+                <b>{number(score!, race ? 1 : 2)} {race ? 's' : 'm/s'}</b>
+                <span>{t(bodies[body])}, {t(`{n} ${legs} legs`, { n: count })}<small>{generations} gen.</small></span>
               </button>
             </li>
           ))}
@@ -92,6 +93,7 @@ const rankings = Object.keys(MODES).map((mode) => {
 
 <script>
   import { gameSounds } from '../../sounds.js';
+  import { number, t } from '../../translate.js';
   import { runClock } from '../clock.js';
   import { createNetworkView } from '../network.js';
   import { predict } from '../neurotrain.js';
@@ -129,10 +131,10 @@ const rankings = Object.keys(MODES).map((mode) => {
 
   function tell() {
     const distance = game.race ? Math.min(GOAL, game.distance) : game.distance;
-    find('[data-distance]').textContent = Math.max(0, distance).toFixed(1);
+    find('[data-distance]').textContent = number(Math.max(0, distance), 1);
     const seconds = (game.steps * STEP_MS) / 1000;
     const speed = seconds ? Math.max(0, distance / seconds) : 0;
-    find('[data-state]').textContent = `in ${seconds.toFixed(1)} s, ${speed.toFixed(1)} m/s${game.fallen ? ', then it fell' : ''}`;
+    find('[data-state]').textContent = t(game.fallen ? 'in {time} s, {speed} m/s, then it fell' : 'in {time} s, {speed} m/s', { time: number(seconds, 1), speed: number(speed, 1) });
   }
 
   function restart() {
@@ -170,8 +172,8 @@ const rankings = Object.keys(MODES).map((mode) => {
     section.querySelectorAll('.stages small').forEach((label, i) => {
       const { distance, time } = timeline[i];
       const meters = Math.max(0, distance);
-      if (time === undefined) label.textContent = `${(meters / MEASURED).toFixed(2)} m/s`;
-      else label.textContent = time ? `${time.toFixed(1)} s` : `${meters.toFixed(0)} m`;
+      if (time === undefined) label.textContent = `${number(meters / MEASURED, 2)} m/s`;
+      else label.textContent = time ? `${number(time, 1)} s` : `${number(meters, 0)} m`;
     });
   }
 
@@ -218,7 +220,7 @@ const rankings = Object.keys(MODES).map((mode) => {
 
   function setPaused(value: boolean) {
     paused = value;
-    pause.textContent = paused ? 'Play' : 'Pause';
+    pause.textContent = paused ? t('Play') : t('Pause');
   }
 
   pause.addEventListener('click', () => setPaused(!paused));
@@ -266,7 +268,7 @@ const rankings = Object.keys(MODES).map((mode) => {
     gap: 1.5rem clamp(1rem, 2.5vw, 2.5rem);
   }
   .track { min-width: 0; }
-  .field { display: block; width: 100%; height: clamp(24rem, 100vh - 15rem, 46rem); }
+  .field { display: block; width: 100%; height: clamp(24rem, 100vh - 18.5rem, 46rem); } /* the distance shows under it */
   .field[hidden] { display: none; }
   .side { display: flex; flex-direction: column; grid-row: 1 / 3; grid-column: 2; gap: 1.5rem; min-width: 0; }
   .mind { display: flex; flex: 1; flex-direction: column; } /* the network takes the height that is left */
@@ -283,7 +285,7 @@ const rankings = Object.keys(MODES).map((mode) => {
   .stages span { min-width: 5.5rem; }
 
   .run { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-  .walker :global(.button) { min-height: 44px; background: var(--night); }
+  .walker .button { min-height: 44px; background: var(--night); }
 
   h3 { margin: 0 0 0.25rem; }
   .best { display: grid; gap: 0.4rem; margin: 0.75rem 0 0; padding: 0; list-style: none; counter-reset: rank; }
@@ -320,11 +322,11 @@ const rankings = Object.keys(MODES).map((mode) => {
   }
   @media (max-width: 34rem) {
     .shape, .stages, .run { flex: 1 0 100%; }
-    .shape label, .run :global(.button) { flex: 1; }
+    .shape label, .run .button { flex: 1; }
     .shape span { min-width: 0; padding-inline: 0.4rem; }
     .stages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .stages span { min-width: 0; }
-    .run :global(.button) { padding-inline: 1.65rem 0.3rem; font-size: 0.95rem; text-align: left; white-space: nowrap; }
+    .run .button { padding-inline: 1.65rem 0.3rem; font-size: 0.95rem; text-align: left; white-space: nowrap; }
     .best li::before { width: 1.9rem; }
     .best button { gap: 0.6rem; font-size: var(--size-small); }
     .best b { min-width: 5rem; font-size: inherit; }

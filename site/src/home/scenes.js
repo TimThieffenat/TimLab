@@ -21,10 +21,13 @@ import * as normalization from './scenes/normalization.js';
 import * as pixels from './scenes/pixels.js';
 import { bass, guitar } from './scenes/riff.js';
 import * as steps from './scenes/steps.js';
+import { centered, filters, misreads } from './scenes/story/digits.js';
 import { evolution, strategy } from './scenes/story/evolution.js';
 import { gates, gaze } from './scenes/story/flappy.js';
 import { backward, elsewhere, night, numbers } from './scenes/story/maze.js';
+import { edges, holes, ice } from './scenes/story/parkour.js';
 import { angles, selfplay } from './scenes/story/pong.js';
+import { across, helped } from './scenes/story/mover.js';
 import { drawn, rays, rivals } from './scenes/story/racer.js';
 import { reach, sight, trapped, values } from './scenes/story/snake.js';
 import { feels, rods } from './scenes/story/walker.js';
@@ -37,7 +40,7 @@ import * as tubes from './scenes/tubes.js';
 const scenes = {
   axis, bass, beacons, birds, boosting, convolution, density, dropout, ear, forest, glasses, guitar,
   landscape, learning, means, memory, neighbors, normalization, pixels, steps, tree, tubes,
-  angles, backward, drawn, elsewhere, evolution, feels, gates, gaze, night, numbers, rays, reach, rivals, rods, selfplay, sight, strategy, trapped, values, // under the games
+  across, angles, backward, centered, drawn, edges, elsewhere, evolution, feels, filters, gates, gaze, helped, holes, ice, misreads, night, numbers, rays, reach, rivals, rods, selfplay, sight, strategy, trapped, values, // under the games
 };
 
 // Both return a function that draws the next image, `elapsed` ms after the last one. Null without 3D support.

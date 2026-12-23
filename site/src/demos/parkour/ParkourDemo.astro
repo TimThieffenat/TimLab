@@ -1,0 +1,183 @@
+---
+// One big course. The visitor picks a course and a point of the training, then watches the block jump. The networks are in
+// src/data/timelines/parkour.json.
+import '../controls.css';
+import timeline from '../../data/timelines/parkour.json';
+import { TRACKS } from './labels.js';
+import { language } from '../../language.js';
+
+const { t, number } = language(Astro);
+---
+<section class="parkour" aria-labelledby="parkour-title">
+  <h2 id="parkour-title" class="hidden">{t('Pick a course and watch the block jump')}</h2>
+  <div class="track">
+    <canvas class="field" role="img" aria-label={t('A block that slides and jumps from one floating platform to the next, toward a column of light')}></canvas>
+    <p class="no3d" hidden>{t('Parkour needs 3D graphics, which this browser has turned off. The block still runs: follow its jumps and its network.')}</p>
+    <p class="score"><strong data-reached>0</strong> <span data-state></span></p>
+  </div>
+
+  <div class="choices">
+    <fieldset class="pick again">
+      <legend>{t('Course')}</legend>
+      {Object.entries(TRACKS).map(([value, label], i) => (
+        <label><input type="radio" name="course" value={value} checked={i === 1} /><span>{t(label)}</span></label>
+      ))}
+    </fieldset>
+    <fieldset class="pick again stages">
+      <legend>{t('Generations of training')}</legend>
+      {timeline.map(({ generations, finished }, i) => (
+        <label>
+          <input type="radio" name="stage" value={i} checked={i === timeline.length - 1} />
+          <span><b>{generations}</b><small>{t('{n}% finished', { n: number(finished) })}</small></span>
+        </label>
+      ))}
+    </fieldset>
+    <div class="run">
+      <button type="button" class="button" data-pause>{t('Pause')}</button>
+      <button type="button" class="button" data-new>{t('New attempt')}</button>
+      <button type="button" class="button" data-whole aria-pressed="false">{t('Whole course')}</button>
+    </div>
+  </div>
+
+  <div class="mind">
+    <canvas class="network" role="img" aria-label={t('Its neural network, from what it sees (speed, target, hole ahead, edges around) to its push and its jump')}></canvas>
+    <p class="reading" set:html={t('<span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.')} />
+  </div>
+</section>
+
+<script>
+  import timeline from '../../data/timelines/parkour.json';
+  import { gameSounds } from '../../sounds.js';
+  import { number, t } from '../../translate.js';
+  import { STEP_MS } from '../blocks/physics.js';
+  import { createBlocksView } from '../blocks/view.js';
+  import { runClock } from '../clock.js';
+  import { createNetworkView } from '../network.js';
+  import { predict } from '../neurotrain.js';
+  import { blocks, COURSES, randomCourse, Runner } from './game.js';
+  import { labels } from './labels.js';
+  
+  const REST = 1500 / STEP_MS; // steps between the end of an attempt and the next one
+  const LONGEST = 40_000 / STEP_MS; // a beginner may stand still forever
+
+  const section = document.querySelector<HTMLElement>('.parkour')!;
+  const find = <T extends Element>(selector: string) => section.querySelector<T>(selector)!;
+  const picked = (name: string) => find<HTMLInputElement>(`[name=${name}]:checked`).value;
+  const pause = find<HTMLButtonElement>('[data-pause]');
+  const whole = find<HTMLButtonElement>('[data-whole]');
+  const field = find<HTMLCanvasElement>('.field');
+  const view = createBlocksView(field);
+  field.hidden = !view;
+  find<HTMLElement>('.no3d').hidden = Boolean(view);
+
+  const sounds = gameSounds(section);
+  const model = () => timeline[Number(picked('stage'))].model;
+  const network = createNetworkView(find<HTMLCanvasElement>('.network'), model(), labels);
+  let game: Runner;
+  let before: number[];
+  let rest = 0;
+  let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let visible = false;
+
+  function tell() {
+    find('[data-reached]').textContent = String(game.target - 1);
+    const end = game.finished ? t(', course finished') : game.fallen ? t(', then it fell') : '';
+    find('[data-state]').textContent = t('of {n} platforms in {s} s', { n: game.course.length - 1, s: number((game.steps * STEP_MS) / 1000, 1) }) + end;
+  }
+
+  function restart() {
+    const name = picked('course') as keyof typeof COURSES | 'random';
+    game = new Runner(name === 'random' ? randomCourse() : COURSES[name]);
+    rest = 0;
+    before = [...game.slider];
+    view?.setPlace({ blocks: blocks(game.course) });
+    network.setModel(model());
+    network.draw(game.observe());
+    tell();
+  }
+
+  function step() {
+    before = [...game.slider];
+    if (game.done || game.steps > LONGEST) {
+      if (++rest > REST) restart();
+      return;
+    }
+    const seen = game.observe();
+    network.draw(seen);
+    game.step(predict(model(), seen));
+    if (game.slider[6] && !before[6]) sounds.foot(0); // it lands
+    if (game.fallen) sounds.crash();
+    else if (game.finished) sounds.won();
+    tell();
+  }
+
+  function setPaused(value: boolean) {
+    paused = value;
+    pause.textContent = t(paused ? 'Play' : 'Pause');
+  }
+
+  pause.addEventListener('click', () => setPaused(!paused));
+  whole.addEventListener('click', () => whole.setAttribute('aria-pressed', String(whole.getAttribute('aria-pressed') !== 'true')));
+  find('[data-new]').addEventListener('click', restart);
+  section.querySelectorAll('.again').forEach((choice) => choice.addEventListener('change', restart));
+  new IntersectionObserver(([entry]) => (visible = entry.isIntersecting)).observe(section);
+  setPaused(paused);
+  restart();
+  runClock({
+    stepMs: STEP_MS,
+    isPlaying: () => visible && !paused,
+    step,
+    draw(progress, elapsed) {
+      if (!visible) return;
+      const [x, y, z, vx, , vz] = game.slider.map((value, i) => before[i] + (value - before[i]) * (rest ? 1 : progress));
+      view?.draw({
+        players: [{ kind: 'runner', at: [x, y, z], way: [vx, vz] }],
+        goal: game.course[game.target]?.slice(0, 3),
+        elapsed,
+        whole: whole.getAttribute('aria-pressed') === 'true',
+      });
+    },
+  });
+</script>
+
+<style>
+  .parkour {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(22rem, 2fr);
+    grid-template-rows: auto 1fr;
+    gap: 1.5rem clamp(1rem, 2.5vw, 2.5rem);
+    padding: clamp(1rem, 2.5vw, 2rem) var(--inside) clamp(1.5rem, 3vw, 2.5rem);
+    background: var(--ink);
+    color: var(--mist);
+  }
+  .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .parkour :focus-visible { outline-color: var(--mist); }
+  .track { min-width: 0; }
+  .field { display: block; width: 100%; height: clamp(24rem, 100vh - 18rem, 46rem); }
+  .field[hidden] { display: none; }
+  .score { margin-top: 0.5rem; }
+  .mind { display: flex; grid-row: 1 / 3; grid-column: 2; flex-direction: column; min-width: 0; }
+  .network { display: block; flex: 1 0 20rem; width: 100%; min-height: 20rem; margin-bottom: 0.75rem; }
+  .reading { text-align: center; }
+
+  .choices { display: flex; flex-wrap: wrap; align-content: start; align-items: start; gap: 1.25rem clamp(1.5rem, 3vw, 3rem); }
+  .pick { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .pick span { min-width: 3.2rem; padding-inline: 0.75rem; }
+  .stages span { min-width: 5.5rem; }
+  .run { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .parkour :global(.button) { min-height: 44px; background: var(--night); }
+
+  @media (max-width: 48rem) {
+    .parkour { display: flex; flex-direction: column; }
+    .field { height: 80vw; }
+  }
+  @media (max-width: 34rem) and (min-height: 40rem) {
+    .track { position: sticky; z-index: 1; top: 0; padding-bottom: 0.5rem; background: var(--ink); }
+  }
+  @media (max-width: 34rem) {
+    .pick, .run { flex: 1 0 100%; }
+    .pick label { flex: 1; }
+    .pick span { min-width: 0; padding-inline: 0.4rem; }
+    .run { display: grid; grid-template-columns: 1fr 1fr; }
+  }
+</style>

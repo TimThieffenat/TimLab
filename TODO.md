@@ -13,7 +13,6 @@
 
 ## Ideas, on hold until I decide
 
-- [ ] Digits: draw one, and the NeuroTrain CNN reads it in the browser (`site/src/demos/neurotrain.js` can't run a CNN yet)
 - [ ] Connect Four against the AI
 
 ## Done
@@ -31,6 +30,11 @@
 - [x] Walker: all 104 networks trained with the evolution strategy of NeuroTrain, three times each, keeping the best
 - [x] Flappy: a hundred birds that evolve with the genetic algorithm of NeuroTrain, six generations to watch or fly with
 - [x] Maze: Q-learning with NeuroTrain, nine mazes, the whole training to watch or the exit to find in the dark
+- [x] Digits: a convolutional network trained from zero with NeuroTrain reads what the visitor draws, with its filters lit live
+- [x] Parkour: a sliding block that jumps over the void, trained with the evolution strategy of NeuroTrain
+- [x] Mover: six closed rooms where the AI carries a block from A to B, starting from what it learned in Parkour
+- [x] The whole site in French too, under `/fr/`
+- [x] About: a few words on who I am, a photo and my CV
 - [x] Racer and Walker: same trees and grass, light enough to stay smooth
 - [x] Pong and Racer: drop-down menus in the style of the site
 - [x] "How it was made" for the four games, "How it learned" for Pong, Racer and Walker

@@ -1,12 +1,14 @@
 // Draws Walker in 3D, seen from the side: a robot on a running track, at dusk. The rules are in game.js: nothing here
 // changes them.
+import { t } from '../../translate.js';
 import {
   AdditiveBlending, CapsuleGeometry, CircleGeometry, CylinderGeometry, DirectionalLight, Fog, Group, InstancedMesh, LatheGeometry, Mesh,
-  MeshBasicMaterial, Object3D, PlaneGeometry, RingGeometry, Shape, ShapeGeometry, SphereGeometry, TorusGeometry, Vector2,
+  MeshBasicMaterial, MeshPhysicalMaterial, Object3D, PlaneGeometry, RingGeometry, SphereGeometry, TorusGeometry, Vector2,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { color, createStage, drawnTexture, glow, grain, haloTexture, metal, neon, paint } from '../scene.js';
-import { blades, breeze, bush, foliage, lawn, oak, pine, tuft } from '../trees.js';
+import { mountains, stars } from '../sky.js';
+import { blades, breeze, bush, feet, foliage, lawn, oak, pine, tuft } from '../trees.js';
 
 const FIELD = 6; // meters seen across a square view
 const MARK = 5; // meters between two signs
@@ -23,6 +25,9 @@ function solid(geometry, material, x = 0, y = 0, z = 0) {
   mesh.castShadow = true;
   return mesh;
 }
+
+// The shell of the robot, under a thin coat of varnish.
+const varnish = (value) => new MeshPhysicalMaterial({ color: value, metalness: 0.25, roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.15 });
 
 const flat = (width, depth) => new PlaneGeometry(width, depth).rotateX(-Math.PI / 2);
 
@@ -65,7 +70,7 @@ function hub(radius, width, dark, light) {
 // The body around its frame: x forward, y up, 0 being the middle of the hips.
 function buildBody(body, hips) {
   const group = new Group();
-  const shell = metal(color('--mist').lerp(color('--steel'), 0.35), { metalness: 0.25, roughness: 0.38 });
+  const shell = varnish(color('--mist').lerp(color('--steel'), 0.35));
   const dark = metal(color('--night').multiplyScalar(0.7), { roughness: 0.45 });
   const glass = metal(color('--ink').multiplyScalar(0.5), { metalness: 0.9, roughness: 0.12 });
   const light = neon(color('--sun'), 2);
@@ -177,7 +182,7 @@ function buildScenery() {
   rubber.repeat.set(wide / 1.25, (2 * LANES) / 1.25);
   place(new Mesh(flat(wide, 2 * LANES), paint(night.clone().lerp(color('--steel'), 0.16), { roughness: 0.95, map: rubber, bumpMap: rubber, bumpScale: 1.5, envMapIntensity: 0.4 })), 0, 0, 0);
   // Lines: one on each side, two between the lanes, and a short one every meter.
-  const white = paint(color('--mist'), { roughness: 0.9, envMapIntensity: 0.5 });
+  const white = paint(color('--mist').multiplyScalar(0.75), { roughness: 0.9, envMapIntensity: 0.5 });
   for (const [z, width] of [[-LANES, 0.06], [-0.6, 0.03], [0.6, 0.03], [LANES, 0.06]]) place(new Mesh(flat(wide, width), white), 0, 0.004, z);
   const curb = place(new Mesh(new RoundedBoxGeometry(wide, 0.07, 0.09, 2, 0.02), metal(color('--steel').multiplyScalar(0.6))), 0, 0.01, -LANES - 0.1);
   curb.castShadow = true;
@@ -205,17 +210,21 @@ function buildScenery() {
     const z = near + (far - near) * Math.random();
     return { x: ((n + Math.random()) / count) * REPEAT, z, turn: Math.random() * 7, ...make(z) };
   });
-  const leaf = (dark) => green.clone().lerp(night, dark + Math.random() * 0.3);
-  many(pine(), foliage(0.03), everywhere([
+  const leaf = (dark) => green.clone().lerp(night, dark + Math.random() * 0.3).lerp(color('--sky'), Math.random() * 0.12);
+  const pines = everywhere([
     ...scatter(3, -8, -11, () => ({ size: 3.4 + Math.random() * 1.4, shade: leaf(0.4) })),
     ...scatter(18, -13, -36, () => ({ size: 4.5 + Math.random() * 3, shade: leaf(0.45) })),
-  ]), false);
-  many(oak(), foliage(0.03), everywhere([
+  ]);
+  const oaks = everywhere([
     ...scatter(2, -7, -10, () => ({ size: 3.6 + Math.random() * 1.2, shade: leaf(0.35) })),
     ...scatter(8, -12, -32, () => ({ size: 4.5 + Math.random() * 2.5, shade: leaf(0.4) })),
-  ]), false);
+  ]);
+  const bushes = everywhere(scatter(10, -3.2, -6, () => ({ y: -0.05, size: 1.8 + Math.random() * 2, shade: leaf(0.4) })));
+  many(pine(), foliage(0.03), pines, false);
+  many(oak(), foliage(0.03), oaks, false);
   // Bushes and tufts along the track.
-  many(bush(), foliage(0.05), everywhere(scatter(10, -3.2, -6, () => ({ y: -0.05, size: 1.8 + Math.random() * 2, shade: leaf(0.4) }))), false);
+  many(bush(), foliage(0.05), bushes, false);
+  group.add(feet([...pines, ...oaks, ...bushes].map(({ x, z, size }) => [x, z, size])));
   many(tuft(), blades(0.12), everywhere([
     ...scatter(420, -LANES - 0.25, -3.4, () => ({ y: -0.05, size: 0.1 + Math.random() * 0.13, shade: leaf(0.05) })),
     ...scatter(320, -3.4, -9, () => ({ y: -0.05, size: 0.14 + Math.random() * 0.16, shade: leaf(0.2) })),
@@ -228,6 +237,17 @@ function buildScenery() {
   many(new RoundedBoxGeometry(0.07, 0.02, 0.4, 2, 0.008).translate(0, 2.47, 0.3), neon(color('--mist'), 3), posts, false);
   const pool = new MeshBasicMaterial({ map: haloTexture(), color: color('--mist'), opacity: 0.3, transparent: true, blending: AdditiveBlending, depthWrite: false });
   many(flat(4.6, 3.2), pool, posts.map((post) => ({ ...post, y: 0.008, z: -1.1 })), false);
+  // The mist shines under them.
+  const cone = drawnTexture(128, (ctx) => {
+    for (let row = 0; row < 128; row++) {
+      const half = 5 + row * 0.45;
+      const ray = ctx.createLinearGradient(64 - half, 0, 64 + half, 0);
+      for (let share = 0; share <= 1; share += 0.125) ray.addColorStop(share, `rgb(255 255 255 / ${0.5 * Math.sin(share * Math.PI) ** 2 * (1 - row / 128)})`);
+      ctx.fillStyle = ray;
+      ctx.fillRect(64 - half, row, 2 * half, 1);
+    }
+  });
+  many(new PlaneGeometry(3.4, 2.5).translate(0, 1.23, 0.3), new MeshBasicMaterial({ map: cone, color: color('--mist'), opacity: 0.3, transparent: true, blending: AdditiveBlending, depthWrite: false }), posts, false);
   for (const { x } of posts) {
     const halo = glow(color('--mist'), 1.3, 0.35);
     halo.position.set(x, 2.45, -2);
@@ -236,22 +256,11 @@ function buildScenery() {
   return group;
 }
 
-// Far hills, one behind the other. They hardly move: they are drawn once, around the camera.
-function hills(distance, height, value, waves) {
-  const shape = new Shape();
-  shape.moveTo(-60, -3);
-  for (let x = -60; x <= 60; x += 1.5) shape.lineTo(x, height + waves.reduce((sum, [size, length, start]) => sum + size * Math.sin(x / length + start), 0));
-  shape.lineTo(60, -3);
-  const mesh = new Mesh(new ShapeGeometry(shape), new MeshBasicMaterial({ color: value, fog: false }));
-  mesh.position.z = -distance;
-  return mesh;
-}
-
 // null without 3D support.
 export function createWalkerView(canvas) {
   const stage = createStage(FIELD, 2048, { bloom: 0.35, daylight: 0.75, vignette: 0.4 });
   if (!stage) return null;
-  const { scene, sun, look, render } = stage;
+  const { scene, sun, sky, look, render } = stage;
   const night = color('--night');
   const horizon = color('--green').lerp(color('--steel'), 0.5).lerp(night, 0.5);
   scene.background = drawnTexture(256, (ctx) => {
@@ -263,10 +272,17 @@ export function createWalkerView(canvas) {
     ctx.fillRect(0, 0, 256, 256);
   });
   scene.background.colorSpace = 'srgb';
-  scene.fog = new Fog(horizon, 13, 48);
+  scene.fog = new Fog(horizon, 10, 85);
   sun.color.lerp(color('--mist'), 0.5);
+  sun.intensity *= 1.3;
+  sky.intensity *= 0.55;
+  // The moon behind the trees draws the edge of whatever stands on the track.
+  const rim = new DirectionalLight(color('--mist'), 0.9);
+  rim.position.set(FIELD / 2 - 4, 5, -6);
+  rim.target.position.set(FIELD / 2, 0, FIELD / 2);
+  scene.add(rim, rim.target);
   // A soft lamp behind the camera, or the side we see would stay dark.
-  const front = new DirectionalLight(color('--mist'), 0.9);
+  const front = new DirectionalLight(color('--mist'), 0.65);
   front.position.set(FIELD, 4, 14);
   front.target.position.set(FIELD / 2, 0, FIELD / 2);
   scene.add(front, front.target);
@@ -277,8 +293,9 @@ export function createWalkerView(canvas) {
   world.add(scenery);
   scene.add(
     world,
-    hills(52, 2.2, horizon.clone().lerp(night, 0.25), [[1.2, 9, 0], [0.6, 4, 2]]),
-    hills(46, 0.9, horizon.clone().lerp(night, 0.5), [[0.9, 7, 1], [0.4, 3, 0]]),
+    // Far away, they hardly move: they stay around the camera.
+    mountains({ period: 40, copies: 3, near: 42, far: 60, height: 9 }).translateX(FIELD / 2).translateY(-EYE),
+    stars(200, 70, 20, 62).translateX(FIELD / 2).translateY(4),
   );
 
   const posts = new Map(); // meter: its sign, kept while it is around
@@ -304,7 +321,7 @@ export function createWalkerView(canvas) {
     const strip = new Mesh(flat(0.8, 2 * LANES - 0.1), paint(0x7d8783, { map: squares, roughness: 0.9 }));
     strip.position.set(0, 0.008, LANES + 0.55);
     strip.receiveShadow = true;
-    const text = sign('FINISH', 1.9, color('--ink'));
+    const text = sign(t('FINISH'), 1.9, color('--ink'));
     text.position.set(0, 2.38, 0.06);
     const beams = [-1.05, 1.05].map((x) => solid(new RoundedBoxGeometry(0.09, 2.75, 0.09, 3, 0.03), neon(color('--sun'), 2), x, 1.37));
     const halos = beams.map(({ position }) => {
@@ -375,7 +392,7 @@ export function createWalkerView(canvas) {
     const dark = metal(night.clone().multiplyScalar(0.7), { roughness: 0.45 });
     const legs = Array.from({ length: game.count }, (_, n) => {
       const near = n % 2 === 0;
-      const skin = metal(near ? color('--mist') : color('--steel').lerp(night, 0.35), { metalness: 0.25, roughness: 0.38 });
+      const skin = varnish(near ? color('--mist') : color('--steel').lerp(night, 0.35));
       const light = near ? neon(color('--sun'), 2) : neon(color('--green'), 1);
       const parts = spider
         ? [limb(thigh, 0.052, 0.036, skin, dark), limb(shin, 0.048, 0.014, skin, dark), new Group()]

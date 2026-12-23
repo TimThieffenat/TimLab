@@ -1,12 +1,13 @@
 // Draws Racer in 3D. The rules are in game.js: nothing here changes them.
+import { t } from '../../translate.js';
 import {
   AdditiveBlending, BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DodecahedronGeometry, DoubleSide,
-  ExtrudeGeometry, Float32BufferAttribute, Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, NormalBlending,
+  ExtrudeGeometry, Float32BufferAttribute, Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, NormalBlending,
   Object3D, PlaneGeometry, Shape, ShapeGeometry, SpotLight, Sprite, SpriteMaterial, Vector2,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { color, createSparks, createStage, drawnTexture, floatingLights, glow, grain, haloTexture, metal, neon, paint } from '../scene.js';
-import { blades, breeze, bush, foliage, lawn, oak, patches, pine, tuft } from '../trees.js';
+import { blades, breeze, bush, feet, foliage, lawn, oak, patches, pine, tuft } from '../trees.js';
 import { oval, ROAD, SIZE } from './game.js';
 
 const RAYS_MAX = 32;
@@ -66,7 +67,7 @@ function band(points, left, right, height, pick, { fade, map } = {}) {
   geometry.setAttribute('uv', new Float32BufferAttribute(positions.flatMap((value, n) => (n % 3 === 1 ? [] : [value])), 2));
   geometry.computeVertexNormals();
   const mesh = new Mesh(geometry, new MeshStandardMaterial({
-    vertexColors: true, roughness: 0.8, side: DoubleSide, map: map ?? null, transparent: Boolean(fade), depthWrite: !fade,
+    vertexColors: true, roughness: 0.8, side: DoubleSide, map: map ?? null, bumpMap: map ?? null, bumpScale: 1.5, transparent: Boolean(fade), depthWrite: !fade,
   }));
   mesh.receiveShadow = true;
   return mesh;
@@ -110,7 +111,7 @@ function profile(points, width, bevel, material) {
 // Points toward +x.
 function buildCar(value) {
   const car = new Group();
-  const body = metal(value, { metalness: 0.35, roughness: 0.45 });
+  const body = new MeshPhysicalMaterial({ color: value, metalness: 0.35, roughness: 0.45, clearcoat: 1, clearcoatRoughness: 0.08 });
   const dark = metal(color('--ink'), { roughness: 0.25 });
   const glass = metal(color('--ink'), { metalness: 0.9, roughness: 0.08 });
   const light = neon(color('--mist'), 2.5);
@@ -252,7 +253,7 @@ function buildStart() {
     mark(0.02, 0.26, 0.27, z);
     for (const side of [-0.13, 0.13]) mark(0.12, 0.02, 0.21, z + side);
   }
-  const text = painted('start', 0.6, 0.16, word('START'));
+  const text = painted('start', 0.6, 0.16, word(t('START')));
   text.position.set(-0.4, 0.025, 0);
   const row = new Group();
   const lights = [-0.28, -0.14, 0, 0.14, 0.28].map((z) => {
@@ -272,7 +273,7 @@ function buildFinish() {
   const group = platform();
   const line = painted('squares', 2 * ROAD, 0.38, squares);
   line.position.set(-0.3, 0.024, 0);
-  const text = painted('finish', 0.7, 0.3, word('FINISH'));
+  const text = painted('finish', 0.7, 0.3, word(t('FINISH')));
   text.position.set(0.12, 0.025, 0);
   const banner = new Group();
   banner.add(painted('squares', 2 * ROAD + 0.2, 0.13, squares, { bright: true }));
@@ -292,8 +293,12 @@ function buildFinish() {
 export function createRacerView(canvas) {
   const stage = createStage(SIZE, 2048, { bloom: 0.45, daylight: 0.72, vignette: 0.4 });
   if (!stage) return null;
-  const { scene, sun, look, render } = stage;
-  sun.color.set(0xfff1de); // late in the day
+  const { scene, sun, sky, look, render } = stage;
+  // Late in the day: a low sun, and long shadows.
+  sun.color.set(0xfff1de);
+  sun.intensity *= 1.5;
+  sun.position.set(SIZE / 2 - 9, 10, SIZE / 2 - 6);
+  sky.intensity *= 0.6;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const ground = lawn(60, 60, 2.2);
@@ -475,7 +480,8 @@ export function createRacerView(canvas) {
         [x + 0.15 + Math.random() * 0.7, y + 0.15 + Math.random() * 0.7, lowest + Math.random() * spread]
       )));
     const [from, to] = [0.25, 0.65].map((share) => color('--night').lerp(color('--green'), share));
-    const crop = (geometry, material, spots, { shade = () => from.clone().lerp(to, Math.random()), shadow = true, height = 0 } = {}) => {
+    const gray = color('--sky');
+    const crop = (geometry, material, spots, { shade = () => from.clone().lerp(to, Math.random()).lerp(gray, Math.random() * 0.07), shadow = true, height = 0 } = {}) => {
       const mesh = new InstancedMesh(geometry, material, spots.length);
       spots.forEach(([x, z, scale], n) => {
         pose.rotation.set(0, x * 40, 0);
@@ -500,20 +506,7 @@ export function createRacerView(canvas) {
     const thick = ([x, z]) => patches((x - SIZE / 2) / 2.2, (z - SIZE / 2) / 2.2) > Math.random() * 0.8;
     const fresh = color('--night').lerp(color('--green'), 0.75);
     crop(tuft(), blades(0.25), scatter(44, 0.09, 0.09).filter((spot) => spot[0] > left - 3 && spot[0] < right + 3 && spot[1] > top - 3 && spot[1] < bottom + 3 && thick(spot)), { shadow: false, shade: () => to.clone().lerp(fresh, Math.random()) });
-    // The ground is darker at the foot of the trees.
-    const shades = new InstancedMesh(
-      new PlaneGeometry(0.75, 0.75).rotateX(-Math.PI / 2),
-      new MeshBasicMaterial({ color: 0x000000, map: haloTexture(), transparent: true, opacity: 0.6, depthWrite: false }),
-      trees.length,
-    );
-    trees.forEach(([x, z, scale], n) => {
-      pose.rotation.set(0, 0, 0);
-      pose.scale.setScalar(scale);
-      pose.position.set(x, 0.006, z);
-      pose.updateMatrix();
-      shades.setMatrixAt(n, pose.matrix);
-    });
-    scenery.add(shades);
+    scenery.add(feet(trees));
     clearMarks();
   }
 

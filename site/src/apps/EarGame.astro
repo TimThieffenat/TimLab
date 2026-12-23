@@ -1,21 +1,24 @@
 ---
 // A round of PerfectPitch: ten questions, listen then answer.
 import { MODES, ROUND } from './questions.js';
+import { language } from '../language.js';
+
+const { t } = language(Astro);
 ---
 <section data-ear>
   <div>
-    <h2>Train your ear</h2>
-    <p class="about">Ten questions. Listen as often as you like, then choose.</p>
-    <div class="bar">{Object.entries(MODES).map(([mode, name], n) => <button class="mode" type="button" data-mode={mode} aria-pressed={String(n === 0)}>{name}</button>)}</div>
+    <h2>{t('Train your ear')}</h2>
+    <p class="about">{t('Ten questions. Listen as often as you like, then choose.')}</p>
+    <div class="bar">{Object.entries(MODES).map(([mode, name], n) => <button class="mode" type="button" data-mode={mode} aria-pressed={String(n === 0)}>{t(name)}</button>)}</div>
   </div>
   <div class="card">
     <div class="top"><div class="dots" aria-hidden="true">{Array.from({ length: ROUND }, () => <i />)}</div><span class="xp"></span></div>
     <div class="ask">
-      <button class="listen" type="button" aria-label="Listen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM15 9a4 4 0 0 1 0 6M17.5 6.5a8 8 0 0 1 0 11" /></svg></button>
+      <button class="listen" type="button" aria-label={t('Listen')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM15 9a4 4 0 0 1 0 6M17.5 6.5a8 8 0 0 1 0 11" /></svg></button>
       <div><h3></h3><p class="about"></p></div>
     </div>
     <div class="answers"></div>
-    <div class="end"><p class="feedback" role="status"></p><button class="main go" type="button">Next</button></div>
+    <div class="end"><p class="feedback" role="status"></p><button class="main go" type="button">{t('Next')}</button></div>
     <p class="error" role="alert"></p>
   </div>
 </section>
@@ -49,6 +52,7 @@ import { MODES, ROUND } from './questions.js';
 
 <script>
   import { bonus, points, question, ROUND } from './questions.js';
+  import { t } from '../translate.js';
   import { playOnce, stop } from './sound.js';
 
   for (const section of document.querySelectorAll('[data-ear]')) {
@@ -69,7 +73,7 @@ import { MODES, ROUND } from './questions.js';
       error.textContent = '';
       const mark = (now) => [...answers.children].forEach((button, n) => button.classList.toggle('heard', n === now));
       return playOnce('guitar', sound, { onHit: (hit) => mark(hit.mark), onEnd: () => mark(null) })
-        .catch(() => (error.textContent = 'The sound could not be loaded. Try again.'));
+        .catch(() => (error.textContent = t('The sound could not be loaded. Try again.')));
     };
 
     function update() {
@@ -85,7 +89,7 @@ import { MODES, ROUND } from './questions.js';
       listens = 0;
       title.textContent = asked.prompt;
       detail.textContent = asked.detail;
-      feedback.textContent = 'Listen, then choose.';
+      feedback.textContent = t('Listen, then choose.');
       answers.replaceChildren(...asked.answers.map(({ text, sub }, n) => {
         const button = Object.assign(document.createElement('button'), { type: 'button', textContent: text, disabled: true });
         if (sub && mode !== 'tuning') button.append(Object.assign(document.createElement('small'), { textContent: sub }));
@@ -93,7 +97,7 @@ import { MODES, ROUND } from './questions.js';
         return button;
       }));
       listen.disabled = false;
-      next.textContent = 'Next';
+      next.textContent = t('Next');
       update();
     }
 
@@ -108,8 +112,8 @@ import { MODES, ROUND } from './questions.js';
       answers.children[n].classList.add('wrong');
       answers.children[asked.right].classList.remove('wrong');
       answers.children[asked.right].classList.add('right');
-      feedback.textContent = right ? `Right! ${asked.reveal} +${won} XP` : `${asked.reveal} Tap the answers to compare them.`;
-      if (results.length === ROUND) next.textContent = 'See results';
+      feedback.textContent = right ? `${t('Right!')} ${asked.reveal} +${won} XP` : `${asked.reveal} ${t('Tap the answers to compare them.')}`;
+      if (results.length === ROUND) next.textContent = t('See results');
       update();
     }
 
@@ -124,12 +128,12 @@ import { MODES, ROUND } from './questions.js';
     function finish() {
       const right = results.filter(Boolean).length;
       xp += bonus(right);
-      title.textContent = `${right} out of ${ROUND}`;
-      detail.textContent = right === ROUND ? 'Flawless round!' : 'The app goes on with harder tiers.';
-      feedback.textContent = `Round bonus: +${bonus(right)} XP`;
+      title.textContent = t('{n} out of {all}', { n: right, all: ROUND });
+      detail.textContent = right === ROUND ? t('Flawless round!') : t('The app goes on with harder tiers.');
+      feedback.textContent = t('Round bonus: +{n} XP', { n: bonus(right) });
       answers.replaceChildren();
       listen.disabled = true;
-      next.textContent = 'Play again';
+      next.textContent = t('Play again');
       update();
       results = [];
     }

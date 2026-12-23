@@ -1,7 +1,9 @@
 ---
-import SoundButton from '../../SoundButton.astro';
 import '../game.css';
 import { levelIcon, speedIcon } from '../icons.js';
+import { language } from '../../language.js';
+
+const { t } = language(Astro);
 
 // Each file in src/data/pong becomes an opponent. Until there is one, a simple bot plays.
 const opponents = Object.entries(import.meta.glob('../../data/pong/*.json', { eager: true, import: 'default' }))
@@ -10,59 +12,59 @@ const opponents = Object.entries(import.meta.glob('../../data/pong/*.json', { ea
 const easy = Math.floor((opponents.length - 1) / 2);
 ---
 <section class="game pong" aria-labelledby="pong-title">
-  <h2 id="pong-title">First to 5 points</h2>
-  {opponents.length > 0 && <button type="button" class="button duel" data-duel>Let the AI play</button>}
-  <p class="figures left accent"><span><span data-left>You</span> <b data-you>0</b></span></p>
-  <p class="figures right"><span><span data-right>{opponents.length ? 'AI' : 'Computer'}</span> <b data-computer>0</b></span></p>
-  <canvas class="field" role="img" aria-label="Pong. You play the paddle on the left, or watch two AIs."></canvas>
+  <h2 id="pong-title">{t('First to 5 points')}</h2>
+  {opponents.length > 0 && <button type="button" class="button duel" data-duel>{t('Let the AI play')}</button>}
+  <p class="figures left accent"><span><span data-left>{t('You')}</span> <b data-you>0</b></span></p>
+  <p class="figures right"><span><span data-right>{opponents.length ? t('AI') : t('Computer')}</span> <b data-computer>0</b></span></p>
+  <canvas class="field" role="img" aria-label={t('Pong. You play the paddle on the left, or watch two AIs.')}></canvas>
   <div class="controls">
-    <button type="button" class="button" data-play>Play</button>
+    <button type="button" class="button" data-play>{t('Play')}</button>
     <label class="speed">
-      Speed
+      {t('Speed')}
       <select data-speed>
         <button type="button"><selectedcontent></selectedcontent></button>
         {[1, 2, 4, 10].map((times, i) => <option value={times}><Fragment set:html={speedIcon(i + 1)} /> ×{times}</option>)}
       </select>
     </label>
-    <SoundButton />
-    <p class="status" data-status role="status">You play the paddle on the left.</p>
+    <p class="status" data-status role="status">{t('You play the paddle on the left.')}</p>
   </div>
   <div class="mind left">
-    <p data-help>Move with the mouse, your finger, or the up and down keys.</p>
+    <p data-help><span class="keys">{t('Move with the mouse, or the up and down keys.')}</span><span class="touch">{t('Slide your finger to move.')}</span></p>
     {opponents.length > 0 && (
       <div data-stand-in hidden>
         <label>
-          <span><span class="who">Left AI,</span> <span class="trained">trained for</span></span>
-          <select data-left-ai aria-label="Training of the left AI">
+          <span><span class="who">{t('Left AI,')}</span> <span class="trained">{t('trained for')}</span></span>
+          <select data-left-ai aria-label={t('Training of the left AI')}>
             <button type="button"><selectedcontent></selectedcontent></button>
             {opponents.map(({ games, score }, i) => (
-              <option value={i} selected={i === opponents.length - 1}>{games} games <small set:html={levelIcon(score / 100)} title={`Wins ${Math.round(score)}% of its games against the others`} /></option>
+              <option value={i} selected={i === opponents.length - 1}>{t('{n} games', { n: games })} <small set:html={levelIcon(score / 100)} title={t('Wins {n}% of its games against the others', { n: Math.round(score) })} /></option>
             ))}
           </select>
         </label>
-        <canvas class="network" role="img" aria-label="The neural network of the left AI, lighting up as it plays"></canvas>
+        <canvas class="network" role="img" aria-label={t('The neural network of the left AI, lighting up as it plays')}></canvas>
       </div>
     )}
   </div>
   {opponents.length > 0 && (
     <div class="mind right">
       <label>
-        <span><span class="who">Right AI,</span> <span class="trained">trained for</span></span>
-        <select data-opponent aria-label="Training of the right AI">
+        <span><span class="who">{t('Right AI,')}</span> <span class="trained">{t('trained for')}</span></span>
+        <select data-opponent aria-label={t('Training of the right AI')}>
           <button type="button"><selectedcontent></selectedcontent></button>
           {opponents.map(({ games, score }, i) => (
-            <option value={i} selected={i === easy}>{games} games <small set:html={levelIcon(score / 100)} title={`Wins ${Math.round(score)}% of its games against the others`} /></option>
+            <option value={i} selected={i === easy}>{t('{n} games', { n: games })} <small set:html={levelIcon(score / 100)} title={t('Wins {n}% of its games against the others', { n: Math.round(score) })} /></option>
           ))}
         </select>
       </label>
-      <canvas class="network" role="img" aria-label="The neural network of the right AI, lighting up as it plays"></canvas>
-      <p>What the AI sees comes in on the left, and the move it picks lights up on the right. <span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.</p>
+      <canvas class="network" role="img" aria-label={t('The neural network of the right AI, lighting up as it plays')}></canvas>
+      <p set:html={t('What the AI sees comes in on the left, and the move it picks lights up on the right. <span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.')} />
     </div>
   )}
 </section>
 
 <script>
   import { gameSounds } from '../../sounds.js';
+  import { t } from '../../translate.js';
   import { runClock } from '../clock.js';
   import { holdDirections } from '../keys.js';
   import { createNetworkView } from '../network.js';
@@ -135,7 +137,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
   }
 
   const view = createPongView(canvas);
-  if (!view) status.textContent = 'This game needs 3D graphics, which this browser has turned off.';
+  if (!view) status.textContent = t('This game needs 3D graphics, which this browser has turned off.');
   button.disabled = !view;
   const visible = watchVisible([canvas]);
   const sounds = gameSounds(root);
@@ -147,7 +149,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
 
   function setPlaying(value: boolean) {
     playing = value;
-    button.textContent = playing ? 'Pause' : game.done ? 'Play again' : 'Resume';
+    button.textContent = playing ? t('Pause') : game.done ? t('Play again') : t('Resume');
     if (!playing) held.clear();
     canvas.style.touchAction = playing ? 'none' : ''; // a finger on the field scrolls the page the rest of the time
   }
@@ -177,8 +179,8 @@ const easy = Math.floor((opponents.length - 1) / 2);
     setPlaying(false);
     const [you, other] = game.score;
     sounds[standIn || you >= other ? 'won' : 'lost']();
-    const names = standIn ? ['The left AI wins', 'The right AI wins'] : ['You win', `The ${model ? 'AI' : 'computer'} wins`];
-    status.textContent = `${you === other ? 'Tie' : names[you > other ? 0 : 1]}, ${you} to ${other}.`;
+    const names = standIn ? ['The left AI wins, {a} to {b}.', 'The right AI wins, {a} to {b}.'] : ['You win, {a} to {b}.', model ? 'The AI wins, {a} to {b}.' : 'The computer wins, {a} to {b}.'];
+    status.textContent = t(you === other ? 'Tie, {a} to {b}.' : names[you > other ? 0 : 1], { a: you, b: other });
   }
 
   function draw(progress: number, elapsed: number) {
@@ -216,7 +218,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
   function change() {
     restart();
     setPlaying(Boolean(standIn));
-    if (!playing) button.textContent = 'Play';
+    if (!playing) button.textContent = t('Play');
     status.textContent = '';
   }
   choice?.addEventListener('change', () => {
@@ -232,9 +234,9 @@ const easy = Math.floor((opponents.length - 1) / 2);
   if (duel) duel.disabled = !view;
   duel?.addEventListener('click', () => {
     standIn = standIn ? null : models[Number(leftChoice!.value)];
-    duel.textContent = standIn ? 'Play yourself' : 'Let the AI play';
-    find('[data-left]').textContent = standIn ? 'Left AI' : 'You';
-    find('[data-right]').textContent = standIn ? 'Right AI' : 'AI';
+    duel.textContent = standIn ? t('Play yourself') : t('Let the AI play');
+    find('[data-left]').textContent = standIn ? t('Left AI') : t('You');
+    find('[data-right]').textContent = standIn ? t('Right AI') : t('AI');
     find('[data-stand-in]').hidden = !standIn;
     find('[data-help]').hidden = Boolean(standIn);
     change();
@@ -253,7 +255,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
 </script>
 
 <style>
-  /* Each player has its score and its network on its own side of the field. */
+  /* Two AIs: each has its score and its network on its own side of the field. */
   .pong {
     grid-template: 'title title duel' auto 'you field ai' auto 'mind-l field mind-r' auto 'mind-l controls mind-r' 1fr
       / minmax(0, 1fr) minmax(0, min(38rem, max(22rem, 100vh - 19rem), 44vw)) minmax(0, 1fr);
@@ -274,6 +276,16 @@ const easy = Math.floor((opponents.length - 1) / 2);
   .trained::first-letter { text-transform: uppercase; }
   .who { display: none; } /* once the networks are below the field */
   .network { display: block; width: 100%; height: 20rem; margin-block: 1rem; }
+  /* A visitor plays: the field takes all the height it can, and the only network goes next to it. */
+  @media (min-width: 64.01rem) {
+    .pong:has([data-help]:not([hidden])) {
+      grid-template: 'field title duel' auto 'field you ai' auto 'field mind-l mind-l' auto 'field controls controls' auto 'field mind-r mind-r' 1fr
+        / minmax(0, min(54rem, max(22rem, 100vh - 15rem), 50vw)) minmax(0, 1fr) minmax(0, 1fr);
+      .network { height: 16rem; }
+      .mind.right label { display: flex; align-items: center; gap: 0.75rem; }
+      .status { flex: 1; min-width: 14rem; margin: 0; align-self: center; }
+    }
+  }
   @media (max-width: 64rem) {
     .pong {
       grid-template: 'title duel' auto 'you ai' auto 'field field' auto 'controls controls' auto 'mind-l mind-r' auto / minmax(0, 1fr) minmax(0, 1fr);

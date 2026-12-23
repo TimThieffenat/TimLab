@@ -5,6 +5,7 @@
 //                              // leave action out when the outputs all act at once
 //   view.setModel(model);      // another point in the training: the weights that change light up
 //                              // a network of another size simply takes its place
+import { t } from '../translate.js';
 import { predict } from './neurotrain.js';
 
 const EASE_MS = 160; // light fades in and out instead of flashing at every move
@@ -111,7 +112,7 @@ export function createNetworkView(canvas, model, labels) {
     ctx.clearRect(0, 0, w, h);
     ctx.font = `15px ${font}`;
     ctx.textBaseline = 'middle';
-    const widest = (names) => Math.max(...names.map((name) => ctx.measureText(name).width));
+    const widest = (names) => Math.max(...names.map((name) => ctx.measureText(t(name)).width));
     const left = widest(labels.inputs) + 20;
     const right = w - widest(labels.outputs) - 20;
     const bottom = h - 26; // room for the name of the hidden layers
@@ -175,7 +176,7 @@ export function createNetworkView(canvas, model, labels) {
       names.forEach((name, i) => {
         ctx.globalAlpha = 0.72 + 0.28 * neurons[c][i];
         ctx.fillStyle = hold;
-        ctx.fillText(name, x, at(c, i)[1]);
+        ctx.fillText(t(name), x, at(c, i)[1]);
       });
     };
     write(labels.inputs, 0, 'right', left - 14);
@@ -184,7 +185,7 @@ export function createNetworkView(canvas, model, labels) {
     ctx.fillStyle = hold;
     ctx.textAlign = 'center';
     ctx.font = `15px ${font}`;
-    for (let c = 1; c < sizes.length - 1; c++) ctx.fillText(lane > 90 ? `${sizes[c]} neurons` : sizes[c], left + lane * c, h - 10);
+    for (let c = 1; c < sizes.length - 1; c++) ctx.fillText(lane > 90 ? t('{n} neurons', { n: sizes[c] }) : sizes[c], left + lane * c, h - 10);
   }
 
   function tick(now) {

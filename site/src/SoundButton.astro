@@ -1,7 +1,10 @@
 ---
-// Turns the sounds of the whole website on or off (sounds.js).
+// Turns the sounds of the whole website on or off (sounds.js). In the menu of every page.
+import { language } from './language.js';
+
+const { t } = language(Astro);
 ---
-<button type="button" class="button" data-sound aria-pressed="true">Sound</button>
+<button type="button" class="sound" data-sound aria-pressed="true">{t('Sound')}</button>
 
 <script>
   import './sounds.js';

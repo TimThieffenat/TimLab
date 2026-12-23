@@ -10,6 +10,6 @@ link: https://github.com/TimThieffenat/NeuroTrain
 
 NeuroTrain is a way to understand machine learning by rebuilding it piece by piece: tensors, automatic gradients, layers, optimizers and the training loop, then Q-learning, evolution, trees, nearest neighbors, clustering and PCA. NumPy is all it uses for the math.
 
-It trained the AI in every game here: [Snake](../snake/), [Pong](../pong/), [Racer](../racer/), [Walker](../walker/), [Flappy](../flappy/) and [Maze](../maze/).
+It trained the AI in every game here: [Snake](../snake/), [Pong](../pong/), [Racer](../racer/), [Walker](../walker/), [Flappy](../flappy/), [Maze](../maze/) and [Digits](../digits/).
 
 The animations on this page are not videos. The models are small versions rewritten in JavaScript, computed in your browser on new points each time.

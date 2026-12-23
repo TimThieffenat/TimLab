@@ -1,24 +1,30 @@
 ---
 // The story of a project: its steps, choices and training runs, from src/content/making/<project>/.
 // Only the titles show at first. Opening one closes the others.
-import { getCollection, render } from 'astro:content';
+import { getCollection, getEntry, render } from 'astro:content';
 import GuitarString from './GuitarString.astro';
 import Motion from './Motion.astro';
+import { language } from '../language.js';
+
+const { t, lang } = language(Astro);
 
 const { project } = Astro.props;
 const entries = (await getCollection('making', ({ id }) => id.startsWith(`${project}/`))).sort((a, b) => a.id.localeCompare(b.id));
-const steps = await Promise.all(entries.map(async (entry) => ({ ...entry.data, Content: (await render(entry)).Content })));
+const steps = await Promise.all(entries.map(async (entry) => {
+  const text = (lang === 'fr' && await getEntry('frenchMaking', entry.id)) || entry; // in English until it has its French file
+  return { title: text.data.title, kind: entry.data.kind, Content: (await render(text)).Content };
+}));
 ---
 {steps.length > 0 && (
   <section class="part" aria-labelledby="making">
     <GuitarString gauge={8} />
-    <h2 id="making">How it was made</h2>
+    <h2 id="making">{t('How it was made')}</h2>
     <div class="steps">
       {steps.map(({ title, kind, Content }, n) => (
         <details name="making" open={n === 0}>
           <summary class="cube">
             <h3>{title}</h3>
-            <span>{kind}</span>
+            <span>{t(kind)}</span>
           </summary>
           <div><Content /></div>
         </details>

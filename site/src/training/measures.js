@@ -2,6 +2,7 @@
 // The numbers come from src/data/history/<project>.json, written by workshop/train.py: one row every few games,
 // { games, loss, score, decisions }, each value being the mean since the row before.
 // A project with several networks has a folder instead, and gets { <file name>: rows }.
+// Digits is written by workshop/train_digits.py: { seen, score, loss }, seen being the digits it has learned from.
 // Walker is written by workshop/train_walker.py: for each walker and each goal, { reward: one per generation, distance: [generation, meters] }.
 
 const STEP_SECONDS = 0.05;
@@ -163,6 +164,36 @@ export const measures = {
       ],
     },
   ],
+  parkour: ({ history }) => [
+    {
+      name: 'Courses finished',
+      xName: 'Generations',
+      unit: '%',
+      reach: 1,
+      points: history.map(({ generation, finished }) => [generation, finished]),
+      text: 'The share of 1,000 random courses that the block finishes, all at the hardest level: 16 platforms in a row, and one fall is the end. The network never trained on these.',
+      moments: [
+        { at: 20, title: 'One platform, then the void', text: 'It already jumps, but the holes of the training are still small. On the hardest courses, it reaches one platform on average.' },
+        { at: 140, title: 'Half of them', text: 'Forty to sixty generations earlier, it hardly finished any. The holes of the training have grown with it.' },
+        { at: 220, title: 'It takes too many risks', text: 'It stopped getting better: finishing a little faster was worth as much as not falling. From here on, a fall costs points and each generation tries 32 courses instead of 8.' },
+        { at: 640, title: 'One fall in 90 jumps', text: 'It finishes 84% of the courses. With 16 platforms each, that is about one fall every 90 platforms.' },
+      ],
+    },
+    {
+      name: 'Time to finish',
+      xName: 'Generations',
+      unit: 's',
+      digits: 1,
+      raw: true,
+      points: history.filter(({ generation }) => generation >= 100).map(({ generation, seconds }) => [generation, seconds]),
+      text: 'How long it takes on the courses it finishes. Before generation 100, it finishes too few of them to tell.',
+      moments: [
+        { at: 100, title: 'Already quick', text: 'Less than a second per platform: the block hardly ever stops.' },
+        { at: 260, title: 'A little slower, on purpose', text: 'Now that falls cost points, it gives up a few tenths of a second, and finishes many more courses.' },
+        { at: 640, title: 'Safer and faster', text: 'In the end it wins back that time without falling more.' },
+      ],
+    },
+  ],
   maze: ({ history }) => [
     {
       name: 'Steps to the exit',
@@ -187,6 +218,72 @@ export const measures = {
       ],
     },
   ],
+  mover: ({ history }) => [
+    {
+      name: 'Blocks delivered',
+      xName: 'Generations',
+      unit: '%',
+      raw: true,
+      lines: [['The four rooms with one block', 0, 4], ['The two that need a step', 4, 6]].map(([name, from, to]) => ({
+        name,
+        points: history.map(({ generation, won }) => [generation, won.slice(from, to).reduce((sum, share) => sum + share, 0) / (to - from)]),
+      })),
+      text: 'How often the cube delivers the green block in time, over 50 attempts in each room, with sizes that change every time. There is no loss here: evolution only needs to know which copies did best.',
+      moments: [
+        { at: 0, line: 0, title: 'It jumps, but carries nothing', text: 'It arrives from the courses knowing how to slide and jump. It has never held a block, and does not deliver a single one.' },
+        { at: 40, line: 0, title: 'It learns to let go', text: 'Forty generations later, two blocks out of three arrive in the simple rooms.' },
+        { at: 340, line: 1, title: 'One step back', text: 'With a step to build, the score falls from 84% to 69%. The changes from one generation to the next are still large, and one can undo what another had learned.' },
+        { at: 600, line: 1, title: 'Smaller changes', text: 'From here on, the changes are smaller and each copy gets more attempts. The score no longer drops below 99%.' },
+      ],
+    },
+  ],
+  digits: ({ history }) => {
+    // Nearly everything happens in the first fortieth of the training.
+    const [early, late] = [history.filter(({ seen }) => seen <= 50_000), history.filter(({ seen }) => seen >= 50_000)];
+    return [
+      {
+        name: 'Right answers',
+        xName: 'Digits seen',
+        unit: '%',
+        points: early.map(({ seen, score }) => [seen, score]),
+        raw: true,
+        text: 'How many digits it reads correctly, out of 5,000 kept aside, that it never learns from. This is only the first fortieth of the training, where almost everything happens.',
+        moments: [
+          { at: 0, title: 'Pure chance', text: 'There are ten digits, and it gets 16% of them right, a little better than one in ten.' },
+          { at: 2000, title: 'Seven out of ten', text: 'After 2,000 digits, a few seconds of training, it already reads most of them.' },
+          { at: 8500, title: 'The easy part is over', text: 'It reaches 93%. From here on, each step forward takes many more digits.' },
+          { at: 34000, title: '96%', text: 'Fewer than four mistakes in a hundred. Most of the training is still to come.' },
+        ],
+      },
+      {
+        name: 'Wrong answers',
+        xName: 'Digits seen',
+        unit: '%',
+        digits: 1,
+        reach: 1,
+        points: late.map(({ seen, score }) => [seen, 100 - score]),
+        text: 'The rest of the training, seen from the other side: the share of digits it still gets wrong, out of the same 5,000.',
+        moments: [
+          { at: 500000, title: 'Almost half the mistakes gone', text: 'It gets 2.2% wrong, against 4.2% at 50,000 digits.' },
+          { at: 700000, title: 'Ups and downs', text: 'Each correction helps with some digits and can hurt others. The corrections get smaller and smaller, and the curve calms down.' },
+          { at: 2000000, title: '97 mistakes', text: 'Out of the 5,000 digits. The curve has been flat for a while: this is about all that 713 numbers can learn.' },
+        ],
+      },
+      {
+        name: 'Loss',
+        xName: 'Digits seen',
+        digits: 2,
+        points: early.map(({ seen, loss }) => [seen, loss]),
+        raw: true,
+        text: 'The loss measures how far its answers are from the right ones. Being sure and wrong costs a lot, being right but unsure costs a little. Training only ever tries to bring this number down.',
+        moments: [
+          { at: 0, title: 'No idea', text: 'Giving each digit the same chance would cost 2.30. Before training, it does no better.' },
+          { at: 2000, title: 'The big drop', text: 'The filters find their first patterns, and the loss is divided by almost three.' },
+          { at: 30000, title: 'Slower and slower', text: 'It now works on being surer of answers that are already right.' },
+        ],
+      },
+    ];
+  },
 };
 
 // Mean of each point and its neighbors, so that the trend shows through the noise.
@@ -219,4 +316,8 @@ export function prepare({ points, lines = [{ points }], raw = false, reach, digi
 // The color of a line, from 0, the darkest, to 3, the brightest: as far apart as their number allows.
 export const stepOf = (line, count) => Math.round((line * 3) / (count - 1));
 
-export const say = (value, { digits, unit }) => value.toLocaleString('en', { minimumFractionDigits: digits, maximumFractionDigits: digits }) + (unit === '%' ? '%' : unit && ` ${unit}`);
+export function say(value, { digits, unit, lang = 'en' }) {
+  const text = value.toLocaleString(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits }).replaceAll('\u202f', '\u00a0');
+  if (!unit) return text;
+  return text + (unit !== '%' ? ` ${unit}` : lang === 'fr' ? '\u00a0%' : '%');
+}

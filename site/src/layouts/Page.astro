@@ -3,9 +3,10 @@ import '@fontsource-variable/tektur';
 import '@fontsource-variable/atkinson-hyperlegible-next';
 import Passage from './Passage.astro';
 import SoundButton from '../SoundButton.astro';
-import { url } from '../url.js';
+import { language } from '../language.js';
 import '../styles/global.css';
 
+const { t, url, lang, both } = language(Astro);
 const { title, description } = Astro.props;
 const { pathname } = Astro.url;
 const menu = [
@@ -22,7 +23,7 @@ const contacts = [
 ];
 ---
 <!doctype html>
-<html lang="en">
+<html lang={lang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -30,6 +31,7 @@ const contacts = [
     <meta name="description" content={description} />
     {Astro.site && <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />}
     {Astro.site && <meta property="og:url" content={new URL(Astro.url.pathname, Astro.site)} />}
+    {Astro.site && both && Object.entries(both).map(([code, href]) => <link rel="alternate" hreflang={code} href={new URL(href, Astro.site)} />)}
     <meta property="og:site_name" content="TimLab" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -46,17 +48,21 @@ const contacts = [
           <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0h10v2.6H0z" /><path d="M3.7 3.4h2.6v4H10V10H3.7z" /></svg>
           TimLab
         </a>
-        <nav aria-label="Main">
-          {menu.map(([name, href]) => <a href={href} aria-current={pathname === href ? 'page' : undefined}>{name}</a>)}
+        <nav aria-label={t('Main')}>
+          {menu.map(([name, href]) => <a href={href} aria-current={pathname === href ? 'page' : undefined}>{t(name)}</a>)}
         </nav>
+        <SoundButton />
+        {both && (lang === 'fr'
+          ? <a class="language" href={both.en} lang="en" hreflang="en" aria-label="English">En<span>glish</span></a>
+          : <a class="language" href={both.fr} lang="fr" hreflang="fr" aria-label="Français">Fr<span>ançais</span></a>)}
       </header>
       <slot name="hero" />
       <slot name="opening" />
     </div>
     <main><slot /></main>
     <footer class="foot" id="contact">
-      <h2>Say hello</h2>
-      <div class="buttons">{contacts.map(([name, href]) => <a class="button" href={href}>{name}</a>)}<SoundButton /></div>
+      <h2>{t('Say hello')}</h2>
+      <div class="buttons">{contacts.map(([name, href]) => <a class="button" href={href}>{name}</a>)}</div>
     </footer>
   </body>
 </html>

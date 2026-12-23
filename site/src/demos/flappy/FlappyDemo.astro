@@ -2,60 +2,62 @@
 // A flock of 100 birds, each with its own small network, all in the same sky. The visitor chooses the generation and how
 // many birds fly, always the best ones, or joins the flight. The birds are in src/data/timelines/flappy.json, written by
 // workshop/train_flappy.py.
-import SoundButton from '../../SoundButton.astro';
 import '../game.css';
 import { speedIcon } from '../icons.js';
 import { average, timeline } from './networks.js';
+import { language } from '../../language.js';
+
+const { t, number } = language(Astro);
 ---
 <section class="game flappy" aria-labelledby="flappy-title">
-  <h2 id="flappy-title">One hundred birds, one hundred networks</h2>
-  <button type="button" class="button join" data-join>Fly with them</button>
-  <canvas class="field" tabindex="-1" role="img" aria-label="A flock of small robot birds flies through gates above a forest. Click a bird to follow it."></canvas>
+  <h2 id="flappy-title">{t('100 birds, 100 networks')}</h2>
+  <button type="button" class="button join" data-join>{t('Fly with them')}</button>
+  <canvas class="field" tabindex="-1" role="img" aria-label={t('A flock of small robot birds flies through gates above a forest. Click a bird to follow it.')}></canvas>
+  <p class="figures">
+    <span class="accent">{t('Still flying')} <b data-alive>100</b></span>
+    <span>{t('Gates passed')} <b data-gates>0</b></span>
+  </p>
   <div class="below">
-    <p class="figures">
-      <span class="accent">Still flying <b data-alive>100</b></span>
-      <span>Gates passed <b data-gates>0</b></span>
-    </p>
     <p class="status" data-status role="status"></p>
     <fieldset class="pick count" data-counts>
-      <legend>Number of birds, the best of their generation</legend>
+      <legend>{t('Number of birds, the best of their generation')}</legend>
       {[1, 5, 10, 25, 50, 100].map((count) => (
         <label><input type="radio" name="count" value={count} checked={count === 100} /><span>{count}</span></label>
       ))}
     </fieldset>
     <fieldset class="pick" data-generations>
-      <legend>Generation</legend>
+      <legend>{t('Generation')}</legend>
       {timeline.map((stage, i) => (
         <label>
           <input type="radio" name="generation" value={i} checked={i === 0} />
-          <span><b>{stage.generation}</b><small>{average(stage, 100).toFixed(1)} gates</small></span>
+          <span><b>{stage.generation}</b><small>{t('{n} gates', { n: number(average(stage, 100), 1) })}</small></span>
         </label>
       ))}
     </fieldset>
-    <p class="hint">Under each generation: the gates these birds pass, on average.</p>
+    <p class="hint">{t('Under each generation: the gates these birds pass, on average.')}</p>
     <div class="buttons">
-      <button type="button" class="button" data-pause>Pause</button>
-      <button type="button" class="button" data-again>New flight</button>
-      <button type="button" class="button" data-evolve aria-pressed="true">Evolve by itself</button>
+      <button type="button" class="button" data-pause>{t('Pause')}</button>
+      <button type="button" class="button" data-again>{t('New flight')}</button>
+      <button type="button" class="button" data-evolve aria-pressed="true">{t('Evolve by itself')}</button>
       <label class="speed">
-        Speed
+        {t('Speed')}
         <select data-speed>
           <button type="button"><selectedcontent></selectedcontent></button>
           {[1, 2, 4, 10].map((times, i) => <option value={times}><Fragment set:html={speedIcon(i + 1)} /> ×{times}</option>)}
         </select>
       </label>
-      <SoundButton />
     </div>
   </div>
   <div class="mind">
-    <p>The bird with the light: what it sees comes in on the left, and it flaps or waits. Click another bird to look into its head.</p>
-    <canvas class="network" role="img" aria-label="The neural network of the bird that is followed, lighting up as it flies"></canvas>
-    <p>The greener a bird, the closer its network is to the best one of the last generation. In the network, <span class="push">green</span> excites the next neuron, <span class="hold">white</span> holds it back.</p>
+    <p set:html={t('The bird with the light: what it sees comes in on the left, and it flaps or waits. <span class="keys">Click</span><span class="touch">Tap</span> another bird to look into its head.')} />
+    <canvas class="network" role="img" aria-label={t('The neural network of the bird that is followed, lighting up as it flies')}></canvas>
+    <p set:html={t('The greener a bird, the closer its network is to the best one of the last generation. In the network, <span class="push">green</span> excites the next neuron, <span class="hold">white</span> holds it back.')} />
   </div>
 </section>
 
 <script>
   import { gameSounds } from '../../sounds.js';
+  import { number, t } from '../../translate.js';
   import { runClock } from '../clock.js';
   import { createNetworkView } from '../network.js';
   import { bestAction } from '../neurotrain.js';
@@ -121,7 +123,7 @@ import { average, timeline } from './networks.js';
 
   function restart() {
     count = YOU = Number(counts.find((input) => input.checked)!.value);
-    stages.forEach((input, i) => (input.parentElement!.querySelector('small')!.textContent = `${average(timeline[i], count).toFixed(1)} gates`));
+    stages.forEach((input, i) => (input.parentElement!.querySelector('small')!.textContent = t('{n} gates', { n: number(average(timeline[i], count), 1) })));
     flock = new Flock(count + Number(playing));
     brains = Array.from({ length: count }, (_, bird) => brainOf(timeline[stage], bird));
     rest = 0;
@@ -130,7 +132,7 @@ import { average, timeline } from './networks.js';
     remember();
     view?.setFlock(likeness(timeline[stage]));
     follow(0);
-    status.textContent = playing ? 'You are the white bird. Flap with the space bar, a click or a tap to start.' : '';
+    status.textContent = playing ? t('You are the white bird. Flap with the space bar, a click or a tap to start.') : '';
     tell();
   }
 
@@ -143,9 +145,9 @@ import { average, timeline } from './networks.js';
   // Tells the visitor how many birds they beat.
   function fell() {
     const beaten = count - flying();
-    const all = count === 1 ? 'the best bird' : 'the whole flock';
     const gates = flock.score[YOU];
-    status.textContent = `${gates} ${gates === 1 ? 'gate' : 'gates'}. ${beaten === count ? `You outlived ${all}` : count === 1 ? 'The best bird outlived you' : `You outlived ${beaten} of the ${count} birds`}. Flap to try again.`;
+    const outcome = beaten === count ? (count === 1 ? 'You outlived the best bird.' : 'You outlived the whole flock.') : count === 1 ? 'The best bird outlived you.' : 'You outlived {beaten} of the {count} birds.';
+    status.textContent = [t(gates === 1 ? '1 gate.' : '{n} gates.', { n: gates }), t(outcome, { beaten, count }), t('Flap to try again.')].join(' ');
   }
 
   function step() {
@@ -163,7 +165,7 @@ import { average, timeline } from './networks.js';
       return action;
     });
     const wasFlying = playing && flock.alive[YOU];
-    sounds.wings(flaps.filter(Boolean).length / BIRDS);
+    sounds.chirps(flying());
     if (playing) flaps.push(Number(flap));
     flap = false;
     const [birds, gates] = [flying(), flock.passed];
@@ -194,7 +196,7 @@ import { average, timeline } from './networks.js';
 
   function setPaused(value: boolean) {
     paused = value;
-    pause.textContent = paused ? 'Play' : 'Pause';
+    pause.textContent = paused ? t('Play') : t('Pause');
   }
 
   addEventListener('keydown', (event) => {
@@ -211,7 +213,7 @@ import { average, timeline } from './networks.js';
 
   join.addEventListener('click', () => {
     playing = !playing;
-    join.textContent = playing ? 'Only watch' : 'Fly with them';
+    join.textContent = playing ? t('Only watch') : t('Fly with them');
     canvas.style.touchAction = playing ? 'manipulation' : ''; // two quick taps must not zoom
     if (playing) {
       speed.value = '1';
@@ -239,7 +241,7 @@ import { average, timeline } from './networks.js';
   });
 
   if (!view) {
-    status.textContent = 'This game needs 3D graphics, which this browser has turned off.';
+    status.textContent = t('This game needs 3D graphics, which this browser has turned off.');
     for (const control of root.querySelectorAll<HTMLButtonElement>('button, select, input')) control.disabled = true;
   }
   setPaused(paused);
@@ -259,11 +261,17 @@ import { average, timeline } from './networks.js';
 
 <style>
   .flappy {
-    grid-template: 'title join' auto 'field field' auto 'below mind' auto / minmax(0, 3fr) minmax(20rem, 2fr);
+    grid-template: 'title figures join' auto 'field field field' auto 'below mind mind' auto / minmax(0, 3fr) minmax(0, 1fr) auto;
     gap: 1.25rem clamp(1.5rem, 4vw, 4rem);
   }
   h2 { grid-area: title; align-self: center; }
   .join { grid-area: join; justify-self: end; }
+  .figures { grid-area: figures; }
+  @media (min-width: 64.01rem) { /* on the line of the title, to stay in sight with the flock */
+    .flappy .figures { flex-wrap: nowrap; white-space: nowrap; justify-self: end; }
+    .figures span { display: flex; align-items: center; gap: 0.6rem; }
+    .flappy .figures b { min-width: 3ch; font-size: var(--size-section); }
+  }
   .flappy .field { grid-area: field; height: clamp(22rem, 100vh - 19rem, 46rem); aspect-ratio: auto; cursor: pointer; }
   .field:focus { outline: 0; } /* only there to receive the space bar */
   .below { grid-area: below; display: grid; gap: 1rem; }
@@ -274,7 +282,7 @@ import { average, timeline } from './networks.js';
   .hint { margin-top: -0.5rem; }
 
   @media (max-width: 64rem) {
-    .flappy { grid-template: 'title' auto 'field' auto 'join' auto 'below' auto 'mind' auto / minmax(0, 1fr); }
+    .flappy { grid-template: 'title' auto 'field' auto 'join' auto 'figures' auto 'below' auto 'mind' auto / minmax(0, 1fr); }
     .join { justify-self: start; }
   }
   @media (max-width: 48rem) {
@@ -284,8 +292,9 @@ import { average, timeline } from './networks.js';
   /* On a phone held upright, the flock stays in sight while its settings change. */
   @media (max-width: 34rem) and (min-height: 40rem) {
     .flappy { display: flex; flex-direction: column; }
+    h2 { align-self: start; }
     .flappy .field { position: sticky; z-index: 1; top: 0; flex: none; height: 45vh; }
-    .join { order: 1; align-self: start; }
+    .join, .figures { order: 1; align-self: start; }
     .below, .mind { order: 2; }
   }
 </style>

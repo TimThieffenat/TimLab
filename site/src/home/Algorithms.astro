@@ -7,6 +7,9 @@ import Motion from './Motion.astro';
 import Parts from './Parts.astro';
 import Scene from './Scene.astro';
 import { SHAPES } from './scenes/learner.js';
+import { language } from '../language.js';
+
+const { t } = language(Astro);
 
 const parts = [
   {
@@ -141,39 +144,39 @@ const parts = [
 const order = parts.flatMap(({ items }) => items.map(({ scene }) => scene));
 const slug = (title) => title.toLowerCase().replaceAll(' ', '-');
 ---
-<Parts parts={[['dense', 'Neural network'], ...parts.map(({ title, short = title }) => [slug(title), short]), ['what-the-library-contains', 'The library']]} />
+<Parts parts={[['dense', t('Neural network')], ...parts.map(({ title, short = title }) => [slug(title), t(short)]), [Astro.props.library, t('The library')]]} />
 <section aria-labelledby="dense">
   <div class="opening">
-    <h2 id="dense">Neural network</h2>
-    <p>Each neuron adds up what the layer before sends it, more or less strongly depending on the connection. After every mistake, the connections change a little. The ground is what the network thinks: high and green where it expects the green points. Change the shape and watch it adapt, or see how far it gets with only two neurons.</p>
+    <h2 id="dense">{t('Neural network')}</h2>
+    <p>{t('Each neuron adds up what the layer before sends it, more or less strongly depending on the connection. After every mistake, the connections change a little. The ground is what the network thinks: high and green where it expects the green points. Change the shape and watch it adapt, or see how far it gets with only two neurons.')}</p>
   </div>
   <div class="band">
     <Scene name="learning" label="A small neural network learns to tell two groups of points apart: the ground rises under one group and falls under the other." />
     <form class="choices" autocomplete="off">
       <fieldset class="pick">
-        <legend>Shape to learn</legend>
+        <legend>{t('Shape to learn')}</legend>
         {Object.keys(SHAPES).map((shape, n) => (
-          <label><input type="radio" name="shape" value={shape} checked={!n} /><span>{shape}</span></label>
+          <label><input type="radio" name="shape" value={shape} checked={!n} /><span>{t(shape)}</span></label>
         ))}
       </fieldset>
       <fieldset class="pick">
-        <legend>Neurons per layer</legend>
+        <legend>{t('Neurons per layer')}</legend>
         {[2, 4, 8, 16].map((count) => (
           <label><input type="radio" name="neurons" value={count} checked={count === 8} /><span>{count}</span></label>
         ))}
       </fieldset>
       <fieldset class="pick">
-        <legend>Hidden layers</legend>
+        <legend>{t('Hidden layers')}</legend>
         {[1, 2, 3].map((count) => (
           <label><input type="radio" name="layers" value={count} checked={count === 2} /><span>{count}</span></label>
         ))}
       </fieldset>
-      <button class="button">Start again</button>
+      <button class="button">{t('Start again')}</button>
     </form>
     <div class="mind">
-      <p class="score"><strong id="right">0%</strong> of the points in the right group</p>
-      <canvas id="network" role="img" aria-label="The same network, from its two inputs to its output. Its neurons light up as a point goes through it."></canvas>
-      <p class="reading"><span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.</p>
+      <p class="score"><strong id="right">{t('{n}%', { n: 0 })}</strong> {t('of the points in the right group')}</p>
+      <canvas id="network" role="img" aria-label={t('The same network, from its two inputs to its output. Its neurons light up as a point goes through it.')}></canvas>
+      <p class="reading" set:html={t('<span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.')} />
     </div>
   </div>
 </section>
@@ -181,15 +184,15 @@ const slug = (title) => title.toLowerCase().replaceAll(' ', '-');
 {parts.map(({ title, gauge, intro, items }) => (
   <section>
     <GuitarString gauge={gauge} />
-    <h2 id={slug(title)}>{title}</h2>
-    <p class="lead">{intro}</p>
+    <h2 id={slug(title)}>{t(title)}</h2>
+    <p class="lead">{t(intro)}</p>
     <div class="list">
       {items.map(({ name, scene, text, label }) => (
         <article class:list={{ flipped: order.indexOf(scene) % 2 }}>
           <Scene name={scene} label={label} />
           <div>
-            <h3>{name}</h3>
-            <p>{text}</p>
+            <h3>{t(name)}</h3>
+            <p>{t(text)}</p>
           </div>
         </article>
       ))}
@@ -199,6 +202,8 @@ const slug = (title) => title.toLowerCase().replaceAll(' ', '-');
 <Motion />
 
 <script>
+  import { t } from '../translate.js';
+
   // Loaded after the page, like the 3D engine it follows.
   const [{ createNetworkView }, { live }] = await Promise.all([import('../demos/network.js'), import('./scenes/learning.js')]);
   const canvas = document.querySelector<HTMLCanvasElement>('#network')!;
@@ -223,7 +228,7 @@ const slug = (title) => title.toLowerCase().replaceAll(' ', '-');
     if (view) view.setModel(model);
     else view = createNetworkView(canvas, model, { inputs: ['Across', 'Down'], outputs: ['Green'] });
     view.draw(live.point.at, live.learner.guess(live.point.at) > 0.5 ? 0 : -1);
-    right.textContent = `${Math.floor((live.right / live.count) * 100)}%`;
+    right.textContent = t('{n}%', { n: Math.floor((live.right / live.count) * 100) });
     (form.elements.namedItem('shape') as RadioNodeList).value = live.shape;
   };
   if (live.learner) live.changed();

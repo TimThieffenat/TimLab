@@ -5,16 +5,19 @@ import AiFacts from './AiFacts.astro';
 import Making from './Making.astro';
 import Parts from './Parts.astro';
 import Scene from './Scene.astro';
+import { language } from '../language.js';
 
-const { project } = Astro.props;
+const { t } = language(Astro);
+
+const { project, html: text } = Astro.props;
 const { drawings = [] } = project.data;
-// The Markdown file, cut at each title: what comes before the first one, then the chapters.
-const [opening, ...rest] = project.rendered.html.split(/(?=<h2)/);
+// The Markdown file in the language of the page, cut at each title: what comes before the first one, then the chapters.
+const [opening, ...rest] = text.split(/(?=<h2)/);
 const chapters = rest.map((html: string, n: number) => {
   const [, id, title] = html.match(/<h2 id="([^"]+)">(.*?)<\/h2>/)!;
   return { id, title, html, drawing: drawings[n] };
 });
-const parts = [['ai', 'The AI'], ['training', 'How it learned'], ...chapters.map(({ id, title }: { id: string; title: string }) => [id, title]), ['making', 'How it was made']];
+const parts = [['ai', t('The AI')], ['training', t('How it learned')], ...chapters.map(({ id, title }: { id: string; title: string }) => [id, title]), ['making', t('How it was made')]];
 ---
 <Parts parts={parts} />
 <div class="opening" set:html={opening} />

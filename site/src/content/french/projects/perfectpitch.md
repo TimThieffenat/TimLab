@@ -1,0 +1,1 @@
+PerfectPitch est un jeu Android qui entraîne votre oreille musicale, dix questions à la fois. Nommez une note, un intervalle ou un accord, repérez la note fausse, ou retrouvez ce que vous entendez sur un manche de guitare. Il ne demande pas de compte et n’affiche pas de publicité.

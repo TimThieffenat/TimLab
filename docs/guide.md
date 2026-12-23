@@ -31,6 +31,15 @@ The site is served from `/TimLab/`, so every internal address goes through `url(
 
 The work, studies and contact details are in `site/src/pages/index.astro`. The games that play by themselves are in `site/src/home/games.js`, and the large 3D scenes in `site/src/home/scenes/`, one file each. All of them use the 3D engine of the games, `site/src/demos/scene.js`. The texts of the NeuroTrain page are in `site/src/home/Algorithms.astro`, and its algorithms in `site/src/home/scenes/algorithms.js`.
 
+## The French version
+
+English is written in the pages, and the same pages exist in French under `/fr/`: each file of `site/src/pages/fr/` shows the English page. The French is in two places:
+
+- **Short texts** go through `t()`, which finds their translation in `site/src/french.js` and the files of `site/src/french/`. In a page it comes from `site/src/language.js`, in a script that runs in the browser from `site/src/translate.js`. A value goes between braces: `t('{n} neurons', { n: 12 })`. `number()`, from the same files, writes numbers the way each language does (1.76 and 1,76).
+- **Long texts** are files with the same name: `site/src/content/french/projects/` for the project pages, `site/src/content/french/making/` for "How it was made". Keep the same `##` titles in the same order, because each one has its drawing.
+
+After changing an English text, change the French one too. A short text without its translation stays in English on the French page, and `npm run build` names it: "Not in french.js yet". A long text that changed is not noticed, only a missing or extra title is, by `npm test`.
+
 ## Change the look
 
 Colors, text sizes and spacing are variables in `site/src/styles/global.css`: change one there and the whole website follows. The page `/style/` shows them all. `npm test` fails if a page sets its own colors or fluid text sizes, except for the pieces of the Android apps in `site/src/apps/`.
@@ -140,6 +149,38 @@ python train_maze.py        # nine mazes, 8 trainings each, to keep the best: a 
 It writes the mazes and every move of their trainings to `site/src/data/mazes/`, the curves to `site/src/data/history/maze/`, and the tables checked by `site/tests/maze.test.js`. Maze has no window in `play.py`: watch it on the website.
 
 After any change to the rules, change `site/src/demos/maze/game.js` in the same way, then train again.
+
+### Digits
+
+`train_digits.py` trains a convolutional network of NeuroTrain (`Core/convolution.py`) on MNIST, 70,000 handwritten digits that it downloads into `workshop/data/` the first time. It adds 2,000 digits 1 with a long flag, drawn by `flagged_ones()`, because MNIST has very few.
+
+```
+python train_digits.py 8      # trained 8 times, to keep the best: about fifteen minutes on 4 cores
+```
+
+It writes the network at six points of its training to `site/src/data/digits/`, the curves to `site/src/data/history/digits.json`, a few digits it reads wrong to `site/src/data/misread.json`, and the digits checked by `site/tests/digits.test.js`. `site/src/demos/digits/cnn.js` runs the network in the browser. After a new training, check the numbers quoted in `site/src/content/projects/digits.md`, `site/src/content/making/digits/` and `site/src/training/measures.js`.
+
+### Parkour
+
+`games/blocks.py` holds the physics of the sliding blocks: slide, jump, carry a loose block. It is meant for several games, so a change there means training all of them again. `games/parkour.py` holds the courses, and `train_parkour.py` the training, with the evolution strategy of NeuroTrain. It needs Numba.
+
+```
+python train_parkour.py 0      # one training; another number gives another one, to keep the best
+```
+
+Every 20 generations, the network goes to `workshop/history/parkour/`. `publish()` writes the chosen stages to `site/src/data/timelines/parkour.json` and the curve to `site/src/data/history/parkour.json`. The page checks its rules against Python with `site/tests/blocks.test.js` and `site/tests/parkour.test.js`.
+
+After any change to the physics, change `site/src/demos/blocks/physics.js` in the same way.
+
+### Mover
+
+`games/mover.py` holds the six rooms (`games/mover_rooms.json`) and their rules, with the same physics as Parkour. `train_mover.py` starts from weights learned on the Parkour courses, in one row of a `.npy` file:
+
+```
+python train_mover.py parkour.npy 0      # another number gives another training
+```
+
+The networks go to `workshop/history/mover/`. `publish()` writes the rooms, the chosen stages, the curve and the games checked by `site/tests/mover.test.js`. After a change to the rooms, `python test_mover_rooms.py` checks that each one can still be solved. `python test_blocks.py` checks the hands of the blocks.
 
 ### Add a game
 

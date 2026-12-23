@@ -2,6 +2,9 @@
 // The same serve played by the AI at four stages of its training. The real rules and networks run when the site is built.
 import { bestAction } from '../demos/neurotrain.js';
 import { PADDLE, Pong, SIZE } from '../demos/pong/game.js';
+import { language } from '../language.js';
+
+const { t, number } = language(Astro);
 
 const files = import.meta.glob<{ games: number; model: any }>('../data/pong/*.json', { eager: true, import: 'default' });
 const SERVES = 50;
@@ -34,20 +37,20 @@ const unusual = (serve: number) => played.reduce((sum, { all, average }) => sum 
 const typical = played[0].all.reduce((best, _, serve) => (unusual(serve) < unusual(best) ? serve : best), 0);
 const stages = played.map(({ all, ...stage }) => ({ ...stage, ...all[typical] }));
 const round = (n: number) => Number((n + 0.5).toFixed(2)); // the middle of the ball
-const times = (n: number) => (n === 1 ? '1 return' : `${n} returns`);
+const times = (n: number) => t(n === 1 ? '1 return' : '{n} returns', { n });
 ---
-<h3>The same serve, at four stages</h3>
-<p>The AI plays both sides. Each line is the path of the ball until someone misses, on a typical serve out of {SERVES}.</p>
+<h3>{t('The same serve, at four stages')}</h3>
+<p>{t('The AI plays both sides. Each line is the path of the ball until someone misses, on a typical serve out of {n}.', { n: SERVES })}</p>
 <ul>
   {stages.map(({ games, hits, path, paddles, average }) => (
     <li>
-      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={`After ${games} games of training: ${times(hits)} on this serve`}>
+      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={t('After {n} games of training: {returns} on this serve', { n: games, returns: times(hits) })}>
         <polyline points={path.map((point) => point.map(round).join()).join(' ')} />
         {paddles.map((top, player) => <rect x={player * (SIZE - 1) + 0.25} y={top} width="0.5" height={PADDLE} />)}
         <circle cx={round(path.at(-1)![0])} cy={round(path.at(-1)![1])} r="0.5" />
       </svg>
-      <strong>{games} games</strong>
-      <span>{times(hits)}, {average.toFixed(1)} on average</span>
+      <strong>{t('{n} games', { n: games })}</strong>
+      <span>{t('{returns}, {n} on average', { returns: times(hits), n: number(average, 1) })}</span>
     </li>
   ))}
 </ul>

@@ -5,18 +5,19 @@
 //   stage.render(canvas);                                once per frame, any canvas sized with CSS
 // Set stage.scene.background to null to let the page show through.
 // createStage(10, 512, { bloom: 0.6, daylight: 0.4 }) dims the lamps and makes neon() spill light around it. It needs a
-// background, and costs more to draw. vignette: 0.3 also darkens its corners.
+// background, and costs more to draw. It also shades corners and whatever touches something else, and softens the
+// brightest colors. vignette: 0.3 also darkens its corners.
 //
 // Scenes are drawn in 3D by a single renderer, then copied to the canvas of each one:
 // browsers limit how many 3D canvases a page can have.
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, HalfFloatType, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Points, PointsMaterial, RepeatWrapping, Scene, SphereGeometry, Sprite, SpriteMaterial, Vector2, Vector3, WebGLRenderer,
+  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DepthTexture, HalfFloatType, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial,
+  MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Points, PointsMaterial, RepeatWrapping, RGFormat, Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, UniformsUtils, Vector2, Vector3, WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -34,7 +35,7 @@ export function drawnTexture(size, drawing) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   drawing(canvas.getContext('2d'));
-  return new CanvasTexture(canvas);
+  return Object.assign(new CanvasTexture(canvas), { anisotropy: 8 }); // sharp on floors seen at an angle
 }
 
 let halo;
@@ -70,6 +71,46 @@ export function grain(repeat, strength) {
   texture.wrapS = texture.wrapT = RepeatWrapping;
   texture.repeat.set(repeat, repeat);
   return texture;
+}
+
+// Large pieces of metal or stone are never the same everywhere: stains, duller spots and a few scratches, on whatever is
+// drawn with this material. size is the width of the pattern, in the units of the shape.
+let stains;
+export function worn(material, size) {
+  stains ??= drawnTexture(512, (ctx) => {
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, 512, 512);
+    const everywhere = (draw) => { for (const x of [-512, 0, 512]) for (const y of [-512, 0, 512]) { ctx.setTransform(1, 0, 0, 1, x, y); draw(); } }; // the picture repeats
+    for (let n = 0; n < 260; n++) {
+      const [x, y, wide, white] = [Math.random() * 512, Math.random() * 512, 12 + 90 * Math.random() ** 2, Math.random() < 0.5 ? 0 : 255];
+      const spot = ctx.createRadialGradient(x, y, 0, x, y, wide);
+      spot.addColorStop(0, `rgb(${white} ${white} ${white} / 0.16)`);
+      spot.addColorStop(1, `rgb(${white} ${white} ${white} / 0)`);
+      ctx.fillStyle = spot;
+      everywhere(() => ctx.fillRect(x - wide, y - wide, 2 * wide, 2 * wide));
+    }
+    for (let n = 0; n < 46; n++) {
+      const [x, y, dx, dy] = [Math.random() * 512, Math.random() * 512, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60];
+      ctx.strokeStyle = `rgb(255 255 255 / ${0.1 + Math.random() * 0.2})`;
+      everywhere(() => { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + dx, y + dy); ctx.stroke(); });
+    }
+  });
+  stains.wrapS = stains.wrapT = RepeatWrapping;
+  const { onBeforeCompile } = material;
+  material.onBeforeCompile = (shader) => {
+    onBeforeCompile(shader);
+    shader.uniforms.stains = { value: stains };
+    shader.vertexShader = `varying vec2 stainSpot;\n${shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      stainSpot = (abs(normal.x) > 0.6 ? position.zy : abs(normal.y) > 0.6 ? position.xz : position.xy) / ${size.toFixed(2)};
+      #ifdef USE_INSTANCING
+        stainSpot += fract(float(gl_InstanceID) * vec2(0.618, 0.414));
+      #endif`)}`;
+    shader.fragmentShader = `uniform sampler2D stains;\nvarying vec2 stainSpot;\n${shader.fragmentShader
+      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat stain = texture2D(stains, stainSpot).r;\ndiffuseColor.rgb *= 0.5 + stain;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + 0.7 * (0.5 - stain), 0.1, 1.0);')}`;
+  };
+  material.customProgramCacheKey = () => `worn ${size} ${onBeforeCompile}`;
+  return material;
 }
 
 // Small lights thrown by a hit. burst() throws them all from a point, in the [x, z] direction or everywhere without one.
@@ -134,20 +175,125 @@ export function floatingLights(scene, size, count, value, width, opacity = 0.5) 
   };
 }
 
-// Last touch on the picture: darker corners, and a noise too fine to see that hides the steps of dark gradients.
+const vertexShader = 'varying vec2 spot; void main() { spot = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+
+// Light hardly reaches corners, nor what lies under something: looks around each point for what hides the sky from it.
+// Drawn at half size: how open the point is, and how far it is from the camera.
+const CORNERS = {
+  uniforms: { depths: { value: null }, lens: { value: null }, unlens: { value: null }, reach: { value: 1 } },
+  vertexShader,
+  fragmentShader: `
+    uniform sampler2D depths;
+    uniform mat4 lens; // from the space in front of the camera to the picture
+    uniform mat4 unlens;
+    uniform float reach; // how far to look, in tiles
+    varying vec2 spot;
+    vec2 size;
+    vec3 place(vec2 at) {
+      at = (floor(at * size + 0.25) + 0.5) / size; // the middle of a dot, and never two of them at once
+      vec4 point = unlens * vec4(vec3(at, texture2D(depths, at).r) * 2.0 - 1.0, 1.0);
+      return point.xyz / point.w;
+    }
+    vec3 shorter(vec3 a, vec3 b) { return dot(a, a) < dot(b, b) ? a : b; }
+    void main() {
+      size = vec2(textureSize(depths, 0));
+      vec2 dot1 = 1.0 / size;
+      vec3 here = place(spot);
+      vec3 across = shorter(place(spot + vec2(dot1.x, 0.0)) - here, here - place(spot - vec2(dot1.x, 0.0)));
+      vec3 along = shorter(place(spot + vec2(0.0, dot1.y)) - here, here - place(spot - vec2(0.0, dot1.y)));
+      vec3 facing = normalize(cross(across, along) + 1e-9);
+      vec2 round = 0.5 * reach * vec2(lens[0][0], lens[1][1]) / -here.z;
+      // 16 different turns, in squares of 4 dots that the next pass blends.
+      vec2 cell = mod(floor(gl_FragCoord.xy), 4.0);
+      float turn = mod(cell.x * 5.0 + cell.y * 7.0 + cell.x * cell.y * 2.0, 16.0) * 0.3927;
+      float hidden = 0.0;
+      for (int n = 0; n < 12; n++) {
+        float far = (float(n) + 0.5) / 12.0;
+        float angle = turn + float(n) * 2.4;
+        vec3 way = place(spot + round * far * vec2(cos(angle), sin(angle))) - here;
+        float gap = dot(way, way);
+        hidden += max(0.0, dot(way, facing) - 0.03 * reach) / (gap + 0.02 * reach * reach) * max(0.0, 1.0 - gap / (reach * reach));
+      }
+      gl_FragColor = vec4(max(0.0, 1.0 - hidden * reach * 0.13), -here.z, 0.0, 1.0);
+    }`,
+};
+const BLEND = {
+  uniforms: { corners: { value: null }, reach: { value: 1 } },
+  vertexShader,
+  fragmentShader: `
+    uniform sampler2D corners;
+    uniform float reach;
+    varying vec2 spot;
+    void main() {
+      vec2 dot1 = 1.0 / vec2(textureSize(corners, 0));
+      float away = texture2D(corners, spot).g;
+      vec2 sum = vec2(0.0);
+      for (int n = 0; n < 16; n++) {
+        vec2 near = texture2D(corners, spot + (vec2(n % 4, n / 4) - 1.5) * dot1).rg;
+        sum += vec2(near.r, 1.0) * max(0.001, 1.0 - abs(near.g - away) / (0.3 * reach)); // not across the edge of something
+      }
+      gl_FragColor = vec4(sum.x / sum.y);
+    }`,
+};
+
+// Last touch on the picture: the shade of the corners, colors above white that fade to white like on film, darker
+// edges, and a noise too fine to see that hides the steps of dark gradients.
 const FINISH = {
-  uniforms: { tDiffuse: { value: null }, vignette: { value: 0 } },
-  vertexShader: 'varying vec2 spot; void main() { spot = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  uniforms: { tDiffuse: { value: null }, corners: { value: null }, depth: { value: 1 }, vignette: { value: 0 } },
+  vertexShader,
   fragmentShader: `
     uniform sampler2D tDiffuse;
+    uniform sampler2D corners;
+    uniform float depth;
     uniform float vignette;
     varying vec2 spot;
     void main() {
-      gl_FragColor = texture2D(tDiffuse, spot);
+      vec3 light = max(texture2D(tDiffuse, spot).rgb, 0.0);
+      float peak = max(light.r, max(light.g, light.b));
+      light *= mix(1.0, texture2D(corners, spot).r, depth * (1.0 - smoothstep(0.6, 1.2, peak))); // lamps have no shade
+      peak = max(light.r, max(light.g, light.b));
+      if (peak > 0.7) {
+        float soft = 1.0 - 0.09 / (peak - 0.4);
+        light = mix(vec3(soft), light * soft / peak, 1.0 / (0.12 * (peak - soft) + 1.0));
+      }
+      gl_FragColor = sRGBTransferOETF(vec4(light, 1.0));
       gl_FragColor.rgb *= 1.0 - vignette * smoothstep(0.35, 0.75, distance(spot, vec2(0.5)));
       gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 128.0;
     }`,
 };
+
+// depths is what the picture writes its depth in.
+class CornersPass extends Pass {
+  constructor(camera, depths) {
+    super();
+    this.needsSwap = false;
+    this.camera = camera;
+    this.targets = [0, 1].map(() => new WebGLRenderTarget(1, 1, { type: HalfFloatType, format: RGFormat, depthBuffer: false }));
+    this.look = new ShaderMaterial({ ...CORNERS, uniforms: UniformsUtils.clone(CORNERS.uniforms) });
+    this.blend = new ShaderMaterial({ ...BLEND, uniforms: UniformsUtils.clone(BLEND.uniforms) });
+    this.look.uniforms.depths.value = depths;
+    this.look.uniforms.lens.value = camera.projectionMatrix;
+    this.look.uniforms.unlens.value = camera.projectionMatrixInverse;
+    this.blend.uniforms.corners.value = this.targets[0].texture;
+    this.sheet = new FullScreenQuad();
+  }
+  setSize(width, height) {
+    for (const target of this.targets) target.setSize(Math.ceil(width / 2), Math.ceil(height / 2));
+  }
+  set reach(value) {
+    this.look.uniforms.reach.value = this.blend.uniforms.reach.value = value;
+  }
+  render(renderer) {
+    for (const [n, material] of [this.look, this.blend].entries()) {
+      this.sheet.material = material;
+      renderer.setRenderTarget(this.targets[n]);
+      this.sheet.render(renderer);
+    }
+  }
+  dispose() {
+    for (const part of [...this.targets, this.look, this.blend, this.sheet]) part.dispose();
+  }
+}
 
 let renderer;
 let reflections;
@@ -205,7 +351,8 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
   const scene = new Scene();
   scene.background = color('--ink');
   scene.environmentIntensity = 0.45 * daylight;
-  scene.add(new HemisphereLight(0xffffff, color('--night'), 0.8 * daylight));
+  const sky = new HemisphereLight(0xffffff, color('--night'), 0.8 * daylight);
+  scene.add(sky);
   const sun = new DirectionalLight(0xffffff, 2.4 * daylight);
   sun.position.set(size * 0.5 - 6, 12, size * 0.5 - 5);
   sun.target.position.set(size / 2, 0, size / 2);
@@ -213,9 +360,34 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
   sun.shadow.mapSize.set(shadowDetail, shadowDetail);
   sun.shadow.radius = 3;
   sun.shadow.normalBias = 0.03;
-  const reach = size * 0.75;
-  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 0.1, far: 40 });
+  sun.shadow.camera.near = 0.1;
+  sun.shadow.camera.far = 40;
   scene.add(sun, sun.target);
+
+  // Shadows cover the whole field, or only what a camera close to it sees from above: they are sharper then.
+  let covered = 0;
+  const [across, along, middle] = [new Vector3(), new Vector3(), new Vector3()];
+  function cover([x, z, width, tilt]) {
+    const close = tilt < 0.6 && width < size * 0.6;
+    const reach = size * (close ? 0.42 : 0.75);
+    if (covered !== reach) {
+      covered = reach;
+      Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach });
+      sun.shadow.camera.updateProjectionMatrix();
+    }
+    if (!close && !moved) return;
+    // By whole dots of the shadow, or its edges would tremble.
+    const step = (2 * reach) / shadowDetail;
+    middle.subVectors(sun.position, sun.target.position); // toward the sun
+    along.set(0, 1, 0).cross(middle).normalize();
+    across.crossVectors(middle, along).normalize();
+    const [wx, wz] = close ? [x, z] : [size / 2, size / 2];
+    const [a, b] = [along.x * wx + along.z * wz, across.x * wx + across.z * wz].map((value) => Math.round(value / step) * step);
+    sun.target.position.set(0, 0, 0).addScaledVector(along, a).addScaledVector(across, b);
+    sun.position.copy(sun.target.position).add(middle);
+    moved = close;
+  }
+  let moved = false;
 
   const camera = new PerspectiveCamera(28, 1, 0.1, 100);
   let view = [size / 2, size / 2, size, 0];
@@ -227,6 +399,8 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
 
   function aim() {
     const [x, z, width, tilt] = view;
+    if (corners) corners.reach = width * 0.05;
+    cover(view);
     camera.up.set(0, tilt ? 1 : 0, tilt ? 0 : -1); // straight down, the vertical is no guide
     const distance = width / 2 / camera.aspect / Math.tan(MathUtils.degToRad(camera.fov / 2));
     camera.position.set(x, distance * Math.cos(tilt), z + distance * Math.sin(tilt));
@@ -235,30 +409,44 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
 
   // Only what is brighter than white spills light.
   let composer;
-  const touches = new Scene(); // one sheet per material of the light that spills, to get them ready too
+  let corners;
+  let spill;
+  let finish;
+  const touches = new Scene(); // one sheet per material of the touches on the picture, to get them ready too
   if (bloom) {
     composer = new EffectComposer(renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 }));
+    composer.renderTarget2.depthTexture = new DepthTexture(1, 1); // the one that the scene is drawn in
     composer.addPass(new RenderPass(scene, camera));
-    const spill = new UnrealBloomPass(new Vector2(1, 1), bloom, 0.6, 1);
+    corners = new CornersPass(camera, composer.renderTarget2.depthTexture);
+    composer.addPass(corners);
+    spill = new UnrealBloomPass(new Vector2(1, 1), bloom, 0.6, 1);
     composer.addPass(spill);
-    for (const material of [spill.materialHighPassFilter, ...spill.separableBlurMaterials, spill.compositeMaterial, spill.blendMaterial]) {
-      touches.add(new Mesh(new PlaneGeometry().deleteAttribute('normal'), material));
-    }
-    composer.addPass(new OutputPass());
-    const finish = new ShaderPass(FINISH);
+    finish = new ShaderPass(FINISH);
+    finish.needsSwap = false; // or every other picture would get the shade of the one before
+    finish.uniforms.corners.value = corners.targets[1].texture;
     finish.uniforms.vignette.value = vignette;
     composer.addPass(finish);
+    for (const material of [corners.look, corners.blend, spill.materialHighPassFilter, ...spill.separableBlurMaterials, spill.compositeMaterial, spill.blendMaterial]) {
+      touches.add(new Mesh(new PlaneGeometry().deleteAttribute('normal'), material));
+    }
   }
   let drawn = '';
 
-  // When drawing cannot keep up, the picture gets less sharp rather than jerky.
+  // When drawing cannot keep up, the picture loses its finest touches, then gets less sharp, rather than jerky.
+  let fine = true;
   let effort = 1;
   let gap = 16; // usual time between two frames, in ms
   let last = 0;
   function pace() {
     const now = performance.now();
-    if (now - last < 200) gap += (now - last - gap) * 0.03; // longer: it was hidden
+    if (now - last < 200) gap += (Math.min(50, now - last) - gap) * 0.03; // longer: it was hidden. A few hiccups are not enough
     last = now;
+    if (fine && gap > 22) {
+      fine = false;
+      gap = 16;
+      if (composer) corners.enabled = false;
+      if (composer) finish.uniforms.depth.value = 0;
+    }
     if (gap < 40 || effort < 0.7) return; // some screens stay at 30 images per second to save power
     effort -= 0.15;
     gap = 16;
@@ -271,7 +459,7 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
   function warm() {
     return (warmed ??= (async () => {
       scene.environment = await (reflections ??= drawReflections());
-      const target = composer?.renderTarget1 ?? null;
+      const target = composer?.renderTarget2 ?? null;
       await Promise.all([learn(scene, camera, target), learn(touches, camera, target)]);
       if (gone) return;
       // A first picture of one pixel sends the shapes and textures now, not when the visitor scrolls to the scene.
@@ -288,7 +476,8 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
   function render(canvas) {
     if (!ready) return void warm();
     pace();
-    const sharpness = Math.min(devicePixelRatio, 2) * effort;
+    // On ordinary screens, more dots than the screen has make the edges smoother.
+    const sharpness = Math.min(Math.max(devicePixelRatio, fine ? 1.5 : 1), 2) * effort;
     const width = Math.round(canvas.clientWidth * sharpness);
     const height = Math.round(canvas.clientHeight * sharpness);
     if (!width || !height) return;
@@ -306,7 +495,13 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
     renderer.setViewport(0, 0, width, height);
     renderer.setScissor(0, 0, width, height);
     renderer.setScissorTest(true);
-    if (composer && drawn !== (drawn = `${width} ${height}`)) composer.setSize(width, height);
+    if (composer && drawn !== (drawn = `${width} ${height}`)) {
+      const { depthTexture } = composer.renderTarget2; // does not follow by itself
+      depthTexture.dispose();
+      Object.assign(depthTexture.image, { width, height });
+      composer.setSize(width, height);
+      spill.setSize(canvas.clientWidth, canvas.clientHeight); // the same light on every screen
+    }
     draw();
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, width, height);
@@ -328,7 +523,7 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
   }
 
   look(...view);
-  return { scene, camera, sun, look, render, dispose };
+  return { scene, camera, sun, sky, look, render, dispose };
 }
 
 // Skips the drawing of canvases that are off screen.

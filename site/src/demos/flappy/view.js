@@ -6,12 +6,13 @@
 //   view.birdAt(event, flock);                         the bird under the pointer, or -1
 import {
   AdditiveBlending, BufferGeometry, CircleGeometry, ConeGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Euler, ExtrudeGeometry, Float32BufferAttribute, Fog, Group,
-  InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Object3D, Quaternion, Shape, ShapeGeometry, SphereGeometry, Vector3,
+  InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Object3D, Quaternion, Shape, SphereGeometry, Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { color, createStage, drawnTexture, glow, metal, neon, paint } from '../scene.js';
-import { blades, breeze, bush, foliage, lawn, oak, pine, tuft } from '../trees.js';
+import { color, createStage, drawnTexture, glow, metal, neon, paint, worn } from '../scene.js';
+import { mountains, stars } from '../sky.js';
+import { blades, breeze, bush, feet, foliage, lawn, oak, pine, tuft } from '../trees.js';
 import { GATE, HEIGHT, MAX_FALL } from './game.js';
 
 const SIZE = 16; // of the stage: only sets how far its lights and shadows reach
@@ -50,6 +51,8 @@ function buildForest() {
   const group = new Group();
   const night = color('--night');
   const green = color('--green');
+  const gray = color('--sky');
+  const trees = [];
   const ground = lawn(5 * REPEAT, 44, 4, REPEAT);
   ground.position.z = -16;
   group.add(ground);
@@ -61,44 +64,32 @@ function buildForest() {
       spot.position.z = mix(near, far, Math.random());
       spot.scale.setScalar(size * (0.75 + Math.random() * 0.5));
       spot.rotation.y = Math.random() * 7;
-      const shade = green.clone().lerp(night, dark + Math.random() * 0.3);
+      const shade = green.clone().lerp(night, dark + Math.random() * 0.3).lerp(gray, Math.random() * 0.12);
       for (let copy = 0; copy < 5; copy++) {
         spot.position.x = x + (copy - 2.5) * REPEAT;
         spot.updateMatrix();
         mesh.setMatrixAt(n * 5 + copy, spot.matrix);
         mesh.setColorAt(n * 5 + copy, shade);
+        if (size > 1) trees.push([spot.position.x, spot.position.z, spot.scale.x]);
       }
     }
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     group.add(mesh);
   };
-  many(pine(), foliage(0.03), 16, -9, -36, 5.5, 0.35);
-  many(pine(), foliage(0.03), 5, -5, -8, 3, 0.25);
-  many(oak(), foliage(0.03), 7, -7, -30, 5, 0.3);
+  many(pine(), foliage(0.03), 16, -9, -36, 5.5, 0.5);
+  many(pine(), foliage(0.03), 5, -5, -8, 3, 0.4);
+  many(oak(), foliage(0.03), 7, -7, -30, 5, 0.45);
   many(bush(), foliage(0.05), 9, -3.2, -6, 2.6, 0.3);
   many(tuft(), blades(0.12), 260, 4, -5, 0.3, 0.05);
+  group.add(feet(trees));
   return group;
-}
-
-// Far mountains. The curve comes back every REPEAT, like the forest.
-function mountains(distance, height, value, waves) {
-  const shape = new Shape();
-  const wide = 5 * REPEAT;
-  shape.moveTo(-wide / 2, -8);
-  for (let x = -wide / 2; x <= wide / 2; x += 0.5) {
-    shape.lineTo(x, height + waves.reduce((sum, [size, times, start]) => sum + size * (1 - 2 * Math.abs(Math.sin((x / REPEAT) * times * Math.PI + start))), 0));
-  }
-  shape.lineTo(wide / 2, -8);
-  const mesh = new Mesh(new ShapeGeometry(shape), new MeshBasicMaterial({ color: value, fog: false }));
-  mesh.position.z = -distance;
-  return mesh;
 }
 
 export function createFlappyView(canvas, most) {
   const stage = createStage(SIZE, 2048, { bloom: 0.35, daylight: 0.85, vignette: 0.35 });
   if (!stage) return null;
-  const { scene, camera, sun, look, render } = stage;
+  const { scene, camera, sun, sky, look, render } = stage;
   const night = color('--night');
   const horizon = color('--green').lerp(color('--steel'), 0.5).lerp(night, 0.45);
   scene.background = drawnTexture(256, (ctx) => {
@@ -109,8 +100,10 @@ export function createFlappyView(canvas, most) {
     ctx.fillRect(0, 0, 256, 256);
   });
   scene.background.colorSpace = 'srgb';
-  scene.fog = new Fog(horizon, 24, 72);
+  scene.fog = new Fog(horizon, 24, 130);
   sun.color.lerp(color('--mist'), 0.5);
+  sun.intensity *= 1.3;
+  sky.intensity *= 0.6;
   const front = new DirectionalLight(color('--mist'), 1.1); // or the side we see would stay dark
   front.position.set(SIZE / 2 - 3, 5, SIZE + 8);
   front.target.position.set(SIZE / 2, 0, SIZE / 2);
@@ -119,9 +112,10 @@ export function createFlappyView(canvas, most) {
   const world = new Group(); // moves back as the birds move forward
   world.position.set(0, -HEIGHT / 2, SIZE / 2);
   const forest = buildForest();
+  // Far mountains follow the birds, and hardly seem to move.
   const ridges = [
-    [mountains(46, 6.4, horizon.clone().lerp(night, 0.22), [[1.6, 2, 0.4], [0.7, 5, 1]]), 0.9],
-    [mountains(41, 3.6, horizon.clone().lerp(night, 0.45), [[1.3, 3, 1.3], [0.4, 7, 0]]), 0.8],
+    [mountains({ period: REPEAT, copies: 5, near: 36, far: 48, height: 6 }), 0.8],
+    [mountains({ period: REPEAT, copies: 5, near: 44, far: 62, height: 12 }), 0.9],
   ];
   const moon = new Mesh(new CircleGeometry(1.5, 64), new MeshBasicMaterial({ color: color('--mist'), fog: false }));
   moon.position.set(SIZE / 2 + 9, 8, SIZE / 2 - 50);
@@ -129,7 +123,7 @@ export function createFlappyView(canvas, most) {
   shine.material.fog = false;
   shine.position.copy(moon.position).z -= 0.5;
   world.add(forest, ...ridges.map(([mesh]) => mesh));
-  scene.add(world, moon, shine);
+  scene.add(world, moon, shine, stars(220, 80, 14, 60).translateX(SIZE / 2).translateY(2));
 
   const crowd = (geometry, material, count, shadow = true) => {
     const mesh = new InstancedMesh(geometry, material, count);
@@ -147,8 +141,8 @@ export function createFlappyView(canvas, most) {
   const columns = crowd(mergeGeometries([
     new RoundedBoxGeometry(2 * side, COLUMN, DEEP - 0.4, 2, 0.05),
     ...[-side, 0, side].flatMap((x) => [post(x, DEEP / 2 - 0.2), post(x, 0.2 - DEEP / 2)]),
-  ]).translate(0, -COLUMN / 2 - 0.3, 0), metal(color('--steel').lerp(night, 0.55), { metalness: 0.5, roughness: 0.5 }), 2 * GATES);
-  const ends = crowd(new RoundedBoxGeometry(2 * GATE, 0.42, DEEP, 4, 0.08).translate(0, -0.21, 0), metal(color('--steel'), { metalness: 0.45, roughness: 0.4 }), 2 * GATES);
+  ]).translate(0, -COLUMN / 2 - 0.3, 0), worn(metal(color('--steel').lerp(night, 0.55), { metalness: 0.5, roughness: 0.5 }), 3), 2 * GATES);
+  const ends = crowd(new RoundedBoxGeometry(2 * GATE, 0.42, DEEP, 4, 0.08).translate(0, -0.21, 0), worn(metal(color('--steel'), { metalness: 0.45, roughness: 0.4 }), 2.5), 2 * GATES);
   const lights = crowd(new RoundedBoxGeometry(2 * GATE + 0.03, 0.05, DEEP + 0.03, 2, 0.02).translate(0, -0.12, 0), neon(color('--sun'), 1.5), 2 * GATES, false);
 
   const shape = pieces();
@@ -159,6 +153,7 @@ export function createFlappyView(canvas, most) {
   const beaks = crowd(shape.beak, paint(color('--mist'), { roughness: 0.5 }), most, false);
   const eyes = crowd(shape.eyes, neon(color('--sun'), 2.2), most, false);
   const [steel, green, white] = ['--steel', '--sun', '--apple'].map(color);
+  const mint = green.clone().lerp(white, 0.2); // pale, or the birds get lost in the forest
   for (let n = 0; n < most; n++) { // colors must exist before the first picture
     bodies.setColorAt(n, steel);
     wings.setColorAt(2 * n, steel);
@@ -197,7 +192,7 @@ export function createFlappyView(canvas, most) {
     if (painted === you) return;
     painted = you;
     for (let n = 0; n < most; n++) {
-      const shade = n === you ? white : steel.clone().lerp(green, shades[n] ?? 0);
+      const shade = n === you ? white : steel.clone().lerp(mint, shades[n] ?? 0);
       bodies.setColorAt(n, shade);
       wings.setColorAt(2 * n, shade);
       wings.setColorAt(2 * n + 1, shade);

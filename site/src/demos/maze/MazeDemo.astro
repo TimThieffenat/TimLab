@@ -1,75 +1,77 @@
 ---
 // A cube that learns the way out of a maze by Q-learning, with everything it has learned drawn on the floor. The visitor
 // can also look for the way out, in the dark. The mazes and trainings come from workshop/train_maze.py.
-import SoundButton from '../../SoundButton.astro';
 import '../game.css';
 import { speedIcon } from '../icons.js';
 import { Learner } from './learner.js';
 import { mazesOf, SIZES, STAGES } from './mazes.js';
+import { language } from '../../language.js';
+
+const { t, number } = language(Astro);
 
 const [first] = mazesOf(SIZES[1]);
 const { lengths } = new Learner(first);
 ---
 <section class="game maze" aria-labelledby="maze-title">
-  <h2 id="maze-title">A way out, found by trial and error</h2>
-  <button type="button" class="button walk" data-walk>Find it yourself</button>
+  <h2 id="maze-title">{t('Trial and error')}</h2>
+  <button type="button" class="button walk" data-walk>{t('Find it yourself')}</button>
   <div class="stage">
-    <canvas class="field" tabindex="-1" role="img" aria-label="A maze seen from above. A cube rolls through it, and the squares from where it knows a way out light up in green."></canvas>
+    <canvas class="field" tabindex="-1" role="img" aria-label={t('A maze seen from above. A cube rolls through it, and the squares from where it knows a way out light up in green.')}></canvas>
     <div class="pedals" data-pedals hidden>
-      <button type="button" data-hold="left" aria-label="Left">◀</button>
-      <button type="button" data-hold="up" aria-label="Up">▲</button>
-      <button type="button" data-hold="down" aria-label="Down">▼</button>
-      <button type="button" data-hold="right" aria-label="Right">▶</button>
+      <button type="button" data-hold="left" aria-label={t('Left')}>◀</button>
+      <button type="button" data-hold="up" aria-label={t('Up')}>▲</button>
+      <button type="button" data-hold="down" aria-label={t('Down')}>▼</button>
+      <button type="button" data-hold="right" aria-label={t('Right')}>▶</button>
     </div>
   </div>
   <div class="side">
     <p class="figures">
-      <span class="accent" data-only-ai>Game <b data-round>1</b></span>
-      <span>Steps <b data-steps>0</b></span>
-      <span>Shortest way <b data-shortest>{first.shortest}</b></span>
+      <span class="accent" data-only-ai>{t('Game')} <b data-round>1</b></span>
+      <span>{t('Steps')} <b data-steps>0</b></span>
+      <span>{t('Shortest way')} <b data-shortest>{first.shortest}</b></span>
     </p>
     <p class="status" data-status role="status"></p>
     <fieldset class="pick" data-stages>
-      <legend>Game of its training</legend>
+      <legend>{t('Game of its training')}</legend>
       {STAGES.map((game, i) => (
         <label>
           <input type="radio" name="stage" value={game} checked={i === 0} />
-          <span><b>{game}</b><small data-length>{lengths[game - 1].toLocaleString('en')} steps</small></span>
+          <span><b>{game}</b><small data-length>{t('{n} steps', { n: number(lengths[game - 1]) })}</small></span>
         </label>
       ))}
     </fieldset>
     <fieldset class="pick sizes" data-sizes>
-      <legend>Size of the maze</legend>
+      <legend>{t('Size of the maze')}</legend>
       {SIZES.map((size) => (
         <label><input type="radio" name="size" value={size} checked={size === first.size} /><span>{size} × {size}</span></label>
       ))}
     </fieldset>
     <div class="buttons">
-      <button type="button" class="button" data-pause>Pause</button>
-      <button type="button" class="button" data-other>Another maze</button>
+      <button type="button" class="button" data-pause>{t('Pause')}</button>
+      <button type="button" class="button" data-other>{t('Another maze')}</button>
       <label class="speed">
-        Speed
+        {t('Speed')}
         <select data-speed>
           <button type="button"><selectedcontent></selectedcontent></button>
           {[1, 5, 20, 100].map((times, i) => <option value={times} selected={times === 5}><Fragment set:html={speedIcon(i + 1)} /> ×{times}</option>)}
         </select>
       </label>
-      <SoundButton />
     </div>
     <div class="mind" data-only-ai>
-      <p>What it knows about its square, for each direction:</p>
+      <p>{t('What it knows about its square, for each direction:')}</p>
       <dl>
-        {['Up', 'Right', 'Down', 'Left'].map((name) => (
+        {[t('Up'), t('Right'), t('Down'), t('Left')].map((name) => (
           <div data-direction><dt>{name}</dt><dd><i></i></dd><dd data-worth></dd></div>
         ))}
       </dl>
-      <p>The greener a square, the closer the exit. The arrows show where it would go.</p>
+      <p>{t('The greener a square, the closer the exit. The arrows show where it would go.')}</p>
     </div>
   </div>
 </section>
 
 <script>
   import { gameSounds } from '../../sounds.js';
+  import { number as figure, t } from '../../translate.js';
   import { runClock } from '../clock.js';
   import { holdDirections } from '../keys.js';
   import { watchVisible } from '../scene.js';
@@ -112,7 +114,7 @@ const { lengths } = new Learner(first);
   const write = (element: Element, text: string) => { if (element.textContent !== text) element.textContent = text; };
 
   function tell() {
-    write(find('[data-steps]'), maze.steps.toLocaleString('en'));
+    write(find('[data-steps]'), figure(maze.steps));
     if (playing) return;
     write(find('[data-round]'), String(learner.game));
     stages[STAGES.findLastIndex((game) => game <= learner.game)].checked = true;
@@ -120,7 +122,7 @@ const { lengths } = new Learner(first);
     const best = Math.max(...known);
     directions.forEach(({ row, bar, worth }, n) => {
       bar.style.width = `${Math.max(0, known[n]) * 100}%`;
-      write(worth, maze.done ? '' : known[n] > 0 ? known[n].toFixed(2) : known[n] < 0 ? 'nothing yet' : 'never tried');
+      write(worth, maze.done ? '' : known[n] > 0 ? figure(known[n], 2) : known[n] < 0 ? t('nothing yet') : t('never tried'));
       row.classList.toggle('best', best > 0 && known[n] === best);
     });
   }
@@ -131,7 +133,7 @@ const { lengths } = new Learner(first);
     lit = maze.open.filter((_: string, square: number) => learner.value(square) > 0).length;
     view?.forget();
     [from, move, pressed, rest] = [maze.square, -1, -1, 0];
-    status.textContent = playing ? 'The exit is in the far corner, and you only see what is near. Use the arrows to go.' : '';
+    status.textContent = playing ? t('The exit is in the far corner, and you only see what is near. Use the arrows to go.') : '';
     tell();
   }
 
@@ -141,7 +143,7 @@ const { lengths } = new Learner(first);
     maze = playing ? new Maze(training) : learner.maze;
     view?.setMaze(maze);
     write(find('[data-shortest]'), String(training.shortest));
-    root.querySelectorAll('[data-length]').forEach((text, n) => write(text, `${learner.lengths[STAGES[n] - 1].toLocaleString('en')} steps`));
+    root.querySelectorAll('[data-length]').forEach((text, n) => write(text, t('{n} steps', { n: figure(learner.lengths[STAGES[n] - 1]) })));
     restart();
   }
 
@@ -149,8 +151,8 @@ const { lengths } = new Learner(first);
   function arrive() {
     const { shortest } = mazesOf(size)[number];
     const game = learner.lengths.findIndex((steps) => steps <= maze.steps) + 1;
-    status.textContent = `Out in ${maze.steps} steps. ${maze.steps === shortest ? 'No way is shorter!' : `The shortest way takes ${shortest}.`} ${
-      game === 1 ? 'The AI did as well in its very first game, by luck.' : `The AI needed ${game} games to do as well.`}`;
+    status.textContent = `${t('Out in {n} steps.', { n: figure(maze.steps) })} ${maze.steps === shortest ? t('No way is shorter!') : t('The shortest way takes {n}.', { n: shortest })} ${
+      game === 1 ? t('The AI did as well in its very first game, by luck.') : t('The AI needed {n} games to do as well.', { n: game })}`;
   }
 
   function step() {
@@ -202,12 +204,12 @@ const { lengths } = new Learner(first);
 
   function setPaused(value: boolean) {
     paused = value;
-    pause.textContent = paused ? 'Play' : 'Pause';
+    pause.textContent = paused ? t('Play') : t('Pause');
   }
 
   walk.addEventListener('click', () => {
     playing = !playing;
-    walk.textContent = playing ? 'Watch the AI' : 'Find it yourself';
+    walk.textContent = playing ? t('Watch the AI') : t('Find it yourself');
     for (const part of root.querySelectorAll<HTMLElement>('[data-only-ai], [data-stages]')) part.hidden = playing;
     find('[data-pedals]').hidden = !playing;
     speed.disabled = playing;
@@ -236,7 +238,7 @@ const { lengths } = new Learner(first);
   }
   setPaused(paused);
   open();
-  if (!view) status.textContent = 'This game needs 3D graphics, which this browser has turned off.';
+  if (!view) status.textContent = t('This game needs 3D graphics, which this browser has turned off.');
   else {
     runClock({
       stepMs: STEP_MS,
@@ -252,7 +254,7 @@ const { lengths } = new Learner(first);
 
 <style>
   .maze {
-    grid-template: 'title walk' auto 'stage side' 1fr / minmax(0, min(44rem, max(22rem, 100vh - 19rem))) minmax(18rem, 1fr); /* the whole maze shows under the title */
+    grid-template: 'stage title walk' auto 'stage side side' 1fr / minmax(0, min(44rem, max(22rem, 100vh - 15rem), 50vw)) minmax(0, 1fr) auto; /* the whole maze shows under the title */
     gap: 1.25rem clamp(1.5rem, 4vw, 4rem);
   }
   h2 { grid-area: title; align-self: center; }

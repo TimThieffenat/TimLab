@@ -6,7 +6,7 @@ export const BOARDS = [8, 12, 16, 32, 64, 100]; // cells per side
 export const TRAINED_ON = 12; // the board of the scores
 
 export const CHOICES = [
-  { name: 'vision', legend: 'Vision', say: (value) => (value === '0' ? 'All' : value === '1' ? '1 cell' : `${value} cells`) },
+  { name: 'vision', legend: 'Vision', say: (value, t) => (value === '0' ? t('All') : t(value === '1' ? '1 cell' : '{n} cells', { n: value })) },
   { name: 'layers', legend: 'Hidden layers', say: String },
   { name: 'neurons', legend: 'Neurons per layer', say: String },
 ];

@@ -1,5 +1,6 @@
 // Draws Pong in 3D, flat and seen from above. The rules are in game.js: nothing here changes them.
 // The floor is made of small tiles that heat up where the ball passes and cool down behind it. Hits send waves across them.
+import { t } from '../../translate.js';
 import {
   AdditiveBlending, Color, InstancedBufferAttribute, InstancedMesh, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, PointLight,
   RingGeometry, SphereGeometry,
@@ -148,7 +149,7 @@ export function createPongView(canvas) {
       ctx.font = `800 170px ${getComputedStyle(document.documentElement).getPropertyValue('--display')}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('GOAL', 256, 256, 500);
+      ctx.fillText(t('GOAL'), 256, 256, 500);
     }),
     transparent: true, blending: AdditiveBlending, depthWrite: false,
   }), 0, 0.04, 0);

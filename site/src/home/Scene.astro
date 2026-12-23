@@ -1,6 +1,7 @@
 ---
 // A large 3D scene. Its look comes from the file of the same name in scenes/, or from scenes/story/.
-import type { stories } from './stories';
+import { language } from '../language.js';
+import { squares, type stories } from './stories';
 interface Props {
   name: 'axis' | 'bass' | 'beacons' | 'birds' | 'boosting' | 'convolution' | 'density' | 'dropout' | 'ear'
     | 'forest' | 'glasses' | 'guitar' | 'landscape' | 'learning' | 'means' | 'memory' | 'neighbors' | 'normalization' | 'pixels' | 'steps'
@@ -9,9 +10,10 @@ interface Props {
   label: string;
 }
 const { name, label } = Astro.props;
+const { t } = language(Astro);
 ---
 <figure>
-  <canvas data-scene={name} role="img" aria-label={label}></canvas>
+  <canvas data-scene={name} role="img" aria-label={t(label)} style={squares.includes(name) && 'aspect-ratio: 5 / 4'}></canvas>
 </figure>
 
 <style>

@@ -1,4 +1,5 @@
 // Draws one measure, as one or several lines that the visitor can explore with the pointer or the arrow keys.
+import { number } from '../translate.js';
 import { say, stepOf } from './measures.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -48,7 +49,7 @@ export function createPlot(svg, onPoint) {
       add('text', { x: left - 10, y, 'text-anchor': 'end', 'dominant-baseline': 'central' }, names[i]);
     });
     for (const x of ticks(last, w < 500 ? 3 : 6)) {
-      if (x <= last) add('text', { x: place([x, 0])[0], y: bottom + 24, 'text-anchor': x === last ? 'end' : 'middle' }, x.toLocaleString('en'));
+      if (x <= last) add('text', { x: place([x, 0])[0], y: bottom + 24, 'text-anchor': x === last ? 'end' : 'middle' }, number(x));
     }
     add('text', { x: (left + right) / 2, y: h - 8, 'text-anchor': 'middle' }, measure.xName);
 

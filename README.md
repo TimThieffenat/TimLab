@@ -4,7 +4,7 @@ My portfolio, online at **[timthieffenat.github.io/TimLab](https://timthieffenat
 
 [![The TimLab home page](site/public/share.png)](https://timthieffenat.github.io/TimLab/)
 
-It presents my work and studies in AI, and a few personal projects. Most of them can be tried on the page.
+It presents my work and studies in AI, and a few personal projects. Most of them can be tried on the page. The site exists in English and in French.
 
 ## Games and AIs
 
@@ -16,10 +16,13 @@ The AIs were saved at several points of their training, from the first tries to 
 - **Walker**: pick a body and its legs, and see how an AI learned to walk with them. This one is trained by evolution.
 - **Flappy**: a hundred birds evolve together with a genetic algorithm. Watch the whole flock at six generations, or fly with it.
 - **Maze**: a cube learns the way out with a table and no network. Watch what it knows light up on the floor, or find the exit yourself, in the dark.
+- **Digits**: draw a digit, and a convolutional network reads it as you go. What its filters see lights up next to your drawing.
+- **Parkour**: a block that slides without friction learns to jump from platform to platform, above the void.
+- **Mover**: a sliding cube carries a block from A to B in closed rooms, jumping with it, and sometimes using another block as a step.
 
 ## Other projects
 
-- **[NeuroTrain](https://github.com/TimThieffenat/NeuroTrain)**: my deep learning library in Python, on top of NumPy. It trained the AIs of Snake, Pong, Racer, Walker, Flappy and Maze. Its page explains the models it contains, with an animation for each.
+- **[NeuroTrain](https://github.com/TimThieffenat/NeuroTrain)**: my deep learning library in Python, on top of NumPy. It trained the AIs of Snake, Pong, Racer, Walker, Flappy, Maze, Digits, Parkour and Mover. Its page explains the models it contains, with an animation for each.
 - **RiffFinder** and **RiffFinder Bass**: Android apps for guitarists and bass players. The fretboard and some patterns can be played in the browser.
 - **PerfectPitch**: an Android ear-training game, with a round to try.
 

@@ -1,9 +1,10 @@
 ---
 // The apps on the home page, each one with its animation.
-import { url } from '../url.js';
+import { language } from '../language.js';
 import ProjectScene from './ProjectScene.astro';
 
 const { projects } = Astro.props;
+const { t, url } = language(Astro);
 ---
 <ul class="tiles">
   {projects.map(({ id, data }) => (
@@ -12,7 +13,7 @@ const { projects } = Astro.props;
         <ProjectScene id={id} />
         <div class="cube">
           <h3>{data.title}</h3>
-          <span>{data.summary}</span>
+          <span>{t(data.summary)}</span>
         </div>
       </a>
     </li>

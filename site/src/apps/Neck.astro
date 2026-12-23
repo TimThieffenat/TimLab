@@ -1,23 +1,26 @@
 ---
 // The neck of RiffFinder: choose a scale, see its notes, tap one to hear it.
 import { ROOTS, SCALES, TUNINGS } from './theory.js';
+import { language } from '../language.js';
+
+const { t } = language(Astro);
 
 const { instrument, root, scale } = Astro.props;
 const sizes = Object.keys(TUNINGS[instrument]);
 ---
 <section data-neck={instrument}>
-  <h2>Scales on the neck</h2>
+  <h2>{t('Scales on the neck')}</h2>
   <div class="bar">
-    <select class="root" aria-label="Root note">{ROOTS.map((name) => <option selected={name === root}>{name}</option>)}</select>
-    <select class="scale" aria-label="Scale">{Object.keys(SCALES).map((name) => <option selected={name === scale}>{name}</option>)}</select>
+    <select class="root" aria-label={t('Root note')}>{ROOTS.map((name) => <option selected={name === root}>{name}</option>)}</select>
+    <select class="scale" aria-label={t('Scale')}>{Object.keys(SCALES).map((name) => <option value={name} selected={name === scale}>{t(name)}</option>)}</select>
     {sizes.length > 1 && (
-      <select class="size" aria-label="Strings">{sizes.map((n) => <option value={n}>{n} strings</option>)}</select>
+      <select class="size" aria-label={t('Strings')}>{sizes.map((n) => <option value={n}>{t('{n} strings', { n })}</option>)}</select>
     )}
-    <button class="degrees" type="button" aria-pressed="false">Degrees</button>
-    <button class="main" type="button">Play</button>
+    <button class="degrees" type="button" aria-pressed="false">{t('Degrees')}</button>
+    <button class="main" type="button">{t('Play')}</button>
   </div>
   <p class="error" role="alert"></p>
-  <div class="scroll"><div class="neck" role="group" aria-label="Notes on the neck. Arrow keys go from one to the next."></div></div>
+  <div class="scroll"><div class="neck" role="group" aria-label={t('Notes on the neck. Arrow keys go from one to the next.')}></div></div>
 </section>
 
 <style>
@@ -60,6 +63,7 @@ const sizes = Object.keys(TUNINGS[instrument]);
 </style>
 
 <script>
+  import { t } from '../translate.js';
   import { playOnce, stop } from './sound.js';
   import { noteName, octave, places, scaleNotes, TUNINGS } from './theory.js';
 
@@ -80,7 +84,7 @@ const sizes = Object.keys(TUNINGS[instrument]);
     };
     let spots;
 
-    const failed = () => (error.textContent = 'The sound could not be loaded. Try again.');
+    const failed = () => (error.textContent = t('The sound could not be loaded. Try again.'));
     function hear(list, step, length) {
       error.textContent = '';
       const hits = list.map((spot, n) => ({ at: n * step, notes: [spot.midi], length, gain: 0.7, spot }));
@@ -111,7 +115,7 @@ const sizes = Object.keys(TUNINGS[instrument]);
         spot.dot.style.setProperty('--color', `var(--d${spot.number})`);
         spot.dot.type = 'button';
         spot.dot.tabIndex = n ? -1 : 0; // one stop for the Tab key, then the arrows
-        spot.dot.ariaLabel = `${spot.name}, degree ${spot.degree}, ${noteName(tuning[spot.string])} string, ${spot.fret ? `fret ${spot.fret}` : 'open'}`;
+        spot.dot.ariaLabel = t(spot.fret ? '{note}, degree {degree}, {string} string, fret {fret}' : '{note}, degree {degree}, {string} string, open', { note: spot.name, degree: spot.degree, string: noteName(tuning[spot.string]), fret: spot.fret });
         spot.dot.append(Object.assign(document.createElement('span'), { textContent: spot[named] }));
         spot.dot.addEventListener('click', () => hear([spot], 0, 1.8));
       });

@@ -9,7 +9,7 @@ export const middle = size / 2;
 
 export function tray({ scene, look }, width = 34) {
   stand(scene, [middle, middle, width, 20]);
-  look(middle, middle, 38, 0.4);
+  look(middle, middle, width === 21 ? 28 : 38, 0.4); // a square tray has a frame of its own (squares, in home/stories.ts)
 }
 
 // A bar that can go from any point to any other. set(x, z, x, z), share draws only its beginning.

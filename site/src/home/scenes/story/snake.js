@@ -95,7 +95,7 @@ export const reach = {
       add(scene, new CylinderGeometry(0.35 + n * 0.3, 0.35 + n * 0.3, 0.3, 40), paint(high), across(n), 0.15, 23);
       add(scene, new CylinderGeometry(0.28, 0.28, 0.5, 20), paint(sun), across(n), 0.3, 23);
     });
-    add(scene, new BoxGeometry(30, 0.3, 0.16), paint(waiting), middle, 0.15, base - 141 * long);
+    add(scene, new BoxGeometry(30, 1.2, 0.16), paint(waiting), middle, 0.6, base - 141 * long - 0.08);
     const LOOP = 9;
     return (seconds) => {
       const t = seconds % LOOP;

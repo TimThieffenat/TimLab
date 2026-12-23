@@ -1,3 +1,5 @@
+import { t } from '../../translate.js';
+
 // What can be chosen, and the names of what the AI sees and does, in the order of observe() and step() in game.js.
 // The networks are in src/data/timelines/walker: person-human-2.json is a person with two human legs.
 // Those of the 100 meters are in the folder 100m.
@@ -11,7 +13,7 @@ export const CHOICES = [
 export const fileOf = ({ mode, body, legs, count }) =>
   `../../data/timelines/walker/${mode === '100m' ? '100m/' : ''}${body}-${legs}-${count}.json`;
 
-const each = (count, names) => Array.from({ length: count }, (_, n) => names.map((name) => `${name} ${n + 1}`)).flat();
+const each = (count, names) => Array.from({ length: count }, (_, n) => names.map((name) => `${t(name)} ${n + 1}`)).flat();
 
 export const labels = (count) => ({
   inputs: ['Leaning', 'Tipping', 'Speed', 'Rising', 'Height', 'Beat', 'Beat, later', ...each(count, ['Hip', 'Knee', 'Ground'])],

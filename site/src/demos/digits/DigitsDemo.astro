@@ -1,0 +1,235 @@
+---
+// The visitor draws a digit and a convolutional network reads it at every move of the pen, with all it computes on the
+// way drawn beside it. The networks come from workshop/train_digits.py.
+import '../game.css';
+import { stages } from './stages.js';
+import { language } from '../../language.js';
+
+const { t, number } = language(Astro);
+
+const size = stages.at(-1)!.model.layers.flatMap(({ weight, bias }: any) => [weight ?? [], bias ?? []]).flat(4).length;
+---
+<section class="game digits" aria-labelledby="digits-title">
+  <div class="head">
+    <h2 id="digits-title">{t('Draw a digit')}</h2>
+    <button type="button" class="button" data-clear>{t('Clear')}</button>
+  </div>
+  <p class="score" role="status"><span data-says>{t('It reads a')}</span> <strong data-answer>?</strong> <span data-sure></span></p>
+  <div class="stage">
+    <canvas class="field" role="img" aria-label={t('A board of 28 by 28 squares that holds the drawing. Beside it, the whole network: four pictures show what the first filters find in it, five smaller ones what the next filters find in those, and lines lead from there to the ten digits.')}></canvas>
+    <div class="pad" data-pad></div>
+  </div>
+  <div class="side">
+    <ol class="votes" aria-label={t('How sure it is of each digit')}>
+      {Array.from({ length: 10 }, (_, digit) => <li data-vote><i></i><span>{digit}</span></li>)}
+    </ol>
+    <fieldset class="pick" data-stages>
+      <legend>{t('Digits it has learned from')}</legend>
+      {stages.map(({ seen, score }, i) => (
+        <label>
+          <input type="radio" name="digits-stage" value={i} checked={i === stages.length - 1} />
+          <span><b>{number(seen)}</b><small>{t('{n}% right', { n: number(score, 1) })}</small></span>
+        </label>
+      ))}
+    </fieldset>
+    <fieldset class="pick back" data-back>
+      <legend>{t('Follow the answer back to')}</legend>
+      {[['off', 'Off'], ['second', 'Layer 2'], ['first', 'Layer 1'], ['pixels', 'Pixels']].map(([value, name]) => (
+        <label><input type="radio" name="digits-back" value={value} checked={value === 'off'} /><span>{t(name)}</span></label>
+      ))}
+    </fieldset>
+    <label class="least"><span>{t('Hide below')} <b data-least>{t('{n}%', { n: 20 })}</b></span><input type="range" min="0" max="95" step="5" value="20" data-floor /></label>
+  </div>
+  <p class="help" data-help set:html={t('Draw<span class="keys">, or press a key from 0 to 9</span><span class="touch"> with your finger</span>. This is the whole network, all {n} numbers of it: <span class="push">green</span> speaks for an answer, <span class="hold">white</span> against. Follow the answer back to see where it comes from.', { n: size })} />
+</section>
+
+<script>
+  import { gameSounds } from '../../sounds.js';
+  import { t } from '../../translate.js';
+  import { watchVisible } from '../scene.js';
+  import { createReader, shares } from './cnn.js';
+  import { createWriter, ink, placing, prepared } from './pen.js';
+  import { stages } from './stages.js';
+  import { project, trace } from './trace.js';
+  import { createDigitsView } from './view.js';
+
+  type Point = [number, number];
+
+  const root = document.querySelector<HTMLElement>('.digits')!;
+  const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+  const canvas = find<HTMLCanvasElement>('.field');
+  const pad = find('[data-pad]');
+  const says = find('[data-says]');
+  const answer = find('[data-answer]');
+  const sure = find('[data-sure]');
+  const votes = [...root.querySelectorAll<HTMLElement>('[data-vote]')].map((row) => ({ row, bar: row.querySelector('i')! }));
+  const floor = find<HTMLInputElement>('[data-floor]');
+  const view = createDigitsView(canvas, stages.at(-1)!.model);
+  const visible = watchVisible([canvas]);
+  const sounds = gameSounds(root);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let stage = Number(root.querySelector<HTMLInputElement>('[name=digits-stage]:checked')?.value ?? stages.length - 1); // the browser may remember a choice
+  let read = createReader(stages[stage].model);
+  let strokes: Point[][] = [];
+  let writer: ReturnType<typeof createWriter> | null = createWriter(); // writes by itself until the visitor draws
+  let once = false; // a key was pressed: it writes this digit and stops
+  let drawing: number | null = null; // the pointer that draws
+  let told = -1;
+
+  let level = root.querySelector<HTMLInputElement>('[name=digits-back]:checked')?.value ?? 'off'; // how far back the answer is followed
+
+  const write = (element: Element, text: string) => { if (element.textContent !== text) element.textContent = text; };
+
+  function look() {
+    const picture = prepared(strokes);
+    const layers = read(picture);
+    const empty = !strokes.length;
+    view?.show(ink(strokes), empty ? layers.map((values) => new Float64Array(values.length)) : layers);
+    const parts = shares(layers.at(-1));
+    const best = parts.indexOf(Math.max(...parts));
+    const heat = level === 'off' || empty ? new Float64Array(picture.length) : project(trace(stages[stage].model, picture, layers, best, level), placing(strokes));
+    view?.warm(heat.map((value) => (value * 100 >= Number(floor.value) ? value : 0)));
+    says.parentElement!.ariaLive = writer && !once ? 'off' : 'polite'; // screen readers leave alone what the page writes by itself
+    write(says, empty ? t('Waiting for ink') : parts[best] > 0.6 ? t('It reads a') : t('It hesitates, maybe a'));
+    write(answer, empty ? '?' : String(best));
+    write(sure, empty ? '' : t('{n}% sure', { n: Math.floor(parts[best] * 100) }));
+    votes.forEach(({ row, bar }, digit) => {
+      bar.style.transform = `scaleY(${empty ? 0 : parts[digit]})`;
+      row.classList.toggle('best', !empty && digit === best);
+    });
+    if (!empty && told !== best && parts[best] > 0.6) sounds.light(told = best);
+    if (empty) told = -1;
+  }
+
+  function clear() {
+    writer = null;
+    drawing = null;
+    strokes = [];
+    look();
+  }
+
+  function pointOf({ clientX, clientY }: PointerEvent) {
+    const box = canvas.getBoundingClientRect();
+    return view!.toBoard((clientX - box.left) / box.width, (clientY - box.top) / box.height) as Point;
+  }
+
+  if (view) {
+    pad.addEventListener('pointerdown', (event) => {
+      if (!event.isPrimary || event.button) return;
+      event.preventDefault();
+      pad.setPointerCapture(event.pointerId);
+      if (writer) clear(); // what the page wrote makes room for the visitor
+      drawing = event.pointerId;
+      strokes.push([pointOf(event)]);
+      look();
+    });
+    pad.addEventListener('pointermove', (event) => {
+      if (event.pointerId !== drawing) return;
+      // A fast hand moves several times between two pictures.
+      const moves = event.getCoalescedEvents?.() ?? [];
+      for (const move of moves.length ? moves : [event]) strokes.at(-1)!.push(pointOf(move));
+      look();
+    });
+    for (const type of ['pointerup', 'pointercancel'] as const) pad.addEventListener(type, ({ pointerId }) => { if (pointerId === drawing) drawing = null; });
+
+    addEventListener('keydown', (event) => {
+      if (!/^\d$/.test(event.key) || event.ctrlKey || event.metaKey || event.altKey || drawing !== null || !visible.has(canvas)) return;
+      writer ??= createWriter();
+      writer.write(Number(event.key));
+      once = true;
+      if (calm) [strokes, writer] = [writer.whole, null];
+      look();
+    });
+  }
+  find('[data-clear]').addEventListener('click', clear);
+  find('[data-stages]').addEventListener('change', (event) => {
+    stage = Number((event.target as HTMLInputElement).value);
+    read = createReader(stages[stage].model);
+    view?.setModel(stages[stage].model);
+    look();
+  });
+
+  const follow = () => {
+    level = root.querySelector<HTMLInputElement>('[name=digits-back]:checked')!.value;
+    floor.disabled = level === 'off';
+    write(find('[data-least]'), t('{n}%', { n: floor.value }));
+  };
+  for (const control of [find('[data-back]'), floor]) control.addEventListener('input', () => { follow(); look(); });
+  follow();
+
+  if (!view) {
+    for (const control of root.querySelectorAll<HTMLButtonElement>('button, input')) control.disabled = true;
+    write(find('[data-help]'), t('This page needs 3D graphics, which this browser has turned off.'));
+  } else {
+    view.setModel(stages[stage].model);
+    if (calm) [strokes, writer] = [writer!.whole, null];
+    look();
+
+    // The part of the canvas where one draws: the rest lets a finger scroll the page.
+    const settle = () => {
+      view.draw(0);
+      const { left, top, right, bottom } = view.place();
+      Object.assign(pad.style, { left: `${left * 100}%`, top: `${top * 100}%`, width: `${(right - left) * 100}%`, height: `${(bottom - top) * 100}%` });
+    };
+    new ResizeObserver(settle).observe(canvas);
+
+    let last = 0;
+    const frame = (now: number) => {
+      const elapsed = Math.min(100, now - last);
+      last = now;
+      if (visible.has(canvas)) {
+        if (writer) {
+          const before = strokes.flat().length;
+          strokes = writer.next(elapsed);
+          const finished = strokes.length === writer.whole.length && strokes.at(-1)!.length === writer.whole.at(-1)!.length;
+          if (strokes.flat().length !== before || !finished) look();
+          if (once && finished) [strokes, writer, once] = [writer.whole, null, false];
+        }
+        view.draw(elapsed);
+      }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+</script>
+
+<style>
+  .digits {
+    grid-template: 'title title' auto 'stage score' auto 'stage side' 1fr 'help side' auto / minmax(0, calc(2 * (100vh - 17rem))) minmax(18rem, 22rem); /* all of it shows under the title */
+    gap: 1.25rem clamp(1.5rem, 3vw, 3rem);
+  }
+  .head { grid-area: title; display: flex; gap: 1rem; align-items: center; justify-content: space-between; }
+  .head .button { min-width: 0; flex: none; margin-block: -0.4rem; }
+  .help { grid-area: help; max-width: 62ch; }
+  .stage { grid-area: stage; position: relative; }
+  .digits .field { aspect-ratio: 2; }
+  .pad { position: absolute; cursor: crosshair; touch-action: none; }
+  .digits .side { grid-area: side; justify-items: stretch; gap: 0.85rem; max-width: none; }
+  .score { grid-area: score; display: flex; flex-wrap: wrap; gap: 0 0.6rem; align-items: baseline; min-height: 4rem; }
+  .score strong { min-width: 1ch; }
+
+  .votes { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 0.4rem; margin: 0; padding: 0; list-style: none; text-align: center; font-weight: 700; }
+  .votes i { display: block; height: 4rem; margin-bottom: 0.2rem; background: var(--steel); transform-origin: bottom; }
+  .votes li { background: linear-gradient(var(--night), var(--night)) top / 100% 4rem no-repeat; }
+  .best { color: var(--sun); }
+  .best i { background: var(--sun); }
+
+  .pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
+
+  .back { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .least { display: flex; gap: 1rem; align-items: center; }
+  .least span { white-space: nowrap; }
+  .least b { display: inline-block; min-width: 3ch; }
+  .least input { flex: 1; width: 0; min-height: 1.75rem; accent-color: var(--sun); }
+  .least:has(:disabled) { opacity: 0.5; }
+
+  @media (max-width: 72rem) { /* the answer stays in sight above the board */
+    .digits { grid-template: 'title' auto 'score' auto 'stage' auto 'side' auto 'help' auto / minmax(0, 1fr); }
+    .digits .side { max-width: 40rem; }
+  }
+  @media (max-width: 26rem) { .pick { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 40rem) {
+    .digits .field { aspect-ratio: 28 / 51; }
+  }
+</style>

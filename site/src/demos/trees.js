@@ -3,10 +3,10 @@
 //   const grass = new InstancedMesh(tuft(), blades(0.25), count);
 //   breeze.value = seconds;                                          once per frame, moves everything in the wind
 import {
-  BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, Mesh, MeshLambertMaterial, PlaneGeometry, ShaderChunk, Vector3,
+  BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, ShaderChunk, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { color, drawnTexture, grain, paint } from './scene.js';
+import { color, drawnTexture, grain, haloTexture, paint } from './scene.js';
 
 const gray = (value) => new Color(value, value, value);
 const between = (low, high) => low + Math.random() * (high - low);
@@ -35,7 +35,8 @@ const NEEDLES = [0.5, 0.5];
 const PLAIN = [0.5, 0.25];
 const WOOD = [2, 0.25]; // plain too, past the edge of the picture: how the shader knows it from leaves
 function sprays() {
-  return (picture ??= drawnTexture(512, (ctx) => {
+  return (picture ??= drawnTexture(1024, (ctx) => {
+    ctx.scale(2, 2); // drawn as if it were 512 wide
     // Hardly visible, but it keeps the edges of the leaves from turning black.
     ctx.fillStyle = 'rgb(255 255 255 / 0.02)';
     ctx.fillRect(0, 0, 512, 256);
@@ -55,18 +56,26 @@ function sprays() {
       ctx.fill();
       ctx.restore();
     }
-    // The branch starts at the bottom.
+    // The branch starts at the bottom. Twigs leave it on both sides, each with its needles.
     ctx.lineCap = 'round';
-    for (let share = 0; share < 1; share += 0.028) {
+    for (let share = 0; share < 1; share += 0.052) {
       for (const side of [-1, 1]) {
-        const long = 112 * (1 - share) ** 0.75 + 10;
-        const [x, y] = [384, 250 - share * 225];
-        ctx.strokeStyle = tone();
-        ctx.lineWidth = 8;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.quadraticCurveTo(x + side * long * 0.6, y - long * 0.12, x + side * long, y - long * between(0.3, 0.55));
-        ctx.stroke();
+        const long = 104 * (1 - share) ** 0.75 + 12;
+        const turn = -Math.PI / 2 + side * between(0.95, 1.2) * (1 - 0.35 * share); // the way the twig goes
+        const [ahead, across] = [Math.cos(turn), Math.sin(turn)];
+        ctx.lineWidth = 3.4;
+        for (let at = 0; at < long; at += 4.2) {
+          const [x, y] = [384 + ahead * at, 250 - share * 225 + across * at];
+          ctx.strokeStyle = tone();
+          for (const way of [-1, 1]) {
+            const needle = turn + way * between(0.5, 0.8);
+            const reach = between(13, 20) * (1 - (0.45 * at) / long);
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + reach * Math.cos(needle), y + reach * Math.sin(needle));
+            ctx.stroke();
+          }
+        }
       }
     }
   }));
@@ -202,6 +211,19 @@ export function tuft(count = 5) {
   geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
   return geometry;
+}
+
+// The ground is darker at the foot of the trees, given as [x, z, size].
+export function feet(spots) {
+  const shades = new InstancedMesh(
+    new PlaneGeometry(0.75, 0.75).rotateX(-Math.PI / 2),
+    new MeshBasicMaterial({ color: 0x000000, map: haloTexture(), transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    spots.length,
+  );
+  const place = new Matrix4();
+  spots.forEach(([x, z, size], n) => shades.setMatrixAt(n, place.makeScale(size, 1, size).setPosition(x, 0.006 * size, z)));
+  shades.frustumCulled = false;
+  return shades;
 }
 
 // Smooth random heights between 0 and 1, for patches of anything.

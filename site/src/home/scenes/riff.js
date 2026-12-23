@@ -49,6 +49,28 @@ function sign(text, size, tint) {
   return plane;
 }
 
+// The grain of wood, along the neck: thin streaks, a few of them darker, and pores.
+const wood = () => {
+  const map = drawnTexture(512, (ctx) => {
+    ctx.fillStyle = '#d8d8d8';
+    ctx.fillRect(0, 0, 512, 512);
+    for (let n = 0; n < 420; n++) {
+      const [y, bend, dark] = [Math.random() * 512, (Math.random() - 0.5) * 14, Math.random() ** 3];
+      ctx.strokeStyle = `rgb(${dark > 0.3 || n % 2 ? '0 0 0' : '255 255 255'} / ${0.05 + 0.22 * dark})`;
+      ctx.lineWidth = 0.6 + 2.5 * Math.random() ** 2;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.bezierCurveTo(170, y + bend, 340, y - bend, 512, y); // both ends meet when the picture repeats
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgb(0 0 0 / 0.3)';
+    for (let n = 0; n < 700; n++) ctx.fillRect(Math.random() * 512, Math.random() * 512, 4 + Math.random() * 12, 0.8);
+  });
+  map.wrapS = map.wrapT = RepeatWrapping;
+  map.repeat.set(2, 1);
+  return map;
+};
+
 function create(stage, { open, thick, wound, frets: [first, last], deep, disc, beat, tilt, turn, dots, riff }) {
   stage.scene.background = color('--ink');
   const middle = SIZE / 2;
@@ -67,7 +89,7 @@ function create(stage, { open, thick, wound, frets: [first, last], deep, disc, b
   const stringZ = (n) => (deep - 1.7) * (0.5 - n / (open.length - 1));
 
   const long = SIZE + 8;
-  add(scene, new BoxGeometry(long, 0.7, deep), paint(dots ? steel.clone().lerp(night, 0.5) : night.clone().lerp(ink, 0.5), { roughness: 0.85 }), 0, -0.35, 0);
+  add(scene, new BoxGeometry(long, 0.7, deep), paint(dots ? steel.clone().lerp(night, 0.5) : night.clone().lerp(ink, 0.5), { roughness: 0.7, map: wood() }), 0, -0.35, 0);
   for (const side of [-1, 1]) add(scene, new BoxGeometry(long, 0.74, 0.12), paint(dots ? night : sky, { roughness: 0.5 }), 0, -0.35, side * (deep / 2 + 0.06));
   const metal = paint(sky, { roughness: 0.25, metalness: 0.6 });
   for (let fret = first - 2; fret <= last + 1; fret++) {

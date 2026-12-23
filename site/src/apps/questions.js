@@ -1,5 +1,6 @@
 // The questions of PerfectPitch, first tier of four of its modes. Each answer knows its own sound, so that the
 // visitor can compare them afterward. Sounds are lists of { at, notes, length, cents, mark }.
+import { t } from '../translate.js';
 import { noteName } from './theory.js';
 
 export const ROUND = 10;
@@ -15,24 +16,24 @@ const makers = {
     // C is the one above: the one below is the reference.
     const sound = (n) => [{ at: 0, notes: [60], length: 1.1 }, { at: 1.25, notes: [60 + (n || 12)], length: 1.8 }];
     return {
-      prompt: 'Which note is it?',
-      detail: 'Reference: C',
+      prompt: t('Which note is it?'),
+      detail: t('Reference: C'),
       answers: pool.map((n) => ({ text: noteName(n), sound: sound(n) })),
       right: pool.indexOf(right),
-      reveal: `It was ${noteName(right)}.`,
+      reveal: t('It was {note}.', { note: noteName(right) }),
     };
   },
   intervals() {
-    const pool = [[4, 'Major 3rd', 'M3'], [7, 'Perfect 5th', 'P5'], [12, 'Octave', 'P8']];
+    const pool = [[4, t('Major 3rd'), 'M3'], [7, t('Perfect 5th'), 'P5'], [12, t('Octave'), 'P8']];
     const low = between(50, 62);
     const right = between(0, 2);
     const [size, name] = pool[right];
     return {
-      prompt: 'Which interval?',
-      detail: 'Two notes, going up',
+      prompt: t('Which interval?'),
+      detail: t('Two notes, going up'),
       answers: pool.map(([n, text, sub]) => ({ text, sub, sound: [{ at: 0, notes: [low], length: 0.95 }, { at: 1.05, notes: [low + n], length: 1.8 }] })),
       right,
-      reveal: `${name}: ${noteName(low)} → ${noteName(low + size)}.`,
+      reveal: t('{interval}: {from} → {to}.', { interval: name, from: noteName(low), to: noteName(low + size) }),
     };
   },
   chords() {
@@ -43,11 +44,11 @@ const makers = {
       return [...notes.map((note, n) => ({ at: n * 0.42, notes: [note], length: 0.9 })), { at: 1.41, notes, length: 2 }];
     };
     return {
-      prompt: 'Which chord?',
-      detail: 'Arpeggio going up',
-      answers: [{ text: 'Major', sub: 'C', sound: sound(4) }, { text: 'Minor', sub: 'Cm', sound: sound(3) }],
+      prompt: t('Which chord?'),
+      detail: t('Arpeggio going up'),
+      answers: [{ text: t('Major'), sub: 'C', sound: sound(4) }, { text: t('Minor'), sub: 'Cm', sound: sound(3) }],
       right,
-      reveal: `It was ${noteName(root)}${right ? 'm (minor)' : ' (major)'}.`,
+      reveal: t(right ? 'It was {note}m (minor).' : 'It was {note} (major).', { note: noteName(root) }),
     };
   },
   tuning() {
@@ -57,8 +58,8 @@ const makers = {
     const cents = pick([-50, 50]);
     const notes = shape.map((step) => root + step);
     return {
-      prompt: 'Which note is out of tune?',
-      detail: '50 cents off',
+      prompt: t('Which note is out of tune?'),
+      detail: t('50 cents off'),
       sound: notes.map((note, n) => ({ at: n * 0.7, notes: [note], length: 0.65, cents: n === right ? cents : 0, mark: n })),
       // The wrong one is played in tune, then as it was.
       answers: notes.map((note, n) => ({
@@ -67,7 +68,7 @@ const makers = {
         sound: [{ at: 0, notes: [note], length: 0.8 }, ...(n === right ? [{ at: 0.95, notes: [note], length: 0.8, cents }] : [])],
       })),
       right,
-      reveal: `Note ${right + 1} was 50 cents too ${cents > 0 ? 'high' : 'low'}.`,
+      reveal: t(cents > 0 ? 'Note {n} was 50 cents too high.' : 'Note {n} was 50 cents too low.', { n: right + 1 }),
     };
   },
 };
