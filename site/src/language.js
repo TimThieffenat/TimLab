@@ -10,7 +10,7 @@ import french from './french.js';
 import { url as address } from './url.js';
 
 // What exists in French: each one has its file in pages/fr/.
-const inFrench = (path) => ['/', '/timlab/', '/about/'].includes(path) || path.startsWith('/projects/');
+const inFrench = (path) => ['/', '/sandbox/', '/engine-room/', '/about/'].includes(path) || path.startsWith('/projects/');
 
 export function language({ currentLocale, url: { pathname } }) {
   const lang = currentLocale === 'fr' ? 'fr' : 'en';

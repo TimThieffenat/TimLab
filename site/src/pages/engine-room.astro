@@ -1,0 +1,7 @@
+---
+// The page of NeuroTrain, at the name it has in the menu.
+import Project, { getStaticPaths } from './projects/[id].astro';
+
+const { props } = (await getStaticPaths()).find(({ params }) => params.id === 'neurotrain');
+---
+<Project {...props} />

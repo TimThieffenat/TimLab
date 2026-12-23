@@ -3,7 +3,7 @@
 //   const view = createBlocksView(canvas);                         null without 3D support
 //   view.setPlace({ blocks, room: [-5, -5, 5, 5, 3] });            left, back, right, front, height of the walls
 //   view.setPlace({ blocks });                                     without a room: platforms above the void
-//   view.draw({ players, crates, goal, pressed, elapsed, whole });  once per frame
+//   view.draw({ players, crates, goal, pressed, elapsed, whole, sensors });  once per frame
 // blocks are straight and still: [left, bottom, back, right, top, front], in meters, y pointing up.
 // A player is { kind, at, way, holds }: kind is 'runner', 'cat' or 'mouse', at the middle of its underside [x, y, z], way
 // where it heads [x, z], and holds is true when it carries a block. block is then where it holds it, at the middle of its
@@ -11,8 +11,9 @@
 // A crate is { at, cargo }: cargo is true for the one to deliver, drawn in the color of the goal.
 // buildBodies() and buildLoose() give the characters and a block to other drawings.
 // goal is the spot to reach, [x, y, z], or nothing. With pressed, true or false, it is a button that a block pushes down.
+// sensors are lasers from the first player, up to 16: { way: [x, z], at }, at being the spot it found, or nothing.
 // Above the void, the camera follows the first player. In a room, it comes closer to the action. Neither when whole is true.
-import { AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, Float32BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Points, PointsMaterial, RingGeometry, ShaderMaterial, SphereGeometry, SpotLight, Sprite, Vector3 } from 'three';
+import { AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, Float32BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Points, PointsMaterial, Quaternion, RingGeometry, ShaderMaterial, SphereGeometry, SpotLight, Sprite, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { color, createStage, drawnTexture, floatingLights, glow, haloTexture, metal, neon, paint, worn } from '../scene.js';
@@ -29,6 +30,7 @@ const CLOSEST = 0.72; // share of a room that the camera shows at least
 const TOWERS = 44; // far below
 const MARKS = 48; // of light, left on the ground by whoever slides
 const WAVES = 5;
+const LASERS = 16;
 
 const UP = new Vector3(0, 1, 0);
 const dice = (n, turn) => { // always the same, so that the city does not change when a game starts again
@@ -425,6 +427,35 @@ export function createBlocksView(canvas) {
     return Object.assign(wave, { age: 1, size: 1, power: 1 });
   });
   let nextWave = 0;
+  // One laser for each sensor: a line to the spot it found, with a dot there, or a short gray one.
+  const [lasers, dots] = [new CylinderGeometry(1, 1, 1, 6).translate(0, 0.5, 0), new SphereGeometry(0.07, 12, 8)].map((shape) => {
+    const mesh = new InstancedMesh(shape, new MeshBasicMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false }), LASERS);
+    for (let n = 0; n < LASERS; n++) mesh.setColorAt(n, bright);
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    scene.add(mesh);
+    return mesh;
+  });
+  const [lost, from, to, turn, size] = [mix(steel, ink, 0.3), new Vector3(), new Vector3(), new Quaternion(), new Vector3()];
+  function shoot([x, y, z], sensors) {
+    lasers.visible = dots.visible = sensors.length > 0;
+    sensors.forEach(({ way, at }, n) => {
+      from.set(x + way[0] * BODY * 0.6, y + BODY / 2, z + way[1] * BODY * 0.6);
+      if (at) to.set(...at).sub(from);
+      else to.set(way[0], 0, way[1]).multiplyScalar(0.7);
+      const long = to.length();
+      const thick = at ? 0.02 : 0.012;
+      turn.setFromUnitVectors(UP, to.divideScalar(long || 1));
+      lasers.setMatrixAt(n, spots.compose(from, turn, size.set(thick, long, thick)));
+      lasers.setColorAt(n, at ? bright : lost);
+      if (at) spots.makeTranslation(...at);
+      else spots.makeScale(0, 0, 0);
+      dots.setMatrixAt(n, spots);
+    });
+    lasers.count = dots.count = sensors.length;
+    lasers.instanceMatrix.needsUpdate = lasers.instanceColor.needsUpdate = dots.instanceMatrix.needsUpdate = true;
+  }
+
   function spread(x, y, z, value, size, power) {
     const wave = waves[nextWave++ % WAVES];
     wave.position.set(x, y + 0.03, z);
@@ -630,7 +661,8 @@ export function createBlocksView(canvas) {
 
   const [grass, stone] = [floor.color.clone(), mix(ink, steel, 0.16)]; // the floor of puzzles, and of chases
 
-  function draw({ players: list, crates = [], goal = null, pressed, elapsed = 16, whole = false }) {
+  function draw({ players: list, crates = [], goal = null, pressed, elapsed = 16, whole = false, sensors = [] }) {
+    shoot(list[0]?.at ?? [0, 0, 0], sensors);
     for (const [kind, body] of Object.entries(players)) {
       const player = list.find((one) => one.kind === kind);
       body.visible = Boolean(player);

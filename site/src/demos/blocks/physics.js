@@ -13,12 +13,12 @@ const LOADED = 0.6;
 const REACH = 0.4;
 const [ARM, HAND] = [0.8, 4];
 const EPS = 1e-6;
-const FAR = 5;
+export const FAR = 5;
 const D = 0.7071067811865476;
 const AROUND = [[1, 0], [D, D], [0, 1], [-D, D], [-1, 0], [-D, -D], [0, -1], [D, -D]];
 const { abs, max, min, sqrt } = Math;
 const [A, B] = [0.9238795325112867, 0.3826834323650898];
-const FINE = [[1, 0], [A, B], [D, D], [B, A], [0, 1], [-B, A], [-D, D], [-A, B], [-1, 0], [-A, -B], [-D, -D], [-B, -A], [0, -1], [B, -A], [D, -D], [A, -B]];
+export const FINE = [[1, 0], [A, B], [D, D], [B, A], [0, 1], [-B, A], [-D, D], [-A, B], [-1, 0], [-A, -B], [-D, -D], [-B, -A], [0, -1], [B, -A], [D, -D], [A, -B]];
 const clip = (value) => max(-2, min(2, value));
 
 const free = (boxes, skip, x0, y0, z0, x1, y1, z1) => !boxes.some((o, b) => b !== skip

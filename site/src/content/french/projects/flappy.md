@@ -10,7 +10,7 @@ Les deux meilleurs oiseaux continuent sans changer. Les 98 autres sont remplacé
 
 La plupart des changements ne font rien ou rendent l’oiseau moins bon. De temps en temps, l’un d’eux vole mieux que ses parents. Les changements diminuent à chaque génération : grands pour explorer, petits pour peaufiner.
 
-L’algorithme génétique fait partie de [NeuroTrain](../neurotrain/).
+L’algorithme génétique fait partie de [NeuroTrain](../../engine-room/).
 
 ## Un parcours de plus en plus dur
 

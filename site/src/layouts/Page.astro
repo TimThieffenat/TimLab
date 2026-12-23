@@ -7,11 +7,11 @@ import { language } from '../language.js';
 import '../styles/global.css';
 
 const { t, url, lang, both } = language(Astro);
-const { title, description, section } = Astro.props; // section: the entry of the menu this page belongs to, such as '/timlab/' for a game
+const { title, description, section } = Astro.props; // section: the entry of the menu this page belongs to, such as '/sandbox/' for a game
 const { pathname } = Astro.url;
 const menu = [
-  ['Sandbox', '/timlab/'],
-  ['Engine Room', '/projects/neurotrain/'],
+  ['Sandbox', '/sandbox/'],
+  ['Engine Room', '/engine-room/'],
   ['Work', '/#work'],
   ['Apps', '/#apps'],
   ['About', '/about/'],

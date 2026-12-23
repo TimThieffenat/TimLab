@@ -1,0 +1,6 @@
+---
+// The address of this page before it took the name of its entry in the menu. Links already shared still lead to it.
+import { language } from '../../language.js';
+
+return Astro.redirect(language(Astro).url('/engine-room/'), 301);
+---

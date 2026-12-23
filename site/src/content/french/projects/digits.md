@@ -4,7 +4,7 @@ Personne ne lui a dit à quoi ressemble un sept. On lui a montré des chiffres �
 
 La première couche fait glisser quatre filtres sur le dessin, de 4 cases sur 4 chacun. Avant l’entraînement, ce n’est que du bruit. Puis chacun se met à chercher quelque chose, comme un bord ou une pente. La deuxième couche en a cinq de plus, qui cherchent des motifs dans ce que les premiers ont trouvé, et la dernière couche pèse le tout.
 
-Cela fait 713 nombres à apprendre, et ils travaillent tous sur le tableau ci-dessus. Les exemples habituels pour cette tâche en ont des dizaines de milliers. J’ai construit le réseau couche par couche avec [NeuroTrain](../neurotrain/) et je l’ai entraîné à partir de zéro : rien ne vient d’un modèle existant.
+Cela fait 713 nombres à apprendre, et ils travaillent tous sur le tableau ci-dessus. Les exemples habituels pour cette tâche en ont des dizaines de milliers. J’ai construit le réseau couche par couche avec [NeuroTrain](../../engine-room/) et je l’ai entraîné à partir de zéro : rien ne vient d’un modèle existant.
 
 Une fois qu’il a répondu, vous pouvez faire le chemin inverse. La page remonte la réponse à travers les couches et allume les cases qui ont parlé pour elle.
 

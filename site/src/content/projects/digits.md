@@ -19,7 +19,7 @@ Nobody told it what a seven looks like. It was shown handwritten digits, guessed
 
 The first layer slides four filters over the drawing, 4 by 4 squares each. Before training they are pure noise. Then each one settles on something to look for, such as an edge or a slope. The second layer has five more, which look for patterns in what the first ones found, and the last layer weighs it all.
 
-That makes 713 numbers to learn, and all of them are at work on the board above. The usual examples for this task have tens of thousands. I set up the network layer by layer with [NeuroTrain](../neurotrain/) and trained it from zero: no part of it comes from an existing model.
+That makes 713 numbers to learn, and all of them are at work on the board above. The usual examples for this task have tens of thousands. I set up the network layer by layer with [NeuroTrain](../../engine-room/) and trained it from zero: no part of it comes from an existing model.
 
 Once it has answered, you can go the other way. The page follows the answer back through the layers and lights up the squares that spoke for it.
 

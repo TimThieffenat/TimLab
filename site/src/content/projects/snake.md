@@ -23,7 +23,7 @@ Eighteen numbers. For each of its three moves: whether it is deadly, whether it 
 
 ## Two hundred generations
 
-The neural network is small: one or two hidden layers of 8 to 64 neurons, as you choose, built and trained with [NeuroTrain](../neurotrain/). In each generation, 64 slightly different copies of it play the same 16 games, and it moves toward the ones that did best. Filling the board is worth more than all the apples together, so the copies that win lead the way.
+The neural network is small: one or two hidden layers of 8 to 64 neurons, as you choose, built and trained with [NeuroTrain](../../engine-room/). In each generation, 64 slightly different copies of it play the same 16 games, and it moves toward the ones that did best. Filling the board is worth more than all the apples together, so the copies that win lead the way.
 
 The training games are on boards of 8 by 8 and 12 by 12, and the network plays on the others without any new training. Each one was trained three times, and only the best is here. The average score under the choices comes from 300 games on a board of 12 by 12.
 

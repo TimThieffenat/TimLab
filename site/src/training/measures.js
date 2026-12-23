@@ -220,20 +220,20 @@ export const measures = {
   ],
   mover: ({ history }) => [
     {
-      name: 'Blocks delivered',
-      xName: 'Generations',
+      name: 'Rooms solved',
+      xName: 'Rooms practiced',
       unit: '%',
       raw: true,
-      lines: [['The four rooms with one block', 0, 4], ['The two that need a step', 4, 6]].map(([name, from, to]) => ({
+      lines: [['The four kinds with one block', 0, 4], ['The three that need a step', 4, 7]].map(([name, from, to]) => ({
         name,
-        points: history.map(({ generation, won }) => [generation, won.slice(from, to).reduce((sum, share) => sum + share, 0) / (to - from)]),
+        points: history.map(({ rooms, won }) => [rooms, won.slice(from, to).reduce((sum, share) => sum + share, 0) / (to - from)]),
       })),
-      text: 'How often the cube delivers the green block in time, over 50 attempts in each room, with sizes that change every time. There is no loss here: evolution only needs to know which copies did best.',
+      text: 'How often the button is pressed in time, in 60 rooms of each kind that it never saw. The network that moves the cube is already trained and does not change: only the one that chooses what to do is learning.',
       moments: [
-        { at: 0, line: 0, title: 'It jumps, but carries nothing', text: 'It arrives from the courses knowing how to slide and jump. It has never held a block, and does not deliver a single one.' },
-        { at: 40, line: 0, title: 'It learns to let go', text: 'Forty generations later, two blocks out of three arrive in the simple rooms.' },
-        { at: 340, line: 1, title: 'One step back', text: 'With a step to build, the score falls from 84% to 69%. The changes from one generation to the next are still large, and one can undo what another had learned.' },
-        { at: 600, line: 1, title: 'Smaller changes', text: 'From here on, the changes are smaller and each copy gets more attempts. The score no longer drops below 99%.' },
+        { at: 0, line: 0, title: 'It tries anything', text: 'Before any practice, it never presses the button, in any of the seven kinds of rooms.' },
+        { at: 30_000, line: 0, title: 'More than walls', text: 'So far it has mostly practiced rooms with a wall. Yet it already gets over gaps and up the stairs, 9 times out of 10.' },
+        { at: 90_000, line: 1, title: 'A block can be a step', text: 'In 15,000 rooms, the score of the hard rooms goes from 1 out of 10 to 6 out of 10. It has found out what the gray block is for.' },
+        { at: 120_000, line: 1, title: 'All seven kinds', text: 'From here on, it presses the button in at least 9 rooms out of 10, whatever the kind.' },
       ],
     },
   ],

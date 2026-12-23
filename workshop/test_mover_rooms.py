@@ -51,13 +51,13 @@ def reach(origin, tops, helpers):
 
 def solved(room, helpers):
     tops = [[-HALF, 0, -HALF, HALF, 0, HALF], *room["blocks"]]
-    start, cargo, goal = (under(room[key], tops) for key in ("start", "cargo", "goal"))
+    start, cargo, goal = (under(room[key], tops) for key in ("start", "cargo", "button"))
     return cargo in reach(start, tops, helpers) and goal in reach(cargo, tops, helpers)
 
 
 def test_rooms():
     for room in DATA["rooms"]:
-        things = [*room["blocks"], cube(room["start"], BODY), cube(room["cargo"]), cube(room["goal"]), *map(cube, room["helpers"])]
+        things = [*room["blocks"], cube(room["start"], BODY), cube(room["cargo"]), cube(room["button"]), *map(cube, room["helpers"])]
         for n, a in enumerate(things):
             assert min(a[0], a[2]) >= -HALF and max(a[3], a[5]) <= HALF, room["name"]
             assert not any(overlap(a, b) for b in things[n + 1 :]), room["name"]

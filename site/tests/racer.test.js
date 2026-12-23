@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { botAction } from '../src/demos/racer/bots.js';
 import { Racer } from '../src/demos/racer/game.js';
+import { labels } from '../src/demos/racer/labels.js';
 
 test('the website Racer follows the same rules as the training one', () => {
   const games = JSON.parse(readFileSync(new URL('./racer-games.json', import.meta.url), 'utf8'));
@@ -73,4 +74,13 @@ test('cutting a bend across the grass still counts', () => {
   [game.x, game.y] = tiles.at(-1).map((value) => value + 0.5);
   game.step(6);
   assert.equal(game.finished, false);
+});
+
+test('every input of the networks has its own name', () => {
+  for (const rays of [8, 12, 20, 32]) {
+    const { inputs } = labels(rays);
+    assert.equal(inputs.length, new Racer(Math.random, undefined, false, rays).observe().length);
+    assert.ok(inputs.every(Boolean));
+    assert.equal(new Set(inputs).size, inputs.length);
+  }
 });

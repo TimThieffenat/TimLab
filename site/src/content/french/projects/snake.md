@@ -6,7 +6,7 @@ Dix-huit nombres. Pour chacun de ses trois coups : s’il est mortel, s’il m�
 
 ## Deux cents générations
 
-Le réseau de neurones est petit : une ou deux couches cachées de 8 à 64 neurones, à vous de choisir, construites et entraînées avec [NeuroTrain](../neurotrain/). À chaque génération, 64 copies un peu différentes jouent les mêmes 16 parties, et il se rapproche de celles qui ont le mieux réussi. Remplir le plateau vaut plus que toutes les pommes réunies, donc les copies qui gagnent montrent la voie.
+Le réseau de neurones est petit : une ou deux couches cachées de 8 à 64 neurones, à vous de choisir, construites et entraînées avec [NeuroTrain](../../engine-room/). À chaque génération, 64 copies un peu différentes jouent les mêmes 16 parties, et il se rapproche de celles qui ont le mieux réussi. Remplir le plateau vaut plus que toutes les pommes réunies, donc les copies qui gagnent montrent la voie.
 
 Les parties d’entraînement se jouent sur des plateaux de 8 sur 8 et de 12 sur 12, et le réseau joue sur les autres sans nouvel entraînement. Chacun a été entraîné trois fois, et seul le meilleur est ici. Le score moyen sous les réglages vient de 300 parties sur un plateau de 12 sur 12.
 

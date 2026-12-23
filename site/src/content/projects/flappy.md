@@ -25,7 +25,7 @@ The two best birds go on unchanged. The 98 others are replaced by children. To c
 
 Most changes do nothing or make a bird worse. Now and then, one of them flies better than its parents. The changes get smaller with each generation: large ones to explore, small ones to polish.
 
-The genetic algorithm is part of [NeuroTrain](../neurotrain/).
+The genetic algorithm is part of [NeuroTrain](../../engine-room/).
 
 ## A course that gets harder
 

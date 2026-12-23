@@ -21,7 +21,7 @@ Seven numbers describe the body: how much it leans and how fast it tips over, it
 
 ## The best lead the way
 
-Every network here was trained with my own library, [NeuroTrain](../neurotrain/). The copies go in pairs: what one adds to a weight, the other takes away. They are then ranked from worst to best, and only the ranking counts, so one lucky attempt cannot pull the whole network its way.
+Every network here was trained with my own library, [NeuroTrain](../../engine-room/). The copies go in pairs: what one adds to a weight, the other takes away. They are then ranked from worst to best, and only the ranking counts, so one lucky attempt cannot pull the whole network its way.
 
 In the endless mode, the reward is highest at a walking pace, 1.2 meters per second: going faster earns less, and a fall ends everything. The number under each generation is the average speed over 3 minutes, in meters per second, over 20 attempts. After a fall, it counts as standing still. To enter the ranking, a walker has to cover 10,000 meters five times out of five.
 

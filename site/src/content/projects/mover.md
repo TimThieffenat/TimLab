@@ -1,34 +1,34 @@
 ---
 title: Mover
-summary: A sliding cube learns to carry a block from A to B, with jumps on the way.
+summary: A sliding cube finds by itself how to bring a block to a button.
 kind: AI
 order: 13
 demo: mover
 drawings: # one for each title below, from src/home/scenes/story/
   - scene: across
-    label: "A room seen from above. A white cube takes a green block, climbs with it, and jumps over a gap to bring it to a green square."
+    label: "A room seen from above. A white cube takes a green block, climbs with it, and jumps over a gap to put it on a green button."
   - scene: helped
     label: "A white cube puts a gray block against a high ledge, takes the green one, and climbs on the gray one to get up."
   - scene: strategy
     label: "A white ball climbs a hill. At each step, twelve copies leave in pairs on opposite sides of it, the higher half light up, and the ball moves toward them."
 ---
 
-The floor has no friction at all, so the cube never stops by itself: to brake or to turn, it has to push the other way. It can also jump, always to the same height, and hold a block above its head. With only that, it has to deliver the green block in six kinds of closed rooms, drawn at random each time.
+The floor has no friction at all, so the cube never stops by itself: to brake or to turn, it has to push the other way. It can also jump, always to the same height, and hold a block, which it moves around itself as it likes. With only that, it has to put the green block on a button, in seven kinds of closed rooms drawn at random each time. Nobody tells it how.
 
 ## Sliding with its arms full
 
-Twenty times a second, 42 numbers tell the network how fast it slides, where its target is, how far the walls and the edges are around it, and where the nearest block lies. It answers with four: how much to push toward the target, how much to push to the side, whether to jump, and whether to hold on.
+The job is shared between two networks. This part is about the one that moves. Twenty times a second, 78 numbers tell it how fast it slides, where its target is, how far the walls and the edges are, where the nearest block lies, and where a jump could land in 16 directions. It answers with seven: how much to push, whether to jump, whether to hold on, and where to put its hands.
 
-A block above its head makes everything heavier. The jump stays the same, but the cube pushes only 60% as hard, so it needs a longer run before a gap and more room to stop.
+It learned one jump at a time first. But a room has several platforms, and the target can be three jumps away. So a second network learned by imitation: it sees only the far target, and copies what the first one does when someone points at the next platform.
 
 ## A step to climb
 
-A jump reaches 90 centimeters. The ledge and the shelf are at 1.60 meters, so the cube first has to bring the gray block against them and use it as a step, then come back for the green one.
+A jump reaches 90 centimeters. The ledge and the shelf are at 1.60 meters, and the tower at 2.40. So the cube has to use the gray block as a step, and in the tower, climb on it, take the green block up there, and carry it to a higher platform.
 
-I give it the order of the tasks: take this block, put it there, climb here. The network finds everything else by itself, from the first push to the moment it lets go. It does not solve the puzzle, it learns to carry out the plan.
+The first version received the order of the tasks. This one chooses. Another network, the head, looks at everything the cube could do now: take this block, climb here, go there, or put down what it holds in one of 400 places. It gives a mark to each, and the best one wins. For each place, it is told the distance, whether a wall stands on the way, and how high the highest jump would be from there to the button, or from there to the green block. It has to learn by itself what to do with that.
 
-## First the courses, then the rooms
+## From easy rooms to hard ones
 
-This network did not start from zero. It had already learned to slide and jump from platform to platform above the void, but it had never held anything. The evolution strategy of [NeuroTrain](../neurotrain/) took it from there, with 128 slightly different copies per generation.
+The head learns by trial and error, with the deep Q-learning of [NeuroTrain](../../engine-room/). The only reward comes when the button is pressed, and it shrinks with time. At first it tries anything. Then the good marks spread back, from the last thing it did to the one before, and so on to the start.
 
-It first practiced six rooms that only changed size, and it missed many of the others. So the last generations play a new room at every attempt: other platforms, other gaps, other places to start. Half of the attempts begin in the middle of the work. It practices the end as often as the beginning.
+It begins with rooms that only have a wall. When it solves 7 out of 10, a new kind joins in: a low step, a gap, stairs, and at last the three kinds with two blocks. Every room is new, so it cannot learn a way by heart. Half of the attempts begin in the middle of the work, because pressing the button by luck from the start is rare.

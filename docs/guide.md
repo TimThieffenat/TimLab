@@ -168,7 +168,7 @@ It writes the network at six points of its training to `site/src/data/digits/`, 
 python train_parkour.py 0      # one training; another number gives another one, to keep the best
 ```
 
-`train_parkour_far.py` goes on from there, for checkpoints every 2 or 3 platforms: a bigger network copies the first one, then evolution takes over.
+`train_parkour_far.py` goes on from there, for checkpoints every 2, 3 or 5 platforms, or only the finish: a bigger network copies the first one, then evolution takes over.
 
 ```
 python train_parkour_far.py teach block-24-00640      # block-seed-generation: a network kept by train_parkour.py
@@ -181,13 +181,15 @@ After any change to the physics, change `site/src/demos/blocks/physics.js` in th
 
 ### Mover
 
-`games/mover.py` holds the six rooms (`games/mover_rooms.json`) and their rules, with the same physics as Parkour. `train_mover.py` starts from weights learned on the Parkour courses, in one row of a `.npy` file:
+`games/mover.py` holds the seven rooms (`games/mover_rooms.json`) and their rules, with the same physics as Parkour, and `games/mover_random.py` draws new rooms of each kind. Two networks work together: the legs run an errand (take, climb, put down, go), the head chooses it. The legs start from weights learned on the Parkour courses, in one row of a `.npy` file:
 
 ```
-python train_mover.py parkour.npy 0      # another number gives another training
+python train_mover.py parkour.npy 0              # the legs, one jump at a time
+python train_mover_far.py teach legs.npz 0       # the legs again, toward targets several jumps away
+python train_solver.py legs.npz 0                # the head, by trial and error; another number gives another training
 ```
 
-The networks go to `workshop/history/mover/`. `publish()` writes the rooms, the chosen stages, the curve and the games checked by `site/tests/mover.test.js`. After a change to the rooms, `python test_mover_rooms.py` checks that each one can still be solved. `python test_blocks.py` checks the hands of the blocks.
+The networks go to `workshop/history/mover/`. `publish()` in `train_solver.py` writes the rooms, both networks, the curve and the games checked by `site/tests/mover.test.js`. After a change to the rooms, `python test_mover_rooms.py` checks that each one can still be solved. `python test_blocks.py` checks the hands of the blocks.
 
 ### Add a game
 

@@ -2,7 +2,7 @@
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { buildBodies, buildLoose } from '../../../demos/blocks/view.js';
 import { Mover, ROOMS, STEP_MS } from '../../../demos/mover/game.js';
-import { timeline } from '../../../demos/mover/networks.js';
+import { legs, timeline } from '../../../demos/mover/networks.js';
 import { predict } from '../../../demos/neurotrain.js';
 import { color } from '../../../demos/scene.js';
 import { copies } from '../field.js';
@@ -12,7 +12,7 @@ import { clock, light, middle, size, tray } from './tools.js';
 const UNIT = 1.8; // tiles for one meter
 const REST = 30; // steps once the block is there
 const [gray, green] = [color('--steel'), color('--green')];
-const { model } = timeline.at(-1);
+const { head } = timeline.at(-1);
 
 const room = (name) => ({
   size, light, still: 6,
@@ -31,7 +31,7 @@ const room = (name) => ({
       parts.put(n, middle + ((x0 + x1) / 2) * UNIT, 0.1 + ((y0 + y1) / 2) * UNIT, middle + ((z0 + z1) / 2) * UNIT, [(x1 - x0) * UNIT, (y1 - y0) * UNIT, (z1 - z0) * UNIT], tint);
     const fixed = copies(scene, new RoundedBoxGeometry(1, 1, 1, 2, 0.02), game.blocks.length + 1, { roughness: 0.6 });
     game.blocks.forEach((block, n) => box(fixed, n, block, gray));
-    const [gx, gy, gz] = game.goal;
+    const [gx, gy, gz] = game.button;
     box(fixed, game.blocks.length, [gx - 0.5, gy, gz - 0.5, gx + 0.5, gy + 0.04, gz + 0.5], green);
     fixed.done();
     const { runner } = buildBodies();
@@ -40,7 +40,8 @@ const room = (name) => ({
     scene.add(...bodies);
     const tick = clock(STEP_MS, () => {
       if (game.done) return void (++rest > REST && restart());
-      game.step(predict(model, game.observe()));
+      if (!game.errand) game.think(head);
+      game.step(predict(legs, game.observe()));
       [before, now] = [now, look()];
     });
     return (seconds, elapsed) => {

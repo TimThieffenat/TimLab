@@ -72,9 +72,9 @@ export default {
   'A tiny convolutional network reads the digit you draw.': 'Un tout petit réseau convolutif lit le chiffre que vous dessinez.',
   'Q-learning teaches a cube the shortest way out of a maze.': 'Le Q-learning apprend à un cube le plus court chemin vers la sortie d’un labyrinthe.',
   'A genetic algorithm evolves 100 birds to fly as far as they can.': 'Un algorithme génétique fait évoluer 100 oiseaux pour qu’ils volent le plus loin possible.',
-  'A room seen from above. A white cube takes a green block, climbs with it, and jumps over a gap to bring it to a green square.': 'Une pièce vue de dessus. Un cube blanc prend un bloc vert, monte avec, et saute au-dessus d’un trou pour l’amener sur un carré vert.',
+  'A room seen from above. A white cube takes a green block, climbs with it, and jumps over a gap to put it on a green button.': 'Une pièce vue de dessus. Un cube blanc prend un bloc vert, monte avec, et saute par-dessus un trou pour le poser sur un bouton vert.',
   'A white cube puts a gray block against a high ledge, takes the green one, and climbs on the gray one to get up.': 'Un cube blanc pose un bloc gris contre un rebord trop haut, prend le vert, et monte sur le gris pour passer.',
-  'A sliding cube learns to carry a block from A to B, with jumps on the way.': 'Un cube qui glisse apprend à porter un bloc de A à B, avec des sauts en chemin.',
+  'A sliding cube finds by itself how to bring a block to a button.': 'Un cube qui glisse trouve tout seul comment amener un bloc sur un bouton.',
   'An evolution strategy teaches the body you build to walk without falling.': 'Une stratégie d’évolution apprend au corps que vous construisez à marcher sans tomber.',
   'Deep Q-learning teaches cars to reach the finish as fast as they can.': 'Le deep Q-learning apprend à des voitures à rejoindre l’arrivée le plus vite possible.',
   'Deep Q-learning teaches an AI to win every point, by playing against itself.': 'Le deep Q-learning apprend à une IA à gagner chaque point, en jouant contre elle-même.',
@@ -85,8 +85,8 @@ export default {
   'On a guitar neck, a ball hops from note to note. Each one lights up with its name, on the right string and at the right fret, while the next ones wait.': 'Sur un manche de guitare, une balle saute de note en note. Chacune s’allume avec son nom, sur la bonne corde et à la bonne case, pendant que les suivantes attendent.',
   'On a bass neck with four thick strings, a ball hops along a bass line. Each note lights up with its name, while the next ones wait.': 'Sur un manche de basse à quatre grosses cordes, une balle suit une ligne de basse. Chaque note s’allume avec son nom, pendant que les suivantes attendent.',
   'Sounds roll in like hills toward a piano. When one arrives, the keys that play it turn green and show its notes.': 'Des sons avancent comme des collines vers un piano. Quand l’un d’eux arrive, les touches qui le jouent deviennent vertes et montrent ses notes.',
-  // The TimLab page
-  'TimLab, games and AIs to play with': 'TimLab, des jeux et des IA à essayer',
+  // The Sandbox page
+  'Sandbox, games and AIs to play with': 'Sandbox, des jeux et des IA à essayer',
   'Games made by Tim Thieffenat, and the AIs that learned to play them. Watch them, or take their place.': 'Des jeux faits par Tim Thieffenat, et les IA qui ont appris à y jouer. Regardez-les, ou prenez leur place.',
   'A flock of birds flies over the page and flees the pointer.': 'Une nuée d’oiseaux survole la page et fuit le pointeur.',
   'I train AIs on small games, on my own computer, with a deep learning library I wrote. Watch them, or take their place.': 'J’entraîne des IA sur de petits jeux, sur mon propre ordinateur, avec une bibliothèque de deep learning que j’ai écrite. Regardez-les, ou prenez leur place.',

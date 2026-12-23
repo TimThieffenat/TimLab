@@ -108,6 +108,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   import { createVictory } from '../victory.js';
   import { botAction } from './bots.js';
   import { oval, Racer, STEP_MS } from './game.js';
+  import { labels } from './labels.js';
   import { createRacerView } from './view.js';
 
   const root = document.querySelector<HTMLElement>('.racer')!;
@@ -139,14 +140,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   const watched = root.querySelector<HTMLSelectElement>('[data-watched]');
   const raysOf = (model: any) => model.layers[0].in_features - 3;
   const names: { inputs?: string[]; outputs?: string[] } = {}; // the network view reads them again at each drawing
-  function name(model: any) {
-    const rays = raysOf(model);
-    const sides = ['Behind', 'Left', 'Ahead', 'Right'];
-    return Object.assign(names, {
-      inputs: [...Array.from({ length: rays }, (_, n) => (n % (rays / 4) ? '' : sides[n / (rays / 4)])), 'Speed', 'Slide', 'Wheel'],
-      outputs: ['Straight', 'Left', 'Right', 'Brake', 'Brake left', 'Brake right'],
-    });
-  }
+  const name = (model: any) => Object.assign(names, labels(raysOf(model)));
   const network = watched && createNetworkView(find<HTMLCanvasElement>('.network'), models.at(-1), name(models.at(-1)));
   function watch() {
     const rival = rivals.find(({ index }) => index === Number(watched!.value));

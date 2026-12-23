@@ -18,7 +18,7 @@ import { Learner } from '../demos/maze/learner.js';
 import { mazesOf } from '../demos/maze/mazes.js';
 import { createMazeView } from '../demos/maze/view.js';
 import { Mover, ROOMS, STEP_MS as MOVER_MS } from '../demos/mover/game.js';
-import { timeline as movers } from '../demos/mover/networks.js';
+import { legs as moverLegs, timeline as movers } from '../demos/mover/networks.js';
 import { bestAction, predict } from '../demos/neurotrain.js';
 import { blocks, COURSES, Runner } from '../demos/parkour/game.js';
 import { PADDLE, Pong } from '../demos/pong/game.js';
@@ -255,14 +255,15 @@ function mover(canvas) {
     stepMs: MOVER_MS,
     step() {
       if (game.done) return ++wait > REST * 3 && restart();
-      game.step(predict(movers.at(-1).model, game.observe()));
+      if (!game.errand) game.think(movers.at(-1).head);
+      game.step(predict(moverLegs, game.observe()));
       [before, now] = [now, look()];
     },
     draw(progress, elapsed) {
       const [at, ...crates] = now.map((end, n) => end.map((value, axis) => mix(before[n][axis], value, game.done ? 1 : progress)));
       view.draw({
-        players: [{ kind: 'runner', at, way: [game.slider[3], game.slider[5]], holds: game.held >= 0 }],
-        crates: crates.map((spot, block) => ({ at: spot, cargo: block === 0 })), goal: game.goal, elapsed,
+        players: [{ kind: 'runner', at, way: [game.slider[3], game.slider[5]], holds: game.held >= 0, block: game.held < 0 ? undefined : crates[game.held] }],
+        crates: crates.map((spot, block) => ({ at: spot, cargo: block === 0 })), goal: game.button, pressed: game.won, elapsed,
       });
     },
   };

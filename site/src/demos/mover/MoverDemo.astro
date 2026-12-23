@@ -1,6 +1,6 @@
 ---
-// A sliding cube carries a block from A to B, room after room. The visitor picks the room and the point in the training.
-// The networks are in src/data/timelines/mover.json, written by workshop/train_mover.py.
+// A sliding cube brings a block to a button. The visitor picks the kind of room, drawn at random, and the point in the training
+// of the head. Two networks work together: the head chooses what to do, the legs do it. See networks.js.
 import { language } from '../../language.js';
 import Victory from '../Victory.astro';
 import '../game.css';
@@ -8,18 +8,25 @@ import { speedIcon } from '../icons.js';
 import { ROOMS } from './game.js';
 import { timeline } from './networks.js';
 
-const { t } = language(Astro);
-const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('Stairs'), ledge: t('Ledge'), shelf: t('Shelf') };
+const { t, number } = language(Astro);
+const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('Stairs'), ledge: t('Ledge'), shelf: t('Shelf'), tower: t('Tower') };
 ---
 <section class="game mover" aria-labelledby="mover-title">
   <div>
     <div class="screen">
-      <canvas class="field" role="img" aria-label={t('A closed square room seen from above. A white cube slides and jumps to bring a green block to a green square.')}></canvas>
+      <canvas class="field" role="img" aria-label={t('A closed square room seen from above. A white cube slides and jumps to put a green block on a button.')}></canvas>
       <Victory />
+    </div>
+    <div class="thinking">
+      <div class="mind">
+        <canvas class="map" role="img" aria-label={t('The room as a map, brighter where the first network wants to go')}></canvas>
+        <p><b data-errand></b> <span>{t('The first network gives a mark to everything the cube could do now, and the best mark wins. The brighter the place, the better the mark. Nobody told it what a step is for.')}</span></p>
+      </div>
+      <canvas class="head" role="img" aria-label={t('The first network: what it knows of its choice, and the mark it gives')}></canvas>
     </div>
   </div>
   <div class="side">
-    <h2 id="mover-title">{t('From A to B')}</h2>
+    <h2 id="mover-title">{t('Press the button')}</h2>
     <p class="figures">
       <span class="accent">{t('Delivered')} <b data-delivered>0</b></span>
       <span>{t('Missed')} <b data-missed>0</b></span>
@@ -31,8 +38,8 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
       {ROOMS.map(({ name }, i) => <label><input type="radio" name="room" value={i} checked={name === 'ledge'} /><span>{names[name as keyof typeof names]}</span></label>)}
     </fieldset>
     <fieldset class="pick stages">
-      <legend>{t('Generation')}</legend>
-      {timeline.map(({ generations }, i) => <label><input type="radio" name="stage" value={i} checked={i === timeline.length - 1} /><span>{generations}</span></label>)}
+      <legend>{t('Rooms practiced')}</legend>
+      {timeline.map(({ rooms }, i) => <label><input type="radio" name="stage" value={i} checked={i === timeline.length - 1} /><span>{number(rooms)}</span></label>)}
     </fieldset>
     <div class="buttons">
       <button type="button" class="button" data-pause>{t('Pause')}</button>
@@ -46,7 +53,7 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
       </label>
     </div>
     <canvas class="network" role="img" aria-label={t('The neural network of the cube, lighting up as it works')}></canvas>
-    <p><Fragment set:html={t('What it sees comes in on the left, and what it does lights up on the right. <span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.')} /></p>
+    <p>{t('The second network moves the cube to get it done.')} <Fragment set:html={t('What it sees comes in on the left, and what it does lights up on the right. <span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.')} /></p>
   </div>
 </section>
 
@@ -58,8 +65,9 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
   import { predict } from '../neurotrain.js';
   import { watchVisible } from '../scene.js';
   import { createVictory } from '../victory.js';
-  import { Mover, ROOMS, STEP_MS } from './game.js';
-  import { namesFor, timeline } from './networks.js';
+  import { CLIMB, GO, Mover, PUT, ROOMS, STEP_MS, TAKE } from './game.js';
+  import { drawMap } from './map.js';
+  import { choice, legs, namesFor, timeline } from './networks.js';
   import { randomRoom, randomStretch } from './random.js';
 
   const REST = 1500; // ms after a miss
@@ -76,9 +84,11 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
   const visible = watchVisible([canvas]);
   const victory = createVictory(root);
   const networkCanvas = find<HTMLCanvasElement>('.network');
-  const network = createNetworkView(networkCanvas, timeline[chosen('stage')].model, namesFor(networkCanvas.clientWidth));
+  const network = createNetworkView(networkCanvas, legs, namesFor(networkCanvas.clientWidth));
+  const map = find<HTMLCanvasElement>('.map');
+  const head = createNetworkView(find('.head'), timeline[chosen('stage')].head, choice);
 
-  type Look = { at: number[]; way: number[]; holds: boolean; crates: number[][] };
+  type Look = { at: number[]; way: number[]; holds: boolean; held: number; crates: number[][] };
   let place: ConstructorParameters<typeof Mover>; // the room drawn last, with its stretch
   let game: Mover;
   let before: Look; // to draw between two steps
@@ -89,7 +99,7 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
 
   const look = (): Look => {
     const [x, y, z, vx, , vz] = game.slider;
-    return { at: [x, y, z], way: [vx, vz], holds: game.held >= 0, crates: ROOMS[chosen('room')].helpers.concat([[]]).map((_, block) => game.where(block)) };
+    return { at: [x, y, z], way: [vx, vz], holds: game.held >= 0, held: game.held, crates: game.world.falling.map((_, block) => game.where(block)) };
   };
   const tell = () => {
     find('[data-delivered]').textContent = String(score[0]);
@@ -104,8 +114,22 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
     before = now = look();
     wait = 0;
     victory.hide();
+    think();
     network.draw(game.observe());
     tell();
+  }
+
+  function think() {
+    const thought = game.think(timeline[chosen('stage')].head);
+    drawMap(map, game, thought);
+    head.draw(thought.view);
+    const [kind, block] = game.errand;
+    find('[data-errand]').textContent = t({
+      [TAKE]: block ? 'Take the gray block.' : 'Take the green block.',
+      [CLIMB]: 'Climb on a block.',
+      [PUT]: block ? 'Put the gray block there.' : 'Put the green block there.',
+      [GO]: 'Go there.',
+    }[kind as number]!);
   }
 
   // Another room of the same kind.
@@ -117,7 +141,7 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
   // Another kind of room or another network: the count starts again.
   function change() {
     score = [0, 0];
-    status.textContent = t('Each click on a room draws a new one. In rooms like this, the network delivers {n}% of the time.', { n: timeline[chosen('stage')].won[chosen('room')] });
+    status.textContent = t('Each click on a room draws a new one. In rooms like this, it presses the button {n}% of the time.', { n: timeline[chosen('stage')].won[chosen('room')] });
     redraw();
   }
 
@@ -127,9 +151,10 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
       if (wait <= 0) redraw();
       return;
     }
+    if (!game.errand) think();
     const seen = game.observe();
     network.draw(seen);
-    game.step(predict(timeline[chosen('stage')].model, seen));
+    game.step(predict(legs, seen));
     [before, now] = [now, look()];
     if (game.done) {
       score[game.won ? 0 : 1]++;
@@ -157,7 +182,7 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
   root.addEventListener('change', ({ target }) => {
     const { name } = target as HTMLInputElement;
     if (name !== 'stage') return;
-    network.setModel(timeline[chosen('stage')].model);
+    head.setModel(timeline[chosen('stage')].head);
     change();
   });
   // A click, not a change: the room already chosen can be drawn again.
@@ -178,9 +203,10 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
         if (!visible.has(canvas)) return;
         const share = wait > 0 ? 1 : progress;
         view.draw({
-          players: [{ kind: 'runner', at: between(before.at, now.at, share), way: now.way, holds: now.holds }],
+          players: [{ kind: 'runner', at: between(before.at, now.at, share), way: now.way, holds: now.holds, block: now.holds ? between(before.crates[now.held], now.crates[now.held], share) : undefined }],
           crates: now.crates.map((at, block) => ({ at: between(before.crates[block], at, share), cargo: block === 0 })),
-          goal: game.goal,
+          goal: game.button,
+          pressed: game.won,
           elapsed: paused ? 0 : elapsed,
         });
       },
@@ -190,16 +216,21 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
 </script>
 
 <style>
-  .mover .screen { position: sticky; top: 1rem; } /* stays in sight next to the tall network */
+  .mover .screen { position: relative; }
   .mover .field { aspect-ratio: 1.05; }
-  .mover > div:first-child { height: 100%; }
   .mover .side { justify-items: stretch; max-width: 40rem; }
-  .pick { display: grid; grid-template-columns: repeat(6, minmax(0, 7rem)); gap: 0.4rem; }
-  .stages { grid-template-columns: repeat(5, minmax(0, 7rem)); }
-  .network { display: block; width: 100%; height: 34rem; }
+  .thinking { display: grid; gap: 1.5rem; margin-top: 1.5rem; }
+  .pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0.4rem; }
+  .mind { display: grid; grid-template-columns: 11rem 1fr; gap: 1.5rem; align-items: center; }
+  .mind b { display: block; margin-bottom: 0.4rem; }
+  .map { width: 100%; aspect-ratio: 1; }
+  .head { display: block; width: 100%; height: 27rem; } /* 28 inputs, one per line */
+  .network { display: block; width: 100%; height: 56rem; } /* 78 inputs */
   @media (max-width: 48rem) {
-    .mover .screen { position: relative; }
-    .mover > div:first-child { height: auto; }
+    /* The buttons right under the room, then what the networks think. */
+    .mover > div { display: contents; }
+    .thinking { order: 1; margin-top: 0; }
+    .network, .network + p { order: 2; }
+    .mind { grid-template-columns: 8rem 1fr; gap: 1rem; }
   }
-  @media (max-width: 80rem) { .rooms { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 </style>

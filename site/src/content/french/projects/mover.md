@@ -1,19 +1,19 @@
-Le sol n’a aucune friction, donc le cube ne s’arrête jamais tout seul : pour freiner ou tourner, il doit pousser dans l’autre sens. Il sait aussi sauter, toujours à la même hauteur, et tenir un bloc au-dessus de sa tête. Avec seulement cela, il doit livrer le bloc vert dans six types de pièces fermées, tirées au hasard à chaque fois.
+Le sol n’a aucune friction, donc le cube ne s’arrête jamais tout seul : pour freiner ou tourner, il doit pousser dans l’autre sens. Il sait aussi sauter, toujours à la même hauteur, et tenir un bloc, qu’il déplace autour de lui comme il veut. Avec seulement cela, il doit poser le bloc vert sur un bouton, dans sept types de pièces fermées, tirées au hasard à chaque fois. Personne ne lui dit comment faire.
 
 ## Glisser les bras chargés
 
-Vingt fois par seconde, 42 nombres disent au réseau à quelle vitesse il glisse, où est sa cible, à quelle distance sont les murs et les bords autour de lui, et où se trouve le bloc le plus proche. Il répond par quatre nombres : combien pousser vers la cible, combien pousser sur le côté, s’il faut sauter, et s’il faut tenir le bloc.
+Deux réseaux se partagent le travail. Cette partie parle de celui qui bouge. Vingt fois par seconde, 78 nombres lui disent à quelle vitesse il glisse, où est sa cible, à quelle distance sont les murs et les bords, où se trouve le bloc le plus proche, et où un saut pourrait le mener dans 16 directions. Il répond par sept nombres : combien pousser, s’il faut sauter, s’il faut tenir le bloc, et où mettre les mains.
 
-Un bloc au-dessus de la tête rend tout plus lourd. Le saut reste le même, mais le cube ne pousse plus qu’à 60 % de sa force : il lui faut plus d’élan avant un trou et plus de place pour s’arrêter.
+Il a d’abord appris un saut à la fois. Mais une pièce a plusieurs plateformes, et la cible peut être à trois sauts de là. Un deuxième réseau a donc appris par imitation : il ne voit que la cible lointaine, et copie ce que fait le premier quand on lui montre la plateforme suivante.
 
 ## Une marche pour monter
 
-Un saut monte à 90 centimètres. Le rebord et l’étagère sont à 1,60 mètre : le cube doit d’abord amener le bloc gris contre eux pour s’en faire une marche, puis revenir chercher le vert.
+Un saut monte à 90 centimètres. Le rebord et l’étagère sont à 1,60 mètre, et la tour à 2,40 mètres. Le cube doit donc se servir du bloc gris comme d’une marche et, dans la tour, monter dessus, prendre le bloc vert là-haut et le porter sur une plateforme encore plus haute.
 
-Je lui donne l’ordre des tâches : prendre ce bloc, le poser là, monter ici. Le réseau trouve tout le reste seul, de la première poussée au moment où il lâche. Il ne résout pas le casse-tête, il apprend à exécuter le plan.
+La première version recevait l’ordre des tâches. Celle-ci choisit. Un autre réseau, la tête, regarde tout ce que le cube pourrait faire maintenant : prendre ce bloc, monter ici, aller là, ou poser ce qu’il tient à l’un des 400 endroits possibles. Il donne une note à chaque choix, et la meilleure l’emporte. Pour chaque endroit, on lui dit la distance, si un mur barre le chemin, et la hauteur du plus grand saut à faire de là jusqu’au bouton, ou de là jusqu’au bloc vert. À lui d’apprendre quoi en faire.
 
-## D’abord les parcours, puis les pièces
+## Des pièces faciles aux plus dures
 
-Ce réseau n’est pas parti de zéro. Il avait déjà appris à glisser et à sauter de plateforme en plateforme au-dessus du vide, mais il n’avait jamais rien porté. La stratégie d’évolution de [NeuroTrain](../neurotrain/) a pris la suite, avec 128 copies un peu différentes par génération.
+La tête apprend par essais et erreurs, avec le Q-learning profond de [NeuroTrain](../../engine-room/). La seule récompense arrive quand le bouton est enfoncé, et elle diminue avec le temps. Au début, elle essaie n’importe quoi. Puis les bonnes notes remontent, de la dernière chose faite à celle d’avant, et ainsi de suite jusqu’au départ.
 
-Il s’est d’abord entraîné dans six pièces dont seule la taille changeait, et il ratait beaucoup des autres. Les dernières générations jouent donc une nouvelle pièce à chaque essai : autres plateformes, autres trous, autres places de départ. La moitié des essais commencent au milieu du travail. Il s’exerce à la fin aussi souvent qu’au début.
+Elle commence par des pièces où il n’y a qu’un mur. Quand elle en réussit 7 sur 10, un nouveau type s’ajoute : une marche, un trou, un escalier, et enfin les trois types à deux blocs. Chaque pièce est nouvelle : impossible d’apprendre un chemin par cœur. La moitié des essais commencent au milieu du travail, car enfoncer le bouton par chance depuis le départ est rare.

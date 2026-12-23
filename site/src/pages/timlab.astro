@@ -1,40 +1,6 @@
 ---
-// Every game and AI of TimLab, large, each one playing by itself. New projects come here on their own.
-import { getCollection } from 'astro:content';
-import GameList from '../home/GameList.astro';
-import Motion from '../home/Motion.astro';
-import Scene from '../home/Scene.astro';
+// The address of this page before it took the name of its entry in the menu. Links already shared still lead to it.
 import { language } from '../language.js';
-import Page from '../layouts/Page.astro';
 
-const { t } = language(Astro);
-const lab = (await getCollection('projects', ({ data }) => data.demo)).sort((a, b) => b.data.order - a.data.order);
+return Astro.redirect(language(Astro).url('/sandbox/'), 301);
 ---
-<Page title={t('TimLab, games and AIs to play with')} description={t('Games made by Tim Thieffenat, and the AIs that learned to play them. Watch them, or take their place.')}>
-  <div class="opening" slot="opening">
-    <Scene name="birds" label="A flock of birds flies over the page and flees the pointer." />
-    <h1>TimLab</h1>
-    <p>{t('I train AIs on small games, on my own computer, with a deep learning library I wrote. Watch them, or take their place.')}</p>
-  </div>
-  <div class="large"><GameList projects={lab} Title="h2" /></div>
-  <Motion />
-</Page>
-
-<style>
-  /* The text right under the title, in large. The page has nothing else to read before the games. */
-  .opening { padding: clamp(1.5rem, 4vw, 3.5rem) var(--gutter) var(--space-xl); }
-  .opening > :global(figure) { position: absolute; z-index: -1; inset: 0; } /* behind the header and the text */
-  .opening > :global(figure canvas) { height: 100%; aspect-ratio: auto; background: none; opacity: 0.6; } /* the text stays darker than the birds behind it */
-  .opening > :is(h1, p) { text-shadow: 0 0 0.15em var(--sky), 0 0 0.3em var(--sky), 0 0 0.5em var(--sky); }
-  @media (max-width: 48rem) {
-    .opening { padding-bottom: 8rem; }
-    .opening > :global(figure canvas) { opacity: 0.3; } /* the flock is always behind the text there */
-  }
-  .opening p { max-width: 34ch; margin-top: var(--space-m); font-size: var(--size-part); line-height: 1.35; }
-
-  /* On this page only, the games take the whole width of the screen, with black all around them. */
-  .large { margin: 0 calc(-1 * var(--gutter)) calc(-1 * var(--space-xl)); padding: var(--space-m); background: var(--ink); }
-  .large > :global(.tiles) { gap: var(--space-m); margin-top: 0; }
-  .large :global(li:last-child) { grid-column: auto; } /* black on black, a hole at the end does not show */
-  @media (max-width: 34rem) { .large { padding: var(--space-s); } .large > :global(.tiles) { gap: var(--space-s); } }
-</style>

@@ -110,12 +110,18 @@ export function createNetworkView(canvas, model, labels) {
     }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    ctx.font = `15px ${font}`;
     ctx.textBaseline = 'middle';
-    const widest = (names) => Math.max(...names.map((name) => ctx.measureText(t(name)).width));
-    const left = widest(labels.inputs) + 20;
-    const right = w - widest(labels.outputs) - 20;
     const bottom = h - 26; // room for the name of the hidden layers
+    const textSize = (names) => Math.max(9, Math.min(15, (bottom - 8) / names.length)); // many names: smaller, so they do not overlap
+    const widest = (names) => {
+      ctx.font = `${textSize(names)}px ${font}`;
+      return Math.max(...names.map((name) => ctx.measureText(t(name)).width));
+    };
+    const left = widest(labels.inputs) + 20;
+    const beside = w - widest(labels.outputs) - 20;
+    // On a phone, the names of a few outputs go above their neurons, which leaves the room to the network.
+    const above = (beside - left) / (sizes.length - 1) < 60 && (bottom - 8) / labels.outputs.length >= 40;
+    const right = above ? w - 12 : beside;
     const lane = (right - left) / (sizes.length - 1); // between two layers
     // A big layer is folded into a block of several columns, so that each neuron stays visible.
     const wanted = lane < 150 ? 13 : 22;
@@ -172,15 +178,21 @@ export function createNetworkView(canvas, model, labels) {
 
     const write = (names, c, align, x) => {
       ctx.textAlign = align;
-      ctx.font = `${Math.max(9, Math.min(15, gaps[c]))}px ${font}`; // many names: smaller, so they do not overlap
+      ctx.font = `${textSize(names)}px ${font}`;
       names.forEach((name, i) => {
         ctx.globalAlpha = 0.72 + 0.28 * neurons[c][i];
         ctx.fillStyle = hold;
-        ctx.fillText(t(name), x, at(c, i)[1]);
+        const y = at(c, i)[1] - (above && c ? 20 : 0);
+        if (above && c) { // apart from the lines behind it
+          ctx.strokeStyle = back;
+          ctx.lineWidth = 4;
+          ctx.strokeText(t(name), x, y);
+        }
+        ctx.fillText(t(name), x, y);
       });
     };
     write(labels.inputs, 0, 'right', left - 14);
-    write(labels.outputs, sizes.length - 1, 'left', right + 14);
+    write(labels.outputs, sizes.length - 1, above ? 'right' : 'left', above ? w : right + 14);
     ctx.globalAlpha = 1;
     ctx.fillStyle = hold;
     ctx.textAlign = 'center';

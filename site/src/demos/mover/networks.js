@@ -1,18 +1,31 @@
-// The networks trained by workshop/train_mover.py, at several points of the training.
-import timeline from '../../data/timelines/mover.json';
+// Two networks: the legs, trained by workshop/train_mover.py, and the head, at several points of its training by
+// workshop/train_solver.py.
+import data from '../../data/timelines/mover.json';
 
-export { timeline };
+export const { legs, timeline } = data;
 const AROUND = ['ahead', 'ahead right', 'right', 'behind right', 'behind', 'behind left', 'left', 'ahead left'];
+// The 16 directions of landings().
+const FINE = Array.from({ length: 16 }, (_, n) => (n % 8 ? `${Math.round((n < 8 ? n : 16 - n) * 22.5)}° ${n < 8 ? 'right' : 'left'}` : n ? 'behind' : 'ahead'));
 const INPUTS = [
   'Speed ahead', 'Speed right', 'Speed up', 'On the ground', 'Carries a block', 'Distance', 'Higher or lower', 'Target speed ahead', 'Target speed right',
   'Next one, ahead', 'Next one, right', 'Next platform', 'Its height',
   ...AROUND.flatMap((side) => [`Wall ${side}`, `Its height ${side}`, `Edge ${side}`]),
-  'Block ahead', 'Block right', 'Block near', 'Block height', 'Block free',
+  'Block ahead', 'Block right', 'Block near', 'Block height', 'Block free', 'Held ahead', 'Held right', 'Held low', 'Puts it down',
+  ...FINE.flatMap((side) => [`Landing ${side}`, `Step up ${side}`]),
 ];
-const OUTPUTS = ['Push ahead', 'Push right', 'Jump', 'Hold'];
+const OUTPUTS = ['Push ahead', 'Push right', 'Jump', 'Hold', 'Block ahead', 'Block right', 'Block up'];
 
-// On a narrow screen the full names would leave no room for the network: one short name for each group of inputs.
-const GROUPS = { 1: 'Speed', 6: 'Target', 10: 'Next one', 24: 'Around', 39: 'Block' };
-export const namesFor = (width) => width < 520
-  ? { inputs: INPUTS.map((_, i) => GROUPS[i] ?? ''), outputs: ['Ahead', 'Side', 'Jump', 'Hold'] }
-  : { inputs: INPUTS, outputs: OUTPUTS };
+// On a narrow screen, shorter names for the outputs leave some room for the network. Every input keeps its name.
+export const namesFor = (width) => ({ inputs: INPUTS, outputs: width < 520 ? ['Ahead', 'Side', 'Jump', 'Hold', 'Block ahead', 'Block side', 'Block up'] : OUTPUTS });
+
+// The head: what it knows of one choice, in the order of weigh().
+export const choice = {
+  inputs: [
+    'Take it', 'Climb on it', 'Put it down', 'Go there', 'With the green block', 'Hands empty', 'Holds the green block',
+    'Distance', 'Highest jump', 'Height',
+    ...['button', 'green block'].flatMap((goal) => [`From there to the ${goal}`, `Highest jump to the ${goal}`, `Hole to the ${goal}`, `Height of the ${goal}`, `At the ${goal}`]),
+    'Jump, me to button', 'Jump, me to block', 'Jump, block to button', 'A gray block here', 'Just failed',
+    'Wall on the way', 'Wall to the button', 'Wall to the block',
+  ],
+  outputs: ['Mark'],
+};

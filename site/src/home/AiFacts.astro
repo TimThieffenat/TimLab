@@ -44,9 +44,9 @@ const facts = {
   },
   parkour: {
     is: `${NETWORK} what the block sees around it into a push and a jump. It has 64 neurons, and half of them are the mirror image of the others.`,
-    learns: 'By evolution. 128 copies of the network, each a little different, try the same courses. The network then moves a little toward the copies that did best, and it starts again. This is called an evolution strategy.',
+    learns: 'First by copying a smaller network that had learned the courses with a checkpoint on every platform. Then by evolution: 160 copies, each a little different, try the same courses, and the network moves a little toward those that did best. This is called an evolution strategy.',
     aims: 'Touch every checkpoint, as fast as it can, without falling into the void.',
-    rewarded: 'every meter closer to the checkpoint, every checkpoint touched, and the time left at the end of the course.',
+    rewarded: 'every meter closer to the next platform, every new platform, and the time left at the end of the course.',
     penalized: 'a fall costs points and ends the attempt, so it earns nothing more.',
   },
   maze: {
@@ -57,11 +57,11 @@ const facts = {
     penalized: 'a thousandth of a point lost at every other step, even when it only bumps into a wall.',
   },
   mover: {
-    is: `${NETWORK} what the cube sees into four things to do: push ahead, push to the side, jump, and hold on.`,
-    learns: 'By evolution, starting from a network that already knew how to jump from platform to platform. 128 copies, each a little different, try six rooms in changing sizes, then new ones drawn at random. The network then moves a little toward the copies that did best, and it starts again. This is called an evolution strategy.',
-    aims: 'Bring the green block to the green square, as fast as it can.',
-    rewarded: 'every step of the plan it completes, sooner rather than later, and a block put down close to the right place.',
-    penalized: 'a block dropped on the way, and a fall that forces it to climb again.',
+    is: 'Two neural networks: small units called neurons, linked together. The first one gives a mark to everything the cube could do now: take a block, climb on it, put it down, or go somewhere. The second one gets the best choice done: it pushes, jumps, and moves the block it holds.',
+    learns: 'The second network learns by evolution, then by imitation: it first makes one jump at a time, then copies itself on targets that are several jumps away. The first network learns by trial and error, in new rooms drawn at random, easy ones first. At the start it tries anything. When the button is pressed, the good marks spread back to what came before. This is called deep Q-learning.',
+    aims: 'Put the green block on the button, as fast as it can.',
+    rewarded: 'only the button, and the sooner the better. No reward for a good idea on the way, such as using a block as a step.',
+    penalized: 'no points are taken away, but the reward shrinks as time goes by.',
   },
   digits: {
     is: 'A convolutional neural network, made for pictures. Small filters slide over the drawing and light up where they find their pattern. A last layer weighs what they found, and gives a score to each digit.',

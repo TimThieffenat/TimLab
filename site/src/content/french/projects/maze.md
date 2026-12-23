@@ -2,7 +2,7 @@ Au début, il ne sait rien : ni où est la sortie, ni même qu’il y a des mur
 
 ## Pas de réseau cette fois
 
-Le tableau a quatre nombres par case, un pour chaque direction. Le labyrinthe de 12 × 12 en demande 576, et c’est là toute sa mémoire. Le Q-learning qui le remplit fait partie de [NeuroTrain](../neurotrain/).
+Le tableau a quatre nombres par case, un pour chaque direction. Le labyrinthe de 12 × 12 en demande 576, et c’est là toute sa mémoire. Le Q-learning qui le remplit fait partie de [NeuroTrain](../../engine-room/).
 
 ## La lumière part de la sortie
 

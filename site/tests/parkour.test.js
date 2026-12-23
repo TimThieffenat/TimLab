@@ -41,9 +41,20 @@ test('a checkpoint every 3 platforms: 3, 6, 9, 12, then the last one', () => {
   assert.deepEqual(targets, [3, 6, 9, 12, 14]);
 });
 
+test('it leaves out the platforms where it has already landed', () => {
+  const game = new Runner(COURSES.line, 20);
+  game.observe();
+  const [x, y, z] = game.course[1];
+  game.world.sliders[0] = [x, y, z, 0, 0, 0, 1, -1];
+  game.observe();
+  const found = game.sensors(game.slider).filter(({ at }) => at);
+  assert.ok(found.length);
+  for (const { at } of found) assert.ok(at[0] > x);
+});
+
 test('the trained block finishes the four courses, the beginner does not', () => {
   for (const [name, course] of Object.entries(COURSES)) {
-    for (const every of [1, 2, 3]) assert.ok(play(timeline.at(-1).model, course, every).finished, `${name}, every ${every}`);
+    for (const every of [1, 2, 3, 5, 20]) assert.ok(play(timeline.at(-1).model, course, every).finished, `${name}, every ${every}`);
     assert.ok(!play(timeline[0].model, course).finished, name);
   }
 });

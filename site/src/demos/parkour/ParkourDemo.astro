@@ -46,6 +46,7 @@ const { t, number } = language(Astro);
       <button type="button" class="button" data-pause>{t('Pause')}</button>
       <button type="button" class="button" data-new>{t('New attempt')}</button>
       <button type="button" class="button" data-whole aria-pressed="false">{t('Whole course')}</button>
+      <button type="button" class="button" data-sensors aria-pressed="false">{t('Sensors')}</button>
     </div>
   </div>
 
@@ -66,7 +67,7 @@ const { t, number } = language(Astro);
   import { predict } from '../neurotrain.js';
   import { createVictory } from '../victory.js';
   import { blocks, COURSES, randomCourse, Runner } from './game.js';
-  import { labels } from './labels.js';
+  import { CHECKPOINTS, labels } from './labels.js';
   
   const REST = 1500 / STEP_MS; // steps between the end of an attempt and the next one
   const LONGEST = 40_000 / STEP_MS; // a beginner may stand still forever
@@ -76,6 +77,8 @@ const { t, number } = language(Astro);
   const picked = (name: string) => find<HTMLInputElement>(`[name=${name}]:checked`).value;
   const pause = find<HTMLButtonElement>('[data-pause]');
   const whole = find<HTMLButtonElement>('[data-whole]');
+  const sensors = find<HTMLButtonElement>('[data-sensors]');
+  const on = (button: HTMLButtonElement) => button.getAttribute('aria-pressed') === 'true';
   const field = find<HTMLCanvasElement>('.field');
   const view = createBlocksView(field);
   field.hidden = !view;
@@ -92,7 +95,7 @@ const { t, number } = language(Astro);
   let visible = false;
 
   function tell() {
-    find('[data-reached]').textContent = String(game.reached);
+    find('[data-reached]').textContent = String(game.farthest);
     const end = game.finished ? t(', course finished') : game.fallen ? t(', then it fell') : '';
     find('[data-state]').textContent = t('of {n} platforms in {s} s', { n: game.course.length - 1, s: number((game.steps * STEP_MS) / 1000, 1) }) + end;
   }
@@ -100,13 +103,14 @@ const { t, number } = language(Astro);
   function restart() {
     const name = picked('course') as keyof typeof COURSES | 'random';
     const every = Number(picked('every'));
+    const choice = Object.keys(CHECKPOINTS).indexOf(picked('every'));
     game = new Runner(name === 'random' ? randomCourse() : COURSES[name], every);
     rest = 0;
     victory.hide();
     before = [...game.slider];
     view?.setPlace({ blocks: blocks(game.course) });
     // How often each network finishes depends on the checkpoints.
-    section.querySelectorAll('[data-finished]').forEach((share, i) => (share.textContent = t('{n}% finished', { n: number(timeline[i].finished[every - 1]) })));
+    section.querySelectorAll('[data-finished]').forEach((share, i) => (share.textContent = t('{n}% finished', { n: number(timeline[i].finished[choice]) })));
     network.setModel(model());
     network.draw(game.observe());
     tell();
@@ -142,7 +146,7 @@ const { t, number } = language(Astro);
   }
 
   pause.addEventListener('click', () => setPaused(!paused));
-  whole.addEventListener('click', () => whole.setAttribute('aria-pressed', String(whole.getAttribute('aria-pressed') !== 'true')));
+  [whole, sensors].forEach((button) => button.addEventListener('click', () => button.setAttribute('aria-pressed', String(!on(button)))));
   find('[data-new]').addEventListener('click', restart);
   section.querySelectorAll('.again').forEach((choice) => choice.addEventListener('change', restart));
   new IntersectionObserver(([entry]) => (visible = entry.isIntersecting)).observe(section);
@@ -159,7 +163,8 @@ const { t, number } = language(Astro);
         players: [{ kind: 'runner', at: [x, y, z], way: [vx, vz] }],
         goal: game.course[game.target]?.slice(0, 3),
         elapsed,
-        whole: whole.getAttribute('aria-pressed') === 'true',
+        whole: on(whole),
+        sensors: on(sensors) && !game.done ? game.sensors(before) : [],
       });
     },
   });
@@ -195,7 +200,7 @@ const { t, number } = language(Astro);
   @media (max-width: 48rem) {
     .parkour { display: flex; flex-direction: column; }
     .field { height: 80vw; }
-    .network { min-height: 52rem; } /* 74 inputs, one per line */
+    .network { min-height: 56rem; } /* 74 inputs, one per line, and the neurons in one column */
   }
   @media (max-width: 34rem) and (min-height: 40rem) {
     .track { position: sticky; z-index: 1; top: 0; padding-bottom: 0.5rem; background: var(--ink); }

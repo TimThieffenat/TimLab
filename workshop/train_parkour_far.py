@@ -1,12 +1,13 @@
 """Teaches the block of Parkour to reach a checkpoint several platforms away, by finding the platforms in between by itself.
 
     python train_parkour_far.py teach block-24-00640     # imitates a kept network of train_parkour.py: 4 minutes
-    python train_parkour_far.py evolve far-taught        # goes on from there by evolution: 20 minutes
+    python train_parkour_far.py evolve all-taught        # goes on from there by evolution: about 8 seconds per generation
 
 The old network is lost when its checkpoint is 2 platforms away: it only sees what is straight ahead. The new one sees where
-it could land in 16 directions, and is twice as big. It learns in two steps, both with NeuroTrain. First, the new one plays,
-sees only the far checkpoint, and at each decision copies what the old one would do if every platform had its checkpoint.
-Then evolution goes on, as in train_parkour.py, with checkpoints every 1, 2 or 3 platforms.
+it could land in 16 directions, leaves out the platforms where it has already been, and is twice as big. It learns in two
+steps, both with NeuroTrain. First, the new one plays, sees only the far checkpoint, and at each decision copies what the old
+one would do if every platform had its checkpoint. Then evolution goes on, as in train_parkour.py, with a checkpoint every 1,
+2, 3 or 5 platforms, or only the finish.
 """
 
 import json
@@ -23,8 +24,8 @@ from Core.optimizer import Adam, cosine_decay
 from Evolution import EvolutionStrategy
 from Export.model_io import model_to_dict
 from games.blocks import DECISIONS_PER_SECOND, LANDINGS, MIRROR, OUTPUTS, SEEN, SIGNS, advance, aim, landings, look
-from games.parkour import lost, touched
-from train_parkour import FALL, HISTORY, KEPT, NETWORKS, UNUSED, draw, think
+from games.parkour import blocks, lost, make, touched
+from train_parkour import FALL, KEPT, NETWORKS, UNUSED, think
 from train_parkour import HIDDEN as OLD
 
 INPUTS, HIDDEN = SEEN + LANDINGS, 64
@@ -33,42 +34,76 @@ RAYS = LANDINGS // 2
 MIRRORED = np.r_[MIRROR, [SEEN + 2 * ((RAYS - ray) % RAYS) + part for ray in range(RAYS) for part in range(2)]]
 SIGNED = np.r_[SIGNS, np.ones(LANDINGS)]
 TURNED = np.array([1, -1, 1, 1])  # what a mirror does to the outputs
-LIMIT = 400
+LIMIT = 500
+LONGEST = 20  # platforms after the first one
+EVERY = (1, 2, 3, 5, LONGEST)  # the last one: only the finish
+AWAY = -1000.0
+
+
+def draw(levels, rng):
+    """Random courses of 10 to 20 platforms. The shorter ones end with rows that nothing reaches: lengths tells how many count."""
+    lengths = rng.integers(10, LONGEST + 1, len(levels))
+    courses = np.full((len(levels), LONGEST + 1, 4), AWAY)
+    for course, level, length in zip(courses, levels, lengths):
+        while True:
+            drawn = make(level, rng, length)
+            if np.hypot(drawn[-1, 0], drawn[-1, 2]) > 8:  # otherwise it could jump from the start to the finish
+                break
+        course[:length + 1] = drawn
+    return courses, np.stack([blocks(course) for course in courses]), rng.uniform(-0.8, 0.8, (len(levels), 2)), lengths
 
 
 @njit
-def view(s, boxes, falling, course, target, every, goal, after, seen):
+def visit(s, visited, boxes):
+    """Remembers the platform it stands on, and returns its number, or -1. landings() leaves out the ones it remembers, so
+    that it does not go back."""
+    if s[6] == 0:
+        return -1
+    for b in range(len(boxes)):
+        if abs(boxes[b, 4] - s[1]) < 0.01 and boxes[b, 0] - 0.3 < s[0] < boxes[b, 3] + 0.3 and boxes[b, 2] - 0.3 < s[2] < boxes[b, 5] + 0.3:
+            visited[b, 1], visited[b, 4] = AWAY - 1, AWAY
+            return b
+    return -1
+
+
+@njit
+def view(s, boxes, visited, falling, course, last, target, every, goal, after, seen):
     """What the network sees, with its next checkpoint on this platform. Returns the direction of the checkpoint."""
-    following = min(target + every, len(course) - 1)
+    following = min(target + every, last)
     goal[:3] = course[target, :3]
     after[0], after[1] = course[following, 0], course[following, 2]
     way = look(s, boxes, len(boxes), falling, goal, after, seen)
     if len(seen) > SEEN:
-        landings(s, boxes, way[0], way[1], seen[SEEN:])
+        landings(s, visited, way[0], way[1], seen[SEEN:])
     return way
 
 
 @njit
-def run(net, course, boxes, begin, every, limit):
+def run(net, course, boxes, begin, last, every, limit):
     """One attempt. Returns its reward, the platform of its last checkpoint, the decisions it took, and if it fell."""
     sliders, falling = np.zeros((1, 8)), np.zeros(0)
     s = sliders[0]
     s[0], s[2], s[6], s[7] = begin[0], begin[1], 1.0, -1.0
     seen, hidden, out, actions = np.zeros(INPUTS), np.zeros(HIDDEN), np.zeros(OUTPUTS), np.zeros((1, 4))
     goal, after = np.zeros(5), np.zeros(2)
-    last = len(course) - 1
-    target, done, total = min(every, last), 0, 0.0
+    visited = boxes.copy()
+    target, done, total, onward = min(every, last), 0, 0.0, 1  # onward: the platform after the farthest one it landed on
     for step in range(limit):
-        dx, dz = view(s, boxes, falling, course, target, every, goal, after, seen)
+        on = visit(s, visited, boxes)
+        if on >= onward:
+            total += 2 * (on + 1 - onward)
+            onward = on + 1
+        dx, dz = view(s, boxes, visited, falling, course, last, target, every, goal, after, seen)
         think(net, seen, hidden, out)
         aim(out, dx, dz, actions[0])
-        before = np.sqrt((goal[0] - s[0]) ** 2 + (goal[2] - s[2]) ** 2)
+        # Getting closer to the next platform of the course counts, even when the checkpoint is the other way.
+        x, z = course[min(onward, target), 0], course[min(onward, target), 2]
+        before = np.sqrt((x - s[0]) ** 2 + (z - s[2]) ** 2)
         advance(sliders, boxes, len(boxes), falling, actions)
-        total += before - np.sqrt((goal[0] - s[0]) ** 2 + (goal[2] - s[2]) ** 2)
+        total += before - np.sqrt((x - s[0]) ** 2 + (z - s[2]) ** 2)
         if lost(s, course, target, every):
             return total - FALL, done, step + 1, True
         if touched(s, course, target):
-            total += 2 * (target - done)
             done = target
             if done == last:
                 return total + (limit - step) * 0.2, done, step + 1, False
@@ -77,35 +112,36 @@ def run(net, course, boxes, begin, every, limit):
 
 
 @njit(parallel=True)
-def trials(nets, courses, boxes, begins, every, limit):
+def trials(nets, courses, boxes, begins, lengths, every, limit):
     many = len(courses)
     result = np.zeros((4, len(nets), many))
     for i in prange(len(nets) * many):
         n, c = i // many, i % many
-        result[0, n, c], result[1, n, c], result[2, n, c], result[3, n, c] = run(nets[n], courses[c], boxes[c], begins[c], every[c], limit)
+        result[0, n, c], result[1, n, c], result[2, n, c], result[3, n, c] = run(nets[n], courses[c], boxes[c], begins[c], lengths[c], every[c], limit)
     return result
 
 
 def measure(net, attempts=300):
-    """On the hardest courses, with a checkpoint every 1, 2 and 3 platforms: the share finished, and seconds to finish."""
+    """On the hardest courses, for each distance between checkpoints: the share finished, and seconds to finish."""
     rows = []
-    for every in (1, 2, 3):
-        _, reached, steps, _ = trials(net[None], *draw([1.0] * attempts, np.random.default_rng(3)), np.full(attempts, every), 800)
-        end = reached[0] == 16
+    for every in EVERY:
+        drawn = draw([1.0] * attempts, np.random.default_rng(3))
+        _, reached, steps, _ = trials(net[None], *drawn, np.full(attempts, every), 1000)
+        end = reached[0] == drawn[3]
         rows.append([end.mean(), steps[0][end].mean() / DECISIONS_PER_SECOND if end.any() else 0.0])
     return np.array(rows)
 
 
 def tell(name, step, net, begun):
     result = measure(net)
-    print(f"{name} {step:4} | " + " | ".join(f"every {n + 1}: {end:.2f} in {seconds:4.1f} s" for n, (end, seconds) in enumerate(result)) + f" | {time.time() - begun:.0f}s", flush=True)
+    print(f"{name} {step:4} | " + " | ".join(f"{EVERY[n]}: {end:.2f} {seconds:4.1f}s" for n, (end, seconds) in enumerate(result)) + f" | {time.time() - begun:.0f}s", flush=True)
 
 
 # First step: copy the old network
 
 
 @njit
-def lesson(net, old, course, boxes, begin, every, trust, seed, views, wanted):
+def lesson(net, old, course, boxes, begin, last, every, trust, seed, views, wanted):
     """The new network plays. Keeps what it sees, and what the old one would do. trust: how often the old one takes over."""
     np.random.seed(seed)
     sliders, falling = np.zeros((1, 8)), np.zeros(0)
@@ -114,17 +150,18 @@ def lesson(net, old, course, boxes, begin, every, trust, seed, views, wanted):
     seen, hidden, out, actions = np.zeros(INPUTS), np.zeros(HIDDEN), np.zeros(OUTPUTS), np.zeros((1, 4))
     old_seen, old_hidden, best = np.zeros(SEEN), np.zeros(OLD), np.zeros(4)
     goal, after = np.zeros(5), np.zeros(2)
-    last = len(course) - 1
+    visited = boxes.copy()
     target, platform, helped = min(every, last), 1, False
     for step in range(LIMIT):
         if step % DECISIONS_PER_SECOND == 0:
             helped = np.random.random() < trust
-        ax, az = view(s, boxes, falling, course, platform, 1, goal, after, old_seen)
+        ax, az = view(s, boxes, boxes, falling, course, last, platform, 1, goal, after, old_seen)
         think(old, old_seen, old_hidden, out)
         aim(out, ax, az, best)
         size = max(1.0, np.sqrt(best[0] ** 2 + best[1] ** 2))
         px, pz = best[0] / size, best[1] / size
-        dx, dz = view(s, boxes, falling, course, target, every, goal, after, seen)
+        visit(s, visited, boxes)
+        dx, dz = view(s, boxes, visited, falling, course, last, target, every, goal, after, seen)
         views[step] = seen
         wanted[step, 0], wanted[step, 1] = px * dx + pz * dz, pz * dx - px * dz
         wanted[step, 2] = 1.0 if best[2] > 0 else -1.0
@@ -151,11 +188,11 @@ def lesson(net, old, course, boxes, begin, every, trust, seed, views, wanted):
 
 
 @njit(parallel=True)
-def lessons(net, old, courses, boxes, begins, every, trust, seed):
+def lessons(net, old, courses, boxes, begins, lengths, every, trust, seed):
     many = len(courses)
     views, wanted, steps = np.zeros((many, LIMIT, INPUTS)), np.zeros((many, LIMIT, OUTPUTS)), np.zeros(many, np.int64)
     for c in prange(many):
-        steps[c] = lesson(net, old, courses[c], boxes[c], begins[c], every[c], trust, seed + c, views[c], wanted[c])
+        steps[c] = lesson(net, old, courses[c], boxes[c], begins[c], lengths[c], every[c], trust, seed + c, views[c], wanted[c])
     return views, wanted, steps
 
 
@@ -200,7 +237,7 @@ def teach(old, seed=3, rounds=120, many=240, batches=150, kept=900_000):
             tell("teach", turn, flat(one, two), begun)
         courses = draw(rng.uniform(0.4, 1, many), rng)
         # At first the old network does most of the driving: the new one would fall at once, and see nothing else.
-        found = lessons(flat(one, two), old, *courses, np.arange(many) % 3 + 1, max(0.05, 1 - turn / 10), int(rng.integers(1 << 30)))
+        found = lessons(flat(one, two), old, *courses, np.resize(EVERY, many), max(0.05, 1 - turn / 10), int(rng.integers(1 << 30)))
         for seen, best, steps in zip(*found):
             place = (at + np.arange(steps)) % kept
             views[place], wanted[place] = seen[:steps], best[:steps]
@@ -214,25 +251,28 @@ def teach(old, seed=3, rounds=120, many=240, batches=150, kept=900_000):
             adam.zero_grad()
             loss.backward()
             adam.step()
-    np.savez(KEPT / "far-taught.npz", weights=flat(one, two))
+    np.savez(KEPT / f"all-taught.npz", weights=flat(one, two))
 
 
 # Second step: evolution
 
 
-def evolve(begin, seed=13, generations=600, pairs=64, spread=0.025, rate=0.01, many=48):
-    rng = np.random.default_rng(seed)
-    evolution = EvolutionStrategy(half, pairs, spread, rate, weight_decay=0, seed=seed)
-    evolution.center.data[:] = genome(np.load(KEPT / f"{begin}.npz")["weights"])
+def evolve(begin, name="all", seed=21, generations=3000, pairs=80, spread=0.025, rate=0.01, many=60):
+    """Saves itself every 20 generations: the same command goes on from there."""
+    kept = sorted(KEPT.glob(f"{name}-[0-9]*.npz"))
+    first = int(kept[-1].stem[-5:]) if kept else 0
+    rng = np.random.default_rng(seed + first)
+    evolution = EvolutionStrategy(half, pairs, spread, rate, weight_decay=0, seed=seed + first)
+    evolution.center.data[:] = genome(np.load(kept[-1] if kept else KEPT / f"{begin}.npz")["weights"])
     evolution._draw()
     begun = time.time()
-    every = np.tile([1, 2, 3, 3], many // 4)
-    for generation in range(generations + 1):
+    every = np.resize(EVERY, many)
+    for generation in range(first, generations + 1):
         if generation % 20 == 0:
             net = whole(evolution.center.data)[0]
-            tell("evolve", generation, net, begun)
-            np.savez(KEPT / f"far-{seed}-{generation:05}.npz", weights=net)
-        evolution.optimizer.lr = cosine_decay(generation, generations, rate, rate / 5)
+            tell(name, generation, net, begun)
+            np.savez(KEPT / f"{name}-{generation:05}.npz", weights=net)
+        evolution.optimizer.lr = cosine_decay(generation, generations, rate, rate / 8)
         rewards = trials(whole(evolution.genomes), *draw(rng.uniform(0.6, 1, many), rng), every, LIMIT)[0]
         evolution.step(rewards.mean(1))
 
@@ -254,7 +294,6 @@ def layers(first, second):
 
 def publish(old, far, generations):
     """Writes the networks of the website: these stages of train_parkour.py, such as {640: "block-24-00640"}, then this one."""
-    finished = {row["generation"]: row["finished"] for row in json.loads(HISTORY.read_text(encoding="utf-8"))}
     timeline = []
     for stage, name in old.items():
         first, second = widen(np.round(np.load(KEPT / f"{name}.npz")["weights"], 3))
@@ -262,7 +301,7 @@ def publish(old, far, generations):
         big[0][:OLD], big[1][:, :OLD], big[1][:, -1] = first, second[:, :-1], second[:, -1]
         result = measure(np.r_[big[0].ravel(), big[1].ravel()], 1000)
         print(stage, result.round(3).tolist())
-        timeline.append({"generations": stage, "finished": [round(finished[stage]), *(round(100 * end) for end in result[1:, 0])], "model": layers(first, second)})
+        timeline.append({"generations": stage, "finished": [round(100 * end) for end in result[:, 0]], "model": layers(first, second)})
     net = np.round(np.load(KEPT / f"{far}.npz")["weights"], 3)
     result = measure(net, 1000)
     print(generations, result.round(3).tolist())
@@ -274,4 +313,4 @@ def publish(old, far, generations):
 
 
 if __name__ == "__main__":
-    {"teach": teach, "evolve": evolve}[sys.argv[1]](sys.argv[2])
+    {"teach": teach, "evolve": evolve}[sys.argv[1]](*sys.argv[2:])

@@ -13,7 +13,7 @@ const { t, url } = language(Astro);
 
 const projects = (await getCollection('projects')).sort((a, b) => b.data.order - a.data.order);
 const games = projects.filter(({ data }) => data.demo);
-const lab = games.slice(0, 4); // the latest games and AIs, the others are on /timlab/
+const lab = games.slice(0, 4); // the latest games and AIs, the others are on /sandbox/
 const others = projects.filter(({ id, data }) => !data.demo && id !== 'neurotrain'); // NeuroTrain has its own part
 
 const work = [
@@ -69,7 +69,7 @@ const studies = [
     <div class="games">
       <GameList projects={lab} />
       {games.length > lab.length && (
-        <a class="more" href={url('/timlab/')}>
+        <a class="more" href={url('/sandbox/')}>
           <span>{t('See more')}</span>
           <svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0L50 10L100 0" /></svg>
         </a>
@@ -84,7 +84,7 @@ const studies = [
         <h2 id="neurotrain">NeuroTrain</h2>
         <p class="second">{t('My own deep learning library')}</p>
         <p class="lead">{t('Written in Python from scratch, without any machine learning library. It trains every AI on this site, from Snake to Walker, and covers networks, trees, clustering and more, each with its animation.')}</p>
-        <p><a class="button" href={url('/projects/neurotrain/')}>{t('See how it learns')}</a></p>
+        <p><a class="button" href={url('/engine-room/')}>{t('See how it learns')}</a></p>
       </div>
       <Scene name="learning" label="A small network learns to separate two groups of points: the border between them moves until each group is on its own side." />
     </article>

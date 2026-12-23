@@ -19,7 +19,7 @@ At first it knows nothing: not where the exit is, not even that there are walls.
 
 ## No network this time
 
-The table has four numbers for each square, one for each direction. The 12 × 12 maze needs 576 of them, and that is all there is to its memory. The Q-learning that fills it is part of [NeuroTrain](../neurotrain/).
+The table has four numbers for each square, one for each direction. The 12 × 12 maze needs 576 of them, and that is all there is to its memory. The Q-learning that fills it is part of [NeuroTrain](../../engine-room/).
 
 ## The light starts at the exit
 
