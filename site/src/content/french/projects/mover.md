@@ -1,4 +1,4 @@
-Le sol n’a aucune friction, donc le cube ne s’arrête jamais tout seul : pour freiner ou tourner, il doit pousser dans l’autre sens. Il sait aussi sauter, toujours à la même hauteur, et tenir un bloc au-dessus de sa tête. Avec seulement cela, il doit livrer le bloc vert dans six pièces fermées.
+Le sol n’a aucune friction, donc le cube ne s’arrête jamais tout seul : pour freiner ou tourner, il doit pousser dans l’autre sens. Il sait aussi sauter, toujours à la même hauteur, et tenir un bloc au-dessus de sa tête. Avec seulement cela, il doit livrer le bloc vert dans six types de pièces fermées, tirées au hasard à chaque fois.
 
 ## Glisser les bras chargés
 
@@ -16,4 +16,4 @@ Je lui donne l’ordre des tâches : prendre ce bloc, le poser là, monter ici.
 
 Ce réseau n’est pas parti de zéro. Il avait déjà appris à glisser et à sauter de plateforme en plateforme au-dessus du vide, mais il n’avait jamais rien porté. La stratégie d’évolution de [NeuroTrain](../neurotrain/) a pris la suite, avec 128 copies un peu différentes par génération.
 
-Les six pièces changent de taille à chaque essai, et la moitié des essais commencent au milieu du travail. Il ne peut donc pas apprendre une pièce par cœur, et il s’exerce à la fin aussi souvent qu’au début.
+Il s’est d’abord entraîné dans six pièces dont seule la taille changeait, et il ratait beaucoup des autres. Les dernières générations jouent donc une nouvelle pièce à chaque essai : autres plateformes, autres trous, autres places de départ. La moitié des essais commencent au milieu du travail. Il s’exerce à la fin aussi souvent qu’au début.

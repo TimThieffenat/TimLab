@@ -13,7 +13,7 @@ drawings: # one for each title below, from src/home/scenes/story/
     label: "A white ball climbs a hill. At each step, twelve copies leave in pairs on opposite sides of it, the higher half light up, and the ball moves toward them."
 ---
 
-The floor has no friction at all, so the cube never stops by itself: to brake or to turn, it has to push the other way. It can also jump, always to the same height, and hold a block above its head. With only that, it has to deliver the green block in six closed rooms.
+The floor has no friction at all, so the cube never stops by itself: to brake or to turn, it has to push the other way. It can also jump, always to the same height, and hold a block above its head. With only that, it has to deliver the green block in six kinds of closed rooms, drawn at random each time.
 
 ## Sliding with its arms full
 
@@ -31,4 +31,4 @@ I give it the order of the tasks: take this block, put it there, climb here. The
 
 This network did not start from zero. It had already learned to slide and jump from platform to platform above the void, but it had never held anything. The evolution strategy of [NeuroTrain](../neurotrain/) took it from there, with 128 slightly different copies per generation.
 
-The six rooms change size at every attempt, and half of the attempts begin in the middle of the work. It cannot learn a room by heart, and it practices the end as often as the beginning.
+It first practiced six rooms that only changed size, and it missed many of the others. So the last generations play a new room at every attempt: other platforms, other gaps, other places to start. Half of the attempts begin in the middle of the work. It practices the end as often as the beginning.

@@ -1,10 +1,13 @@
 // What lies behind the trees: mountains with snow on their tops, and stars.
-//   scene.add(mountains({ period: 24, copies: 5, near: 38, far: 56, height: 9 }));   the same shapes come back every `period`
-//   scene.add(stars(160, 90, 24, 60));                                               160 of them, over 90 x 24, 60 away
+//   scene.add(mountains({ period: 60, copies: 3, near: 38, far: 56, height: 12, seed: 1 }));   the same shapes come back every `period`
+//   scene.add(stars(160, 90, 24, 60));                                                       160 of them, over 90 x 24, 60 away
 import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, InstancedMesh, MathUtils, Matrix4, Points, PointsMaterial } from 'three';
 import { color, haloTexture, paint } from './scene.js';
 
 const { lerp, smoothstep, smootherstep } = MathUtils;
+const STEP = 0.24; // between two points of the mountains
+const AGES = 40; // steps of the erosion
+const WAYS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
 
 // Always the same mountains, so that nobody gets an ugly range.
 const dice = (a, b) => {
@@ -20,50 +23,119 @@ function noise(x, z, around) {
   return lerp(lerp(dice(left, b), dice(right, b), u), lerp(dice(left, b + 1), dice(right, b + 1), u), v);
 }
 
-// Sharp ridges with smaller ones on their sides, but not in the valleys.
-function rough(x, z, period) {
-  let [sum, share, cells, before] = [0, 0.55, Math.round(period / 8), 1];
-  for (let n = 0; n < 6; n++) {
-    const ridge = (1 - Math.abs(2 * noise((x / period) * cells, (z / period) * cells + 17 * n, cells) - 1)) ** 2;
-    sum += share * ridge * before;
-    before = ridge;
-    share *= 0.5;
-    cells *= 2;
+// Mountains made as nature does: the ground rises, and the rain that runs down digs valleys, deeper where more water
+// passes. What is left between them are ridges and summits. lift(column, row) is how fast the ground rises there: water
+// leaves where it is 0. The last column is next to the first one. All lengths are in steps, and x and z are where each
+// point is. In small steps, with a yield between them so that a page can answer.
+export function* erode(columns, rows, seed, lift) {
+  const count = columns * rows;
+  const [x, z, ground, rise] = [0, 1, 2, 3].map(() => new Float64Array(count));
+  for (let n = 0; n < count; n++) {
+    const [column, row] = [n % columns, Math.floor(n / columns)];
+    x[n] = column + 0.7 * (dice(n, seed) - 0.5); // never in line, or valleys would be too
+    z[n] = row + (row % (rows - 1) ? 0.7 * (dice(n, seed + 0.5) - 0.5) : 0);
+    rise[n] = lift(column, row);
+    ground[n] = rise[n] * (45 + 5 * dice(n, seed + 0.7));
+    if (column === 0) yield;
   }
-  return sum;
-}
-
-export function mountains({ period, copies, near, far, height }) {
-  const step = 0.25;
-  const across = Math.round(period / step);
-  const deep = Math.round((far - near) / step);
-  const heights = new Float32Array((across + 1) * (deep + 1));
-  const points = [];
-  const faces = [];
-  for (let row = 0; row <= deep; row++) {
-    for (let column = 0; column <= across; column++) {
-      const [x, share] = [(column / across) * period, row / deep];
-      const n = row * (across + 1) + column;
-      heights[n] = height * smoothstep(share, 0, 0.75) * (0.25 + rough(x, row * step, period)) - 0.3;
-      points.push(x, heights[n], -near - row * step);
-      if (row < deep && column < across) faces.push(n, n + 1, n + across + 1, n + 1, n + across + 2, n + across + 1);
+  // The eight neighbors of each point, and one over how far they are: dividing is slow.
+  const [next, near] = [new Int32Array(8 * count), new Float64Array(8 * count)];
+  for (let n = 0; n < count; n++) {
+    const column = n % columns;
+    if (column === 0) yield;
+    for (let way = 0; way < 8; way++) {
+      const other = n - column + WAYS[way][1] * columns + ((column + WAYS[way][0] + columns) % columns);
+      next[8 * n + way] = n;
+      if (other < 0 || other >= count) continue;
+      next[8 * n + way] = other;
+      near[8 * n + way] = 1 / Math.hypot(((x[other] - x[n] + 1.5 * columns) % columns) - columns / 2, z[other] - z[n]);
     }
   }
+  const [below, gap, water, order] = [new Int32Array(count), new Float64Array(count), new Float64Array(count), new Int32Array(count)];
+  const [first, brother] = [new Int32Array(count), new Int32Array(count)]; // who sends its water to each point
+  for (let age = 0; age < AGES; age++) {
+    yield;
+    first.fill(-1);
+    water.fill(1);
+    let found = 0;
+    for (let n = 0; n < count; n++) {
+      below[n] = n;
+      const high = ground[n];
+      let steepest = 0;
+      if (rise[n]) {
+        for (let k = 8 * n; k < 8 * n + 8; k++) {
+          const slope = (high - ground[next[k]]) * near[k];
+          if (slope <= steepest) continue;
+          steepest = slope;
+          below[n] = next[k];
+          gap[n] = 1 / near[k];
+        }
+      }
+      if (below[n] === n) order[found++] = n;
+      else {
+        brother[n] = first[below[n]];
+        first[below[n]] = n;
+      }
+    }
+    // From the bottom of the valleys up to the summits.
+    for (let n = 0; n < found; n++) for (let from = first[order[n]]; from >= 0; from = brother[from]) order[found++] = from;
+    for (let n = count - 1; n >= 0; n--) if (below[order[n]] !== order[n]) water[below[order[n]]] += water[order[n]];
+    for (let k = 0; k < count; k++) {
+      const n = order[k];
+      ground[n] += rise[n];
+      if (below[n] === n) continue;
+      const low = ground[below[n]];
+      const dug = (0.06 * Math.sqrt(Math.max(0, water[n] - 12))) / gap[n]; // a few drops dig nothing
+      ground[n] = Math.min((ground[n] + dug * low) / (1 + dug), low + 1.25 * gap[n]); // too steep, it falls down
+    }
+  }
+  return { x, z, ground };
+}
+
+export function mountains({ period, copies, near, far, height, seed = 0 }) {
+  const columns = Math.round(period / STEP);
+  const rows = Math.round((far - near) / STEP) + 1;
+  const cells = Math.round(period / 8);
+  const work = erode(columns, rows, seed, (column, row) => smoothstep(Math.min(row, rows - 1 - row) / (rows / 2), 0, 1)
+    * (0.15 + 2.6 * noise((column / columns) * cells, (row / columns) * cells + 9 * seed, cells) ** 2));
+  let step = work.next();
+  while (!step.done) step = work.next();
+  const { x, z, ground } = step.value;
+  let top = 0;
+  for (const high of ground) top = Math.max(top, high);
+  const wide = columns + 1; // the first column comes again at the end
+  const from = (n) => n - Math.floor(n / wide) - (n % wide === columns ? columns : 0);
+  const points = new Float32Array(3 * wide * rows);
+  const faces = [];
+  for (let n = 0; n < wide * rows; n++) {
+    const at = from(n);
+    points[3 * n] = (x[at] + (n % wide === columns ? columns : 0)) * STEP;
+    points[3 * n + 1] = (ground[at] / top) * height - 0.3;
+    points[3 * n + 2] = -near - z[at] * STEP;
+    if (n % wide < columns && n < wide * (rows - 1)) faces.push(n, n + 1, n + wide, n + 1, n + wide + 1, n + wide);
+  }
   const land = new BufferGeometry();
-  land.setAttribute('position', new Float32BufferAttribute(points, 3));
+  land.setAttribute('position', new BufferAttribute(points, 3));
   land.setIndex(faces);
   land.computeVertexNormals();
   const normals = land.getAttribute('normal');
-  const [night, green, steel, snow] = ['--night', '--green', '--steel', '--sky'].map(color);
-  const grass = night.clone().lerp(green, 0.3);
-  const rock = night.clone().lerp(steel, 0.3);
-  snow.multiplyScalar(0.75);
+  for (let end = columns; end < wide * rows; end += wide) { // no seam where the two ends meet
+    const start = end - columns;
+    const sum = [0, 1, 2].map((axis) => normals.getComponent(end, axis) + normals.getComponent(start, axis));
+    const long = Math.hypot(...sum);
+    for (const n of [end, start]) normals.setXYZ(n, ...sum.map((v) => v / long));
+  }
+  const [night, green, steel, snow] = ['--night', '--green', '--steel', '--mist'].map(color);
+  const grass = night.clone().lerp(green, 0.2);
+  const rock = night.clone().lerp(steel, 0.16);
   const shade = new Color();
   const colors = new Float32Array(points.length);
-  for (let n = 0; n < heights.length; n++) {
-    const flat = normals.getY(n);
-    shade.copy(grass).lerp(rock, smoothstep(heights[n] / height, 0.15, 0.4));
-    shade.lerp(snow, smoothstep(heights[n] / height + 0.2 * dice(n, 3) - 0.1, 0.62, 0.9) * smoothstep(flat, 0.4, 0.7)); // it slides off the cliffs
+  for (let n = 0; n < wide * rows; n++) {
+    const at = from(n);
+    const [flat, high, grain] = [normals.getY(n), (ground[at] / top) * height, dice(at, 3) - 0.5];
+    shade.copy(grass).lerp(rock, smoothstep(high + grain, 2, 5));
+    shade.lerp(snow, 0.9 * smoothstep(high + 1.5 * grain, 5, 7.5) * smoothstep(flat, 0.36, 0.54)); // it slides off the cliffs
+    shade.multiplyScalar(lerp(1.3, 0.25, smoothstep(normals.getX(n), -0.5, 0.5))); // light comes from the left
     shade.toArray(colors, 3 * n);
   }
   land.setAttribute('color', new BufferAttribute(colors, 3));

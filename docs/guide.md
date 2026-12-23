@@ -168,7 +168,14 @@ It writes the network at six points of its training to `site/src/data/digits/`, 
 python train_parkour.py 0      # one training; another number gives another one, to keep the best
 ```
 
-Every 20 generations, the network goes to `workshop/history/parkour/`. `publish()` writes the chosen stages to `site/src/data/timelines/parkour.json` and the curve to `site/src/data/history/parkour.json`. The page checks its rules against Python with `site/tests/blocks.test.js` and `site/tests/parkour.test.js`.
+`train_parkour_far.py` goes on from there, for checkpoints every 2 or 3 platforms: a bigger network copies the first one, then evolution takes over.
+
+```
+python train_parkour_far.py teach block-24-00640      # block-seed-generation: a network kept by train_parkour.py
+python train_parkour_far.py evolve far-taught
+```
+
+Every 20 generations, the network goes to `workshop/history/parkour/`. `publish()` in `train_parkour.py` writes the curve to `site/src/data/history/parkour.json`, then `publish()` in `train_parkour_far.py` writes the chosen stages to `site/src/data/timelines/parkour.json`. The page checks its rules against Python with `site/tests/blocks.test.js` and `site/tests/parkour.test.js`.
 
 After any change to the physics, change `site/src/demos/blocks/physics.js` in the same way.
 

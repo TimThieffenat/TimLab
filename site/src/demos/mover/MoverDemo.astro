@@ -37,7 +37,6 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
     <div class="buttons">
       <button type="button" class="button" data-pause>{t('Pause')}</button>
       <button type="button" class="button" data-again>{t('Start again')}</button>
-      <button type="button" class="button" data-reshape aria-pressed="false">{t('Change its size')}</button>
       <label class="speed">
         {t('Speed')}
         <select data-speed>
@@ -59,8 +58,9 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
   import { predict } from '../neurotrain.js';
   import { watchVisible } from '../scene.js';
   import { createVictory } from '../victory.js';
-  import { Mover, randomStretch, ROOMS, STEP_MS } from './game.js';
+  import { Mover, ROOMS, STEP_MS } from './game.js';
   import { namesFor, timeline } from './networks.js';
+  import { randomRoom, randomStretch } from './random.js';
 
   const REST = 1500; // ms after a miss
   const HIGH = 3; // of the walls that are drawn, in meters
@@ -69,7 +69,6 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
   const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const canvas = find<HTMLCanvasElement>('.field');
   const pause = find<HTMLButtonElement>('[data-pause]');
-  const reshape = find<HTMLButtonElement>('[data-reshape]');
   const speed = find<HTMLSelectElement>('[data-speed]');
   const status = find('[data-status]');
   const chosen = (name: string) => Number(find<HTMLInputElement>(`[name=${name}]:checked`).value); // the browser may remember a choice
@@ -80,6 +79,7 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
   const network = createNetworkView(networkCanvas, timeline[chosen('stage')].model, namesFor(networkCanvas.clientWidth));
 
   type Look = { at: number[]; way: number[]; holds: boolean; crates: number[][] };
+  let place: ConstructorParameters<typeof Mover>; // the room drawn last, with its stretch
   let game: Mover;
   let before: Look; // to draw between two steps
   let now: Look;
@@ -98,8 +98,7 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
   };
 
   function restart() {
-    const shaped = reshape.getAttribute('aria-pressed') === 'true';
-    game = new Mover(ROOMS[chosen('room')], shaped ? randomStretch() : [1, 1, 1]);
+    game = new Mover(...place);
     const [wide, deep] = game.size;
     view?.setPlace({ room: [-wide, -deep, wide, deep, HIGH], blocks: game.blocks });
     before = now = look();
@@ -109,17 +108,23 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
     tell();
   }
 
-  // Another room or another network: the count starts again.
+  // Another room of the same kind.
+  function redraw() {
+    place = [randomRoom(ROOMS[chosen('room')].name), randomStretch()];
+    restart();
+  }
+
+  // Another kind of room or another network: the count starts again.
   function change() {
     score = [0, 0];
-    status.textContent = t('In rooms of other sizes, this network delivers {n}% of the time here.', { n: timeline[chosen('stage')].won[chosen('room')] });
-    restart();
+    status.textContent = t('Each click on a room draws a new one. In rooms like this, the network delivers {n}% of the time.', { n: timeline[chosen('stage')].won[chosen('room')] });
+    redraw();
   }
 
   function step() {
     if (wait > 0) {
       wait -= STEP_MS / Number(speed.value); // rests as long at any speed
-      if (wait <= 0) restart();
+      if (wait <= 0) redraw();
       return;
     }
     const seen = game.observe();
@@ -133,8 +138,8 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
         victory.show({
           title: t('Delivered!'),
           facts: [[t('Time'), `${number((game.steps * STEP_MS) / 1000, 1)} s`], [t('Blocks delivered'), String(score[0])]],
-          button: t('Start again'),
-          next: restart,
+          button: t('Another room'),
+          next: redraw,
           auto: true,
         });
       }
@@ -149,15 +154,14 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
 
   pause.addEventListener('click', () => setPaused(!paused));
   find('[data-again]').addEventListener('click', restart);
-  reshape.addEventListener('click', () => {
-    reshape.setAttribute('aria-pressed', String(reshape.getAttribute('aria-pressed') !== 'true'));
-    change();
-  });
   root.addEventListener('change', ({ target }) => {
     const { name } = target as HTMLInputElement;
-    if (name === 'stage') network.setModel(timeline[chosen('stage')].model);
-    if (name === 'stage' || name === 'room') change();
+    if (name !== 'stage') return;
+    network.setModel(timeline[chosen('stage')].model);
+    change();
   });
+  // A click, not a change: the room already chosen can be drawn again.
+  for (const room of root.querySelectorAll('[name=room]')) room.addEventListener('click', change);
 
   setPaused(paused);
   change();

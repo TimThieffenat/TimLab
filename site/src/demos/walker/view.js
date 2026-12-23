@@ -294,7 +294,7 @@ export function createWalkerView(canvas) {
   scene.add(
     world,
     // Far away, they hardly move: they stay around the camera.
-    mountains({ period: 40, copies: 3, near: 42, far: 60, height: 9 }).translateX(FIELD / 2).translateY(-EYE),
+    mountains({ period: 60, copies: 2, near: 42, far: 60, height: 12, seed: 2 }).translateX(FIELD / 2).translateY(-EYE),
     stars(200, 70, 20, 62).translateX(FIELD / 2).translateY(4),
   );
 

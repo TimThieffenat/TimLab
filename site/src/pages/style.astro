@@ -8,12 +8,13 @@ import '../demos/controls.css';
 
 const value = (name) => guide.match(new RegExp(`--${name}: ([^;]+);`))[1];
 const colors = [
-  ['sky', 'Metal gray', 'The page. Large, calm, never white.'],
-  ['ink', 'Gunmetal', 'Text on the page, and every dark block.'],
-  ['night', 'Board', 'Controls and game boards, on gunmetal.'],
+  ['sky', 'Gray', 'The page. Flat, calm, never white.'],
+  ['ink', 'Matte black', 'Text on the page, and every dark block.'],
+  ['night', 'Board', 'Controls and game boards, on black.'],
   ['mist', 'Mist', 'Text on dark, and the way to the next project.'],
-  ['pine', 'Pine', 'The green of the page: strings and second titles.'],
-  ['sun', 'Signal', 'The green of dark blocks: whatever is alive or chosen.'],
+  ['sun', 'Screen green', 'The green of dark blocks, bright like a screen: whatever is alive or chosen.'],
+  ['green', 'String', 'The same green, dimmer: the strings of the page.'],
+  ['pine', 'Screen off', 'The same green, almost out: second titles on gray, easy to read.'],
 ];
 const sizes = [
   ['hero', 'Tim Thieffenat', 'The home page, once'],
@@ -29,7 +30,7 @@ const rules = [
   ['One engine, one light', 'Every drawing is made in 3D by the same engine, with the colors above. Green marks what matters in it.'],
   ['A win stops everything', 'At any speed, a game that is won stops. A string runs across it and rings, the result comes up underneath, and the same screen serves every game.'],
   ['Living scenery', 'What surrounds the projects is a simulation too, and it feels the pointer: the cubes of the home page, the flock of birds of the TimLab page.'],
-  ['Matte and flat', 'No shine, no gradient, no pale edge around a button, no neon.'],
+  ['Three colors, matte and flat', 'Black, gray, and one green, bright on black and darker on gray. No shine, no gradient, no pale edge around a button.'],
   ['Smooth lines', 'Letters are square, but nothing imitates pixels.'],
   ['Sounds come from the string', 'Games and buttons are heard as plucked or muted strings, soft knocks and a little wind, and birds chirp. Nothing plays before a click, and the Sound switch in the settings turns it all off.'],
   ['Text needs no frame', 'An explanation sits on the page, next to what it explains.'],
@@ -119,6 +120,7 @@ const rules = [
   .colors { --across: 3; }
   .colors li { min-height: 13rem; padding: var(--space-m) var(--space-m) var(--space-l); }
   .colors h3 { padding: 0; }
+  .colors > :last-child { grid-column: 1 / -1; }
   dl { margin: var(--space-l) 0 0; }
   dl div { display: grid; grid-template-columns: var(--columns); gap: 0 var(--gap); align-items: baseline; margin-top: var(--space-m); }
   dd { margin: 0; line-height: 1.15; }

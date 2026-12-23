@@ -11,9 +11,6 @@ const TOUCH = 0.6;
 const PAD = 0.5;
 const LOST = 0.5;
 
-// The same rooms, wider or narrower, as in the training: sizes along x, y and z, and a mirror.
-export const randomStretch = (rng = Math.random) => [(0.85 + 0.35 * rng()) * (rng() < 0.5 ? -1 : 1), 0.8 + 0.24 * rng(), 0.85 + 0.35 * rng()];
-
 const sorted = (box) => (box[0] < box[3] ? box : [box[3], box[1], box[2], box[0], box[4], box[5]]);
 
 export class Mover {

@@ -43,7 +43,7 @@ const facts = {
     penalized: 'no points are taken away, but a crash ends the flight, and with it the chance to earn more.',
   },
   parkour: {
-    is: `${NETWORK} what the block sees around it into a push and a jump. It has 32 neurons, and half of them are the mirror image of the others.`,
+    is: `${NETWORK} what the block sees around it into a push and a jump. It has 64 neurons, and half of them are the mirror image of the others.`,
     learns: 'By evolution. 128 copies of the network, each a little different, try the same courses. The network then moves a little toward the copies that did best, and it starts again. This is called an evolution strategy.',
     aims: 'Touch every checkpoint, as fast as it can, without falling into the void.',
     rewarded: 'every meter closer to the checkpoint, every checkpoint touched, and the time left at the end of the course.',
@@ -58,7 +58,7 @@ const facts = {
   },
   mover: {
     is: `${NETWORK} what the cube sees into four things to do: push ahead, push to the side, jump, and hold on.`,
-    learns: 'By evolution, starting from a network that already knew how to jump from platform to platform. 128 copies, each a little different, try the six rooms in changing sizes. The network then moves a little toward the copies that did best, and it starts again. This is called an evolution strategy.',
+    learns: 'By evolution, starting from a network that already knew how to jump from platform to platform. 128 copies, each a little different, try six rooms in changing sizes, then new ones drawn at random. The network then moves a little toward the copies that did best, and it starts again. This is called an evolution strategy.',
     aims: 'Bring the green block to the green square, as fast as it can.',
     rewarded: 'every step of the plan it completes, sooner rather than later, and a block put down close to the right place.',
     penalized: 'a block dropped on the way, and a fall that forces it to climb again.',

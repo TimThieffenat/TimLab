@@ -38,14 +38,15 @@ const contacts = [
     {/* Shared links need a full address, so the image waits for `site` to be set in astro.config.mjs. */}
     {Astro.site && <meta property="og:image" content={new URL(url('/share.png'), Astro.site)} />}
     {Astro.site && <meta name="twitter:card" content="summary_large_image" />}
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-3 -3 16 16'><path fill='%2318201d' d='M-3-3h16v16H-3z'/><path fill='%23e3e8e5' d='M0 0h10v2.6H0z'/><path fill='%232fb56c' d='M3.7 3.4h2.6v4H10V10H3.7z'/></svg>" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path fill='%23717576' d='M50 1 92 25.2 50 49.4 8 25.2Z'/><path fill='%230f1110' d='M6.5 27.5 48 51.5V99L6.5 75Z'/><path fill='%2332d96b' d='M52 51.5 93.5 27.5V75L52 99Z'/><path fill='%23e6e9e8' d='M9.8 33.7 44.7 53.9V66.2L33.1 59.5V85.6L21.4 78.9V52.8L9.8 46Z'/><path fill='%230f1110' d='M57.8 52.9 69.4 46.2V72.3L89.3 60.8V73.1L57.8 91.4Z'/></svg>" />
     <Passage />
   </head>
   <body>
     <div id="top" class:list={['top', { dark: Astro.slots.has('hero') }]}>
       <header class="header">
         <a class="name" href={url('/')}>
-          <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0h10v2.6H0z" /><path d="M3.7 3.4h2.6v4H10V10H3.7z" /></svg>
+          {/* A cube: gray on top, a black face with the T, a green face with the L. The icon above is the same drawing. */}
+          <svg viewBox="0 0 100 100" aria-hidden="true"><path class="gray" d="M50 1 92 25.2 50 49.4 8 25.2Z" /><path class="black" d="M6.5 27.5 48 51.5V99L6.5 75Z" /><path class="green" d="M52 51.5 93.5 27.5V75L52 99Z" /><path class="light" d="M9.8 33.7 44.7 53.9V66.2L33.1 59.5V85.6L21.4 78.9V52.8L9.8 46Z" /><path class="black" d="M57.8 52.9 69.4 46.2V72.3L89.3 60.8V73.1L57.8 91.4Z" /></svg>
           TimLab
         </a>
         <nav class="menu pages" aria-label={t('Main')}>

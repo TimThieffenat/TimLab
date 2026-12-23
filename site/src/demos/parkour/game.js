@@ -1,7 +1,8 @@
 // Parkour: a sliding block goes from one floating platform to the next. The exact copy of workshop/games/parkour.py.
 // A course is a list of platforms: [x, height and z of the middle of the top, half the width]. The checkpoint of a platform
-// is at its middle, and the block only has to touch it, even in the air.
-import { advance, aim, look } from '../blocks/physics.js';
+// is at its middle, and the block only has to touch it, even in the air. With a checkpoint every 2 or 3 platforms, the block has
+// to find the platforms in between by itself.
+import { advance, aim, landings, look } from '../blocks/physics.js';
 
 const THICK = 0.5;
 const TOUCH = 0.6; // distance from a checkpoint that counts
@@ -39,21 +40,24 @@ export const randomCourse = (level = 1, count = 16, rng = Math.random) => lay(st
 export const blocks = (course) => course.map(([x, y, z, half]) => [x - half, y - THICK, z - half, x + half, y, z + half]);
 
 export class Runner {
-  constructor(course) {
-    Object.assign(this, { course, target: 1, steps: 0, fallen: false, finished: false });
+  // every: how many platforms there are from one checkpoint to the next.
+  constructor(course, every = 1) {
+    Object.assign(this, { course, every, target: 0, reached: 0, steps: 0, fallen: false, finished: false });
+    this.target = this.after(0);
     this.world = { sliders: [[0, 0, 0, 0, 0, 0, 1, -1]], boxes: blocks(course), fixed: course.length, falling: [] };
   }
 
   get slider() { return this.world.sliders[0]; }
+  after(platform) { return Math.min(platform + this.every, this.course.length - 1); }
   get done() { return this.fallen || this.finished; }
 
   observe() {
     const { course, target } = this;
-    const [x, y, z] = course[Math.min(target, course.length - 1)];
-    const next = course[Math.min(target + 1, course.length - 1)];
+    const [x, y, z] = course[target];
+    const next = course[this.after(target)];
     const { seen, dx, dz } = look(this.world, 0, [x, y, z, 0, 0], [next[0], next[2]]);
     this.way = [dx, dz];
-    return seen;
+    return [...seen, ...landings(this.world, 0, dx, dz)];
   }
 
   // out: the outputs of the network, for what observe() just returned.
@@ -63,7 +67,12 @@ export class Runner {
     this.steps++;
     const [[x, y, z], goal] = [this.slider, this.course[this.target]];
     const [dx, dz] = [goal[0] - x, goal[2] - z];
-    if (y < Math.min(this.course[this.target - 1][1], goal[1]) - 1.5) this.fallen = true;
-    else if (dx * dx + dz * dz < TOUCH * TOUCH && Math.abs(goal[1] - y) < 1) this.finished = ++this.target === this.course.length;
+    const heights = this.course.slice(Math.max(0, this.target - this.every), this.target + 1).map((platform) => platform[1]);
+    if (y < Math.min(...heights) - 1.5) this.fallen = true;
+    else if (dx * dx + dz * dz < TOUCH * TOUCH && Math.abs(goal[1] - y) < 1) {
+      this.reached = this.target;
+      this.finished = this.reached === this.course.length - 1;
+      this.target = this.finished ? this.course.length : this.after(this.target);
+    }
   }
 }

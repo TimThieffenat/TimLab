@@ -384,7 +384,7 @@ export function createBlocksView(canvas) {
     uniforms: { tone: { value: mix(mist, bright, 0.25).multiplyScalar(0.16) } },
     vertexShader: 'varying vec2 spot; varying vec3 facing; varying vec3 seen; void main() { spot = uv; facing = normalMatrix * normal; vec4 at = modelViewMatrix * vec4(position, 1.0); seen = at.xyz; gl_Position = projectionMatrix * at; }',
     fragmentShader: `uniform vec3 tone; varying vec2 spot; varying vec3 facing; varying vec3 seen;
-      void main() { gl_FragColor = vec4(tone * pow(1.0 - spot.y, 1.6) * pow(abs(dot(normalize(facing), normalize(seen))), 2.5), 1.0); }`,
+      void main() { gl_FragColor = vec4(tone * pow(max(0.0, 1.0 - spot.y), 1.6) * pow(abs(dot(normalize(facing), normalize(seen))), 2.5), 1.0); }`, // max: just past the end, pow would give no number, which the glow spreads as a black disc
   });
   const rayShape = new CylinderGeometry(2.4, 0.15, 34, 20, 1, true).translate(0, 17, 0);
   const laneShape = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(Array.from({ length: 22 }, (_, n) => [(n - 11) * GAP + 3 * dice(n, 21), 0.4 * dice(n, 22), 0.8 * dice(n, 23)]).flat(), 3));

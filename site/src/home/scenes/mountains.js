@@ -3,6 +3,7 @@
 import { BufferGeometry, Color, ConeGeometry, Float32BufferAttribute, Group, InstancedMesh, Object3D } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { color } from '../../demos/scene.js';
+import { erode } from '../../demos/sky.js';
 import { add, ease, mix, paint } from './parts.js';
 
 const [WEST, EAST, NORTH, SOUTH] = [-7, 23, -9, 17]; // the search happens between 0 and 16, and between 3 and 13
@@ -16,58 +17,28 @@ const dice = (a, b = 0) => {
   return value - Math.floor(value);
 };
 
-// Smooth random heights between 0 and 1. Their slope is left in slopeX and slopeY: a list made at each of the 400,000 calls
-// would freeze the page for a moment.
-let slopeX, slopeY;
+// Smooth random heights between 0 and 1.
 const smooth = (t) => t * t * t * (t * (t * 6 - 15) + 10);
-const steepness = (t) => 30 * t * t * (t * (t - 2) + 1);
 function noise(x, y) {
-  const a = Math.floor(x);
-  const b = Math.floor(y);
-  const su = smooth(x - a);
-  const sv = smooth(y - b);
-  const p = dice(a, b);
-  const q = dice(a + 1, b);
-  const r = dice(a, b + 1);
-  const twist = p - q - r + dice(a + 1, b + 1);
-  slopeX = steepness(x - a) * (q - p + twist * sv);
-  slopeY = steepness(y - b) * (r - p + twist * su);
-  return p + (q - p) * su + (r - p) * sv + twist * su * sv;
+  const [a, b] = [Math.floor(x), Math.floor(y)];
+  const [u, v] = [smooth(x - a), smooth(y - b)];
+  return mix(mix(dice(a, b), dice(a + 1, b), u), mix(dice(a, b + 1), dice(a + 1, b + 1), u), v);
 }
 
-// Smaller and smaller bumps, held back where it is already steep: this draws ridges and valleys, as rain does.
-function eroded(x, y) {
-  let sum = 0;
-  let share = 0.5;
-  let dx = 0;
-  let dy = 0;
-  for (let n = 0; n < 7; n++) {
-    const height = noise(x, y);
-    dx += slopeX;
-    dy += slopeY;
-    sum += (share * height) / (1 + dx * dx + dy * dy);
-    share *= 0.5;
-    const turned = 1.6 * x - 1.2 * y + 3.1; // so that the bumps do not line up
-    y = 1.2 * x + 1.6 * y + 7.7;
-    x = turned;
-  }
-  return sum;
-}
-
-function shape(x, z) {
-  // High in the distance and on the sides, low where the beacons walk.
-  const away = Math.max(ease(7 - z, 0, 9), 0.75 * ease(Math.abs(x - 8), 6, 12), 0.45 * ease(z, 12.5, 16));
-  const rough = eroded(x * 0.2 + 11.3, z * 0.2 + 4.6);
-  return mix(3.2, 11, away) * rough ** 1.4 - 0.7;
+// How fast the ground rises: a lot in the distance and on the sides, hardly where the beacons walk. Water leaves by the front.
+function lift(column, row) {
+  if (row === ROWS - 1) return 0;
+  const [x, z] = [WEST + column * STEP, NORTH + row * STEP];
+  const away = Math.max(ease(6 - z, 0, 9), 0.75 * ease(Math.abs(x - 8), 6, 12), 0.25 * ease(z, 13, 17));
+  return mix(0.09, 0.75, away) * (0.3 + 1.7 * noise(x * 0.24 + 11.3, z * 0.24 + 4.6) ** 1.5);
 }
 
 const heights = new Float32Array(COLUMNS * ROWS);
+let places; // where each point is, in steps
 let ready = false;
 function* survey() {
-  for (let n = 0; n < heights.length; n++) {
-    heights[n] = shape(WEST + (n % COLUMNS) * STEP, NORTH + Math.floor(n / COLUMNS) * STEP);
-    if (n % COLUMNS === 0) yield;
-  }
+  places = yield* erode(COLUMNS, ROWS, 5, lift);
+  for (let n = 0; n < heights.length; n++) heights[n] = places.ground[n] * STEP - 0.2;
   ready = true;
 }
 
@@ -90,7 +61,7 @@ export function* buildMountains() {
   const [night, green, steel, snow] = ['--night', '--green', '--steel', '--sky'].map(color);
   snow.lerp(color('--mist'), 0.5);
   const grass = night.clone().lerp(green, 0.14);
-  const rock = night.clone().lerp(steel, 0.5);
+  const rock = night.clone().lerp(steel, 0.36);
   const shade = new Color();
   const [points, colors, faces] = [[], [], []];
   for (let n = 0; n < heights.length; n++) {
@@ -98,9 +69,9 @@ export function* buildMountains() {
     if (n % COLUMNS === 0) yield;
     const steep = slope(x, z);
     const grain = dice(x, z);
-    points.push(x, y, z);
+    points.push(WEST + places.x[n] * STEP, y, NORTH + places.z[n] * STEP);
     shade.copy(grass).lerp(rock, Math.max(ease(steep, 0.45, 0.9), ease(y + grain * 0.3, 0.9, 1.6)));
-    shade.lerp(snow, 0.85 * ease(y + (noise(x * 1.3, z * 1.3) - 0.5) * 0.9, 1.35, 2.1) * (1 - ease(steep, 1.1, 1.9))); // snow slides off the cliffs
+    shade.lerp(snow, 0.85 * ease(y + (noise(x * 1.3, z * 1.3) - 0.5) * 1.6, 2, 3.4) * (1 - ease(steep, 1.1, 1.9))); // snow slides off the cliffs
     shade.multiplyScalar(0.88 + 0.24 * grain);
     colors.push(shade.r, shade.g, shade.b);
     if (n % COLUMNS < COLUMNS - 1 && n < heights.length - COLUMNS) faces.push(n, n + COLUMNS, n + 1, n + 1, n + COLUMNS, n + COLUMNS + 1);
@@ -125,7 +96,7 @@ export function* buildMountains() {
     if (tried % 500 === 0) yield;
     const [x, z] = [mix(WEST, EAST, dice(tried, 1)), mix(NORTH, SOUTH, dice(tried, 2))];
     const y = ground(x, z);
-    if (y > 1.05 || slope(x, z) > 0.8 || noise(x * 0.55 + 40, z * 0.55) < 0.45 + 0.2 * dice(tried, 3)) continue;
+    if (y > 1.05 || slope(x, z) > 0.8 || 0.65 * noise(x * 0.4 + z * 0.2 + 40, z * 0.4 - x * 0.2) + 0.35 * noise(x * 0.9 - z * 0.5, z * 0.9 + x * 0.5 + 70) < 0.45 + 0.12 * dice(tried, 3)) continue;
     pose.position.set(x, y - 0.03, z);
     pose.rotation.y = tried;
     pose.scale.setScalar(0.38 + 0.3 * dice(tried, 4));

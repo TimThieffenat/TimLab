@@ -13,7 +13,7 @@ drawings: # one for each title below, from src/home/scenes/story/
     label: "Seen from the side, a block jumps over a row of holes, each a little wider than the one before, and leaves a trail of dots."
 ---
 
-Pick a course and watch. The column of light is the next checkpoint, and the network has one goal: to touch it as soon as it can, then the next one. Nothing tells it when to jump or when to slow down.
+Pick a course and watch. The column of light is the next checkpoint, and the network has one goal: to touch it as soon as it can, then the next one. Nothing tells it when to jump or when to slow down. With a checkpoint every 2 or 3 platforms, nothing tells it which way to go either: it has to find the platforms in between by itself.
 
 ## A floor like ice
 
@@ -23,10 +23,12 @@ The block glides without friction: if it does nothing, it keeps its speed foreve
 
 The network sees everything from the block, in the direction of the checkpoint: how far it is, how high, where the next platform starts, and how close the edges are on eight sides. It also knows which way the course goes after that, so it can cut its turns.
 
+The last network also sees where it could land, in 16 directions around it. Without that, it is lost as soon as the checkpoint is two platforms away: the network of generation 640 finishes 84% of the courses with a checkpoint on every platform, and one in a thousand with a checkpoint on every other one.
+
 The checkpoint could be anything, even something that moves. That is the idea: this block will play other games with what it learned here. Some of its inputs stay gray for now, because they wait for objects to carry.
 
 ## Holes from the first try
 
 The network was trained with my own library, [NeuroTrain](../neurotrain/), by an evolution strategy. The courses are drawn at random, so it cannot learn one by heart. Each time it reaches most of the platforms, the holes get wider, the platforms smaller and the turns sharper.
 
-The number under each generation is the share of 1,000 new courses that it finishes, all at the hardest level: 16 platforms, and holes of up to 2.4 meters.
+The number under each generation is the share of 1,000 new courses that it finishes with the checkpoints you picked, all at the hardest level: 16 platforms, and holes of up to 2.4 meters.

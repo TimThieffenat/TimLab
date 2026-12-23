@@ -3,7 +3,7 @@
 // src/data/timelines/parkour.json.
 import '../controls.css';
 import timeline from '../../data/timelines/parkour.json';
-import { TRACKS } from './labels.js';
+import { CHECKPOINTS, TRACKS } from './labels.js';
 import { language } from '../../language.js';
 import Victory from '../Victory.astro';
 
@@ -27,12 +27,18 @@ const { t, number } = language(Astro);
         <label><input type="radio" name="course" value={value} checked={i === 1} /><span>{t(label)}</span></label>
       ))}
     </fieldset>
+    <fieldset class="pick again">
+      <legend>{t('Checkpoint')}</legend>
+      {Object.entries(CHECKPOINTS).map(([value, label], i) => (
+        <label><input type="radio" name="every" value={value} checked={i === 0} /><span>{t(label)}</span></label>
+      ))}
+    </fieldset>
     <fieldset class="pick again stages">
       <legend>{t('Generations of training')}</legend>
       {timeline.map(({ generations, finished }, i) => (
         <label>
           <input type="radio" name="stage" value={i} checked={i === timeline.length - 1} />
-          <span><b>{generations}</b><small>{t('{n}% finished', { n: number(finished) })}</small></span>
+          <span><b>{number(generations)}</b><small data-finished>{t('{n}% finished', { n: number(finished[0]) })}</small></span>
         </label>
       ))}
     </fieldset>
@@ -86,18 +92,21 @@ const { t, number } = language(Astro);
   let visible = false;
 
   function tell() {
-    find('[data-reached]').textContent = String(game.target - 1);
+    find('[data-reached]').textContent = String(game.reached);
     const end = game.finished ? t(', course finished') : game.fallen ? t(', then it fell') : '';
     find('[data-state]').textContent = t('of {n} platforms in {s} s', { n: game.course.length - 1, s: number((game.steps * STEP_MS) / 1000, 1) }) + end;
   }
 
   function restart() {
     const name = picked('course') as keyof typeof COURSES | 'random';
-    game = new Runner(name === 'random' ? randomCourse() : COURSES[name]);
+    const every = Number(picked('every'));
+    game = new Runner(name === 'random' ? randomCourse() : COURSES[name], every);
     rest = 0;
     victory.hide();
     before = [...game.slider];
     view?.setPlace({ blocks: blocks(game.course) });
+    // How often each network finishes depends on the checkpoints.
+    section.querySelectorAll('[data-finished]').forEach((share, i) => (share.textContent = t('{n}% finished', { n: number(timeline[i].finished[every - 1]) })));
     network.setModel(model());
     network.draw(game.observe());
     tell();
@@ -186,6 +195,7 @@ const { t, number } = language(Astro);
   @media (max-width: 48rem) {
     .parkour { display: flex; flex-direction: column; }
     .field { height: 80vw; }
+    .network { min-height: 52rem; } /* 74 inputs, one per line */
   }
   @media (max-width: 34rem) and (min-height: 40rem) {
     .track { position: sticky; z-index: 1; top: 0; padding-bottom: 0.5rem; background: var(--ink); }

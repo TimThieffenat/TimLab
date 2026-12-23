@@ -17,6 +17,8 @@ const FAR = 5;
 const D = 0.7071067811865476;
 const AROUND = [[1, 0], [D, D], [0, 1], [-D, D], [-1, 0], [-D, -D], [0, -1], [D, -D]];
 const { abs, max, min, sqrt } = Math;
+const [A, B] = [0.9238795325112867, 0.3826834323650898];
+const FINE = [[1, 0], [A, B], [D, D], [B, A], [0, 1], [-B, A], [-D, D], [-A, B], [-1, 0], [-A, -B], [-D, -D], [-B, -A], [0, -1], [B, -A], [D, -D], [A, -B]];
 const clip = (value) => max(-2, min(2, value));
 
 const free = (boxes, skip, x0, y0, z0, x1, y1, z1) => !boxes.some((o, b) => b !== skip
@@ -213,6 +215,22 @@ export function look(world, n, target, after) {
     seen.push(hx * dx + hz * dz, hz * dx - hx * dz, held >= 0 ? s[9] / TALL - 1 : 0);
   }
   return { seen, dx, dz };
+}
+
+// In 16 directions, from dx, dz that look() returned: the next box that a jump can reach, and its height.
+export function landings({ sliders, boxes }, n, dx, dz) {
+  const s = sliders[n];
+  return FINE.flatMap(([a, c]) => {
+    const [rx, rz] = [dx * a - dz * c, dz * a + dx * c];
+    let [close, near, high] = [FAR, 0, 0];
+    boxes.forEach((o, b) => {
+      if (b === s[7] || o[4] > s[1] + 1 || o[4] < s[1] - 3) return;
+      const [enter, leave] = cross(o, s[0], s[2], rx, rz);
+      // enter is 0 for what is right below
+      if (enter > 0 && leave > 0 && enter < close) [close, near, high] = [enter, 1 - enter / FAR, clip(o[4] - s[1])];
+    });
+    return [near, high];
+  });
 }
 
 // The outputs of a network (push toward the target, push to its right, jump, hold) as an action.

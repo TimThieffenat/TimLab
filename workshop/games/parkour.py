@@ -56,5 +56,6 @@ def touched(s, course, target):
 
 
 @njit
-def lost(s, course, target):
-    return s[1] < min(course[target - 1, 1], course[target, 1]) - 1.5
+def lost(s, course, target, every=1):
+    """target: the next checkpoint. every: how many platforms there are from one checkpoint to the next."""
+    return s[1] < course[max(0, target - every):target + 1, 1].min() - 1.5

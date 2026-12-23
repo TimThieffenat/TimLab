@@ -18,6 +18,7 @@ import { GATE, HEIGHT, MAX_FALL } from './game.js';
 const SIZE = 16; // of the stage: only sets how far its lights and shadows reach
 const TALL = 11.2; // height of the world in sight
 const REPEAT = 24; // after this distance, the scenery starts again
+const RANGE = 60; // the same for the mountains
 const GATES = 12; // at most, at the same time
 const DEEP = 5; // depth of a gate: the whole flock goes through it
 const COLUMN = 13; // long enough to leave the picture
@@ -55,12 +56,12 @@ function feather(long, wide, thick = 0.012) {
   outline.quadraticCurveTo(-wide * 0.62, long * 0.7, -wide * 0.12, long);
   outline.quadraticCurveTo(wide * 0.5, long * 0.92, wide * 0.42, long * 0.4);
   outline.lineTo(wide * 0.3, 0);
-  return new ExtrudeGeometry(outline, { depth: thick, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 1, curveSegments: 5 }).rotateX(Math.PI / 2);
+  return new ExtrudeGeometry(outline, { depth: thick, bevelEnabled: false, curveSegments: 3 }).rotateX(Math.PI / 2);
 }
 
 // Pieces of a bird that flies toward x. Each one is drawn once for the whole flock.
 function pieces() {
-  const skin = new SphereGeometry(1, 44, 30);
+  const skin = new SphereGeometry(1, 34, 24);
   const at = skin.getAttribute('position');
   const ray = new Vector3();
   for (let n = 0; n < at.count; n++) { // each point slides out from the middle until it meets the skin
@@ -105,16 +106,16 @@ function pieces() {
 
   const sides = (geometry, x, y, z) => [1, -1].map((side) => geometry.clone().rotateY(side * 0.5).translate(x, y, side * z));
   const eyes = mergeGeometries([
-    ...sides(new SphereGeometry(0.054, 16, 12).scale(1, 1, 0.5), 0.27, 0.15, 0.142),
+    ...sides(new SphereGeometry(0.054, 12, 8).scale(1, 1, 0.5), 0.27, 0.15, 0.142),
   ]);
   const dark = mergeGeometries([
-    ...sides(new SphereGeometry(0.045, 14, 10).scale(1, 1, 0.5), 0.28, 0.15, 0.158),
+    ...sides(new SphereGeometry(0.045, 12, 8).scale(1, 1, 0.5), 0.28, 0.15, 0.158),
   ]);
-  const sparkle = mergeGeometries(sides(new SphereGeometry(0.014, 8, 6), 0.295, 0.168, 0.176));
+  const sparkle = mergeGeometries(sides(new SphereGeometry(0.014, 6, 4), 0.295, 0.168, 0.176));
   // Two halves, the upper one longer.
   const beak = mergeGeometries([
-    new ConeGeometry(0.052, 0.19, 12).rotateZ(-Math.PI / 2 - 0.12).scale(1, 0.75, 1).translate(0.44, 0.118, 0),
-    new ConeGeometry(0.042, 0.13, 12).rotateZ(-Math.PI / 2 + 0.1).scale(1, 0.6, 1).translate(0.41, 0.086, 0),
+    new ConeGeometry(0.052, 0.19, 8).rotateZ(-Math.PI / 2 - 0.12).scale(1, 0.75, 1).translate(0.44, 0.118, 0),
+    new ConeGeometry(0.042, 0.13, 8).rotateZ(-Math.PI / 2 + 0.1).scale(1, 0.6, 1).translate(0.41, 0.086, 0),
   ]);
   return { body, wing, dark, eyes, sparkle, beak };
 }
@@ -187,8 +188,8 @@ export function createFlappyView(canvas, most) {
   const forest = buildForest();
   // Far mountains follow the birds, and hardly seem to move.
   const ridges = [
-    [mountains({ period: REPEAT, copies: 5, near: 36, far: 48, height: 6 }), 0.8],
-    [mountains({ period: REPEAT, copies: 5, near: 44, far: 62, height: 12 }), 0.9],
+    [mountains({ period: RANGE, copies: 3, near: 36, far: 48, height: 6, seed: 3 }), 0.8],
+    [mountains({ period: RANGE, copies: 3, near: 42, far: 62, height: 14, seed: 4 }), 0.9],
   ];
   const moon = new Mesh(new CircleGeometry(1.5, 64), new MeshBasicMaterial({ color: color('--mist'), fog: false }));
   moon.position.set(SIZE / 2 + 9, 8, SIZE / 2 - 50);
@@ -303,7 +304,7 @@ export function createFlappyView(canvas, most) {
     const eye = now + wide * 0.2;
     world.position.x = SIZE / 2 - eye;
     forest.position.x = Math.round(eye / REPEAT) * REPEAT;
-    for (const [mesh, follow] of ridges) mesh.position.x = eye - ((eye * (1 - follow)) % REPEAT);
+    for (const [mesh, follow] of ridges) mesh.position.x = eye - ((eye * (1 - follow)) % RANGE);
 
     const slots = 2 * GATES;
     for (let n = 0; n < slots; n++) {

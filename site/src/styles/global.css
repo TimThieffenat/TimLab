@@ -2,15 +2,15 @@
    The page /style/ shows it all, read from this file. */
 :root {
   /* Colors */
-  --sky: #a9b3ae; /* the page: metal gray */
-  --mist: #e3e8e5; /* text on dark */
-  --ink: #18201d; /* text on the page, and every dark block */
-  --night: #28332e; /* controls and game boards on dark */
-  --pine: #0d4a2d; /* green on the page: strings and second titles */
-  --sun: #2fb56c; /* green on dark: whatever is alive or chosen */
+  --sky: #a6abac; /* the page: flat gray */
+  --mist: #e6e9e8; /* text on dark */
+  --ink: #0f1110; /* matte black: text on the page, and every dark block */
+  --night: #242928; /* controls and game boards on dark */
+  --pine: #05421f; /* the screen turned off: green on the page, for second titles */
+  --sun: #32d96b; /* the green of a screen, on dark: whatever is alive or chosen */
+  --green: #0c8f41; /* the strings, and grass and leaves in the 3D drawings */
   /* Only inside the 3D drawings */
-  --green: #08803f;
-  --steel: #8f9a95;
+  --steel: #90979a;
   --apple: #ffffff;
 
   /* Letters */
@@ -71,8 +71,12 @@ a { color: inherit; text-underline-offset: 0.2em; }
   padding: 1.25rem var(--gutter);
 }
 .header .name { display: flex; gap: 0.7rem; align-items: center; font: 800 1.5rem/1 var(--display); text-decoration: none; }
-.header .name svg { width: 2rem; fill: currentColor; }
-.header .name path + path { fill: var(--pine); } /* the L, under the bar of the T */
+.header .name svg { width: 2.5rem; }
+/* The logo keeps its colors on light and on dark */
+.header .gray { fill: color-mix(in oklab, var(--sky) 65%, var(--ink)); } /* darker than the page around it */
+.header .black { fill: var(--ink); }
+.header .green { fill: var(--sun); }
+.header .light { fill: var(--mist); }
 /* Menus are made of plain words: at the top and the bottom of every page, under each game and on the NeuroTrain page (home/Parts.astro),
    and before the next project. A green line draws itself under the one
    that is pointed at, and stays under the current page or part. */
@@ -109,7 +113,6 @@ a { color: inherit; text-underline-offset: 0.2em; }
 .top { position: relative; }
 .top.dark { background: var(--ink); color: var(--mist); }
 .top.dark .header { position: relative; z-index: 1; }
-.top.dark .name path + path { fill: var(--sun); }
 .top.dark :focus-visible { outline-color: var(--mist); }
 
 /* The cube: a small green square that grows until it fills what it belongs to. On everything that can be clicked:

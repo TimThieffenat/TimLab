@@ -29,8 +29,11 @@ ARM, HAND = 0.8, 4.0  # how far a carried block goes on each side, and how fast.
 EPS = 1e-6
 FAR = 5.0  # how far a slider sees around it
 SEEN, OUTPUTS = 42, 4
+LANDINGS = 32  # what landings() adds, for the games that need it
 DIAGONAL = 0.7071067811865476
 AROUND = np.array([[1, 0], [DIAGONAL, DIAGONAL], [0, 1], [-DIAGONAL, DIAGONAL], [-1, 0], [-DIAGONAL, -DIAGONAL], [0, -1], [DIAGONAL, -DIAGONAL]])
+A, B = 0.9238795325112867, 0.3826834323650898
+FINE = np.array([[1, 0], [A, B], [DIAGONAL, DIAGONAL], [B, A], [0, 1], [-B, A], [-DIAGONAL, DIAGONAL], [-A, B], [-1, 0], [-A, -B], [-DIAGONAL, -DIAGONAL], [-B, -A], [0, -1], [B, -A], [DIAGONAL, -DIAGONAL], [A, -B]])
 # What each input becomes in a mirror that swaps left and right: its place, and its sign.
 MIRROR = np.r_[0:13, [13 + 3 * ((8 - ray) % 8) + part for ray in range(8) for part in range(3)], 37:42]
 SIGNS = np.ones(SEEN)
@@ -296,6 +299,24 @@ def look(s, boxes, fixed, falling, target, after, seen):
         seen[42], seen[43] = hx * dx + hz * dz, hz * dx - hx * dz
         seen[44] = s[9] / TALL - 1 if held >= 0 else 0.0
     return dx, dz
+
+
+@njit
+def landings(s, boxes, dx, dz, seen):
+    """In 16 directions, from dx, dz that look() returned: the next box that a jump can reach, and its height."""
+    held = int(s[7])
+    for ray in range(16):
+        a, c = FINE[ray, 0], FINE[ray, 1]
+        rx, rz = dx * a - dz * c, dz * a + dx * c
+        seen[2 * ray], seen[2 * ray + 1], close = 0.0, 0.0, FAR
+        for b in range(len(boxes)):
+            o = boxes[b]
+            if b == held or o[4] > s[1] + 1 or o[4] < s[1] - 3:
+                continue
+            enter, leave = cross(o, s[0], s[2], rx, rz)
+            if enter > 0 and leave > 0 and enter < close:  # enter is 0 for what is right below
+                close = enter
+                seen[2 * ray], seen[2 * ray + 1] = 1 - enter / FAR, max(-2.0, min(2.0, o[4] - s[1]))
 
 
 @njit
