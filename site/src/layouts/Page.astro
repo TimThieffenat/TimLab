@@ -7,15 +7,15 @@ import { language } from '../language.js';
 import '../styles/global.css';
 
 const { t, url, lang, both } = language(Astro);
-const { title, description } = Astro.props;
+const { title, description, section } = Astro.props; // section: the entry of the menu this page belongs to, such as '/timlab/' for a game
 const { pathname } = Astro.url;
 const menu = [
-  ['TimLab', url('/timlab/')],
-  ['NeuroTrain', url('/projects/neurotrain/')],
-  ['Work', url('/#work')],
-  ['About', url('/about/')],
-  ['GitHub', 'https://github.com/TimThieffenat'],
-];
+  ['Sandbox', '/timlab/'],
+  ['Engine Room', '/projects/neurotrain/'],
+  ['Work', '/#work'],
+  ['Apps', '/#apps'],
+  ['About', '/about/'],
+].map(([name, path]) => ({ name: t(name), href: url(path), current: pathname === url(path) ? 'page' : section === path ? 'true' : undefined }));
 const contacts = [
   ['tim.thieffenat@gmail.com', 'mailto:tim.thieffenat@gmail.com'],
   ['LinkedIn', 'https://www.linkedin.com/in/timthieffenat'],
@@ -42,19 +42,26 @@ const contacts = [
     <Passage />
   </head>
   <body>
-    <div class:list={['top', { dark: Astro.slots.has('hero') }]}>
+    <div id="top" class:list={['top', { dark: Astro.slots.has('hero') }]}>
       <header class="header">
         <a class="name" href={url('/')}>
           <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0h10v2.6H0z" /><path d="M3.7 3.4h2.6v4H10V10H3.7z" /></svg>
           TimLab
         </a>
-        <nav aria-label={t('Main')}>
-          {menu.map(([name, href]) => <a href={href} aria-current={pathname === href ? 'page' : undefined}>{t(name)}</a>)}
+        <nav class="menu pages" aria-label={t('Main')}>
+          {menu.map(({ name, href, current }) => <a href={href} aria-current={current}>{name}</a>)}
         </nav>
-        <SoundButton />
-        {both && (lang === 'fr'
-          ? <a class="language" href={both.en} lang="en" hreflang="en" aria-label="English">En<span>glish</span></a>
-          : <a class="language" href={both.fr} lang="fr" hreflang="fr" aria-label="Français">Fr<span>ançais</span></a>)}
+        {/* The browser opens and closes it by itself: a click next to it, or Escape. */}
+        <button type="button" class="open-settings" popovertarget="settings">{t('Settings')}</button>
+        <div class="settings" id="settings" popover>
+          <SoundButton />
+          {both && (
+            <nav class="menu" aria-label={t('Language')}>
+              <a href={both.en} lang="en" hreflang="en" aria-current={lang === 'en' ? 'true' : undefined}>English</a>
+              <a href={both.fr} lang="fr" hreflang="fr" aria-current={lang === 'fr' ? 'true' : undefined}>Français</a>
+            </nav>
+          )}
+        </div>
       </header>
       <slot name="hero" />
       <slot name="opening" />
@@ -63,6 +70,10 @@ const contacts = [
     <footer class="foot" id="contact">
       <h2>{t('Say hello')}</h2>
       <div class="buttons">{contacts.map(([name, href]) => <a class="button" href={href}>{name}</a>)}</div>
+      {/* The pages are long: the menu again, for those who read to the end. */}
+      <nav class="menu pages" aria-label={t('Bottom of the page')}>
+        {menu.map(({ name, href, current }) => <a href={href} aria-current={current}>{name}</a>)}
+      </nav>
     </footer>
   </body>
 </html>

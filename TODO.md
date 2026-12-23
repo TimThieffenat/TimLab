@@ -34,7 +34,7 @@
 - [x] Parkour: a sliding block that jumps over the void, trained with the evolution strategy of NeuroTrain
 - [x] Mover: six closed rooms where the AI carries a block from A to B, starting from what it learned in Parkour
 - [x] The whole site in French too, under `/fr/`
-- [x] About: a few words on who I am, a photo and my CV
+- [x] About: a few words on who I am, and my CV
 - [x] Racer and Walker: same trees and grass, light enough to stay smooth
 - [x] Pong and Racer: drop-down menus in the style of the site
 - [x] "How it was made" for the four games, "How it learned" for Pong, Racer and Walker

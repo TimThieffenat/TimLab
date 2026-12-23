@@ -23,7 +23,7 @@ export async function getStaticPaths() {
   return projects.map((project) => {
     // TimLab projects (with a demo) and the others each go around in their own loop, as on the home page.
     const group = projects.filter(({ data }) => !data.demo === !project.data.demo);
-    return { params: { id: project.id }, props: { project, next: group[(group.indexOf(project) + 1) % group.length] } };
+    return { params: { id: project.id }, props: { project, group, next: group[(group.indexOf(project) + 1) % group.length] } };
   });
 }
 
@@ -31,14 +31,15 @@ const apps = ['rifffinder', 'rifffinder-bass', 'perfectpitch'];
 const demos = { snake: SnakeDemo, pong: PongDemo, racer: RacerDemo, walker: WalkerDemo, flappy: FlappyDemo, maze: MazeDemo, digits: DigitsDemo, parkour: ParkourDemo, mover: MoverDemo };
 
 const { t, url, lang } = language(Astro);
-const { project, next } = Astro.props;
+const { project, group, next } = Astro.props;
 const { title, summary, link, demo } = project.data;
+const section = demo ? '/timlab/' : apps.includes(project.id) ? '/#apps' : undefined; // NeuroTrain has its own entry in the menu
 const Demo = demo && demos[demo];
 // The French texts are in files of their own, under the same names. A missing one stays in English.
 const text = (lang === 'fr' && await getEntry('frenchProjects', project.id)) || project;
 const { Content, headings } = await render(text);
 ---
-<Page title={t('{title}, on TimLab', { title })} description={t(summary)}>
+<Page title={t('{title}, on TimLab', { title })} description={t(summary)} section={section}>
   {apps.includes(project.id) ? (
     <>
       <AppIntro id={project.id} title={title}><Content /></AppIntro>
@@ -55,6 +56,10 @@ const { Content, headings } = await render(text);
       {Demo ? <Story project={project} html={text.rendered.html} /> : <section class="end"><GuitarString gauge={2} /><article class="story"><Content /></article></section>}
     </>
   )}
+  {/* From any project to any other of its group, not only to the next one. */}
+  <nav class="siblings menu" aria-label={t(demo ? 'Sandbox' : 'Other projects')}>
+    {group.map(({ id, data }) => <a href={url(`/projects/${id}/`)} aria-current={id === project.id ? 'page' : undefined}>{data.title}</a>)}
+  </nav>
   <a class="next cube" href={url(`/projects/${next.id}/`)}>
     <span>{t('Next project')}</span>
     <strong>{next.data.title}</strong>
@@ -62,6 +67,7 @@ const { Content, headings } = await render(text);
 </Page>
 
 <style>
+  .siblings { margin: auto 0 var(--space-m); }
   .end .story { margin-top: 0; }
   .end :global(h2) { font-size: var(--size-section); }
 </style>

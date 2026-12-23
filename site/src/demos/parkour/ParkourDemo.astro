@@ -5,13 +5,17 @@ import '../controls.css';
 import timeline from '../../data/timelines/parkour.json';
 import { TRACKS } from './labels.js';
 import { language } from '../../language.js';
+import Victory from '../Victory.astro';
 
 const { t, number } = language(Astro);
 ---
 <section class="parkour" aria-labelledby="parkour-title">
   <h2 id="parkour-title" class="hidden">{t('Pick a course and watch the block jump')}</h2>
   <div class="track">
-    <canvas class="field" role="img" aria-label={t('A block that slides and jumps from one floating platform to the next, toward a column of light')}></canvas>
+    <div class="screen">
+      <canvas class="field" role="img" aria-label={t('A block that slides and jumps from one floating platform to the next, toward a column of light')}></canvas>
+      <Victory />
+    </div>
     <p class="no3d" hidden>{t('Parkour needs 3D graphics, which this browser has turned off. The block still runs: follow its jumps and its network.')}</p>
     <p class="score"><strong data-reached>0</strong> <span data-state></span></p>
   </div>
@@ -54,6 +58,7 @@ const { t, number } = language(Astro);
   import { runClock } from '../clock.js';
   import { createNetworkView } from '../network.js';
   import { predict } from '../neurotrain.js';
+  import { createVictory } from '../victory.js';
   import { blocks, COURSES, randomCourse, Runner } from './game.js';
   import { labels } from './labels.js';
   
@@ -71,6 +76,7 @@ const { t, number } = language(Astro);
   find<HTMLElement>('.no3d').hidden = Boolean(view);
 
   const sounds = gameSounds(section);
+  const victory = createVictory(section);
   const model = () => timeline[Number(picked('stage'))].model;
   const network = createNetworkView(find<HTMLCanvasElement>('.network'), model(), labels);
   let game: Runner;
@@ -89,6 +95,7 @@ const { t, number } = language(Astro);
     const name = picked('course') as keyof typeof COURSES | 'random';
     game = new Runner(name === 'random' ? randomCourse() : COURSES[name]);
     rest = 0;
+    victory.hide();
     before = [...game.slider];
     view?.setPlace({ blocks: blocks(game.course) });
     network.setModel(model());
@@ -107,7 +114,16 @@ const { t, number } = language(Astro);
     game.step(predict(model(), seen));
     if (game.slider[6] && !before[6]) sounds.foot(0); // it lands
     if (game.fallen) sounds.crash();
-    else if (game.finished) sounds.won();
+    else if (game.finished) {
+      sounds.won();
+      victory.show({
+        title: t('Course finished!'),
+        facts: [[t('Time'), `${number((game.steps * STEP_MS) / 1000, 1)} s`], [t('Platforms'), String(game.course.length - 1)]],
+        button: t('New attempt'),
+        next: restart,
+        auto: true,
+      });
+    }
     tell();
   }
 
@@ -125,11 +141,11 @@ const { t, number } = language(Astro);
   restart();
   runClock({
     stepMs: STEP_MS,
-    isPlaying: () => visible && !paused,
+    isPlaying: () => visible && !paused && !victory.open,
     step,
     draw(progress, elapsed) {
       if (!visible) return;
-      const [x, y, z, vx, , vz] = game.slider.map((value, i) => before[i] + (value - before[i]) * (rest ? 1 : progress));
+      const [x, y, z, vx, , vz] = game.slider.map((value, i) => before[i] + (value - before[i]) * (game.done || rest ? 1 : progress));
       view?.draw({
         players: [{ kind: 'runner', at: [x, y, z], way: [vx, vz] }],
         goal: game.course[game.target]?.slice(0, 3),

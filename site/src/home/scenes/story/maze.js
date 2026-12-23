@@ -1,7 +1,7 @@
 // Under Maze: the table of the AI, how the light travels back from the exit, the walk in the dark, and the same table in
 // another maze. With the real mazes and the real trainings.
 import { BoxGeometry, Color } from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { BODY, buildBodies } from '../../../demos/blocks/view.js';
 import { MOVES } from '../../../demos/maze/game.js';
 import { Learner } from '../../../demos/maze/learner.js';
 import { mazesOf } from '../../../demos/maze/mazes.js';
@@ -47,7 +47,18 @@ const wallsOf = (maze) => Array.from({ length: SQUARES }, (_, square) => square)
   const [x, z] = cell(square);
   return [x < SIDE - 1 && !isOpen(maze, square, 1) && { x: x + 0.5, z, turned: true }, z < SIDE - 1 && !isOpen(maze, square, 2) && { x, z: z + 0.5 }].filter(Boolean);
 });
-const cube = (scene) => copies(scene, new RoundedBoxGeometry(1.1, 1.1, 1.1, 3, 0.14), 1, { roughness: 0.35 }); // the one of the game
+// The one of the game, on a square: put(x, z, share of its size). It turns to where it goes.
+function robot(scene) {
+  const { runner } = buildBodies();
+  let [wasX, wasZ] = [0, 0];
+  scene.add(runner);
+  return (x, z, share) => {
+    if (Math.abs(x - wasX) + Math.abs(z - wasZ) > 0.001) runner.rotation.y = Math.atan2(wasZ - z, x - wasX);
+    [wasX, wasZ] = [x, z];
+    runner.position.set(at(x), 0.15, at(z));
+    runner.scale.setScalar(Math.max(0.001, share) * (1.1 / BODY));
+  };
+}
 const bars = (scene, count) => copies(scene, new BoxGeometry(1, 1, 1), count, { roughness: 0.6 });
 const raise = (mesh, n, { x, z, turned }, height, tint) =>
   mesh.put(n, at(x), height / 2, at(z), height < 0.01 ? 0 : turned ? [0.2, height, UNIT * 1.08] : [UNIT * 1.08, height, 0.2], tint);
@@ -138,7 +149,7 @@ export const night = {
     way.forEach((square, n) => seen.push(spots.map((spot, i) => Math.max(seen[n - 1]?.[i] ?? 0, near(spot, cell(square))))));
     const ground = floor(scene);
     const walls = bars(scene, places.length);
-    const walker = cube(scene);
+    const walker = robot(scene);
     const RUN = way.length / 2.2;
     return (seconds) => {
       const t = seconds % (RUN + 3);
@@ -148,8 +159,8 @@ export const night = {
       const lit = (n) => open * Math.max(near(spots[n], here), 0.35 * seen[Math.floor(step)][n]);
       for (let square = 0; square < SQUARES; square++) lay(ground, square, 0.15, square === SQUARES - 1 ? sun : shade.copy(ink).lerp(gray, 0.75 * lit(square)));
       places.forEach((place, n) => raise(walls, n, place, 1.1 * Math.min(1, 3 * lit(SQUARES + n)), shade.copy(ink).lerp(white, 0.7 * lit(SQUARES + n))));
-      walker.put(0, at(here[0]), 0.7, at(here[1]), open, white);
-      for (const mesh of [ground, walls, walker]) mesh.done();
+      walker(...here, open);
+      for (const mesh of [ground, walls]) mesh.done();
     };
   },
 };
@@ -176,7 +187,7 @@ export const elsewhere = {
     ground.done();
     const [first, second] = [wallsOf(home), wallsOf(other)];
     const walls = bars(scene, first.length + second.length);
-    const walker = cube(scene);
+    const walker = robot(scene);
     const PACE = 5; // squares per second
     const change = way.length / PACE + 1;
     const leave = change + 1.2;
@@ -192,8 +203,8 @@ export const elsewhere = {
       x += knock[0] * push;
       z += knock[1] * push;
       const shown = 1 - ease(t, change, change + 0.3) + ease(t, change + 0.8, leave) - ease(t, whole - 0.6, whole - 0.1);
-      walker.put(0, at(x), 0.7, at(z), shown, white);
-      for (const mesh of [walls, walker]) mesh.done();
+      walker(x, z, shown);
+      walls.done();
     };
   },
 };

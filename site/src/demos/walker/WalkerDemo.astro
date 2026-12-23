@@ -5,6 +5,7 @@ import '../controls.css';
 import { MEASURED } from './game.js';
 import { CHOICES, MODES, fileOf } from './labels.js';
 import { language } from '../../language.js';
+import Victory from '../Victory.astro';
 
 const { t, number } = language(Astro);
 
@@ -31,7 +32,10 @@ const rankings = Object.keys(MODES).map((mode) => {
 <section class="walker" aria-labelledby="walker-title">
   <h2 id="walker-title" class="hidden">{t('Build a walker and watch it learn')}</h2>
   <div class="track">
-    <canvas class="field" role="img" aria-label={t('A walker seen from the side, on a track with a sign every five meters')}></canvas>
+    <div class="screen">
+      <canvas class="field" role="img" aria-label={t('A walker seen from the side, on a track with a sign every five meters')}></canvas>
+      <Victory />
+    </div>
     <p class="no3d" hidden>{t('The walker needs 3D graphics, which this browser has turned off. It still walks: follow its distance and its network.')}</p>
     <p class="score"><strong data-distance>{number(0, 1)}</strong> {t('meters')} <span data-state></span></p>
   </div>
@@ -97,6 +101,7 @@ const rankings = Object.keys(MODES).map((mode) => {
   import { runClock } from '../clock.js';
   import { createNetworkView } from '../network.js';
   import { predict } from '../neurotrain.js';
+  import { createVictory } from '../victory.js';
   import { GOAL, MEASURED, STEP_MS, Walker } from './game.js';
   import { CHOICES, fileOf, labels } from './labels.js';
   import { createWalkerView } from './view.js';
@@ -115,6 +120,7 @@ const rankings = Object.keys(MODES).map((mode) => {
   find<HTMLElement>('.no3d').hidden = Boolean(view);
 
   const sounds = gameSounds(section);
+  const victory = createVictory(section);
   let timeline: Snapshot[] = [];
   let network: ReturnType<typeof createNetworkView> | undefined;
   let drawnCount = 0; // legs of the network on screen
@@ -141,6 +147,7 @@ const rankings = Object.keys(MODES).map((mode) => {
     const body = picked('body');
     game = new Walker({ body, legs: picked('legs'), count: Number(picked('count')), race: picked('mode') === '100m' });
     rest = 0;
+    victory.hide();
     airborne = Array(game.count).fill(0);
     remember();
     view?.setWalker(game, body);
@@ -164,7 +171,17 @@ const rankings = Object.keys(MODES).map((mode) => {
       airborne[leg] = down ? 0 : steps + 1;
     });
     if (game.fallen) sounds.crash();
-    else if (game.done && game.distance >= GOAL) sounds.won();
+    else if (game.done && game.distance >= GOAL) {
+      const seconds = (game.steps * STEP_MS) / 1000;
+      sounds.won();
+      victory.show({
+        title: t('{n} meters!', { n: GOAL }),
+        facts: [[t('Time'), `${number(seconds, 1)} s`], [t('Average speed'), `${number(GOAL / seconds, 1)} m/s`]],
+        button: t('New attempt'),
+        next: restart,
+        auto: true,
+      });
+    }
     tell();
   }
 
@@ -245,7 +262,7 @@ const rankings = Object.keys(MODES).map((mode) => {
   showShape();
   runClock({
     stepMs: STEP_MS,
-    isPlaying: () => visible && !paused && timeline.length > 0,
+    isPlaying: () => visible && !paused && !victory.open && timeline.length > 0,
     step,
     draw(progress, elapsed) {
       if (visible && timeline.length) view?.draw({ before, game, progress: game.done ? 1 : progress, elapsed });

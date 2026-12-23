@@ -73,35 +73,37 @@ a { color: inherit; text-underline-offset: 0.2em; }
 .header .name { display: flex; gap: 0.7rem; align-items: center; font: 800 1.5rem/1 var(--display); text-decoration: none; }
 .header .name svg { width: 2rem; fill: currentColor; }
 .header .name path + path { fill: var(--pine); } /* the L, under the bar of the T */
-/* Menus are made of plain words: at the top of every page, and under each game and on the NeuroTrain page (home/Parts.astro). A green line draws itself under the one
+/* Menus are made of plain words: at the top and the bottom of every page, under each game and on the NeuroTrain page (home/Parts.astro),
+   and before the next project. A green line draws itself under the one
    that is pointed at, and stays under the current page or part. */
-.header nav { display: flex; flex-wrap: wrap; gap: 0 var(--space-m); margin-left: auto; }
-:is(.header nav, .parts) a { padding: 0.6rem 0; background: linear-gradient(var(--pine) 0 0) 0 calc(100% - 0.35rem) / 0 0.2rem no-repeat; font: 650 var(--size-small)/1.4 var(--display); text-decoration: none; transition: background-size 0.25s ease-out; }
-:is(.header nav, .parts) a:is(:hover, :focus-visible, [aria-current]) { background-size: 100% 0.2rem; }
-.top.dark nav a { background-image: linear-gradient(var(--sun) 0 0); }
-/* The switch of the sounds, a word like the others. Its square is full when they are on, empty when they are off.
-   After it, the way to the same page in the other language. */
-:is(.sound, .language) { display: flex; align-items: center; border: 0; padding: 0.6rem 0; background: none; color: inherit; font: 650 var(--size-small)/1.4 var(--display); text-decoration: none; cursor: pointer; }
-.sound::before { content: ''; margin-right: 0.5rem; width: 0.7rem; height: 0.7rem; border: 2px solid var(--pine); }
-.sound[aria-pressed='true']::before { background: var(--pine); }
-:is(.sound, .language):hover { text-decoration: underline 0.2rem var(--pine); text-underline-offset: 0.35em; }
-.top.dark .sound::before { border-color: var(--sun); }
-.top.dark .sound[aria-pressed='true']::before { background: var(--sun); }
-.top.dark :is(.sound, .language):hover { text-decoration-color: var(--sun); }
-@media (max-width: 48rem) { .header nav { order: 1; margin-left: 0; } .header .sound { margin-left: auto; } } /* the switch and the language stay next to the name, the menu goes below */
+.menu { display: flex; flex-wrap: wrap; gap: 0 var(--space-m); }
+.header .pages { margin-left: auto; }
+.menu a { padding: 0.6rem 0; background: linear-gradient(var(--pine) 0 0) 0 calc(100% - 0.35rem) / 0 0.2rem no-repeat; font: 650 var(--size-small)/1.4 var(--display); text-decoration: none; transition: background-size 0.25s ease-out; }
+.menu a:is(:hover, :focus-visible, [aria-current]) { background-size: 100% 0.2rem; }
+:is(.top.dark, .foot, .settings) .menu a { background-image: linear-gradient(var(--sun) 0 0); }
+/* The settings: a word like the others, that opens a small dark block with the sounds and the language.
+   The square of Sound is full when they are on, empty when they are off. */
+:is(.open-settings, .sound) { display: flex; align-items: center; border: 0; padding: 0.6rem 0; background: none; color: inherit; font: 650 var(--size-small)/1.4 var(--display); cursor: pointer; }
+.open-settings::after { content: ''; margin-left: 0.5rem; width: 0.7rem; height: 0.45rem; background: currentColor; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+:is(.open-settings, .sound):hover { text-decoration: underline 0.2rem var(--pine); text-underline-offset: 0.35em; }
+.top.dark .open-settings:hover, .sound:hover { text-decoration-color: var(--sun); }
+.settings { position: absolute; inset: 4.25rem var(--gutter) auto auto; margin: 0; border: 0; padding: var(--space-s) var(--space-m); background: var(--night); color: var(--mist); }
+.settings :focus-visible { outline-color: var(--mist); }
+.sound::before { content: ''; margin-right: 0.5rem; width: 0.7rem; height: 0.7rem; border: 2px solid var(--sun); }
+.sound[aria-pressed='true']::before { background: var(--sun); }
+@media (max-width: 48rem) { .header .pages { order: 1; margin-left: 0; } } /* the settings stay next to the name, the menu goes below */
 @media (max-width: 34rem) {
   .header { gap: 0 1rem; padding-bottom: 0.5rem; }
-  .header nav { flex: 1 0 100%; flex-wrap: nowrap; justify-content: space-between; gap: 0; }
-  .header nav a { font-size: calc(0.88 * var(--size-small)); white-space: nowrap; }
-  .header :is(.sound, .language) { padding-block: 0.85rem; }
-  :is(.header nav, .parts) a { padding-block: 0.85rem; background-position-y: calc(100% - 0.6rem); } /* tall enough for a finger */
+  .header .pages { flex: 1 0 100%; }
+  .pages { flex-wrap: nowrap; justify-content: space-between; gap: 0; }
+  .pages a { font-size: calc(0.88 * var(--size-small)); white-space: nowrap; }
+  :is(.open-settings, .sound) { padding-block: 0.85rem; }
+  .menu a { padding-block: 0.85rem; background-position-y: calc(100% - 0.6rem); } /* tall enough for a finger */
 }
-@media (max-width: 23rem) { .header nav a:lang(fr):last-child { display: none; } } /* longer words: GitHub stays at the bottom of the page */
-@media (max-width: 22rem) { /* the smallest phones: FR or EN */
-  .language { text-transform: uppercase; }
-  .language span { display: none; }
-}
-@media (prefers-reduced-motion: reduce) { :is(.header nav, .parts) a { transition: none; } }
+@media (max-width: 26rem) { .pages:lang(fr) a { font-size: calc(0.82 * var(--size-small)); } } /* French has longer words */
+@media (min-width: 22.01rem) and (max-width: 23rem) { .pages:lang(fr) a { font-size: calc(0.76 * var(--size-small)); } }
+@media (max-width: 22rem) { .pages { flex-wrap: wrap; justify-content: start; gap: 0 1.25rem; } } /* the smallest phones: two lines */
+@media (prefers-reduced-motion: reduce) { .menu a { transition: none; } }
 
 /* The top of a page. The home page puts its large scene behind the header. */
 .top { position: relative; }
@@ -218,13 +220,13 @@ main:has(.parts) h2 { scroll-margin-top: 6rem; } /* below the bar that stays on 
   --left: var(--gutter);
   --high: calc(100% - var(--space-l) - 0.6 * var(--size-section));
   display: block;
-  margin: auto calc(-1 * var(--gutter)) calc(-1 * var(--space-xl));
+  margin: 0 calc(-1 * var(--gutter)) calc(-1 * var(--space-xl));
   padding: var(--space-l) var(--gutter);
   background: var(--mist);
 }
 .next:focus-visible { outline-offset: -5px; }
 .next strong { display: block; margin-top: var(--space-s); padding-left: 1.9rem; font: 800 var(--size-section)/1.2 var(--display); }
-main > :has(+ .next) { margin-bottom: var(--space-xl); }
+main > :has(+ .siblings) { margin-bottom: var(--space-xl); }
 
 .foot {
   display: grid;
@@ -235,6 +237,7 @@ main > :has(+ .next) { margin-bottom: var(--space-xl); }
   background: var(--ink);
   color: var(--mist);
 }
+.foot nav { grid-column: -2; }
 .foot :focus-visible { outline-color: var(--mist); }
 .buttons { display: flex; flex-wrap: wrap; gap: var(--space-s); }
 

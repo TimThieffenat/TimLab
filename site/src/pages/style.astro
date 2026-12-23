@@ -27,10 +27,11 @@ const spaces = [['s', 'inside a group'], ['m', 'between groups'], ['l', 'under a
 const rules = [
   ['Drawings show something real', 'A game being played, a model being trained, a device I worked on. Never a shape that only decorates.'],
   ['One engine, one light', 'Every drawing is made in 3D by the same engine, with the colors above. Green marks what matters in it.'],
+  ['A win stops everything', 'At any speed, a game that is won stops. A string runs across it and rings, the result comes up underneath, and the same screen serves every game.'],
   ['Living scenery', 'What surrounds the projects is a simulation too, and it feels the pointer: the cubes of the home page, the flock of birds of the TimLab page.'],
   ['Matte and flat', 'No shine, no gradient, no pale edge around a button, no neon.'],
   ['Smooth lines', 'Letters are square, but nothing imitates pixels.'],
-  ['Sounds come from the string', 'Games and buttons are heard as plucked or muted strings, soft knocks and a little wind, and birds chirp. Nothing plays before a click, and the Sound button in the menu turns it all off.'],
+  ['Sounds come from the string', 'Games and buttons are heard as plucked or muted strings, soft knocks and a little wind, and birds chirp. Nothing plays before a click, and the Sound switch in the settings turns it all off.'],
   ['Text needs no frame', 'An explanation sits on the page, next to what it explains.'],
   ['Plain words', 'Short sentences that say what a thing does. A button says what happens when it is pressed.'],
 ];
@@ -71,7 +72,7 @@ const rules = [
   <section class="part" aria-labelledby="cube">
     <GuitarString gauge={8} />
     <h2 id="cube">The cube</h2>
-    <p class="note">A small green square means “you can press this.” It grows until it fills the button, the tile or the band it belongs to, and stays full on what is chosen. The wide arrow over the games of the home page does it its own way: it rises and says where it leads. The menu at the top of each page stays light: plain words, and a green line under the current page. The bar on long pages is made the same way, and follows the reader.</p>
+    <p class="note">A small green square means “you can press this.” It grows until it fills the button, the tile or the band it belongs to, and stays full on what is chosen. The wide arrow over the games of the home page does it its own way: it rises and says where it leads. The menu at the top of each page stays light: plain words, and a green line under the current page, or under the group it belongs to. The bar on long pages is made the same way, and follows the reader.</p>
     <div class="buttons">
       <button class="button">Point at me</button>
       <button class="button" aria-current="true">Chosen</button>

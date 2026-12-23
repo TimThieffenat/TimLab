@@ -1,7 +1,7 @@
 // Draws Snake in 3D. The rules are in game.js: nothing here changes them.
 import {
   BufferAttribute, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DynamicDrawUsage, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, NearestFilter,
-  PlaneGeometry, PointLight, RingGeometry, SphereGeometry, SRGBColorSpace,
+  PlaneGeometry, PointLight, RepeatWrapping, RingGeometry, SphereGeometry, SRGBColorSpace,
 } from 'three';
 import { color, createSparks, createStage, drawnTexture, glow, paint } from '../scene.js';
 import { SIZE } from './game.js';
@@ -9,11 +9,46 @@ import { SIZE } from './game.js';
 const RADIUS = 0.37;
 const SPACING = 0.1; // between two rings of the body, in cells
 const MAX_RINGS = 3000; // a longer snake spreads them out, so that a huge board stays fast
-const SIDES = 16; // of each ring
+const SIDES = 20; // of each ring
 const SWALLOW = 9; // cells per second, for an apple on its way down the body
 
 // Varnished, like the shell of a beetle.
 const shell = (value) => new MeshPhysicalMaterial({ color: value, roughness: 0.45, clearcoat: 1, clearcoatRoughness: 0.2 });
+
+// The skin, drawn flat: overlapping scales, over a pattern that shade(x, y) gives as [r, g, b]. x and y go from 0 to 1.
+// Two pictures: the colors, and the height of the scales. across: scales from one side to the other.
+function scales(size, across, shade) {
+  const wide = size / across;
+  const draw = (fill) => drawnTexture(size, (ctx) => {
+    ctx.fillStyle = fill(0.5, 0.5, 0);
+    ctx.fillRect(0, 0, size, size);
+    // From the tail to the head, so that each row covers the start of the one behind it.
+    for (let row = across + 1; row >= -2; row--) {
+      for (let n = -1; n <= across; n++) {
+        const [x, y] = [(row + 0.5) * wide, (n + (Math.abs(row) % 2 ? 1 : 0.5)) * wide];
+        const at = [((x / size) + 1) % 1, ((y / size) + 1) % 1];
+        for (const [grow, level] of [[1, 0], [0.82, 0.6], [0.5, 1]]) {
+          ctx.fillStyle = fill(...at, level);
+          ctx.beginPath();
+          ctx.ellipse(x + wide * 0.25, y, wide * 0.95 * grow, wide * 0.52 * grow, 0, 0, 2 * Math.PI);
+          ctx.fill();
+        }
+      }
+    }
+  });
+  const css = (r, g, b) => `rgb(${[r, g, b].map((v) => Math.round(255 * Math.min(1, v))).join(' ')})`;
+  const map = draw((x, y, level) => css(...shade(x, y).map((v) => v * (0.6 + 0.4 * level))));
+  map.colorSpace = SRGBColorSpace;
+  const bumpMap = draw((x, y, level) => css(level, level, level));
+  for (const picture of [map, bumpMap]) {
+    picture.wrapS = picture.wrapT = RepeatWrapping;
+    picture.anisotropy = 8;
+  }
+  return { map, bumpMap, bumpScale: 1.2 };
+}
+
+const smooth = (from, to, v) => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
+const mix = (a, b, share) => a.map((v, n) => v + (b[n] - v) * share);
 
 // A point of the path that rounds the corners between cells. s is in cells, 0 being the middle of the first one.
 function along(path, s) {
@@ -79,8 +114,8 @@ export function createSnakeView(canvas, snakeColor, size = SIZE) {
   // The body is a tube whose rings are placed again at every drawing.
   const rings = Math.min(Math.ceil((size * size) / SPACING) + 2, MAX_RINGS);
   const tube = new BufferGeometry();
-  const [spots, normals, tints] = ['position', 'normal', 'color'].map((name) => {
-    const values = new BufferAttribute(new Float32Array(rings * SIDES * 3), 3).setUsage(DynamicDrawUsage);
+  const [spots, normals, tints, places] = [['position', 3], ['normal', 3], ['color', 3], ['uv', 2]].map(([name, items]) => {
+    const values = new BufferAttribute(new Float32Array(rings * SIDES * items), items).setUsage(DynamicDrawUsage);
     tube.setAttribute(name, values);
     return values;
   });
@@ -88,16 +123,20 @@ export function createSnakeView(canvas, snakeColor, size = SIZE) {
     const next = n - (n % SIDES) + ((n + 1) % SIDES);
     return [n, n + SIDES, next, next, n + SIDES, next + SIDES];
   }).flat());
-  const circle = Array.from({ length: SIDES }, (_, n) => [Math.cos((n / SIDES) * 2 * Math.PI), Math.sin((n / SIDES) * 2 * Math.PI)]);
+  // Starts under the belly: the picture of the skin has its seam there, out of sight.
+  const circle = Array.from({ length: SIDES }, (_, n) => [Math.sin((n / SIDES) * 2 * Math.PI), -Math.cos((n / SIDES) * 2 * Math.PI)]);
+  // The pattern: dark diamonds along the back, one per cell, with a pale edge.
+  const light = new Color(snakeColor);
+  const srgb = (value) => value.getRGB({}, SRGBColorSpace);
+  const [base, dark, pale] = [light.clone().lerp(color('--ink'), 0.22), color('--ink').lerp(light, 0.16), light.clone().lerp(color('--apple'), 0.55)].map(srgb).map(({ r, g, b }) => [r, g, b]);
+  const marks = (edge) => mix(mix(base, pale, smooth(0.72, 0.8, edge)), dark, smooth(0.84, 0.92, edge)); // edge grows toward the middle of a mark
   const skin = shell(0xffffff);
+  Object.assign(skin, { roughness: 0.38, metalness: 0.25, clearcoat: 0.5, clearcoatRoughness: 0.3 }, scales(1024, 16, (x, y) => marks(1.38 - 1.75 * Math.abs(x - 7.5 / 16) - 2.9 * Math.abs(y - 0.5))));
   skin.vertexColors = true;
   const body = new Mesh(tube, skin);
   body.castShadow = body.receiveShadow = true;
   body.frustumCulled = false;
   scene.add(body);
-  const light = new Color(snakeColor);
-  const deep = light.clone().lerp(color('--ink'), 0.5);
-  const shade = new Color();
   const sparks = createSparks(scene, 18);
   let swallowed = []; // distance from the head to each apple being swallowed, in cells
   let eaten = 0; // length of the body at the last drawing
@@ -117,26 +156,44 @@ export function createSnakeView(canvas, snakeColor, size = SIZE) {
 
   // Seen from above, it points toward +x: a big round head, big eyes with a sparkle, pink cheeks.
   const head = new Group();
-  const skull = new Mesh(new SphereGeometry(0.58, 32, 24), shell(light));
-  skull.scale.y = 0.8;
+  // Narrow at the neck, wide at the jaws, with a round snout. The picture of its skin is laid on it from above.
+  const bones = new SphereGeometry(0.62, 48, 32);
+  const at = bones.getAttribute('position');
+  for (let n = 0; n < at.count; n++) {
+    const x = at.getX(n) / 0.62;
+    const wide = 0.92 + 0.12 * smooth(0.2, 1, x) + 0.06 * Math.exp(-(((x + 0.25) / 0.3) ** 2));
+    at.setXYZ(n, at.getX(n) * (x > 0 ? 0.98 : 1.08), at.getY(n) * (0.74 - 0.2 * smooth(0, 1, x)), at.getZ(n) * wide);
+    bones.getAttribute('uv').setXY(n, 0.5 + at.getX(n) / 1.4, 0.5 + at.getZ(n) / 1.4);
+  }
+  bones.computeVertexNormals();
+  const skull = new Mesh(bones, skin.clone());
+  skull.material.vertexColors = false;
+  // A dark mark on the crown that opens toward the neck, and a dark line behind each eye.
+  Object.assign(skull.material, scales(512, 15, (x, y) => {
+    const [along, aside] = [(x - 0.5) * 1.4, Math.abs(y - 0.5) * 1.4];
+    const crown = 1.12 - 1.1 * Math.abs(aside - 0.2 * smooth(0.12, -0.5, along)) * 2.2 - 1.2 * smooth(-0.02, 0.32, along);
+    return marks(crown);
+  }));
   skull.castShadow = true;
   head.add(skull);
+  const ball = (radius, material, x, y, z) => {
+    const part = new Mesh(new SphereGeometry(radius, 24, 16), material);
+    part.position.set(x, y, z);
+    return part;
+  };
+  const ink = shell(color('--ink').multiplyScalar(0.4));
+  const iris = new MeshBasicMaterial({ color: color('--apple').lerp(light, 0.45) });
+  const white = new MeshBasicMaterial({ color: 0xffffff });
   const eyes = [-1, 1].map((side) => {
     const eye = new Group();
-    const ball = (radius, value, x, y, z) => {
-      const part = new Mesh(new SphereGeometry(radius, 20, 14), new MeshBasicMaterial({ color: value }));
-      part.position.set(x, y, z);
-      return part;
-    };
-    eye.add(
-      ball(0.2, 0xffffff, 0, 0, 0),
-      ball(0.135, color('--ink'), 0.05, 0.1, -side * 0.015),
-      ball(0.05, 0xffffff, 0.09, 0.21, -0.05),
-    );
-    eye.position.set(0.2, 0.32, side * 0.25);
-    const cheek = ball(0.09, 0xff9fb2, 0.36, 0.2, side * 0.38);
-    cheek.scale.y = 0.5;
-    head.add(eye, cheek);
+    const pupil = ball(0.155, ink, 0.02, 0.085, side * 0.012);
+    pupil.scale.set(1.05, 0.85, 0.9);
+    eye.add(ball(0.19, iris, 0, 0, 0), pupil, ball(0.042, white, 0.075, 0.2, -0.035), ball(0.02, white, -0.03, 0.205, 0.045));
+    eye.position.set(0.19, 0.26, side * 0.29);
+    eye.rotation.y = -side * 0.35;
+    const lid = ball(0.215, skull.material, 0.155, 0.2, side * 0.285); // around the eye, like a brow
+    const nostril = ball(0.026, ink, 0.52, 0.2, side * 0.1);
+    head.add(eye, lid, nostril);
     return eye;
   });
   // A forked tongue, out now and then.
@@ -171,32 +228,32 @@ export function createSnakeView(canvas, snakeColor, size = SIZE) {
     const elapsed = Math.min(100, now - last);
     last = now;
     swallowed = swallowed.map((at) => at + (SWALLOW * elapsed) / 1000).filter((at) => at < length);
+    const taper = Math.min(4.5, 0.6 * length); // cells of tail
+    const shade = alive ? 1 : 0.4;
     for (let n = 0; n < count; n++) {
       const share = n / (count - 1);
       const [x, z] = along(path, start + share * length);
       const left = (1 - share) * length; // cells to the tip of the tail
       const bulge = swallowed.reduce((sum, at) => sum + 0.3 * Math.exp(-(((share * length - at) / 0.45) ** 2)), 0);
-      // Thinner toward the tail, which ends round.
-      const scale = (0.35 + 0.65 * Math.min(1, left / 1.6)) * (1 + bulge) * Math.sqrt(Math.min(1, left / 0.35));
+      // A thin neck, a full middle, then a long tail that ends in a point.
+      const neck = 0.8 + 0.2 * smooth(0.3, 1.6, share * length);
+      const scale = neck * (0.12 + 0.88 * smooth(0, taper, left) ** 0.7) * (1 + bulge) * Math.sqrt(Math.min(1, left / 0.12));
       const [ax, az] = along(path, start + share * length - 0.02);
       const [bx, bz] = along(path, start + share * length + 0.02);
       const step = Math.hypot(bx - ax, bz - az) || 1;
       const [sx, sz] = [(az - bz) / step, (bx - ax) / step]; // to the side of the body
-      // Darker rings, one per cell or so, softer than a stripe.
-      const ring = Math.max(0, Math.cos(share * length * 6.5)) ** 2;
-      shade.copy(light).lerp(deep, Math.min(1, 0.45 * share + 0.8 * ring));
-      if (!alive) shade.multiplyScalar(0.45);
       circle.forEach(([side, up], k) => {
         const spot = n * SIDES + k;
         normals.setXYZ(spot, sx * side, up, sz * side);
-        spots.setXYZ(spot, x + sx * side * RADIUS * scale, RADIUS * scale * (1 + up), z + sz * side * RADIUS * scale);
-        tints.setXYZ(spot, shade.r, shade.g, shade.b);
+        spots.setXYZ(spot, x + sx * side * RADIUS * scale, RADIUS * scale * (0.9 + 0.9 * up), z + sz * side * RADIUS * scale);
+        tints.setXYZ(spot, shade, shade, shade);
+        places.setXY(spot, share * length, k / SIDES);
       });
     }
     tube.setDrawRange(0, (count - 1) * SIDES * 6);
-    for (const values of [spots, normals, tints]) {
+    for (const values of [spots, normals, tints, places]) {
       values.clearUpdateRanges();
-      values.addUpdateRange(0, count * SIDES * 3); // only what the snake uses is sent to the graphics card
+      values.addUpdateRange(0, count * SIDES * values.itemSize); // only what the snake uses is sent to the graphics card
       values.needsUpdate = true;
     }
 
@@ -211,7 +268,7 @@ export function createSnakeView(canvas, snakeColor, size = SIZE) {
     tongue.scale.x = alive ? Math.max(0.01, Math.sin((now % 2300) / 110)) * (now % 2300 < 690 ? 1 : 0) : 0;
     tongue.visible = tongue.scale.x > 0;
     for (const eye of eyes) eye.scale.x = blink || !alive ? 0.2 : 1;
-    skull.material.color.copy(light).multiplyScalar(alive ? 1 : 0.45);
+    skull.material.color.setScalar(shade);
 
     // The apple leaves when the mouth gets there, not when the rules say so.
     const shown = tail ? game.food : progress < 0.8 ? food : game.food;

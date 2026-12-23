@@ -6,6 +6,7 @@ import { speedIcon } from '../icons.js';
 import { Learner } from './learner.js';
 import { mazesOf, SIZES, STAGES } from './mazes.js';
 import { language } from '../../language.js';
+import Victory from '../Victory.astro';
 
 const { t, number } = language(Astro);
 
@@ -16,7 +17,10 @@ const { lengths } = new Learner(first);
   <h2 id="maze-title">{t('Trial and error')}</h2>
   <button type="button" class="button walk" data-walk>{t('Find it yourself')}</button>
   <div class="stage">
-    <canvas class="field" tabindex="-1" role="img" aria-label={t('A maze seen from above. A cube rolls through it, and the squares from where it knows a way out light up in green.')}></canvas>
+    <div class="screen">
+      <canvas class="field" tabindex="-1" role="img" aria-label={t('A maze seen from above. A cube slides through it, and the squares from where it knows a way out light up in green.')}></canvas>
+      <Victory />
+    </div>
     <div class="pedals" data-pedals hidden>
       <button type="button" data-hold="left" aria-label={t('Left')}>◀</button>
       <button type="button" data-hold="up" aria-label={t('Up')}>▲</button>
@@ -75,6 +79,7 @@ const { lengths } = new Learner(first);
   import { runClock } from '../clock.js';
   import { holdDirections } from '../keys.js';
   import { watchVisible } from '../scene.js';
+  import { createVictory } from '../victory.js';
   import { Maze, STEP_MS } from './game.js';
   import { Learner } from './learner.js';
   import { mazesOf, SIZES, STAGES } from './mazes.js';
@@ -97,6 +102,7 @@ const { lengths } = new Learner(first);
   const view = createMazeView(canvas);
   const visible = watchVisible([canvas]);
   const sounds = gameSounds(root);
+  const victory = createVictory(root);
 
   let size = Number(sizes.find((input) => input.checked)?.value ?? SIZES[1]); // the browser may remember a choice
   let number = 0; // which maze of this size
@@ -109,6 +115,7 @@ const { lengths } = new Learner(first);
   let pressedAt = 0;
   let lit = 0; // squares from where the AI knows a way out
   let rest = 0; // ms since the exit
+  let solved = false; // it has already found the shortest way
   let paused = !view || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const write = (element: Element, text: string) => { if (element.textContent !== text) element.textContent = text; };
@@ -130,6 +137,8 @@ const { lengths } = new Learner(first);
   function restart(game = 1) {
     if (playing) maze.reset();
     else learner.goTo(game);
+    solved = false;
+    victory.hide();
     lit = maze.open.filter((_: string, square: number) => learner.value(square) > 0).length;
     view?.forget();
     [from, move, pressed, rest] = [maze.square, -1, -1, 0];
@@ -151,8 +160,13 @@ const { lengths } = new Learner(first);
   function arrive() {
     const { shortest } = mazesOf(size)[number];
     const game = learner.lengths.findIndex((steps) => steps <= maze.steps) + 1;
-    status.textContent = `${t('Out in {n} steps.', { n: figure(maze.steps) })} ${maze.steps === shortest ? t('No way is shorter!') : t('The shortest way takes {n}.', { n: shortest })} ${
-      game === 1 ? t('The AI did as well in its very first game, by luck.') : t('The AI needed {n} games to do as well.', { n: game })}`;
+    victory.show({
+      title: t('You found the exit!'),
+      facts: [[t('Steps'), figure(maze.steps)], [t('Shortest way'), figure(shortest)]],
+      note: game === 1 ? t('The AI did as well in its very first game, by luck.') : t('The AI needed {n} games to do as well.', { n: game }),
+      button: t('Another maze'),
+      next: () => find('[data-other]').click(),
+    });
   }
 
   function step() {
@@ -186,6 +200,17 @@ const { lengths } = new Learner(first);
     else sounds.roll(side);
     if (maze.done) {
       if (playing) arrive();
+      // Every game of its training ends at the exit: the win is the first time that no way is shorter.
+      else if (!solved && maze.steps === mazesOf(size)[number].shortest) {
+        solved = true;
+        victory.show({
+          title: t('It found the shortest way!'),
+          facts: [[t('Game'), figure(learner.game)], [t('Steps'), figure(maze.steps)]],
+          button: t('Keep training'),
+          next: () => {},
+          auto: true,
+        });
+      }
       if (playing || Number(speed.value) <= 5) view?.celebrate();
       sounds.won();
     }
@@ -242,7 +267,7 @@ const { lengths } = new Learner(first);
   else {
     runClock({
       stepMs: STEP_MS,
-      isPlaying: () => visible.has(canvas) && !paused,
+      isPlaying: () => visible.has(canvas) && !paused && !victory.open,
       step,
       draw(progress, elapsed) {
         if (visible.has(canvas)) view.draw({ maze, from, move, progress, elapsed: paused ? 0 : elapsed, learner: playing ? null : learner });

@@ -7,15 +7,16 @@
 import { DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Shape, ShapeGeometry, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { BODY, buildBodies } from '../blocks/view.js';
 import { color, createSparks, createStage, glow, metal, neon, paint, worn } from '../scene.js';
 import { MOVES } from './game.js';
 
 const SIDE = 12; // of the board, whatever the number of squares
 const MOST = 16; // squares on a side
 const WALLS = 2 * MOST * (MOST + 1);
-const CUBE = 0.46;
 const REACH = 2.6; // how far the walker sees in the dark, in squares
 const TILT = 0.34;
+const BACK = 0.32; // the walker leans back: from above, its face would not show
 
 const mix = (a, b, share) => a + (b - a) * share;
 const clamp = (value) => Math.max(0, Math.min(1, value));
@@ -49,13 +50,7 @@ export function createMazeView(canvas) {
   const arrows = crowd(new ShapeGeometry(head).rotateX(-Math.PI / 2), paint(0xffffff, { roughness: 0.8 }), MOST ** 2);
   const walls = crowd(new RoundedBoxGeometry(1.1, 0.42, 0.1, 2, 0.03).translate(0, 0.21, 0), worn(metal(0xffffff, { metalness: 0.55, roughness: 0.42 }), 1.5), WALLS, true);
 
-  const walker = new Group();
-  const band = CUBE + 0.012;
-  walker.add(
-    new Mesh(new RoundedBoxGeometry(CUBE, CUBE, CUBE, 4, 0.06), metal(color('--mist'), { metalness: 0.2, roughness: 0.35 })),
-    new Mesh(mergeGeometries([[band, 0.05, band], [0.05, band, band], [band, band, 0.05]].map((sides) => new RoundedBoxGeometry(...sides, 2, 0.012))), neon(color('--green'), 1)),
-  );
-  walker.children[0].castShadow = true;
+  const walker = buildBodies().runner; // it faces +x
   const aura = glow(color('--mist'), 2.4, 0.35);
 
   const door = new Group();
@@ -70,7 +65,10 @@ export function createMazeView(canvas) {
   const [unknown, tired] = [ink.clone().lerp(night, 0.5), night.clone().lerp(steel, 0.1)];
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let size = 0;
-  let side = CUBE; // of the walker
+  let side = 0; // of the walker
+  let heading = -Math.PI / 2; // it starts facing the visitor
+  let aim = heading;
+  let last = 0; // its square on the last picture: a slow screen may skip the move itself
   let places = []; // of the walls: { x, z, turned }
   let shown = []; // the worth of each square on the picture, which follows the real one smoothly
   let flash = []; // a square that has just learned shines for a moment
@@ -89,8 +87,8 @@ export function createMazeView(canvas) {
       if (x === size - 1) places.push({ x: x + 0.5, z, turned: true });
     }
     board.scale.setScalar(SIDE / size);
-    side = CUBE + 0.035 * (size - 8); // larger in its square when squares are smaller
-    walker.scale.setScalar(side / CUBE);
+    side = 0.5 + 0.015 * (size - 8); // larger in its square when squares are smaller
+    walker.scale.setScalar(side / BODY);
     aura.scale.setScalar(2.4 * (size / 8));
     board.position.set(SIDE / size / 2, 0, SIDE / size / 2); // the middle of the first square is 0, 0
     pads.count = arrows.count = size ** 2;
@@ -106,7 +104,7 @@ export function createMazeView(canvas) {
   }
 
   const matrix = new Matrix4();
-  const [spot, turn, scale, up, axis] = [new Vector3(), new Quaternion(), new Vector3(), new Vector3(0, 1, 0), new Vector3()];
+  const [spot, turn, scale, up] = [new Vector3(), new Quaternion(), new Vector3(), new Vector3(0, 1, 0)];
   const shade = color('--ink');
 
   function draw({ maze, from, move = -1, progress, elapsed, learner }) {
@@ -115,19 +113,24 @@ export function createMazeView(canvas) {
     const [fx, fz] = [from % size, Math.floor(from / size)];
     const [tx, tz] = [maze.square % size, Math.floor(maze.square / size)];
     let [x, z] = [mix(fx, tx, progress), mix(fz, tz, progress)];
-    let roll = 0;
     const [dx, dz] = MOVES[move] ?? [0, 0];
-    if (from !== maze.square) roll = progress * (Math.PI / 2);
+    let lean = BACK;
+    if (from !== maze.square) lean -= 0.12 * Math.sin(progress * 2 * Math.PI); // forward when it leaves, back when it brakes
     else if (progress < 1) { // it knocks on a wall
       const knock = Math.sin(progress * Math.PI);
-      const reach = 0.39 - side / 2;
+      const reach = 0.45 - 0.57 * side; // from its visor to the wall
       x += dx * reach * knock;
       z += dz * reach * knock;
-      roll = 0.2 * knock;
+      lean -= 0.25 * knock;
     }
-    const lying = learner ? 0.05 + 0.16 * clamp(shown[maze.square]) : 0.05; // the squares rise with their worth
-    walker.position.set(x, lying + (side / 2) * (Math.cos(roll) + Math.sin(roll)), z);
-    walker.quaternion.setFromAxisAngle(axis.set(dz, 0, -dx), dx || dz ? roll : 0);
+    const gone = MOVES.find(([mx, mz]) => mx + mz * size === maze.square - last);
+    const [wx, wz] = dx || dz ? [dx, dz] : gone ?? [0, 0];
+    if (wx || wz) aim = Math.atan2(-wz, wx);
+    last = maze.square;
+    heading += Math.atan2(Math.sin(aim - heading), Math.cos(aim - heading)) * (1 - Math.exp(-elapsed / 45)); // the short way around
+    const top = (square) => (learner ? 0.05 + 0.16 * clamp(shown[square]) : 0.05); // the squares rise with their worth
+    walker.position.set(x, mix(top(from), top(maze.square), progress) + (side / 2) * Math.sin(lean), z);
+    walker.rotation.set(0, heading, lean);
     aura.position.set(x, 0.45, z);
     aura.material.opacity = learner ? 0.02 * size : 0.35;
 

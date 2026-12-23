@@ -19,7 +19,7 @@ const chapters = rest.map((html: string, n: number) => {
 });
 const parts = [['ai', t('The AI')], ['training', t('How it learned')], ...chapters.map(({ id, title }: { id: string; title: string }) => [id, title]), ['making', t('How it was made')]];
 ---
-<Parts parts={parts} />
+<Parts top={project.data.title} parts={parts} />
 <div class="opening" set:html={opening} />
 <AiFacts project={project.id} />
 <div class="curves"><Training project={project.id} /></div>

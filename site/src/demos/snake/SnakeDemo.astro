@@ -5,6 +5,7 @@ import '../controls.css';
 import { labels } from './labels.js';
 import { BOARDS, CHOICES, describe, optionsOf, TRAINED_ON } from './networks.js';
 import { language } from '../../language.js';
+import Victory from '../Victory.astro';
 
 const { t, number } = language(Astro);
 
@@ -19,7 +20,10 @@ const last = files[chosen.path].at(-1)!;
   <h2 id="snake-title" class="hidden">{t('Play Snake, or watch the AI you choose')}</h2>
   <div class="live">
     <div class="game">
-      <canvas class="board" role="img" aria-label={t('Snake board')} tabindex="-1"></canvas>
+      <div class="screen">
+        <canvas class="board" role="img" aria-label={t('Snake board')} tabindex="-1"></canvas>
+        <Victory />
+      </div>
       <p class="no3d" hidden>{t('The game needs 3D graphics, which this browser has turned off. The AI still plays: follow its score and its network.')}</p>
     </div>
     <div class="mind">
@@ -97,6 +101,7 @@ const last = files[chosen.path].at(-1)!;
   import { number, t } from '../../translate.js';
   import { createNetworkView } from '../network.js';
   import { bestAction } from '../neurotrain.js';
+  import { createVictory } from '../victory.js';
   import { Snake } from './game.js';
   import { labels } from './labels.js';
   import { CHOICES, closest, describe } from './networks.js';
@@ -123,6 +128,7 @@ const last = files[chosen.path].at(-1)!;
   const sun = getComputedStyle(document.documentElement).getPropertyValue('--sun').trim();
 
   const sounds = gameSounds(section);
+  const victory = createVictory(section);
   let size = Number(picked('board'));
   let drawBoard = createSnakeView(board, sun, size);
   find<HTMLElement>('.no3d').hidden = Boolean(drawBoard);
@@ -136,6 +142,7 @@ const last = files[chosen.path].at(-1)!;
   let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let visible = false;
   let waiting = 0; // time not yet played, in ms
+  let moves = 0;
   let ended = 0; // time since the end of the game, in ms
   let yours = false; // the visitor plays
   let started = false; // their first key starts the game
@@ -154,7 +161,7 @@ const last = files[chosen.path].at(-1)!;
     find('[data-score]').textContent = String(game.score);
     const apples = t(game.score === 1 ? 'apple' : 'apples');
     find('[data-state]').textContent = !game.done ? apples : `${apples}, ${t(game.food ? 'game over' : 'the board is full!')}`;
-    find('[data-hint]').textContent = !yours ? '' : game.done ? t('Press an arrow key or swipe to play again.')
+    find('[data-hint]').textContent = !yours || victory.open ? '' : game.done ? t('Press an arrow key or swipe to play again.')
       : started ? t('It shows what the AI would do in your place.') : t('Press an arrow key or swipe on the board to start.');
   }
 
@@ -162,7 +169,8 @@ const last = files[chosen.path].at(-1)!;
     game = new Snake(undefined, { size, vision: Number(network.vision) });
     tail = game.body.at(-1)!;
     food = game.food;
-    waiting = ended = 0;
+    waiting = ended = moves = 0;
+    victory.hide();
     started = false;
     turns = [];
     tell();
@@ -180,6 +188,7 @@ const last = files[chosen.path].at(-1)!;
   }
 
   function steer(direction: number) {
+    if (victory.open) return;
     if (game.done) newGame();
     if (paused) setPaused(false);
     started = true;
@@ -195,12 +204,25 @@ const last = files[chosen.path].at(-1)!;
     const choice = bestAction(model(), seen);
     const action = yours ? yourAction() : choice;
     game.step(action);
+    moves++;
     if (game.done) sounds[game.food ? 'crash' : 'won']();
     else if (game.body.length > length) sounds.gain(game.score - 1);
     else if (yours && action) sounds.turn();
     if (!game.done || !game.food) { // otherwise it died without moving
       food = before;
       tail = game.body.length > length ? null : last;
+    }
+    if (game.done && !game.food) {
+      victory.show({
+        title: t(yours ? 'You filled the board!' : 'The board is full!'),
+        facts: [[t('Apples'), number(game.score)], [t('Moves'), number(moves)]],
+        button: t('New game'),
+        next: () => {
+          newGame();
+          if (yours) board.focus({ preventScroll: true });
+        },
+        auto: !yours,
+      });
     }
     return () => { // shows this move
       view!.draw(seen, choice);
@@ -242,7 +264,7 @@ const last = files[chosen.path].at(-1)!;
     lastFrame = now;
     if (!visible || !timeline.length) return;
     const stepMs = yours ? YOUR_STEP_MS : STEP_MS / Number(picked('speed'));
-    if (!yours && !paused && game.done && (ended += elapsed) > PAUSE_AFTER_END) newGame();
+    if (!yours && !paused && game.done && !victory.open && (ended += elapsed) > PAUSE_AFTER_END) newGame();
     else if (!paused && !game.done && (!yours || started)) {
       // At high speed there are several moves per picture: only the last one is shown.
       const begin = performance.now();

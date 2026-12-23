@@ -1,0 +1,15 @@
+---
+// The screen of a win, the same for every game. It goes next to the canvas, in a <div class="screen">. victory.js fills it.
+import './victory.css';
+---
+<div class="victory" data-victory>
+  <svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 5H100" vector-effect="non-scaling-stroke" /></svg>
+  <div class="sheet">
+    <div role="status">
+      <p class="title" data-title></p>
+      <dl data-facts></dl>
+      <p class="note" data-note></p>
+    </div>
+    <button type="button" class="button"><span data-next></span></button>
+  </div>
+</div>

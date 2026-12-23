@@ -2,6 +2,7 @@
 import '../game.css';
 import { networkIcon, sightIcon } from '../icons.js';
 import { language } from '../../language.js';
+import Victory from '../Victory.astro';
 
 const { t, number } = language(Astro);
 
@@ -23,7 +24,10 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
 ---
 <section class="game racer" aria-labelledby="racer-title">
   <div>
-    <canvas class="field" role="img" aria-label={t('A racetrack seen from above. Accelerate with the up arrow, steer with left and right, brake with the down arrow.')}></canvas>
+    <div class="screen">
+      <canvas class="field" role="img" aria-label={t('A racetrack seen from above. Accelerate with the up arrow, steer with left and right, brake with the down arrow.')}></canvas>
+      <Victory />
+    </div>
     <div class="pedals">
       <button type="button" data-hold="left">{t('Left')}</button>
       <button type="button" data-hold="right">{t('Right')}</button>
@@ -101,6 +105,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   import { createNetworkView } from '../network.js';
   import { bestAction } from '../neurotrain.js';
   import { watchVisible } from '../scene.js';
+  import { createVictory } from '../victory.js';
   import { botAction } from './bots.js';
   import { oval, Racer, STEP_MS } from './game.js';
   import { createRacerView } from './view.js';
@@ -150,7 +155,10 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     network!.setModel(models[rival.index]);
     network!.draw(rival.game.observe(), rival.action);
   }
-  watched?.addEventListener('change', watch);
+  watched?.addEventListener('change', () => {
+    victory.hide();
+    watch();
+  });
   let rivals: { index: number; game: Racer; before: ReturnType<typeof position>; action: number }[] = [];
   let racing = false; // goes on after the visitor finishes, until the rivals do too
   const LONGEST = 90_000 / STEP_MS; // steps after which rivals that are stuck give up
@@ -171,6 +179,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   for (const button of root.querySelectorAll<HTMLButtonElement>('.buttons button')) button.disabled = !view;
   const visible = watchVisible([canvas]);
   const sounds = gameSounds(root);
+  const victory = createVictory(root);
   // Following the car moves the whole picture: not for people who asked for less motion.
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -239,6 +248,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   }
 
   function run(track?: Racer['track']) {
+    victory.hide();
     game = newGame(track);
     before = position(game);
     lineUp();
@@ -317,6 +327,9 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     menu.querySelector('summary')!.focus();
   });
 
+  // Among the cars of this race. The visitor's only counts when they drive.
+  const placeOf = (car: Racer) => `${1 + rivals.filter(({ game: other }) => other.finished && other.steps < car.steps).length} / ${rivals.length + Number(!watching)}`;
+
   function moveRivals() {
     for (const rival of rivals) {
       const { game: car } = rival;
@@ -325,7 +338,17 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
       rival.action = drivers[rival.index](car);
       if (watched && rival.index === Number(watched.value)) network!.draw(car.observe(), rival.action);
       car.step(rival.action);
-      if (watching && car.done && rival === rivals[spied()]) sounds[car.finished ? 'won' : 'crash']();
+      if (watching && car.done && rival === rivals[spied()]) {
+        sounds[car.finished ? 'won' : 'crash']();
+        if (car.finished) {
+          victory.show({
+            title: t('Rival {n} finishes!', { n: places[rival.index] }),
+            facts: [[t('Time'), `${seconds(car.steps)} s`], [t('Place'), placeOf(car)]],
+            button: t('Race again'),
+            next: go,
+          });
+        }
+      }
       outputs[rival.index].textContent = car.finished ? `${seconds(car.steps)} s` : car.done ? t('off the road') : t('{n}%', { n: car.score });
     }
   }
@@ -365,10 +388,17 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
       status.textContent = t('You lost the road, {n}% of the way.', { n: game.score });
       return;
     }
-    const place = 1 + rivals.filter(({ game: car }) => car.finished && car.steps < game.steps).length;
-    status.textContent = `${rivals.length ? t('You finish {n} out of {all}.', { n: place, all: rivals.length + 1 }) : t('Finished!')} ${
-      game.steps < best && best < Infinity ? t('Your best time on this track!') : ''}`;
+    status.textContent = '';
+    const note = game.steps < best && best < Infinity ? t('Your best time on this track!') : '';
     best = Math.min(best, game.steps);
+    const place = placeOf(game);
+    victory.show({
+      title: t(rivals.length && place.startsWith('1 ') ? 'You win the race!' : 'Finished!'),
+      facts: [[t('Time'), `${seconds(game.steps)} s`], ...(rivals.length ? [[t('Place'), place]] : []), [t('Best here'), `${seconds(best)} s`]],
+      note,
+      button: t('Drive again'),
+      next: go,
+    });
     find('[data-best]').textContent = seconds(best);
     find('[data-best]').parentElement!.hidden = false;
     rankVisitor();

@@ -3,9 +3,12 @@
 import { playString } from '../sounds.js';
 
 const STILL = 'M0 5H100';
-const LIFE = 1400; // ms before a plucked string is still again
+export const LIFE = 1400; // ms before a plucked string is still again
 const NOTES = [40, 45, 50, 55, 59, 64]; // the open strings of a guitar, from the thickest
 const REACH = 14; // pixels around a string where a click plays it
+
+// The string pulled at x, from 0 to 100, "age" ms after it was plucked. A curve only reaches half way to its control point, hence the 2.
+export const bend = (x, size, hertz, age) => `M0 5Q${x} ${5 + 2 * size * Math.exp(-age / 300) * Math.cos((age / 1000) * hertz * 2 * Math.PI)} 100 5`;
 
 export function start() {
   const strings = [...document.querySelectorAll('[data-string]')].map((svg, i) => ({
@@ -32,9 +35,7 @@ export function start() {
         shape(string, STILL);
         continue;
       }
-      const swing = size * Math.exp(-age / 300) * Math.cos((age / 1000) * string.hertz * 2 * Math.PI);
-      // A curve only reaches half way to its control point, hence the 2.
-      shape(string, `M0 5Q${x} ${5 + 2 * swing} 100 5`);
+      shape(string, bend(x, size, string.hertz, age));
       frame ||= requestAnimationFrame(draw);
     }
   }

@@ -2,7 +2,7 @@
 // download: plucked strings, like those between the sections, puffs of noise and chirps.
 //   const sounds = gameSounds(section);   // one per game, see the list below
 // A game is silent until the visitor clicks or types in it, and while its field is off the screen. The button of
-// SoundButton.astro, in the menu of every page, turns everything on or off, and the browser remembers.
+// SoundButton.astro, in the settings of every page, turns everything on or off, and the browser remembers.
 
 let ctx;
 let output;

@@ -1,5 +1,6 @@
 ---
 import GuitarString from '../home/GuitarString.astro';
+import Motion from '../home/Motion.astro';
 import Page from '../layouts/Page.astro';
 
 import { language } from '../language.js';
@@ -21,7 +22,8 @@ const steps = [
       <p>{t('TimLab is where I build things for myself: games, Android apps, and small AIs that I train to see how they learn.')}</p>
       <p><a class="button" href={url('/tim-thieffenat-cv.pdf')} download>{t('Download my CV')}</a></p>
     </div>
-    <img src={url('/tim.jpg')} width="645" height="645" alt={t('Tim Thieffenat in a black beanie, by the water, with snowy mountains behind.')} />
+    <figure><canvas data-game="walker" role="img" aria-label={t('An AI that learned to walk, walking.')}></canvas></figure>
+    <Motion />
   </div>
 
   <section class="part" aria-labelledby="how">
@@ -40,7 +42,8 @@ const steps = [
   .opening .button { background: var(--night); }
   .opening .button:is(:hover, :focus-visible) { color: var(--ink); }
   .opening :focus-visible { outline-color: var(--mist); }
-  img { display: block; width: 100%; height: 100%; aspect-ratio: 1; object-fit: cover; }
+  figure { margin: 0; }
+  canvas:not([hidden]) { display: block; width: 100%; aspect-ratio: 1; background: var(--ink); }
   ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-l) var(--gap); margin: var(--space-l) 0; padding: 0; list-style: none; }
   li p { margin-top: var(--space-s); }
   @media (max-width: 48rem) {

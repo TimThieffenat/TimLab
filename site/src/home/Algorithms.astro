@@ -144,7 +144,7 @@ const parts = [
 const order = parts.flatMap(({ items }) => items.map(({ scene }) => scene));
 const slug = (title) => title.toLowerCase().replaceAll(' ', '-');
 ---
-<Parts parts={[['dense', t('Neural network')], ...parts.map(({ title, short = title }) => [slug(title), t(short)]), [Astro.props.library, t('The library')]]} />
+<Parts top="NeuroTrain" parts={[['dense', t('Neural network')], ...parts.map(({ title, short = title }) => [slug(title), t(short)]), [Astro.props.library, t('The library')]]} />
 <section aria-labelledby="dense">
   <div class="opening">
     <h2 id="dense">{t('Neural network')}</h2>

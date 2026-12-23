@@ -2,6 +2,7 @@
 // A sliding cube carries a block from A to B, room after room. The visitor picks the room and the point in the training.
 // The networks are in src/data/timelines/mover.json, written by workshop/train_mover.py.
 import { language } from '../../language.js';
+import Victory from '../Victory.astro';
 import '../game.css';
 import { speedIcon } from '../icons.js';
 import { ROOMS } from './game.js';
@@ -12,7 +13,10 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
 ---
 <section class="game mover" aria-labelledby="mover-title">
   <div>
-    <canvas class="field" role="img" aria-label={t('A closed square room seen from above. A white cube slides and jumps to bring a green block to a green square.')}></canvas>
+    <div class="screen">
+      <canvas class="field" role="img" aria-label={t('A closed square room seen from above. A white cube slides and jumps to bring a green block to a green square.')}></canvas>
+      <Victory />
+    </div>
   </div>
   <div class="side">
     <h2 id="mover-title">{t('From A to B')}</h2>
@@ -54,10 +58,11 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
   import { createNetworkView } from '../network.js';
   import { predict } from '../neurotrain.js';
   import { watchVisible } from '../scene.js';
+  import { createVictory } from '../victory.js';
   import { Mover, randomStretch, ROOMS, STEP_MS } from './game.js';
   import { namesFor, timeline } from './networks.js';
 
-  const REST = 1500; // ms once the block is there
+  const REST = 1500; // ms after a miss
   const HIGH = 3; // of the walls that are drawn, in meters
 
   const root = document.querySelector<HTMLElement>('.mover')!;
@@ -70,6 +75,7 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
   const chosen = (name: string) => Number(find<HTMLInputElement>(`[name=${name}]:checked`).value); // the browser may remember a choice
   const view = createBlocksView(canvas);
   const visible = watchVisible([canvas]);
+  const victory = createVictory(root);
   const networkCanvas = find<HTMLCanvasElement>('.network');
   const network = createNetworkView(networkCanvas, timeline[chosen('stage')].model, namesFor(networkCanvas.clientWidth));
 
@@ -98,6 +104,7 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
     view?.setPlace({ room: [-wide, -deep, wide, deep, HIGH], blocks: game.blocks });
     before = now = look();
     wait = 0;
+    victory.hide();
     network.draw(game.observe());
     tell();
   }
@@ -122,6 +129,15 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
     if (game.done) {
       score[game.won ? 0 : 1]++;
       wait = REST;
+      if (game.won) {
+        victory.show({
+          title: t('Delivered!'),
+          facts: [[t('Time'), `${number((game.steps * STEP_MS) / 1000, 1)} s`], [t('Blocks delivered'), String(score[0])]],
+          button: t('Start again'),
+          next: restart,
+          auto: true,
+        });
+      }
     }
     tell();
   }
@@ -152,7 +168,7 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
     const between = (a: number[], b: number[], share: number) => a.map((value, n) => value + (b[n] - value) * share);
     runClock({
       stepMs: STEP_MS,
-      isPlaying: () => visible.has(canvas) && !paused,
+      isPlaying: () => visible.has(canvas) && !paused && !victory.open,
       step,
       draw(progress, elapsed) {
         if (!visible.has(canvas)) return;
@@ -170,14 +186,15 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
 </script>
 
 <style>
-  .mover .field { position: sticky; top: 1rem; aspect-ratio: 1.05; } /* stays in sight next to the tall network */
+  .mover .screen { position: sticky; top: 1rem; } /* stays in sight next to the tall network */
+  .mover .field { aspect-ratio: 1.05; }
   .mover > div:first-child { height: 100%; }
   .mover .side { justify-items: stretch; max-width: 40rem; }
   .pick { display: grid; grid-template-columns: repeat(6, minmax(0, 7rem)); gap: 0.4rem; }
   .stages { grid-template-columns: repeat(5, minmax(0, 7rem)); }
   .network { display: block; width: 100%; height: 34rem; }
   @media (max-width: 48rem) {
-    .mover .field { position: static; }
+    .mover .screen { position: relative; }
     .mover > div:first-child { height: auto; }
   }
   @media (max-width: 80rem) { .rooms { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

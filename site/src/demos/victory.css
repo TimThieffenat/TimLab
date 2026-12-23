@@ -1,0 +1,51 @@
+/* The screen of a win: a guitar string runs across the game and rings, and the result comes up under it. See victory.js. */
+.screen { position: relative; min-width: 0; }
+.victory {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  overflow: hidden;
+  visibility: hidden;
+  container-type: inline-size;
+}
+.victory.open { visibility: visible; }
+/* What was won stays in sight above the string. */
+.victory .sheet { padding: var(--space-m) var(--inside); background: var(--night); } /* lighter than the page of the game around it */
+.victory.open .sheet { animation: victory-rise 0.45s 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.victory svg { position: relative; z-index: 1; display: block; flex: none; width: 100%; height: 10px; margin-bottom: -5px; overflow: visible; }
+.victory path { fill: none; stroke: var(--sun); stroke-width: 5px; }
+.victory.open svg { animation: victory-string 0.4s 0.4s cubic-bezier(0.6, 0, 0.2, 1) both; } /* first, time to see the last move */
+.victory .title { font: 800 var(--size-part)/1.1 var(--display); text-wrap: balance; }
+.victory dl { display: flex; flex-wrap: wrap; gap: var(--space-s) var(--space-l); margin: var(--space-s) 0 0; }
+.victory dl div { display: flex; flex-direction: column-reverse; }
+.victory dd { margin: 0; font: 800 var(--size-part)/1.2 var(--display); font-variant-numeric: tabular-nums; color: var(--sun); }
+.victory .note { margin-top: var(--space-s); max-width: 46ch; }
+.victory .note:empty { display: none; }
+.victory .sheet .button { margin-top: var(--space-m); min-height: 44px; background: var(--ink); text-align: left; }
+/* A line fills under the button until the next game starts by itself. It waits under a pointer, or while the game is paused. */
+.victory.auto .button::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--sun);
+  transform-origin: left;
+  animation: victory-wait 5s 1.2s linear both;
+}
+.victory.auto:is(:hover, :focus-within, .held) .button::after { animation-play-state: paused; }
+@container (min-width: 32rem) {
+  .victory .title { font-size: var(--size-section); }
+}
+@container (max-width: 24rem) { /* a phone: leave some of the game in sight */
+  .victory .sheet { padding-block: var(--space-s); }
+  .victory dl { column-gap: var(--space-m); }
+  .victory .sheet .button { margin-top: var(--space-s); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .victory.open :is(svg, .sheet) { animation: none; }
+}
+@keyframes victory-rise { from { transform: translateY(100%); } }
+@keyframes victory-string { from { transform: scaleX(0); transform-origin: left; } to { transform: none; transform-origin: left; } }
+@keyframes victory-wait { from { transform: scaleX(0); } }

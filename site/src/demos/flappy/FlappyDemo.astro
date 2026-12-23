@@ -6,13 +6,17 @@ import '../game.css';
 import { speedIcon } from '../icons.js';
 import { average, timeline } from './networks.js';
 import { language } from '../../language.js';
+import Victory from '../Victory.astro';
 
 const { t, number } = language(Astro);
 ---
 <section class="game flappy" aria-labelledby="flappy-title">
   <h2 id="flappy-title">{t('100 birds, 100 networks')}</h2>
   <button type="button" class="button join" data-join>{t('Fly with them')}</button>
-  <canvas class="field" tabindex="-1" role="img" aria-label={t('A flock of small robot birds flies through gates above a forest. Click a bird to follow it.')}></canvas>
+  <div class="screen">
+    <canvas class="field" tabindex="-1" role="img" aria-label={t('A flock of small robot birds flies through gates above a forest. Click a bird to follow it.')}></canvas>
+    <Victory />
+  </div>
   <p class="figures">
     <span class="accent">{t('Still flying')} <b data-alive>100</b></span>
     <span>{t('Gates passed')} <b data-gates>0</b></span>
@@ -62,13 +66,14 @@ const { t, number } = language(Astro);
   import { createNetworkView } from '../network.js';
   import { bestAction } from '../neurotrain.js';
   import { watchVisible } from '../scene.js';
+  import { createVictory } from '../victory.js';
   import { Flock, STEP_MS } from './game.js';
   import { average, brainOf, likeness, timeline } from './networks.js';
   import { createFlappyView } from './view.js';
 
   const BIRDS = timeline[0].genomes.length;
   const REST = 1800; // ms between the end of a flight and the next one
-  const LONG = 20; // gates after which evolution moves on, even if some birds still fly
+  const LONG = 20; // gates that make a win. Evolution then moves on, even if some birds still fly
 
   const root = document.querySelector<HTMLElement>('.flappy')!;
   const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
@@ -82,6 +87,7 @@ const { t, number } = language(Astro);
   const view = createFlappyView(canvas, BIRDS + 1);
   const visible = watchVisible([canvas]);
   const sounds = gameSounds(root);
+  const victory = createVictory(root);
 
   let stage = Math.max(0, stages.findIndex((input) => input.checked)); // the browser may remember a choice
   const counts = [...root.querySelectorAll<HTMLInputElement>('[name=count]')];
@@ -95,6 +101,7 @@ const { t, number } = language(Astro);
   let ready = true; // false while the flock waits for the visitor
   let flap = false; // asked by the visitor, for the next step
   let rest = 0; // ms since the end of the flight
+  let won = false; // this flock has already passed LONG gates
   let paused = !view || matchMedia('(prefers-reduced-motion: reduce)').matches;
   let network: ReturnType<typeof createNetworkView>;
 
@@ -127,6 +134,8 @@ const { t, number } = language(Astro);
     flock = new Flock(count + Number(playing));
     brains = Array.from({ length: count }, (_, bird) => brainOf(timeline[stage], bird));
     rest = 0;
+    won = false;
+    victory.hide();
     flap = false;
     ready = !playing;
     remember();
@@ -146,7 +155,18 @@ const { t, number } = language(Astro);
   function fell() {
     const beaten = count - flying();
     const gates = flock.score[YOU];
-    const outcome = beaten === count ? (count === 1 ? 'You outlived the best bird.' : 'You outlived the whole flock.') : count === 1 ? 'The best bird outlived you.' : 'You outlived {beaten} of the {count} birds.';
+    if (beaten === count) {
+      sounds.won();
+      victory.show({
+        title: t(count === 1 ? 'You outlived the best bird!' : 'You outlived them all!'),
+        facts: [[t('Gates passed'), String(gates)], [t('Birds beaten'), String(count)]],
+        button: t('New flight'),
+        next: () => find('[data-again]').click(),
+      });
+      return;
+    }
+    sounds.crash();
+    const outcome = count === 1 ? 'The best bird outlived you.' : 'You outlived {beaten} of the {count} birds.';
     status.textContent = [t(gates === 1 ? '1 gate.' : '{n} gates.', { n: gates }), t(outcome, { beaten, count }), t('Flap to try again.')].join(' ');
   }
 
@@ -174,8 +194,19 @@ const { t, number } = language(Astro);
     if (flock.passed > gates && flock.alive[playing ? YOU : leader]) sounds.gain(gates);
     if (wasFlying && !flock.alive[YOU]) {
       fell();
-      sounds.crash();
       fellAt = performance.now();
+    }
+    // Before the last generation, evolution moves on instead.
+    if (!playing && !won && flock.passed >= LONG && flying() && (!evolving() || stage === timeline.length - 1)) {
+      won = true;
+      sounds.won();
+      victory.show({
+        title: t('{n} gates!', { n: LONG }),
+        facts: [[t('Still flying'), `${flying()} / ${count}`], [t('Generation'), String(timeline[stage].generation)]],
+        button: t('Keep flying'),
+        next: () => {},
+        auto: true,
+      });
     }
     // Once the bird that is followed has fallen, the best one still flying takes the light.
     if (leader >= 0 && !flock.alive[leader]) follow(flock.alive.slice(0, count).indexOf(true));
@@ -184,6 +215,7 @@ const { t, number } = language(Astro);
 
   let fellAt = 0;
   function push() {
+    if (victory.open) return;
     if (!flock.alive[YOU]) {
       if (performance.now() - fellAt < 600) return; // still flapping when it fell
       restart();
@@ -249,7 +281,7 @@ const { t, number } = language(Astro);
   if (view) {
     runClock({
       stepMs: STEP_MS,
-      isPlaying: () => visible.has(canvas) && !paused && ready,
+      isPlaying: () => visible.has(canvas) && !paused && ready && !victory.open,
       step,
       draw(progress, elapsed) {
         if (visible.has(canvas)) view.draw({ before, flock, progress: flock.done ? 1 : progress, elapsed: paused ? 0 : elapsed, leader, you: playing ? YOU : -1 });
@@ -272,7 +304,8 @@ const { t, number } = language(Astro);
     .figures span { display: flex; align-items: center; gap: 0.6rem; }
     .flappy .figures b { min-width: 3ch; font-size: var(--size-section); }
   }
-  .flappy .field { grid-area: field; height: clamp(22rem, 100vh - 19rem, 46rem); aspect-ratio: auto; cursor: pointer; }
+  .screen { grid-area: field; }
+  .flappy .field { height: clamp(22rem, 100vh - 19rem, 46rem); aspect-ratio: auto; cursor: pointer; }
   .field:focus { outline: 0; } /* only there to receive the space bar */
   .below { grid-area: below; display: grid; gap: 1rem; }
   .mind { grid-area: mind; }
@@ -293,7 +326,8 @@ const { t, number } = language(Astro);
   @media (max-width: 34rem) and (min-height: 40rem) {
     .flappy { display: flex; flex-direction: column; }
     h2 { align-self: start; }
-    .flappy .field { position: sticky; z-index: 1; top: 0; flex: none; height: 45vh; }
+    .screen { position: sticky; z-index: 1; top: 0; flex: none; }
+    .flappy .field { height: 45vh; }
     .join, .figures { order: 1; align-self: start; }
     .below, .mind { order: 2; }
   }

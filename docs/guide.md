@@ -199,7 +199,7 @@ Create `workshop/games/<game>.py`, modeled on `snake.py`. `train.py` is the same
   - `step(action)`, which plays a move and returns the reward;
   - `action_for_key(key)` and `cells()`, to play in the window. Positions in `cells()` can be fractions.
 
-The 3D engine of the website is `site/src/demos/scene.js`, shared by the games and the home page: the comment at the top shows how to use it. Each game has its own drawing in `view.js`.
+The 3D engine of the website is `site/src/demos/scene.js`, shared by the games and the home page: the comment at the top shows how to use it. Each game has its own drawing in `view.js`. The screen of a win is the same for all of them: `Victory.astro` next to the canvas, and `victory.js`, whose first comment shows how to use it.
 
 Checkpoints published in `site/src/data/pong/` and `site/src/data/racer/` (10 at most) become opponents in these games by themselves.
 
