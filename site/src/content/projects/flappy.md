@@ -1,6 +1,6 @@
 ---
 title: Flappy
-summary: One hundred birds learn to fly through gates by evolution. Watch the flock, or fly with it.
+summary: A genetic algorithm evolves 100 birds to fly as far as they can.
 kind: AI
 order: 8
 demo: flappy
@@ -8,12 +8,12 @@ drawings: # one for each title below, from src/home/scenes/story/
   - scene: gaze
     label: "A bird flies toward a gate. Lines measure how far it is, how high its opening is, and the size of that opening."
   - scene: evolution
-    label: "Dots spread over a hill. The two highest, in white, give the next generation, which starts from them and lands a little higher."
+    label: "Dots spread over a hill. The highest ones have the most children, so each generation lands a little higher. The two best, in white, stay."
   - scene: gates
     label: "A flock follows the openings of eight gates. They get smaller, and the last ones slide up and down."
 ---
 
-Every bird in the sky has its own network, and nobody tells it what to do. The birds that fly the farthest become the parents of the next generation. That is enough: at first almost all of them fall before the first gate, and a hundred generations later they pass 47 on average.
+One hundred birds take off together, and almost all of them fall before the first gate. Two hundred generations later, they pass 85 on average.
 
 ## What a bird sees
 
@@ -21,9 +21,11 @@ Five numbers: its own speed, how far the next gate is, whether the opening is ab
 
 ## How a flock evolves
 
-With a genetic algorithm, which is part of [NeuroTrain](../neurotrain/). The two best birds go on unchanged. Each of the 98 others is a child: it copies one parent, or takes each weight from one of two parents. Then a few of its weights change at random. Most changes do nothing or make a bird worse, and that is why some birds still crash early in the last generation. Now and then, one of them flies better than its parents.
+The two best birds go on unchanged. The 98 others are replaced by children. To choose a parent, the algorithm draws three birds at random and keeps the best one. About half of the children copy a single parent, the others take each weight from one of two parents. Then about one weight in ten changes a little.
 
-There is no example to imitate and no gradient to compute.
+Most changes do nothing or make a bird worse. Now and then, one of them flies better than its parents. The changes get smaller with each generation: large ones to explore, small ones to polish.
+
+The genetic algorithm is part of [NeuroTrain](../neurotrain/).
 
 ## A course that gets harder
 

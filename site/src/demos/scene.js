@@ -178,8 +178,17 @@ async function drawReflections() {
   const room = new RoomEnvironment();
   const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
   await learn(room, new PerspectiveCamera(), target);
+  // The generator has its own shaders, which would freeze the page for a quarter of a second: a dry run lists what it
+  // draws, to learn it too.
+  const generator = new PMREMGenerator(renderer);
+  const sheets = new Scene();
+  const { render } = renderer;
+  renderer.render = (part) => part.material && sheets.add(part.clone());
+  generator.fromScene(room, 0.04).dispose();
+  renderer.render = render;
+  await learn(sheets, new PerspectiveCamera(), target);
   target.dispose();
-  return new PMREMGenerator(renderer).fromScene(room, 0.04).texture;
+  return generator.fromScene(room, 0.04).texture;
 }
 
 // A square field of `size` tiles, x to the right and z down, lit from the top left. All colors come from the

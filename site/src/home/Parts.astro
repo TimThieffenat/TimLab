@@ -1,0 +1,49 @@
+---
+// A bar to go from one part of a long page to the next: [id of the title, words] for each. The words can hold HTML from Markdown.
+const { parts } = Astro.props;
+---
+<nav class="parts" aria-label="On this page">
+  {parts.map(([id, title]) => <a href={`#${id}`} set:html={title} />)}
+</nav>
+<script>
+  // The bar marks the part being read.
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.parts a')];
+  const targets = links.map(({ hash }) => document.getElementById(hash.slice(1)));
+  links.forEach((link, n) => (link.hidden = !targets[n])); // a game without curves yet has no such part
+  let queued = false;
+  const mark = () => {
+    queued = false;
+    const reached = targets.findLastIndex((target) => target && target.getBoundingClientRect().top < innerHeight * 0.4);
+    if (reached < 0) links[0].parentElement!.scrollTo({ left: 0 });
+    links.forEach((link, n) => {
+      if (n !== reached) return link.removeAttribute('aria-current');
+      if (link.hasAttribute('aria-current')) return;
+      link.setAttribute('aria-current', 'true');
+      const bar = link.parentElement!;
+      bar.scrollTo({ left: link.offsetLeft - (bar.clientWidth - link.clientWidth) / 2, behavior: 'smooth' }); // on a phone the bar slides
+    });
+  };
+  addEventListener('scroll', () => {
+    if (!queued) requestAnimationFrame(mark);
+    queued = true;
+  }, { passive: true });
+  mark();
+</script>
+
+<style>
+  /* Stays at the top of the screen while the texts go by. */
+  .parts {
+    position: sticky;
+    z-index: 2;
+    top: 0;
+    display: flex;
+    gap: 0 var(--space-m);
+    margin: var(--space-m) calc(-1 * var(--gutter)) 0;
+    padding: 0.4rem var(--gutter);
+    overflow-x: auto;
+    background: var(--sky);
+    scrollbar-width: none;
+  }
+  .parts a { flex: none; font-size: var(--size-body); }
+  .parts a[hidden] { display: none; }
+</style>

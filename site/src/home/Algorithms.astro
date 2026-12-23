@@ -4,12 +4,14 @@
 import '../demos/controls.css';
 import GuitarString from './GuitarString.astro';
 import Motion from './Motion.astro';
+import Parts from './Parts.astro';
 import Scene from './Scene.astro';
 import { SHAPES } from './scenes/learner.js';
 
 const parts = [
   {
     title: 'Other kinds of networks',
+    short: 'Other networks', // in the bar
     gauge: 5,
     intro: 'Some data has a shape: a picture, or a signal over time.',
     items: [
@@ -27,6 +29,7 @@ const parts = [
   },
   {
     title: 'Helping a network learn',
+    short: 'Helping it learn',
     gauge: 4.5,
     intro: 'Two kinds of layers that go between the others, and seven ways to correct mistakes.',
     items: [
@@ -44,6 +47,37 @@ const parts = [
         name: 'Seven optimizers', scene: 'landscape',
         text: 'Learning is like rolling down a hill: the lower the ball, the fewer the mistakes. All seven leave from the same point. SGD only follows the slope, so the first hollow stops it. Momentum and Nesterov build up speed, and Lion walks on with equal steps: here they reach the deepest hollow, marked by the ring. AdaGrad, RMSProp and Adam, in yellow, adapt their steps to each direction and take another way.',
         label: 'Seven balls with their names leave the same hilltop and leave trails behind them. Three reach the deepest hollow, the others stop in smaller ones.',
+      },
+    ],
+  },
+  {
+    title: 'Learning by trial and error',
+    short: 'Trial and error',
+    gauge: 4.25,
+    intro: 'Nobody gives the right answers here, only a reward when things go well.',
+    items: [
+      {
+        name: 'Q-learning', scene: 'backward',
+        text: 'A table holds one number for each square and each direction: how good it is to go that way. The only reward is at the exit, in white. At each game, what is known travels a little farther back, until the start knows the way. This is a real training from Maze, one of the games. In Pong and Racer, a network takes the place of the table: that is deep Q-learning.',
+        label: 'Light spreads over the squares of a maze, from the exit back to the start, a little farther at each game.',
+      },
+    ],
+  },
+  {
+    title: 'Learning by evolution',
+    short: 'Evolution',
+    gauge: 4,
+    intro: 'No correction after each mistake here: many networks try, and the best ones show the way. The higher on the hill, the better the network.',
+    items: [
+      {
+        name: 'Genetic algorithm', scene: 'evolution',
+        text: 'A whole crowd evolves. The two best networks, in white, go on unchanged. The others are replaced by children of the good ones, each a little different from its parents. Few of these changes help, but those are the ones that get passed on.',
+        label: 'Dots spread over a hill. The highest ones have the most children, and the crowd climbs from one generation to the next.',
+      },
+      {
+        name: 'Evolution strategy', scene: 'strategy',
+        text: 'Here a single network evolves, in white. Copies leave in pairs, on opposite sides of it. The better half lights up, and the network takes a step that way. Only the ranking of the copies counts, not their exact scores.',
+        label: 'A white ball climbs a hill. At each step, twelve copies leave in pairs on opposite sides of it, the higher half light up, and the ball moves toward them.',
       },
     ],
   },
@@ -105,7 +139,9 @@ const parts = [
 
 // Animations take turns on the left and on the right, all the way down the page.
 const order = parts.flatMap(({ items }) => items.map(({ scene }) => scene));
+const slug = (title) => title.toLowerCase().replaceAll(' ', '-');
 ---
+<Parts parts={[['dense', 'Neural network'], ...parts.map(({ title, short = title }) => [slug(title), short]), ['what-the-library-contains', 'The library']]} />
 <section aria-labelledby="dense">
   <div class="opening">
     <h2 id="dense">Neural network</h2>
@@ -145,7 +181,7 @@ const order = parts.flatMap(({ items }) => items.map(({ scene }) => scene));
 {parts.map(({ title, gauge, intro, items }) => (
   <section>
     <GuitarString gauge={gauge} />
-    <h2>{title}</h2>
+    <h2 id={slug(title)}>{title}</h2>
     <p class="lead">{intro}</p>
     <div class="list">
       {items.map(({ name, scene, text, label }) => (
@@ -210,6 +246,7 @@ const order = parts.flatMap(({ items }) => items.map(({ scene }) => scene));
 <style>
   section { margin-bottom: var(--space-xl); }
   p { max-width: 58ch; margin-top: var(--space-s); }
+  section:first-of-type { margin-top: var(--space-l); }
   .opening { display: grid; grid-template-columns: var(--columns); gap: 0.9rem var(--gap); align-items: baseline; }
   .opening p { margin-top: 0; }
   .band {

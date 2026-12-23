@@ -18,9 +18,10 @@ section.game { /* not the board of the Snake page, also called game */
 .game .figures b { display: block; min-width: 2ch; }
 .game .accent { color: var(--sun); }
 .game .buttons { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: end; }
-.game .button { min-width: 9.5rem; min-height: 44px; text-align: left; }
+.game .button { min-width: 6.75rem; min-height: 44px; text-align: left; }
+.game .buttons [data-sound], .game .controls .button { min-width: 0; } /* all on one line */
 /* Menus look like the buttons: flat, and what is pointed at turns green. */
-.game .speed { display: flex; gap: 0.5rem; align-items: center; margin-inline: 0.6rem; }
+.game .speed { display: flex; gap: 0.5rem; align-items: center; margin-right: 0.3rem; }
 .game select, .game summary {
   height: 44px;
   padding: 0 1.9rem 0 0.8rem;

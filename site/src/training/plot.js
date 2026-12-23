@@ -1,5 +1,5 @@
 // Draws one measure, as one or several lines that the visitor can explore with the pointer or the arrow keys.
-import { say } from './measures.js';
+import { say, stepOf } from './measures.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const DRAW_MS = 1100;
@@ -54,7 +54,7 @@ export function createPlot(svg, onPoint) {
 
     if (noise.length) add('path', { class: 'noise', d: path(noise) });
     lines.forEach((line, i) => {
-      const curve = add('path', { class: `curve ${lines.length > 1 ? `line-${i}` : ''}`, d: path(line) });
+      const curve = add('path', { class: `curve ${lines.length > 1 ? `line-${stepOf(i, lines.length)}` : ''}`, d: path(line) });
       if (!animate || still.matches) return;
       const length = curve.getTotalLength();
       curve.animate({ strokeDasharray: [`0 ${length}`, `${length} 0`] }, { duration: DRAW_MS, easing: 'ease-in-out' });

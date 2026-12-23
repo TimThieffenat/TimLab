@@ -1,19 +1,19 @@
 ---
 title: Walker
-summary: Build a body, choose its legs, and watch an AI learn to walk with them.
+summary: An evolution strategy teaches the body you build to walk without falling.
 kind: AI
 order: 7
 demo: walker
 drawings: # one for each title below, from src/home/scenes/story/
   - scene: feels
     label: "A walker whose hips, knees and feet light up as it uses them. A hand turns beside it, to give the beat."
-  - scene: evolution
-    label: "Dots spread over a hill. Each generation starts from the best ones and lands a little higher."
+  - scene: strategy
+    label: "A white ball climbs a hill. At each step, twelve copies leave in pairs on opposite sides of it, the higher half light up, and the ball moves toward them."
   - scene: rods
     label: "The same walker reduced to points joined by rods. A point turns white when it pushes on the ground."
 ---
 
-Nobody showed this AI how to walk. It only knows what it feels, and it is rewarded for moving forward without falling. It has two goals to choose from: walk on without ever falling, or be the first at 100 meters. Each of the 52 shapes has its own network for each goal, shown at five points of its training.
+Choose a body, its legs and how many it has: that makes 52 shapes. Then choose a goal, to walk on without ever falling or to be the first at 100 meters. Each network is shown at five points of its training, from the first falls to a steady walk.
 
 ## What it feels, what it moves
 
@@ -21,7 +21,7 @@ Seven numbers describe the body: how much it leans and how fast it tips over, it
 
 ## The best lead the way
 
-By evolution. At each generation, 128 slightly different copies of the network try to walk, and the next one moves toward the copies that did best. There is no example to imitate and no gradient to compute.
+Every network here was trained with my own library, [NeuroTrain](../neurotrain/). The copies go in pairs: what one adds to a weight, the other takes away. They are then ranked from worst to best, and only the ranking counts, so one lucky attempt cannot pull the whole network its way.
 
 In the endless mode, the reward is highest at a walking pace, 1.2 meters per second: going faster earns less, and a fall ends everything. The number under each generation is the average speed over 3 minutes, in meters per second, over 20 attempts. After a fall, it counts as standing still. To enter the ranking, a walker has to cover 10,000 meters five times out of five.
 

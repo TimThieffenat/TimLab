@@ -104,10 +104,10 @@ The page reads its choices from the file names in `site/src/data/timelines/snake
 
 ### Walker
 
-`games/walker.py` holds the physics and `train_walker.py` the training, which is not the same as for the other games: there are no moves to choose from, but an angle for each joint, and the networks evolve without any gradient. NeuroTrain is not needed, only its file format.
+`games/walker.py` holds the physics and `train_walker.py` the training, which is not the same as for the other games: there are no moves to choose from, but an angle for each joint, and the networks evolve without any gradient, with the evolution strategy of NeuroTrain (`Evolution/strategy.py`). `games/walkers.py` moves 32 walkers forward together, for speed; `test_walker.py` checks that it gives the same numbers as `games/walker.py`.
 
 ```bash
-python train_walker.py endless                  # to never fall: all 52 shapes, more than an hour on 4 cores
+python train_walker.py endless                  # to never fall: all 52 shapes, about half an hour on 4 cores
 python train_walker.py 100m                     # to be the first at 100 meters
 python train_walker.py 100m person-human-2      # only one shape, a few minutes
 python train_walker.py 100m 5 person-human-2    # trained 5 times, to keep the best
@@ -115,19 +115,31 @@ python train_walker.py 100m 5 person-human-2    # trained 5 times, to keep the b
 
 It writes the rewards and distances of the whole training to `history/walker/` (and `100m/`), the networks straight to the website, in `site/src/data/timelines/walker/<body>-<legs>-<count>.json` (in `100m/` for the races), and the walks replayed by `site/tests/walker.test.js`. Walker has no window in `play.py`: watch it on the website.
 
-After any change to the physics, change `site/src/demos/walker/game.js` in the same way, then train every shape again.
+After any change to the physics, change `games/walkers.py` and `site/src/demos/walker/game.js` in the same way, then train every shape again.
 
 ### Flappy
 
 `games/flappy.py` holds the rules, for a whole flock at once, and `train_flappy.py` the training, with the genetic algorithm of NeuroTrain (`Evolution/genetic.py`).
 
 ```
-python train_flappy.py 12     # trained 12 times, to keep the best: a few minutes
+python train_flappy.py 24     # trained 24 times, to keep the best: about ten minutes
 ```
 
 It writes the flocks shown on the website to `site/src/data/timelines/flappy.json`, the scores of every generation to `site/src/data/history/flappy.json`, and the flight replayed by `site/tests/flappy.test.js`. Flappy has no window in `play.py`: watch it on the website.
 
 After any change to the rules, change `site/src/demos/flappy/game.js` in the same way, then train again.
+
+### Maze
+
+`games/maze.py` holds the rules and draws the mazes, and `train_maze.py` the training, with the Q-learning of NeuroTrain (`Reinforcement/q_learning.py`).
+
+```
+python train_maze.py        # nine mazes, 8 trainings each, to keep the best: a few seconds
+```
+
+It writes the mazes and every move of their trainings to `site/src/data/mazes/`, the curves to `site/src/data/history/maze/`, and the tables checked by `site/tests/maze.test.js`. Maze has no window in `play.py`: watch it on the website.
+
+After any change to the rules, change `site/src/demos/maze/game.js` in the same way, then train again.
 
 ### Add a game
 

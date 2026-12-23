@@ -1,6 +1,6 @@
 ---
 title: Snake
-summary: An AI learns Snake from scratch. Choose how far it sees and watch it play, or take its place.
+summary: Deep Q-learning teaches an AI to eat as many apples as it can without dying.
 kind: AI
 order: 1
 demo: snake
@@ -15,7 +15,7 @@ drawings: # one for each title below, from src/home/scenes/story/
     label: "A snake turns inward in a spiral until no free cell is left around its head."
 ---
 
-Nobody explained the rules to this AI. It earns a point when it eats an apple, loses one when it dies, and keeps trying.
+Nobody explained the rules to this AI. Choose how far it sees, how big its network is and how long it trained, then watch it play or take its place.
 
 ## What it sees
 
@@ -23,9 +23,9 @@ Eighteen numbers. For each of its three moves: whether it is deadly, whether it 
 
 ## A thousand games
 
-During training it first plays at random, then relies more and more on what it has learned. The method is called deep Q-learning (DQN). The neural network is small: one or two hidden layers of 8 to 64 neurons, as you choose, built with [NeuroTrain](../neurotrain/). Every network trained for 1,000 games on a board of 12 by 12, and plays on the others without any new training.
+The neural network is small: one or two hidden layers of 8 to 64 neurons, as you choose, built with [NeuroTrain](../neurotrain/). Every network trained for 1,000 games on a board of 12 by 12, and plays on the others without any new training.
 
-The average score shown under the choices comes from 100 games on that same board.
+The average score shown under the choices comes from 40 games on that same board.
 
 ## What sight changes
 
@@ -33,4 +33,4 @@ With 1 cell of sight, the AI stops between 20 and 30 apples, whatever the size o
 
 ## Why it still loses
 
-A snake that sees little locks itself inside its own body without seeing it coming. One that sees everything rarely does: it mostly starves, going round in circles when it finds no safe way to the apple.
+A snake that sees little locks itself inside its own body without seeing it coming. One that sees everything rarely does: it mostly starves, going around in circles when it finds no safe way to the apple.

@@ -1,0 +1,285 @@
+---
+// A cube that learns the way out of a maze by Q-learning, with everything it has learned drawn on the floor. The visitor
+// can also look for the way out, in the dark. The mazes and trainings come from workshop/train_maze.py.
+import SoundButton from '../../SoundButton.astro';
+import '../game.css';
+import { speedIcon } from '../icons.js';
+import { Learner } from './learner.js';
+import { mazesOf, SIZES, STAGES } from './mazes.js';
+
+const [first] = mazesOf(SIZES[1]);
+const { lengths } = new Learner(first);
+---
+<section class="game maze" aria-labelledby="maze-title">
+  <h2 id="maze-title">A way out, found by trial and error</h2>
+  <button type="button" class="button walk" data-walk>Find it yourself</button>
+  <div class="stage">
+    <canvas class="field" tabindex="-1" role="img" aria-label="A maze seen from above. A cube rolls through it, and the squares from where it knows a way out light up in green."></canvas>
+    <div class="pedals" data-pedals hidden>
+      <button type="button" data-hold="left" aria-label="Left">◀</button>
+      <button type="button" data-hold="up" aria-label="Up">▲</button>
+      <button type="button" data-hold="down" aria-label="Down">▼</button>
+      <button type="button" data-hold="right" aria-label="Right">▶</button>
+    </div>
+  </div>
+  <div class="side">
+    <p class="figures">
+      <span class="accent" data-only-ai>Game <b data-round>1</b></span>
+      <span>Steps <b data-steps>0</b></span>
+      <span>Shortest way <b data-shortest>{first.shortest}</b></span>
+    </p>
+    <p class="status" data-status role="status"></p>
+    <fieldset class="pick" data-stages>
+      <legend>Game of its training</legend>
+      {STAGES.map((game, i) => (
+        <label>
+          <input type="radio" name="stage" value={game} checked={i === 0} />
+          <span><b>{game}</b><small data-length>{lengths[game - 1].toLocaleString('en')} steps</small></span>
+        </label>
+      ))}
+    </fieldset>
+    <fieldset class="pick sizes" data-sizes>
+      <legend>Size of the maze</legend>
+      {SIZES.map((size) => (
+        <label><input type="radio" name="size" value={size} checked={size === first.size} /><span>{size} × {size}</span></label>
+      ))}
+    </fieldset>
+    <div class="buttons">
+      <button type="button" class="button" data-pause>Pause</button>
+      <button type="button" class="button" data-other>Another maze</button>
+      <label class="speed">
+        Speed
+        <select data-speed>
+          <button type="button"><selectedcontent></selectedcontent></button>
+          {[1, 5, 20, 100].map((times, i) => <option value={times} selected={times === 5}><Fragment set:html={speedIcon(i + 1)} /> ×{times}</option>)}
+        </select>
+      </label>
+      <SoundButton />
+    </div>
+    <div class="mind" data-only-ai>
+      <p>What it knows about its square, for each direction:</p>
+      <dl>
+        {['Up', 'Right', 'Down', 'Left'].map((name) => (
+          <div data-direction><dt>{name}</dt><dd><i></i></dd><dd data-worth></dd></div>
+        ))}
+      </dl>
+      <p>The greener a square, the closer the exit. The arrows show where it would go.</p>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { gameSounds } from '../../sounds.js';
+  import { runClock } from '../clock.js';
+  import { holdDirections } from '../keys.js';
+  import { watchVisible } from '../scene.js';
+  import { Maze, STEP_MS } from './game.js';
+  import { Learner } from './learner.js';
+  import { mazesOf, SIZES, STAGES } from './mazes.js';
+  import { createMazeView } from './view.js';
+
+  const HOLD = 250; // ms before a key held down moves again
+  const REST = 900; // ms at the exit before the next game
+  const DIRECTIONS = ['up', 'right', 'down', 'left'];
+
+  const root = document.querySelector<HTMLElement>('.maze')!;
+  const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+  const canvas = find<HTMLCanvasElement>('.field');
+  const pause = find<HTMLButtonElement>('[data-pause]');
+  const walk = find<HTMLButtonElement>('[data-walk]');
+  const speed = find<HTMLSelectElement>('[data-speed]');
+  const status = find('[data-status]');
+  const stages = [...root.querySelectorAll<HTMLInputElement>('[name=stage]')];
+  const sizes = [...root.querySelectorAll<HTMLInputElement>('[name=size]')];
+  const directions = [...root.querySelectorAll<HTMLElement>('[data-direction]')].map((row) => ({ row, bar: row.querySelector('i')!, worth: row.querySelector('[data-worth]')! }));
+  const view = createMazeView(canvas);
+  const visible = watchVisible([canvas]);
+  const sounds = gameSounds(root);
+
+  let size = Number(sizes.find((input) => input.checked)?.value ?? SIZES[1]); // the browser may remember a choice
+  let number = 0; // which maze of this size
+  let learner: Learner;
+  let maze: Maze; // the one on the screen: the learner's, or the visitor's
+  let playing = false;
+  let from = 0;
+  let move = -1;
+  let pressed = -1; // asked by the visitor, for the next step
+  let pressedAt = 0;
+  let lit = 0; // squares from where the AI knows a way out
+  let rest = 0; // ms since the exit
+  let paused = !view || matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const write = (element: Element, text: string) => { if (element.textContent !== text) element.textContent = text; };
+
+  function tell() {
+    write(find('[data-steps]'), maze.steps.toLocaleString('en'));
+    if (playing) return;
+    write(find('[data-round]'), String(learner.game));
+    stages[STAGES.findLastIndex((game) => game <= learner.game)].checked = true;
+    const known = directions.map((_, n) => learner.table[4 * maze.square + n]);
+    const best = Math.max(...known);
+    directions.forEach(({ row, bar, worth }, n) => {
+      bar.style.width = `${Math.max(0, known[n]) * 100}%`;
+      write(worth, maze.done ? '' : known[n] > 0 ? known[n].toFixed(2) : known[n] < 0 ? 'nothing yet' : 'never tried');
+      row.classList.toggle('best', best > 0 && known[n] === best);
+    });
+  }
+
+  function restart(game = 1) {
+    if (playing) maze.reset();
+    else learner.goTo(game);
+    lit = maze.open.filter((_: string, square: number) => learner.value(square) > 0).length;
+    view?.forget();
+    [from, move, pressed, rest] = [maze.square, -1, -1, 0];
+    status.textContent = playing ? 'The exit is in the far corner, and you only see what is near. Use the arrows to go.' : '';
+    tell();
+  }
+
+  function open() {
+    const training = mazesOf(size)[number];
+    learner = new Learner(training);
+    maze = playing ? new Maze(training) : learner.maze;
+    view?.setMaze(maze);
+    write(find('[data-shortest]'), String(training.shortest));
+    root.querySelectorAll('[data-length]').forEach((text, n) => write(text, `${learner.lengths[STAGES[n] - 1].toLocaleString('en')} steps`));
+    restart();
+  }
+
+  // How the visitor did, next to the AI.
+  function arrive() {
+    const { shortest } = mazesOf(size)[number];
+    const game = learner.lengths.findIndex((steps) => steps <= maze.steps) + 1;
+    status.textContent = `Out in ${maze.steps} steps. ${maze.steps === shortest ? 'No way is shorter!' : `The shortest way takes ${shortest}.`} ${
+      game === 1 ? 'The AI did as well in its very first game, by luck.' : `The AI needed ${game} games to do as well.`}`;
+  }
+
+  function step() {
+    from = maze.square;
+    if (maze.done) {
+      move = -1;
+      rest += STEP_MS / (playing ? 1 : Number(speed.value)); // rests as long at any speed
+      // Once the training is over, its last game plays again and again.
+      if (!playing && rest > REST) {
+        if (learner.game < learner.lengths.length) learner.next();
+        else learner.goTo(learner.lengths.length);
+        [from, rest] = [0, 0];
+        tell();
+      }
+      return;
+    }
+    if (playing) {
+      const ways = maze.open[maze.square];
+      const kept = performance.now() - pressedAt < HOLD ? -1 : DIRECTIONS.findIndex((name, n) => held.has(name) && ways.includes(String(n))); // a key held down does not knock on walls
+      move = pressed >= 0 ? pressed : kept;
+      pressed = -1;
+      if (move < 0) return;
+      maze.step(move);
+    } else {
+      const known = learner.value(from) > 0;
+      move = learner.step();
+      if (!known && learner.value(from) > 0) sounds.light(lit++);
+    }
+    const side = (2 * (maze.square % size)) / (size - 1) - 1;
+    if (maze.square === from) sounds.knock(side);
+    else sounds.roll(side);
+    if (maze.done) {
+      if (playing) arrive();
+      if (playing || Number(speed.value) <= 5) view?.celebrate();
+      sounds.won();
+    }
+    tell();
+  }
+
+  function press(direction: string) {
+    if (maze.done) return;
+    if (paused) setPaused(false);
+    status.textContent = '';
+    pressed = DIRECTIONS.indexOf(direction);
+    pressedAt = performance.now();
+  }
+  const held = holdDirections(root, () => playing && visible.has(canvas), press);
+  for (const button of root.querySelectorAll<HTMLElement>('[data-hold]')) button.addEventListener('pointerdown', () => press(button.dataset.hold!));
+
+  function setPaused(value: boolean) {
+    paused = value;
+    pause.textContent = paused ? 'Play' : 'Pause';
+  }
+
+  walk.addEventListener('click', () => {
+    playing = !playing;
+    walk.textContent = playing ? 'Watch the AI' : 'Find it yourself';
+    for (const part of root.querySelectorAll<HTMLElement>('[data-only-ai], [data-stages]')) part.hidden = playing;
+    find('[data-pedals]').hidden = !playing;
+    speed.disabled = playing;
+    if (playing) {
+      setPaused(false);
+      canvas.focus({ preventScroll: true });
+      canvas.scrollIntoView({ block: 'nearest' });
+    }
+    open();
+  });
+  pause.addEventListener('click', () => setPaused(!paused));
+  find('[data-other]').addEventListener('click', () => {
+    number = (number + 1) % mazesOf(size).length;
+    open();
+    if (playing) canvas.focus({ preventScroll: true });
+  });
+  find('[data-stages]').addEventListener('change', (event) => restart(Number((event.target as HTMLInputElement).value)));
+  find('[data-sizes]').addEventListener('change', (event) => {
+    size = Number((event.target as HTMLInputElement).value);
+    number = 0;
+    open();
+  });
+
+  if (!view) {
+    for (const control of root.querySelectorAll<HTMLButtonElement>('button, select, input')) control.disabled = true;
+  }
+  setPaused(paused);
+  open();
+  if (!view) status.textContent = 'This game needs 3D graphics, which this browser has turned off.';
+  else {
+    runClock({
+      stepMs: STEP_MS,
+      isPlaying: () => visible.has(canvas) && !paused,
+      step,
+      draw(progress, elapsed) {
+        if (visible.has(canvas)) view.draw({ maze, from, move, progress, elapsed: paused ? 0 : elapsed, learner: playing ? null : learner });
+      },
+      speed: () => (playing ? 1 : Number(speed.value)),
+    });
+  }
+</script>
+
+<style>
+  .maze {
+    grid-template: 'title walk' auto 'stage side' 1fr / minmax(0, min(44rem, max(22rem, 100vh - 19rem))) minmax(18rem, 1fr); /* the whole maze shows under the title */
+    gap: 1.25rem clamp(1.5rem, 4vw, 4rem);
+  }
+  h2 { grid-area: title; align-self: center; }
+  .walk { grid-area: walk; justify-self: end; }
+  .stage { grid-area: stage; }
+  .field:focus { outline: 0; } /* only there to receive the keys */
+  .maze .side { grid-area: side; justify-items: stretch; max-width: 40rem; }
+  .pick { display: grid; grid-template-columns: repeat(6, minmax(0, 7rem)); gap: 0.4rem; }
+  .sizes { grid-template-columns: repeat(3, minmax(0, 7rem)); }
+  [hidden] { display: none !important; }
+
+  .maze .status:empty { display: none; }
+  .mind { display: grid; gap: 0.75rem; }
+  dl { display: grid; gap: 0.4rem; margin: 0; }
+  dl div { display: grid; grid-template-columns: 4rem minmax(0, 1fr) 7rem; gap: 0.75rem; align-items: center; }
+  dt, dd { margin: 0; }
+  dd i { display: block; height: 0.6rem; background: var(--steel); }
+  dd:has(i) { background: var(--night); }
+  .best { color: var(--sun); font-weight: 700; }
+  .best i { background: var(--sun); }
+
+  @media (max-width: 80rem) {
+    .pick:not(.sizes) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 64rem) {
+    .maze { grid-template: 'title' auto 'stage' auto 'walk' auto 'side' auto / minmax(0, 1fr); }
+    .walk { justify-self: start; }
+    .stage { width: min(100%, max(20rem, 100vh - 14rem)); }
+  }
+</style>

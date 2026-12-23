@@ -258,3 +258,28 @@ export function descend(optimizer, slope, x, steps) {
   for (let n = 0; n < steps; n++) path.push((x += move(slope(x))));
   return path;
 }
+
+// One generation of a genetic algorithm. The two best go on unchanged. A parent is the best of three drawn at random. About
+// half of the children take each number from one of two parents, the others copy one, and then they all change a little.
+export function breed(crowd, score, change) {
+  const best = [...crowd].sort((a, b) => score(b) - score(a)).slice(0, 2);
+  const any = () => crowd[Math.floor(Math.random() * crowd.length)];
+  const parent = () => [any(), any(), any()].reduce((a, b) => (score(b) > score(a) ? b : a));
+  return crowd.map((_, n) => {
+    if (n < 2) return { from: best[n], at: best[n] };
+    const [from, other] = [parent(), parent()];
+    const crossed = Math.random() < 0.5;
+    return { from, at: from.map((v, i) => (crossed && Math.random() < 0.5 ? other[i] : v) + change()) };
+  });
+}
+
+// One generation of an evolution strategy. The copies go in pairs, one on each side of the center. Only their ranks count:
+// the center moves toward the best ones, by `step` at most.
+export function drift(center, moves, score, step) {
+  const copies = [1, -1].flatMap((side) => moves.map((move) => center.map((v, i) => v + side * move[i])));
+  const order = copies.map((_, n) => n).sort((a, b) => score(copies[a]) - score(copies[b]));
+  const way = center.map(() => 0);
+  order.forEach((n, rank) => way.forEach((_, i) => (way[i] += (rank / (order.length - 1) - 0.5) * (copies[n][i] - center[i]))));
+  const pull = Math.min(1, step / (Math.hypot(...way) || 1));
+  return { copies, order, center: center.map((v, i) => v + way[i] * pull) };
+}

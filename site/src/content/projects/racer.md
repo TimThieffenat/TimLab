@@ -1,6 +1,6 @@
 ---
 title: Racer
-summary: A new track every time, with 5 to 30 turns, and rivals to beat. Get to the finish as fast as you can.
+summary: Deep Q-learning teaches cars to reach the finish as fast as they can.
 kind: Game
 order: 6
 demo: racer
@@ -13,7 +13,7 @@ drawings: # one for each title below, from src/home/scenes/story/
     label: "A track draws itself. Twice it takes a wrong way, goes back a few turns and tries another one."
 ---
 
-A racing game seen from above, in the spirit of Trackmania. Accelerate on the straights, and brake before the turns. The car slides a little when it turns, so the whole width of the road counts: go in wide and cut close to the inside.
+A racing game seen from above, in the spirit of Trackmania, with a new track every time. Accelerate on the straights, and brake before the turns. The car slides a little when it turns, so the whole width of the road counts: go in wide and cut close to the inside.
 
 ## Race against the others
 

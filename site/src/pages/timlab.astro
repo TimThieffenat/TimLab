@@ -12,7 +12,7 @@ const lab = (await getCollection('projects', ({ data }) => data.demo)).sort((a, 
   <div class="opening" slot="opening">
     <Scene name="birds" label="A flock of birds flies over the page and flees the pointer." />
     <h1>TimLab</h1>
-    <p>I train AIs on small games, on my own computer, mostly with a deep learning library I wrote. Watch them, or take their place.</p>
+    <p>I train AIs on small games, on my own computer, with a deep learning library I wrote. Watch them, or take their place.</p>
   </div>
   <div class="large"><GameList projects={lab} Title="h2" /></div>
   <Motion />
@@ -24,7 +24,10 @@ const lab = (await getCollection('projects', ({ data }) => data.demo)).sort((a, 
   .opening > :global(figure) { position: absolute; z-index: -1; inset: 0; } /* behind the header and the text */
   .opening > :global(figure canvas) { height: 100%; aspect-ratio: auto; background: none; opacity: 0.6; } /* the text stays darker than the birds behind it */
   .opening > :is(h1, p) { text-shadow: 0 0 0.15em var(--sky), 0 0 0.3em var(--sky), 0 0 0.5em var(--sky); }
-  @media (max-width: 48rem) { .opening { padding-bottom: 8rem; } }
+  @media (max-width: 48rem) {
+    .opening { padding-bottom: 8rem; }
+    .opening > :global(figure canvas) { opacity: 0.3; } /* the flock is always behind the text there */
+  }
   .opening p { max-width: 34ch; margin-top: var(--space-m); font-size: var(--size-part); line-height: 1.35; }
 
   /* On this page only, the games take the whole width of the screen, with black all around them. */

@@ -15,10 +15,11 @@ The AIs were saved at several points of their training, from the first tries to 
 - **Racer**: a top-down racing game on random tracks, against up to ten AIs that sense how far the edges of the road are.
 - **Walker**: pick a body and its legs, and see how an AI learned to walk with them. This one is trained by evolution.
 - **Flappy**: a hundred birds evolve together with a genetic algorithm. Watch the whole flock at six generations, or fly with it.
+- **Maze**: a cube learns the way out with a table and no network. Watch what it knows light up on the floor, or find the exit yourself, in the dark.
 
 ## Other projects
 
-- **[NeuroTrain](https://github.com/TimThieffenat/NeuroTrain)**: my deep learning library in Python, on top of NumPy. It trained the AIs of Snake, Pong, Racer and Flappy. Its page explains the models it contains, with an animation for each.
+- **[NeuroTrain](https://github.com/TimThieffenat/NeuroTrain)**: my deep learning library in Python, on top of NumPy. It trained the AIs of Snake, Pong, Racer, Walker, Flappy and Maze. Its page explains the models it contains, with an animation for each.
 - **RiffFinder** and **RiffFinder Bass**: Android apps for guitarists and bass players. The fretboard and some patterns can be played in the browser.
 - **PerfectPitch**: an Android ear-training game, with a round to try.
 

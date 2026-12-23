@@ -69,7 +69,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     <h2 id="racer-title"><span data-bends>5 to 30</span> turns to the finish</h2>
     <p class="figures">
       <span>Time <b data-time>0.0</b></span>
-      <span class="accent">Best here <b data-best>none</b></span>
+      <span class="accent" hidden>Best here <b data-best></b></span>
     </p>
     <div class="buttons">
       <button type="button" class="button" data-start>Start</button>
@@ -274,7 +274,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     run(game.track);
     view!.setTrack(game.track);
     playing = racing = false;
-    find('[data-best]').textContent = 'none';
+    find('[data-best]').parentElement!.hidden = true;
     start.textContent = 'Start';
   });
 
@@ -366,6 +366,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
       game.steps < best && best < Infinity ? ' Your best time on this track!' : ''}`;
     best = Math.min(best, game.steps);
     find('[data-best]').textContent = seconds(best);
+    find('[data-best]').parentElement!.hidden = false;
     rankVisitor();
   }
 
@@ -375,8 +376,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     const car = rival ? rival.game : game;
     if (rival ? car.done : !playing) return null;
     const [speed, slide] = car.observe().slice(-3);
-    const pedal = Math.floor((rival ? rival.action : action) / 3);
-    return { speed, slide: Math.abs(slide), onGrass: car.lost > 0, gas: pedal === 0 };
+    return { speed, slide: Math.abs(slide), onGrass: car.lost > 0 };
   }
 
   function draw(progress: number, elapsed: number) {
@@ -402,7 +402,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   .notes p { margin: 0; }
   .watching :is(.pedals, .keys, .touch) { display: none; }
   .menus { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.4rem; align-items: end; margin-top: 1rem; }
-  .menus > div > span { display: block; margin-bottom: 0.4rem; }
+  .menus > :is(div, label) > span { display: block; margin-bottom: 0.4rem; line-height: 1.4; }
   summary, select { width: 100%; }
   [data-more] { display: none; }
   fieldset {
@@ -450,7 +450,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     .times { order: 6; }
     .network, .network ~ p { order: 7; }
     .notes { order: 8; margin-top: 0; }
-    .figures > span { display: flex; gap: 0.5rem; align-items: baseline; }
+    .figures > span:not([hidden]) { display: flex; gap: 0.5rem; align-items: baseline; }
     .figures b { font-size: 1.6rem; }
     .field { scroll-margin-top: 0.5rem; }
     .buttons { display: grid; grid-template-columns: 4fr 1fr 4fr; }

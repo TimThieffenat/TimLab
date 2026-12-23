@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { answer, boost, chance, convolve, DEEPEST, descend, growForest, growTree, kMeans, LAND, mainAxis, neighbors, OPTIMIZERS, pool, remember, spreadGroups, roam, WALKERS } from '../src/home/scenes/algorithms.js';
+import { answer, boost, breed, chance, convolve, DEEPEST, descend, drift, growForest, growTree, kMeans, LAND, mainAxis, neighbors, OPTIMIZERS, pool, remember, spreadGroups, roam, WALKERS } from '../src/home/scenes/algorithms.js';
 import { crescents } from '../src/home/scenes/learner.js';
 
 const sample = crescents(110);
@@ -87,4 +87,23 @@ test('on the landscape, only Momentum, Nesterov and Lion find the deepest hollow
     return Math.hypot(path.at(-1)[0] - DEEPEST[0], path.at(-1)[1] - DEEPEST[1]) < 1;
   });
   assert.deepEqual(found, ['Momentum', 'Nesterov', 'Lion']);
+});
+
+test('both kinds of evolution climb to the top without knowing the slope', () => {
+  const height = ([x, y]) => -((x - 2) ** 2) - (y + 1) ** 2;
+  const small = () => (Math.random() - 0.5) * 0.4;
+  let crowd = Array.from({ length: 60 }, () => [small(), small()]);
+  let center = [0, 0];
+  for (let n = 0; n < 60; n++) {
+    const best = Math.max(...crowd.map(height));
+    crowd = breed(crowd, height, small).map(({ at }) => at);
+    assert.ok(Math.max(...crowd.map(height)) >= best); // the best ones are never lost
+    const { copies, center: next } = drift(center, Array.from({ length: 10 }, () => [small(), small()]), height, 0.1);
+    copies.slice(0, 10).forEach(([x, y], i) => {
+      assert.ok(Math.abs((x + copies[i + 10][0]) / 2 - center[0]) < 1e-9 && Math.abs((y + copies[i + 10][1]) / 2 - center[1]) < 1e-9);
+    });
+    center = next;
+  }
+  assert.ok(Math.max(...crowd.map(height)) > -0.01);
+  assert.ok(height(center) > -0.05, String(center));
 });

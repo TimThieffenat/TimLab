@@ -1,6 +1,6 @@
 ---
 title: Pong
-summary: The two-paddle classic, playable here. Play against an AI and watch it think.
+summary: Deep Q-learning teaches an AI to win every point, by playing against itself.
 kind: Game
 order: 5
 demo: pong
@@ -19,8 +19,8 @@ Where the ball hits your paddle decides where it goes: the middle sends it back 
 
 ## Your opponent
 
-It is an AI that learned by playing against itself. Its network is tiny: 12 neurons between what it sees and its three possible moves, to stay, go up or go down. It lights up live while you play.
+Its network lights up live while you play, from what it sees to the move it picks.
 
-You choose how long your opponent trained. At 0 games it knows nothing yet. It learns most of its game in the first 150, so the later stages are close to each other.
+You choose how long it trained. At 0 games it knows nothing yet. It learns most of its game in the first 150, so the later stages are close to each other.
 
 You can also let the AI play for you, and watch two stages of the training face each other.

@@ -73,7 +73,7 @@ a { color: inherit; text-underline-offset: 0.2em; }
 .header .name { display: flex; gap: 0.7rem; align-items: center; font: 800 1.5rem/1 var(--display); text-decoration: none; }
 .header .name svg { width: 2rem; fill: currentColor; }
 .header .name path + path { fill: var(--pine); } /* the L, under the bar of the T */
-/* Menus are made of plain words: at the top of every page, and under each game (.parts). A green line draws itself under the one
+/* Menus are made of plain words: at the top of every page, and under each game and on the NeuroTrain page (home/Parts.astro). A green line draws itself under the one
    that is pointed at, and stays under the current page or part. */
 .header nav { display: flex; flex-wrap: wrap; gap: 0 var(--space-m); }
 :is(.header nav, .parts) a { padding: 0.6rem 0; background: linear-gradient(var(--pine) 0 0) 0 calc(100% - 0.35rem) / 0 0.2rem no-repeat; font: 650 var(--size-small)/1.4 var(--display); text-decoration: none; transition: background-size 0.25s ease-out; }

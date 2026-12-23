@@ -1,7 +1,7 @@
 """Evolves flocks of birds that learn Flappy, with the genetic algorithm of NeuroTrain, and sends the best to the website.
 
     python train_flappy.py        one training
-    python train_flappy.py 12     twelve trainings, several at once: the best one is kept
+    python train_flappy.py 24     24 trainings, several at once: the best one is kept
 
 Each bird is a small network. The birds that fly the farthest are the parents of the next generation.
 In site/src/data/: timelines/flappy.json gets the whole flock at each of the STAGES, history/flappy.json the scores of
@@ -27,8 +27,9 @@ from Evolution.genetic import GeneticAlgorithm  # from NeuroTrain, which brain m
 SITE = ROOT.parent / "site"
 BIRDS = 100
 NEURONS = 4
-STAGES = [0, 5, 10, 20, 50, 100]  # generations shown on the website
+STAGES = [0, 10, 20, 50, 100, 200]  # generations shown on the website
 COURSES = 3  # flights that rate a generation, always with new gates: luck on one course is not enough
+MUTATION = 0.2, 0.02  # size of the random changes, at the start and at the end: big ones explore, small ones polish
 LAST_GATE = 100  # a flight ends there
 EXAM = 12  # flights that rate a stage, the same for every training
 
@@ -72,7 +73,7 @@ def snapshot(evolution):
 
 
 def train(seed):
-    evolution = GeneticAlgorithm(new_brain, population=BIRDS, mutation_rate=0.05, mutation_size=0.2, seed=seed)
+    evolution = GeneticAlgorithm(new_brain, population=BIRDS, mutation_rate=0.1, seed=seed)
     stages, history = [], []
     begun = time.time()
     while True:
@@ -84,6 +85,8 @@ def train(seed):
         history.append({"generation": generation, "average": round(float(gates.mean()), 2), "best": round(float(gates.max()), 2)})
         if generation == STAGES[-1]:
             break
+        start, end = MUTATION
+        evolution.mutation_size = start + (end - start) * generation / STAGES[-1]
         evolution.step(np.mean([steps for steps, _ in flights], axis=0))
     print(f"training {seed}: {[(round(float(np.mean(s['gates'])), 1), s['gates'][0]) for s in stages]}, {time.time() - begun:.0f} s", flush=True)
     return stages, history

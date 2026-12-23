@@ -45,12 +45,13 @@ function wake() {
   ctx.resume();
 }
 
-// True if a sound may play now: not twice within `gap` seconds.
+// How loud a sound may play now: not at all twice within `gap` seconds, softer when it comes back fast, up to 1.
 function free(name, gap) {
   const now = ctx.currentTime;
-  if (now - (last[name] ?? -Infinity) < gap) return false;
+  const since = now - (last[name] ?? -Infinity);
+  if (since < gap) return 0;
   last[name] = now;
-  return true;
+  return Math.min(1, Math.sqrt(since / 0.6));
 }
 
 // Plays a source that fades away in `length` seconds. side goes from -1, left, to 1, right.
@@ -94,25 +95,27 @@ function thud([from, to], how) {
   voice(source, how);
 }
 
-const run = (notes, gain = 0.2) => notes.forEach((midi, n) => note(midi, { gain, length: 1.2, after: n * 0.09 }));
+const run = (notes) => notes.forEach((midi, n) => note(midi, { gain: 0.12, length: 1.2, after: n * 0.09 }));
 
 // The sounds of the games. side goes from -1, left, to 1, right.
 const recipes = {
   // Pong. rally: hits since the serve, each one a note higher.
   hit(side, rally) {
-    if (free('hit', 0.05)) note(scale(Math.min(rally, 9)), { gain: 0.25, length: 0.45, side: side * 0.6 });
+    const loud = free('hit', 0.05);
+    if (loud) note(scale(Math.min(rally, 9)), { gain: 0.25 * loud, length: 0.45, side: side * 0.6 });
   },
   wall(side) {
     if (free('wall', 0.05)) note(40, { gain: 0.16, length: 0.12, side: side * 0.6 });
   },
   goal(side) {
     if (!free('goal', 0.15)) return;
-    puff([1800, 90], { type: 'lowpass', gain: 0.22, length: 1.1, side: side * 0.5 });
-    thud([130, 34], { gain: 0.3, length: 0.7, side: side * 0.3 });
+    puff([1800, 90], { type: 'lowpass', gain: 0.16, length: 1.1, side: side * 0.5 });
+    thud([130, 34], { gain: 0.22, length: 0.7, side: side * 0.3 });
   },
   // Snake, and the gates of Flappy.
   gain(count) {
-    if (free('gain', 0.09)) note(scale(count), { gain: 0.22, length: 0.6 });
+    const loud = free('gain', 0.09);
+    if (loud) note(scale(count), { gain: 0.22 * loud, length: 0.6 });
   },
   turn() {
     if (free('turn', 0.05)) note(64, { gain: 0.05, length: 0.05 });
@@ -127,26 +130,45 @@ const recipes = {
   },
   // Walker. Each leg has its own pitch.
   foot(leg) {
-    if (!free(`foot ${leg}`, 0.1)) return;
-    thud([120 + 14 * leg, 55], { gain: 0.24, length: 0.11, side: leg % 2 ? 0.2 : -0.2 });
-    puff([900, 300], { gain: 0.07, length: 0.05 });
+    const loud = free(`foot ${leg}`, 0.1);
+    if (!loud) return;
+    thud([120 + 14 * leg, 55], { gain: 0.24 * loud, length: 0.11, side: leg % 2 ? 0.2 : -0.2 });
+    puff([900, 300], { gain: 0.07 * loud, length: 0.05 });
+  },
+  // Maze: the cube rolls to the next square, knocks on a wall, and lights a square. count: squares lit before this one.
+  roll(side = 0) {
+    const loud = free('roll', 0.06);
+    if (!loud) return;
+    thud([210 + 30 * Math.random(), 110], { gain: 0.24 * loud, length: 0.07, side: side * 0.6 });
+    puff([600, 250], { gain: 0.12 * loud, length: 0.05, side: side * 0.6 });
+  },
+  knock(side = 0) {
+    const loud = free('knock', 0.09);
+    if (!loud) return;
+    thud([100, 48], { gain: 0.3 * loud, length: 0.13, side: side * 0.6 });
+    puff([900, 260], { gain: 0.16 * loud, length: 0.07, side: side * 0.6 });
+  },
+  light(count) {
+    const loud = free('light', 0.09);
+    if (loud) note(scale(count), { gain: 0.18 * loud, length: 0.9 });
   },
   // Flappy: the wings of the visitor, then of the whole flock. share: how many birds flap, from 0 to 1.
-  flap: () => puff([420, 1100], { gain: 0.3, length: 0.13 }),
+  flap: () => puff([420, 1100], { gain: 0.7, length: 0.13 }),
   wings(share) {
-    if (share && free('wings', 0.05)) puff([500, 900], { gain: 0.1 * Math.sqrt(share), length: 0.09, side: Math.random() - 0.5 });
+    if (share && free('wings', 0.05)) puff([500, 900], { gain: 0.3 * Math.sqrt(share), length: 0.09, side: Math.random() - 0.5 });
   },
   bump(birds) {
-    if (free('bump', 0.06)) thud([240, 90], { gain: Math.min(0.2, 0.05 * Math.sqrt(birds)), length: 0.08 });
+    if (free('bump', 0.06)) thud([240, 90], { gain: Math.min(0.25, 0.08 * Math.sqrt(birds)), length: 0.08 });
   },
 };
 
-// The engine of a car, which only changes: started once, then silent or not.
+// The engine of a car, which only changes: started once, then silent or not. It is heard when the speed changes, and
+// steps back at a steady speed, or it would tire the ear.
 function createEngine() {
   const low = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 300 });
   const motor = new GainNode(ctx, { gain: 0 });
   low.connect(motor).connect(output);
-  const oscillators = [['sawtooth', 1], ['square', 0.5], ['sawtooth', 1.01]].map(([type, times]) => {
+  const oscillators = [['sawtooth', 1], ['triangle', 2], ['triangle', 0.5]].map(([type, times]) => {
     const oscillator = new OscillatorNode(ctx, { type, frequency: 45 * times });
     oscillator.connect(low);
     oscillator.start();
@@ -161,13 +183,18 @@ function createEngine() {
   };
   const tyres = rough(1500, 3);
   const grass = rough(260, 0.7);
-  const reach = (param, value) => param.setTargetAtTime(value, ctx.currentTime, 0.05);
+  const reach = (param, value) => param.setTargetAtTime(value, ctx.currentTime, 0.08);
+  let usual = 0; // the speed of the last second or so
+  let before = 0;
   // speed and slide from 0 to 1; null when there is nothing to hear.
   return (state) => {
-    const { speed, slide, onGrass, gas } = state ?? { speed: 0, slide: 0 };
+    const { speed, slide, onGrass } = state ?? { speed: 0, slide: 0 };
+    const effort = Math.min(1, 4 * Math.abs(speed - usual));
+    usual += (speed - usual) * Math.min(1, ctx.currentTime - before);
+    before = ctx.currentTime;
     for (const [oscillator, times] of oscillators) reach(oscillator.frequency, (45 + 95 * speed) * times);
-    reach(low.frequency, 220 + 700 * speed + (gas ? 250 : 0));
-    reach(motor.gain, state ? 0.018 + (gas ? 0.01 : 0) : 0);
+    reach(low.frequency, 220 + 350 * speed + 250 * effort);
+    reach(motor.gain, state ? 0.014 + 0.016 * effort : 0);
     reach(tyres.gain, Math.min(0.08, Math.max(0, slide - 0.08) * 0.4));
     reach(grass.gain, onGrass ? 0.06 + 0.2 * speed : 0);
   };

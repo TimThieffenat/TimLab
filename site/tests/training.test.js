@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { measures, prepare, smooth } from '../src/training/measures.js';
+import { measures, prepare, smooth, stepOf } from '../src/training/measures.js';
 import { ticks } from '../src/training/plot.js';
 
 const data = new URL('../src/data/', import.meta.url);
@@ -35,4 +35,8 @@ test('a row without a value is left out, not counted as 0', () => {
 test('the axis goes past the highest value, in round numbers', () => {
   assert.deepEqual(ticks(69), [0, 20, 40, 60, 80]);
   assert.deepEqual(ticks(0.03), [0, 0.01, 0.02, 0.03]);
+});
+
+test('the colors of the lines are as far apart as their number allows', () => {
+  assert.deepEqual([2, 3, 4].map((count) => Array.from({ length: count }, (_, line) => stepOf(line, count))), [[0, 3], [0, 2, 3], [0, 1, 2, 3]]);
 });

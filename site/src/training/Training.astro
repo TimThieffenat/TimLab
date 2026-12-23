@@ -1,6 +1,6 @@
 ---
 // "How it learned": the curves recorded during training, with the moments that matter. Only for projects with a history.
-import { measures, prepare, say } from './measures.js';
+import { measures, prepare, say, stepOf } from './measures.js';
 import Rallies from './Rallies.astro';
 import '../demos/controls.css';
 
@@ -20,7 +20,7 @@ const shown = history && measures[project] ? measures[project]({ history, stages
 {shown.length > 0 && (
   <section class="training" aria-labelledby="training">
     <h2 id="training">How it learned</h2>
-    <fieldset class="pick">
+    <fieldset class="pick" hidden={shown.length === 1}>
       <legend>Curve</legend>
       {shown.map(({ name }, i) => (
         <label><input type="radio" name="measure" value={i} checked={i === 0} /><span>{name}</span></label>
@@ -35,7 +35,7 @@ const shown = history && measures[project] ? measures[project]({ history, stages
         <div class="note" data-story hidden={i > 0}>
           <h3>{name}</h3>
           <p>{text}</p>
-          {names.length > 0 && <ul>{names.map((line, n) => <li><i class={`line-${n}`} />{line} <b data-value></b></li>)}</ul>}
+          {names.length > 0 && <ul>{names.map((line, n) => <li><i class={`line-${stepOf(n, names.length)}`} />{line} <b data-value></b></li>)}</ul>}
           <ol>
             {moments.map((moment) => <li><strong>{moment.title}</strong><p>{moment.text}</p></li>)}
           </ol>
@@ -105,6 +105,7 @@ const shown = history && measures[project] ? measures[project]({ history, stages
   h3 { font-size: var(--size-lead); }
 
   .pick { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 1.5rem; }
+  .pick[hidden] { display: none; }
   .pick span { padding-inline: 1rem; }
   legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 

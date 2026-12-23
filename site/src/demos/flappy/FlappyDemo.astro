@@ -281,4 +281,11 @@ import { average, timeline } from './networks.js';
     .flappy .field { height: 100vw; max-height: 70vh; }
     .pick { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
+  /* On a phone held upright, the flock stays in sight while its settings change. */
+  @media (max-width: 34rem) and (min-height: 40rem) {
+    .flappy { display: flex; flex-direction: column; }
+    .flappy .field { position: sticky; z-index: 1; top: 0; flex: none; height: 45vh; }
+    .join { order: 1; align-self: start; }
+    .below, .mind { order: 2; }
+  }
 </style>

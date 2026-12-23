@@ -365,7 +365,7 @@ const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.score > files[a.
   .steps input, .steps label { cursor: default; }
   .steps input:checked + span, .steps label:hover span { background: none; color: var(--mist); }
   .average strong { color: var(--sun); }
-  .snake :global(.button) { min-height: 44px; background: var(--night); }
+  .snake :global(.button) { min-height: 44px; text-align: left; background: var(--night); }
 
   @media (max-width: 64rem) {
     .choices { grid-template-columns: minmax(0, 1fr); }

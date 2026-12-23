@@ -192,7 +192,7 @@ export function createNetworkView(canvas, model, labels) {
     const moving = advance(Math.min(100, Math.max(0, now - last)));
     last = now;
     paint();
-    if (moving) wake();
+    if (moving && visible) frame = requestAnimationFrame(tick); // not wake(): it would restart the clock at each frame of a slow computer
   }
 
   function wake() {

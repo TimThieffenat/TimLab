@@ -5,8 +5,9 @@
     python train_walker.py 100m person-human-2        # only this one, in a few minutes
     python train_walker.py 100m 5 person-human-2      # trained 5 times from different random numbers, to keep the best
 
-There is no gradient here, unlike train.py: at each generation, slightly different copies of the network all try to walk,
-and the weights move toward the copies that did best (evolution strategies, arXiv 1703.03864).
+There is no gradient here, unlike train.py. At each generation, slightly different copies of the network all try to walk,
+and the weights move toward the copies that did best: this is EvolutionStrategy, in NeuroTrain. The walks themselves are
+compiled by Numba, because there are tens of thousands of them per walker.
 """
 
 import json
@@ -19,105 +20,150 @@ from pathlib import Path
 import numpy as np
 from numba import njit  # no cache here: it would not notice a change in games/walker.py
 
-from games.walker import GOAL, RACE_LIMIT, STEPS_PER_SECOND, Walker, advance, build, calm, inputs, look, shapes, start, turn
+from brain import Linear, NeuralNetwork, Tensor  # finds NeuroTrain, so it comes before the next ones
+from Core.activation import tanh
+from Evolution import EvolutionStrategy
+from Export.model_io import model_to_dict
+from games.walker import GOAL, RACE_LIMIT, STEPS_PER_SECOND, Walker, build, calm, inputs, shapes, start, turn
+from games.walkers import advance, aim, look
 
 SITE = Path(__file__).resolve().parent.parent / "site"
 HISTORY = Path(__file__).resolve().parent / "history" / "walker"
 NETWORKS = SITE / "src" / "data" / "timelines" / "walker"
 HIDDEN = 16
 STAGES = [0, 25, 75, 150, 400]  # generations kept for the website
-PAIRS = 64  # copies per generation, each with its mirror image
+PAIRS = 64  # copies per generation, each with its opposite
 SPREAD = 0.08  # how different the copies are
 RATE = 0.04
 SPEED = 1.2  # meters per second, a brisk walk: in the endless walk, going faster is worth less, so that it does not leap
 ATTEMPTS = 20  # to measure a network
 FAR = 10_000  # meters: a walker that gets there every time is taken for endless
+LANES = 32  # walkers that move together on one core
 ENDLESS = 180 * STEPS_PER_SECOND  # an endless walk is measured over three minutes
 
 
-@njit
-def think(net, seen, hidden, action):
-    """Two tanh layers. net holds, for each neuron, its weights then its bias."""
+@njit(error_model="numpy")
+def think(nets, seen, hidden, action, wide):
+    """Two tanh layers. Each column of nets holds, for each neuron, its weights then its bias."""
     at = 0
     for values, out in ((seen, hidden), (hidden, action)):
+        size = len(values)
         for j in range(len(out)):
-            total = net[at + len(values)]
-            for i in range(len(values)):
-                total += net[at + i] * values[i]
-            out[j] = np.tanh(total)
-            at += len(values) + 1
+            for w in range(wide):
+                out[j, w] = nets[at + size, w]
+            for i in range(size):
+                for w in range(wide):
+                    out[j, w] += nets[at + i, w] * values[i, w]
+            for w in range(wide):
+                out[j, w] = np.tanh(out[j, w])
+            at += size + 1
 
 
-@njit
-def walk(net, x0, y0, inverse, rods, lengths, leg, count, draws, limit, race, goal=GOAL):
-    """One attempt. Returns its reward, the distance covered and its number of steps."""
-    x, y = x0.copy(), y0.copy()
-    start(x, y, leg, count, draws)
-    points = len(x)
+@njit(error_model="numpy")
+def walk(nets, x0, y0, inverse, rods, lengths, leg, count, draws, limit, race, goal=GOAL):
+    """One attempt per row of nets, from the start given by the same row of draws. Returns their rewards, the distances
+    covered and their numbers of steps.
+
+    LANES walkers move together, one per column. Each one that ends leaves its column to the next attempt.
+    """
+    attempts, points, size = len(nets), len(x0), nets.shape[1]
     first = points - 3 * count
-    vx, vy, down, before = np.zeros(points), np.zeros(points), np.zeros(points), np.zeros(points)
-    beat = np.array([1.0, 0.0])
-    seen, hidden = np.empty(7 + 3 * count), np.empty(HIDDEN)
-    action, last = np.zeros(2 * count), np.zeros(2 * count)
-    reward, steps = 0.0, 0
-    while steps < limit and not (race and x[0] + x[1] >= 2 * goal):
-        steps += 1
-        look(x, y, vx, vy, down, lengths, leg, count, beat, seen)
-        think(net, seen, hidden, action)
+    rewards, distances, taken = np.zeros(attempts), np.zeros(attempts), np.zeros(attempts, np.int64)
+    grid = (points, LANES)
+    x, y, vx, vy, ox, oy = np.zeros(grid), np.zeros(grid), np.zeros(grid), np.zeros(grid), np.zeros(grid), np.zeros(grid)
+    down, before = np.zeros(grid), np.zeros(grid)
+    beat, seen, hidden = np.zeros((2, LANES)), np.zeros((7 + 3 * count, LANES)), np.zeros((HIDDEN, LANES))
+    action, last, goals = np.zeros((2 * count, LANES)), np.zeros((2 * count, LANES)), np.zeros((4 * count, LANES))
+    weights, fallen, reached = np.zeros((size, LANES)), np.zeros(LANES), np.zeros(LANES)
+    rows, who = np.zeros((12, LANES)), np.zeros(LANES, np.int64)
+    busy = upcoming = 0
+    while True:
+        while busy < LANES and upcoming < attempts:
+            sx, sy = x0.copy(), y0.copy()
+            start(sx, sy, leg, count, draws[upcoming])
+            x[:, busy], y[:, busy] = sx, sy
+            vx[:, busy], vy[:, busy], down[:, busy], last[:, busy] = 0, 0, 0, 0
+            beat[0, busy], beat[1, busy] = 1.0, 0.0
+            weights[:, busy] = nets[upcoming]
+            fallen[busy] = 0
+            who[busy] = upcoming
+            busy += 1
+            upcoming += 1
+        if not busy:
+            return rewards / limit, distances, taken
+        wide = min(LANES, (busy + 7) // 8 * 8)  # whole groups go faster
+        look(x, y, vx, vy, down, lengths, leg, count, beat, seen, wide)
+        think(weights, seen, hidden, action, wide)
         before[:] = x
-        if advance(x, y, vx, vy, down, inverse, rods, lengths, leg, count, action):
-            break
-        turn(beat)
-        speed = ((x[0] + x[1]) - (before[0] + before[1])) / 2 * STEPS_PER_SECOND
-        tilt = (y[1] - y[0]) / lengths[0]
-        jerk = 0.0
-        for j in range(2 * count):
-            jerk += (action[j] - last[j]) ** 2
-        last[:] = action
-        if race:
-            gain = 0.3 + speed / 3 - 0.5 * tilt * tilt - 0.03 * jerk / count
-        else:
-            # Feet that slide, and moments with every foot in the air, look wrong.
-            slide, held = 0.0, 0.0
-            for i in range(first, points):
-                if down[i]:
-                    held = 1.0
-                    slide += abs(x[i] - before[i]) * STEPS_PER_SECOND
-            gain = 1.5 - abs(speed - SPEED) / SPEED - tilt * tilt - 0.15 * jerk / count
-            gain -= 0.1 * slide / count + 0.3 * (1 - held)
-        reward += max(0.0, gain)  # never negative: falling at once would become a way out
-    return reward / limit, (x[0] + x[1]) / 2, steps
+        aim(leg, count, action, wide, goals)
+        advance(x, y, vx, vy, ox, oy, down, fallen, reached, inverse, rods, lengths, leg, count, goals, rows, wide)
+        for w in range(busy - 1, -1, -1):
+            one = who[w]
+            taken[one] += 1
+            if not fallen[w]:
+                turn(beat[:, w])
+                speed = ((x[0, w] + x[1, w]) - (before[0, w] + before[1, w])) / 2 * STEPS_PER_SECOND
+                tilt = (y[1, w] - y[0, w]) / lengths[0]
+                jerk = 0.0
+                for j in range(2 * count):
+                    jerk += (action[j, w] - last[j, w]) ** 2
+                    last[j, w] = action[j, w]
+                if race:
+                    gain = 0.3 + speed / 3 - 0.5 * tilt * tilt - 0.03 * jerk / count
+                else:
+                    # Feet that slide, and moments with every foot in the air, look wrong.
+                    slide, held = 0.0, 0.0
+                    for i in range(first, points):
+                        if down[i, w]:
+                            held = 1.0
+                            slide += abs(x[i, w] - before[i, w]) * STEPS_PER_SECOND
+                    gain = 1.5 - abs(speed - SPEED) / SPEED - tilt * tilt - 0.15 * jerk / count
+                    gain -= 0.1 * slide / count + 0.3 * (1 - held)
+                rewards[one] += max(0.0, gain)  # never negative: falling at once would become a way out
+                if taken[one] < limit and not (race and x[0, w] + x[1, w] >= 2 * goal):
+                    continue
+            distances[one] = reached[w] / 2
+            busy -= 1
+            for state in (x, y, vx, vy, down, beat, last, weights):
+                state[:, w] = state[:, busy]
+            fallen[w], who[w] = fallen[busy], who[busy]
 
 
-@njit
 def trials(nets, shape, count, draws, limit, race):
     """Reward of each network, on the same start."""
-    return np.array([walk(net, *shape, count, draws, limit, race)[0] for net in nets])
+    return walk(nets, *shape, count, np.tile(draws, (len(nets), 1)), limit, race)[0]
+
+
+def half(count):
+    """What evolves: the first of each pair of hidden neurons, and the outputs of the first leg of each hip."""
+    return NeuralNetwork([Linear(inputs(count), HIDDEN // 2), Linear(HIDDEN, count)])
 
 
 def mirror(count):
-    """Where each weight of a network comes from in the genome that evolves, and its sign.
+    """Where each weight of the whole network comes from in the half that evolves, and its sign.
 
     Without this, walkers learn to limp. Hidden neurons go in pairs: the second one sees the left leg where the first sees
     the right one, half a beat later, and acts on the other leg. So both legs of a hip make the same moves, in turn.
     """
-    size, half = inputs(count), HIDDEN // 2
+    size, pairs = inputs(count), HIDDEN // 2
     seen = np.arange(size + 1)  # the last one is the bias
     seen[7:-1] = (seen[7:-1].reshape(-1, 2, 3)[:, ::-1]).ravel()
     signs = np.ones(size + 1)
     signs[5:7] = -1  # half a beat later is the opposite side of the round
-    first = np.arange((size + 1) * half).reshape(half, size + 1)
-    second = first.size + np.arange((HIDDEN + 1) * count).reshape(-1, 2, HIDDEN + 1)  # hip, joint, hidden neurons and bias
-    other = np.r_[half:HIDDEN, 0:half, HIDDEN]
+    # NeuroTrain goes through the weights input by input, then the biases. Here, one row per neuron.
+    first = np.arange((size + 1) * pairs).reshape(size + 1, pairs).T
+    second = first.size + np.arange((HIDDEN + 1) * count).reshape(HIDDEN + 1, count).T.reshape(-1, 2, HIDDEN + 1)
+    other = np.r_[pairs:HIDDEN, 0:pairs, HIDDEN]
     index = np.r_[first.ravel(), first[:, seen].ravel(), np.stack([second, second[:, :, other]], 1).ravel()]
-    return index, np.r_[np.ones(first.size), np.tile(signs, half), np.ones(2 * second.size)]
+    return index, np.r_[np.ones(first.size), np.tile(signs, pairs), np.ones(2 * second.size)]
 
 
 def measure(net, shape, count, race):
     """Over attempts that are always the same: the average distance, in three minutes at most, or for a race the average
     distance, 100 meters at most, and the average time of the arrivals. No time if it often falls."""
     draws = calm(np.random.default_rng(1).random((ATTEMPTS, 2 * count)))
-    tries = [walk(net, *shape, count, d, RACE_LIMIT if race else ENDLESS, race)[1:] for d in draws]
+    nets = np.tile(net, (ATTEMPTS, 1))
+    tries = list(zip(*walk(nets, *shape, count, draws, RACE_LIMIT if race else ENDLESS, race)[1:]))
     if not race:
         return {"distance": round(float(np.mean([d for d, _ in tries])), 1)}
     arrivals = [steps / STEPS_PER_SECOND for d, steps in tries if d >= GOAL]
@@ -132,29 +178,22 @@ def endure(tries, shape, count):
     for snapshot, net in sorted(tries, key=lambda t: -t[0]["distance"]):
         if snapshot["distance"] < 0.5 * ENDLESS / STEPS_PER_SECOND:
             return  # slower than half a meter per second
-        steps = []
-        for d in draws:
-            _, reached, taken = walk(net, *shape, count, d, 4 * FAR * STEPS_PER_SECOND, True, FAR)
-            if reached < FAR:
-                break
-            steps.append(taken)
-        else:
+        _, reached, steps = walk(np.tile(net, (5, 1)), *shape, count, draws, 4 * FAR * STEPS_PER_SECOND, True, FAR)
+        if min(reached) >= FAR:
             snapshot["speed"] = round(FAR * STEPS_PER_SECOND / float(np.mean(steps)), 2)
             return
 
 
 def export(net, count):
-    """The network in the format of NeuroTrain."""
-    layers, at = [], 0
+    """The whole network, for the website."""
+    model, at = NeuralNetwork(), 0
     for size, out in ((inputs(count), HIDDEN), (HIDDEN, 2 * count)):
         block = net[at:at + (size + 1) * out].reshape(out, size + 1)
         at += block.size
-        layers += [
-            {"type": "Linear", "in_features": size, "out_features": out, "use_bias": True,
-             "weight": block[:, :-1].T.tolist(), "bias": block[:, -1].tolist()},
-            {"type": "Activation", "name": "tanh"},
-        ]
-    return {"format": "neurotrain-model-v1", "model_type": "NeuralNetwork", "model_class": "NeuralNetwork", "layers": layers}
+        layer = Linear(size, out)
+        layer.weight, layer.bias = Tensor(block[:, :-1].T), Tensor(block[:, -1])
+        model.add(layer).add(tanh)
+    return model_to_dict(model)
 
 
 def train(name, race, stages=STAGES, seed=0):
@@ -165,15 +204,13 @@ def train(name, race, stages=STAGES, seed=0):
     shape = build(body, legs, count)
     rng = np.random.default_rng(seed)
     index, signs = mirror(count)
-    size = index.max() + 1
-    net = rng.normal(0, 0.1, size)
-    mean, square = np.zeros(size), np.zeros(size)
+    evolution = EvolutionStrategy(lambda: half(count), PAIRS, SPREAD, RATE, weight_decay=0.005, seed=seed)
     saved, tries = [], []
     history = {"reward": [], "distance": []}
     begun = time.time()
     for generation in range(stages[-1] + 1):
         if generation in stages or generation % 25 == 0:
-            kept = np.round(net, 3)[index] * signs
+            kept = np.round(evolution.center.data, 3)[index] * signs
             result = measure(kept, shape, count, race)
             history["distance"].append([generation, result["distance"]])
             if generation in stages:
@@ -182,19 +219,10 @@ def train(name, race, stages=STAGES, seed=0):
                 print(f"{name:16} {generation:5} generations: {result}, {time.time() - begun:.0f} s", flush=True)
         # Longer attempts once it can stand: early ones fall at once anyway.
         limit = 150 if generation < 100 else 300 if generation < 250 or not race else 600
-        noise = rng.normal(0, 1, (PAIRS, size))
-        draws = rng.random(2 * count)
-        copies = np.concatenate([net + SPREAD * noise, net - SPREAD * noise])[:, index] * signs
-        rewards = trials(copies, shape, count, draws, limit, race)
+        rewards = trials(evolution.genomes[:, index] * signs, shape, count, rng.random(2 * count), limit, race)
         history["reward"].append(round(float(rewards.mean()), 3))
-        # Only the order counts, from -0.5 for the worst copy to 0.5 for the best.
-        ranks = np.argsort(np.argsort(rewards)) / (2 * PAIRS - 1) - 0.5
-        slope = (ranks[:PAIRS] - ranks[PAIRS:]) @ noise / (2 * PAIRS * SPREAD) - 0.005 * net
-        rate = RATE * (1 - 0.8 * generation / stages[-1])
-        mean = 0.9 * mean + 0.1 * slope
-        square = 0.999 * square + 0.001 * slope * slope
-        turns = generation + 1
-        net = net + rate * (mean / (1 - 0.9 ** turns)) / (np.sqrt(square / (1 - 0.999 ** turns)) + 1e-8)
+        evolution.optimizer.lr = RATE * (1 - 0.8 * generation / stages[-1])
+        evolution.step(rewards)
     if not race:
         endure(tries, shape, count)
     return saved, history

@@ -38,6 +38,13 @@ const facts = {
     rewarded: 'every moment of flight, on average over three courses.',
     penalized: 'no points are taken away, but a crash ends the flight, and with it the chance to earn more.',
   },
+  maze: {
+    is: 'A table of numbers, not a neural network. For each square and each direction, it holds one number: how good it is to go that way.',
+    learns: 'By trial and error, 200 times in the same maze. After each step, it looks at the best number of the square it has reached, and corrects the number of the move it just made. This is called Q-learning.',
+    aims: 'Reach the exit in as few steps as it can.',
+    rewarded: 'one point at the exit.',
+    penalized: 'a thousandth of a point lost at every other step, even when it only bumps into a wall.',
+  },
 };
 
 const ai = facts[Astro.props.project];

@@ -11,7 +11,7 @@ const projects = defineCollection({
     kind: z.enum(['AI', 'Game', 'Simulation', 'App', 'Tool']),
     order: z.number(), // the highest is the most recent, and comes first; the home page shows the first four with a demo
     link: z.url().optional(),
-    demo: z.enum(['snake', 'pong', 'racer', 'walker', 'flappy']).optional(), // wire it up in src/pages/projects/[id].astro
+    demo: z.enum(['snake', 'pong', 'racer', 'walker', 'flappy', 'maze']).optional(), // wire it up in src/pages/projects/[id].astro
     drawings: z.array(z.object({ scene: z.enum(stories), label: z.string() })).optional(), // beside the texts of a game, one per title
   }),
 });

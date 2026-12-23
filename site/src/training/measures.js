@@ -2,7 +2,7 @@
 // The numbers come from src/data/history/<project>.json, written by workshop/train.py: one row every few games,
 // { games, loss, score, decisions }, each value being the mean since the row before.
 // A project with several networks has a folder instead, and gets { <file name>: rows }.
-// Walker is written by workshop/train_walker.py: for each walker, { reward: one per generation, distance: [generation, meters at each weight] }.
+// Walker is written by workshop/train_walker.py: for each walker and each goal, { reward: one per generation, distance: [generation, meters] }.
 
 const STEP_SECONDS = 0.05;
 const HOLD = 4; // steps each decision of Pong lasts in training
@@ -18,6 +18,11 @@ const drivers = linesOf([
 ]);
 // Four of the networks of Snake: the same size, 32 neurons, but they do not see as far.
 const snakes = linesOf([['Sees 1 cell', '1-32'], ['3 cells', '3-32'], ['10 cells', '10-32'], ['The whole board', '0-32']]);
+
+// The three sizes of Maze.
+const mazes = linesOf([['8 × 8 squares', '8'], ['12 × 12', '12'], ['16 × 16', '16']]);
+// The two goals of Walker.
+const walkers = (goals, pointsOf) => [['Endless', 'endless'], ['100 meters', '100m']].map(([name, goal]) => ({ name, points: pointsOf(goals[goal]) }));
 
 // history: the rows above. stages: the checkpoints of src/data/<project>, { games, score }.
 export const measures = {
@@ -111,19 +116,19 @@ export const measures = {
       ],
     },
   ],
-  walker: ({ history: { 'person-human-2': { reward, distance } } }) => [
+  walker: ({ history: { 'person-human-2': goals } }) => [
     {
       name: 'Distance walked',
       xName: 'Generations',
       unit: 'm',
-      lines: ['20 kg', '40 kg', '80 kg'].map((name, i) => ({ name, points: distance.map(([x, meters]) => [x, meters[i]]) })),
+      lines: walkers(goals, ({ distance }) => distance),
       raw: true,
-      text: 'How far a person on two human legs gets in 20 seconds, on average over 50 attempts, in the endless mode. The same network must carry three different weights.',
+      text: 'How far a person on two human legs gets, on average over 20 attempts. There is one network for each goal: walk for 3 minutes without falling, or cross the line at 100 meters.',
       moments: [
-        { at: 50, line: 2, title: 'Falling over', text: 'For fifty generations it hardly moves, and sometimes ends up behind its starting point.' },
-        { at: 100, line: 0, title: 'Rushing', text: 'With a light body it now covers 30 meters. That is too fast: at 80 kg, it falls after about 6 meters.' },
-        { at: 225, line: 2, title: 'Carrying 80 kg', text: 'It finally finds steps that hold with the heavy body too. The three weights now get about as far.' },
-        { at: 400, line: 1, title: 'A brisk walk', text: 'The reward asks for 1.2 meters per second, which makes 24 meters. It ends up very close to that, without running.' },
+        { at: 50, line: 0, title: 'Falling over', text: 'For a hundred generations, the one that must never fall hardly leaves the starting point.' },
+        { at: 125, line: 0, title: 'It finds its balance', text: 'In 25 generations, it goes from 3 meters to 177. Once it can stay up, every step adds distance.' },
+        { at: 200, line: 0, title: 'One step back', text: 'A new generation is not always better than the last. This one covers 157 meters, and the next ones make up for it.' },
+        { at: 400, line: 1, title: 'Always there, and faster', text: 'From generation 125, the racer reaches the line every time, so its curve is flat. But it keeps gaining speed: 43.2 seconds at generation 150, 29.5 at the end.' },
       ],
     },
     {
@@ -131,12 +136,12 @@ export const measures = {
       xName: 'Generations',
       digits: 2,
       reach: 10,
-      points: reward.map((value, generation) => [generation, value]),
-      text: 'There is no loss here. At each generation, slightly different copies of the network all try to walk, and the weights move toward the best ones. The reward counts speed, posture and smooth moves. It is not in meters.',
+      lines: walkers(goals, ({ reward }) => reward.map((value, generation) => [generation, value])),
+      text: 'There is no loss here. At each generation, 128 slightly different copies of the network all try to walk, and the weights move toward the best ones. Each goal has its own reward, so compare the shapes of the two curves, not their heights.',
       moments: [
-        { at: 25, title: 'Nothing to copy yet', text: 'Every copy falls almost at once, so there is little to tell them apart.' },
-        { at: 100, title: 'Longer attempts', text: 'From generation 100, attempts last 10 seconds instead of 5. Staying up now matters more than a good start.' },
-        { at: 350, title: 'Slow polishing', text: 'The distance hardly grows anymore. What still changes, little by little, is the way of walking.' },
+        { at: 25, line: 0, title: 'Nothing to copy yet', text: 'Every copy falls almost at once, so there is little to tell them apart.' },
+        { at: 100, line: 0, title: 'Longer attempts', text: 'From generation 100, attempts last 10 seconds instead of 5. The reward drops at first: it now has to stay up twice as long.' },
+        { at: 350, line: 1, title: 'Slow polishing', text: 'The racer has long been reaching the line. What still grows, little by little, is its speed.' },
       ],
     },
   ],
@@ -145,12 +150,36 @@ export const measures = {
       name: 'Gates passed',
       xName: 'Generations',
       lines: [['The whole flock, on average', 'average'], ['The best bird', 'best']].map(([name, key]) => ({ name, points: history.map((row) => [row.generation, row[key]]) })),
-      text: 'How many gates the birds pass before they crash. Each generation has 100 birds and flies three new courses, which stop at 100 gates. There is no loss here: evolution only needs to know who flies the farthest.',
+      text: 'How many gates the birds pass before they crash. Each generation has 100 birds and flies three new courses, which stop at 100 gates. There is no loss here: evolution only needs to know who flies the farthest. The curve is smoothed and reads lower than the numbers under the generations above, which come from 12 other flights.',
       moments: [
-        { at: 10, line: 0, title: 'Almost all of them fall', text: 'Ten generations in, a bird passes less than one gate on average. The best ones pass two or three, and that is enough to choose the parents.' },
-        { at: 30, line: 0, title: 'The good weights spread', text: 'The children of the best birds now fill the flock. In twenty generations, the average grows about tenfold.' },
-        { at: 46, line: 1, title: 'The end of the course', text: 'For the first time, one bird passes all 100 gates on its three flights. The curve is smoothed, so its peak looks lower.' },
-        { at: 90, line: 0, title: 'The flock never catches up', text: 'Every child gets a few random changes, and many crash early because of them. The average keeps rising, but far below the best bird.' },
+        { at: 10, line: 0, title: 'Almost all of them fall', text: 'Ten generations in, a bird passes about two gates on average. The best ones pass ten, and that is enough to choose the parents.' },
+        { at: 40, line: 0, title: 'The good weights spread', text: 'The children of the best birds now fill the flock. In thirty generations, the average has grown about fivefold.' },
+        { at: 88, line: 1, title: 'The end of the course', text: 'For the first time, one bird passes all 100 gates on its three flights. The curve is smoothed, so its peak looks lower.' },
+        { at: 190, line: 0, title: 'The flock catches up', text: 'The random changes are now almost ten times smaller than at the start, so fewer children crash because of them. The average climbs toward the best bird.' },
+      ],
+    },
+  ],
+  maze: ({ history }) => [
+    {
+      name: 'Steps to the exit',
+      lines: mazes(history, 'steps'),
+      text: 'How many steps the cube needs to get out, on average over the three mazes of each size. Bumping into a wall counts as a step too.',
+      moments: [
+        { at: 5, line: 2, title: 'Lost', text: 'The table is almost empty, so it tries everything. In the large mazes, it takes about a thousand steps to stumble on the exit.' },
+        { at: 40, line: 0, title: 'The small mazes are solved', text: 'After about 40 games, it gets out of the 8 by 8 mazes in 30 steps or so. The shortest way takes 28.7 on average.' },
+        { at: 80, line: 1, title: 'A bigger maze takes longer', text: 'The 12 by 12 mazes need twice as many games to get there.' },
+        { at: 170, line: 2, title: 'The shortest way', text: 'It no longer tries moves at random. In all nine mazes, it takes the shortest way: 54 steps on average in the largest ones.' },
+      ],
+    },
+    {
+      name: 'Known squares',
+      unit: '%',
+      lines: mazes(history, 'known'),
+      text: 'The share of the squares from where the cube knows a way to the exit. There is no loss here, because there is no network: it fills in a table, square by square.',
+      moments: [
+        { at: 20, line: 1, title: 'From the exit backward', text: 'Each game teaches it about one more square on the way, always closer to the start.' },
+        { at: 60, line: 0, title: 'It stops exploring', text: 'Once it has a good way, it keeps taking it, and learns almost nothing new.' },
+        { at: 190, line: 2, title: 'Two thirds stay unknown', text: 'In the largest mazes, it only knows a way out from a third of the squares. That is all it needs to go from the start to the exit.' },
       ],
     },
   ],
@@ -182,5 +211,8 @@ export function prepare({ points, lines = [{ points }], raw = false, reach, digi
     moments: rest.moments.map((moment) => ({ ...moment, point: nearest(moment) })),
   };
 }
+
+// The color of a line, from 0, the darkest, to 3, the brightest: as far apart as their number allows.
+export const stepOf = (line, count) => Math.round((line * 3) / (count - 1));
 
 export const say = (value, { digits, unit }) => value.toFixed(digits) + (unit === '%' ? '%' : unit && ` ${unit}`);

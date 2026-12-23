@@ -1,11 +1,15 @@
 // The games of the home page. They use the rules and the views of demos/, and play by themselves:
-// Snake, Walker and Flappy with their trained AIs, Pong and Racer with simple drivers.
+// Snake, Walker, Flappy and Maze with their trained AIs, Pong and Racer with simple drivers.
 // Each one takes its canvas and returns { stepMs, step(), draw(progress, elapsed) }, or null without 3D support.
 import snakeAI from '../data/snake/01000.json';
 import walkerAI from '../data/timelines/walker/person-human-2.json';
 import { Flock, STEP_MS as FLAPPY_MS } from '../demos/flappy/game.js';
 import { brainOf, likeness, timeline as flocks } from '../demos/flappy/networks.js';
 import { createFlappyView } from '../demos/flappy/view.js';
+import { STEP_MS as MAZE_MS } from '../demos/maze/game.js';
+import { Learner } from '../demos/maze/learner.js';
+import { mazesOf } from '../demos/maze/mazes.js';
+import { createMazeView } from '../demos/maze/view.js';
 import { bestAction, predict } from '../demos/neurotrain.js';
 import { PADDLE, Pong } from '../demos/pong/game.js';
 import { createPongView } from '../demos/pong/view.js';
@@ -157,5 +161,30 @@ function flappy(canvas) {
   };
 }
 
+function maze(canvas) {
+  const view = createMazeView(canvas);
+  if (!view) return null;
+  const learner = new Learner(mazesOf(8)[0]);
+  let from = 0, move = -1, wait = 0;
+  const restart = () => {
+    learner.goTo(20); // the light is still on its way to the start
+    view.setMaze(learner.maze);
+  };
+  restart();
+  return {
+    stepMs: MAZE_MS,
+    step() {
+      from = learner.maze.square;
+      if (!learner.maze.done) return void (move = learner.step());
+      move = -1;
+      if (++wait < REST) return;
+      if (learner.game < 60) learner.next();
+      else restart();
+      from = wait = 0;
+    },
+    draw: (progress, elapsed) => view.draw({ maze: learner.maze, from, move, progress, elapsed, learner }),
+  };
+}
+
 export { snakeAI }; // also plays at the top of the home page (scenes/pixels.js)
-export const games = { snake, pong, racer, walker, flappy };
+export const games = { snake, pong, racer, walker, flappy, maze };
