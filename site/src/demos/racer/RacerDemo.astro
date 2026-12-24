@@ -24,7 +24,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
 ---
 <section class="game racer" aria-labelledby="racer-title">
   <div>
-    <div class="screen">
+    <div class="screen insight">
       <canvas class="field" role="img" aria-label={t('A racetrack seen from above. Accelerate with the up arrow, steer with left and right, brake with the down arrow.')}></canvas>
       <Victory />
     </div>
@@ -34,34 +34,45 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
       <button type="button" data-hold="down">{t('Brake')}</button>
       <button type="button" data-hold="up">{t('Go')}</button>
     </div>
-    <div class="menus">
-      <div>
-        <span aria-hidden="true">{t('Rivals')}</span>
-        <details>
-          <summary aria-label={t('Choose your rivals')}><span data-count>0</span> {t('chosen')}</summary>
-          <fieldset>
-            <legend>{t('Top {n} on this track', { n: rivals.length })}</legend>
-            <div data-ranking>
-            {rivals.map(({ name, more, icon }) => (
-              <label>
-                <input type="checkbox" data-rival />
-                <span class="number"></span>
-                <span class="glyph" set:html={icon} />
-                <span><b>{name}</b> <small set:html={more} /></span>
-                <strong></strong>
-              </label>
-            ))}
-              <p data-yours hidden><span class="number">{t('You')}</span> <span>{t('Your best run')}</span> <strong></strong></p>
-            </div>
-          </fieldset>
-        </details>
+    <div class="setup">
+      <div class="group">
+        <h3>{t('The game')}</h3>
+        <div class="buttons">
+          <button type="button" class="button" data-start>{t('Play')}</button>
+          <button type="button" class="button" data-new>{t('New track')}</button>
+        </div>
+        <div class="menu-of">
+          <span aria-hidden="true">{t('Rivals')}</span>
+          <details>
+            <summary aria-label={t('Choose your rivals')}><span data-count>0</span> {t('chosen')}</summary>
+            <fieldset>
+              <legend>{t('Top {n} on this track', { n: rivals.length })}</legend>
+              <div data-ranking>
+              {rivals.map(({ name, more, icon }) => (
+                <label>
+                  <input type="checkbox" data-rival />
+                  <span class="number"></span>
+                  <span class="glyph" set:html={icon} />
+                  <span><b>{name}</b> <small set:html={more} /></span>
+                  <strong></strong>
+                </label>
+              ))}
+                <p data-yours hidden><span class="number">{t('You')}</span> <span>{t('Your best run')}</span> <strong></strong></p>
+              </div>
+            </fieldset>
+          </details>
+        </div>
       </div>
-      <button type="button" class="button" data-more aria-expanded="false">{t('More settings')}</button>
-      <div class="extra">
-        <span aria-hidden="true">{t('What AIs see')}</span>
-        <button type="button" class="button" data-sight aria-pressed="false" aria-label={t('What AIs see')}>{t('Lines off')}</button>
+      <div class="group">
+        <h3>{t('The AI')}</h3>
+        <div class="pair">
+          <div class="menu-of">
+            <span aria-hidden="true">{t('What AIs see')}</span>
+            <button type="button" class="button" data-sight aria-pressed="false" aria-label={t('What AIs see')}>{t('Lines off')}</button>
+          </div>
+          {trained.length > 0 && <label class="menu-of"><span>{t('Network of')}</span> <select data-watched><button type="button"><selectedcontent></selectedcontent></button></select></label>}
+        </div>
       </div>
-      {trained.length > 0 && <label class="extra"><span>{t('Network of')}</span> <select data-watched><button type="button"><selectedcontent></selectedcontent></button></select></label>}
     </div>
     <div class="notes">
       <p><span data-bends>{t('5 to 30')}</span> {t('turns to the finish')}.</p>
@@ -78,10 +89,6 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
         <span hidden>{t('Best here')} <b data-best></b></span>
       </p>
       {trained.length > 0 && <button type="button" class="button" data-watch>{t('Let the AI drive')}</button>}
-    </div>
-    <div class="buttons">
-      <button type="button" class="button" data-start>{t('Play')}</button>
-      <button type="button" class="button" data-new>{t('New track')}</button>
     </div>
     <p class="status" data-status role="status"></p>
     <ul class="times" aria-label={t('Rivals in the race')}>
@@ -236,8 +243,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     const wanted = watched.value;
     for (const option of [...watched.options]) option.remove();
     for (const index of chosen) {
-      const option = new Option(t('Rival {n}', { n: places[index] }), String(index));
-      option.prepend(...boxes[index].closest('label')!.querySelector('.glyph')!.cloneNode(true).childNodes);
+      const option = new Option(t('Rival {n}, {network}', { n: places[index], network: boxes[index].closest('label')!.querySelector('b')!.textContent }), String(index));
       watched.append(option);
     }
     // The fastest one, unless the visitor picked another that is still in the race.
@@ -307,14 +313,6 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     boxes.forEach((box, index) => (box.checked = [1, 4, 7].includes(places[index])));
     lineUp();
   }
-
-  // On a phone, the settings that few people need are folded.
-  const more = find<HTMLButtonElement>('[data-more]');
-  more.addEventListener('click', () => {
-    const open = find('.menus').classList.toggle('open');
-    more.setAttribute('aria-expanded', String(open));
-    more.textContent = open ? t('Hide settings') : t('More settings');
-  });
 
   // The menu closes like any other: with Escape, or by going elsewhere.
   const menu = find<HTMLDetailsElement>('details');
@@ -442,14 +440,16 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   .notes { display: grid; gap: 0.75rem; margin-top: 1.5rem; }
   .notes p { margin: 0; }
   .watching :is(.pedals, .keys, .touch) { display: none; }
-  .menus { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.4rem; align-items: end; margin-top: 1rem; }
-  .menus > :is(div, label) > span { display: block; margin-bottom: 0.4rem; font: 700 var(--size-body)/1.3 var(--display); }
-  summary, select, .extra .button { width: 100%; }
-  [data-more] { display: none; }
+  .setup { margin-top: 1rem; }
+  .menu-of { position: relative; max-width: 18rem; }
+  .pair { display: grid; gap: 1rem; }
+  .menu-of > span { display: block; margin-bottom: 0.4rem; font: 700 var(--size-body)/1.3 var(--display); }
+  summary, select, .menu-of .button { width: 100%; }
   fieldset {
     position: absolute;
     z-index: 1;
-    inset: auto 0 calc(100% + 0.25rem); /* over the track, whose bottom is often the end of the screen */
+    inset: auto auto calc(100% + 0.25rem) 0; /* over the track: the bottom of the screen is often right below */
+    width: min(27rem, 100vw - 5rem);
     min-width: 0;
     margin: 0;
     padding: 0.3rem;
@@ -478,27 +478,21 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   .network:not([hidden]) { display: block; width: 100%; height: 31rem; }
   .network[hidden] + p { display: none; }
   @media (max-width: 48rem) {
-    fieldset { inset: calc(100% + 0.25rem) 0 auto; }
+    fieldset { inset: calc(100% + 0.25rem) auto auto 0; }
+    .menu-of { max-width: none; }
     .racer { grid-template-columns: minmax(0, 1fr); }
-    /* Under the track: the time, the pedals or the buttons, then one row of settings. The network comes last. */
+    /* Under the track: the time, the pedals or the buttons, then the settings. The network comes last. */
     .racer > div { display: contents; }
     .racer .head { order: 1; }
     .pedals { order: 2; }
-    .buttons { order: 3; }
     .status { order: 4; }
-    .menus { order: 5; }
+    .setup { order: 5; margin-top: 0; }
     .times { order: 6; }
     .network, .network ~ p { order: 7; }
     .notes { order: 8; margin-top: 0; }
     .field { scroll-margin-top: 0.5rem; }
-    [data-more] { padding-inline: 1.65rem 0.5rem; white-space: nowrap; }
-    .menus :is(select, summary) { padding-left: 0.5rem; }
     .status:empty { display: none; }
     .driving :is([data-new], [data-watch]) { display: none; }
-    .menus { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr) auto; margin-top: 0; }
-    .menus [data-more] { display: block; }
-    .menus:not(.open) .extra { display: none; }
-    summary { gap: 0.3rem; }
     /* Two lines for each rival: no drawing, fewer words. */
     fieldset .glyph, fieldset :global(.wide) { display: none; }
     fieldset label { grid-template-columns: auto auto 1fr auto; }

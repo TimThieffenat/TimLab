@@ -348,12 +348,12 @@ export const measures = {
       unit: '%',
       points: history.map(({ seen, score }) => [seen, score]),
       raw: true,
-      text: 'How often it gives the right answer, out of go, left, right and anything else, for 4,000 sounds made with voices it never learns from.',
+      text: 'How often it gives the right answer, moment by moment, in 2,000 sounds made with voices it never learns from. Go, left, right and anything else each count for a quarter.',
       moments: [
-        { at: 0, title: 'One answer for everything', text: 'Before training, it is right 36% of the time, barely better than guessing one of four answers.' },
-        { at: 10000, title: 'Eight out of ten', text: 'After 10,000 sounds, half a minute of training, it already knows the three words when they are clear.' },
-        { at: 300000, title: 'The noise is what remains', text: '93%. The easy sounds are learned, and each point now takes hundreds of thousands of new ones.' },
-        { at: 550000, title: '94.4%', text: 'The corrections have become tiny, and the curve is flat: this is about all that 5,244 numbers can learn.' },
+        { at: 0, title: 'One answer for everything', text: 'Before training, it is right 25% of the time, no better than guessing one of four answers.' },
+        { at: 10000, title: 'Three out of four', text: 'After 10,000 sounds, half a minute of training, it already knows the three words when they are clear.' },
+        { at: 300000, title: 'The noise is what remains', text: '87%. The easy sounds are learned, and each point now takes hundreds of thousands of new ones.' },
+        { at: 550000, title: '90.3%', text: 'The corrections have become tiny, and the curve is almost flat.' },
       ],
     },
     {
@@ -364,7 +364,7 @@ export const measures = {
       raw: true,
       text: 'The loss measures how far its answers are from the right ones. Being sure and wrong costs a lot, being right but unsure costs a little. Training only ever tries to bring this number down.',
       moments: [
-        { at: 0, title: 'No idea', text: 'Giving each of the four answers the same chance would cost 1.39. Before training, it does exactly that.' },
+        { at: 0, title: 'No idea', text: 'Giving each of the four answers the same chance would cost 1.39. Before training, it does a little worse than that.' },
         { at: 200000, title: 'Up and down again', text: 'Every sound is new, made up on the spot, so some corrections go the wrong way for a while.' },
         { at: 600000, title: 'Slower and slower', text: 'It now works on being surer of answers that are already right.' },
       ],

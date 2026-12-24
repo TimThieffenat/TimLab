@@ -16,4 +16,5 @@ export const labels = {
     ...FINE.flatMap((way) => [`Landing ${way}`, `Step up ${way}`]),
   ],
   outputs: ['Push', 'Push aside', 'Jump', 'Hold'],
+  families: [5, 4, 4, 24, 5, 32], // itself, its target, the next platform, what is around, the loose block, where it could land
 };

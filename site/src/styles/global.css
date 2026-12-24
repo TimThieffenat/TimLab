@@ -80,7 +80,7 @@ a { color: inherit; text-underline-offset: 0.2em; }
 .header .green { fill: var(--sun); }
 .header .light { fill: var(--mist); }
 /* Menus are made of plain words: at the top and the bottom of every page, under each game and on the NeuroTrain page (home/Parts.astro),
-   and before the next project. A green line draws itself under the one
+   and at the end of each project. A green line draws itself under the one
    that is pointed at, and stays under the current page or part. */
 .menu { display: flex; flex-wrap: wrap; gap: 0 var(--space-m); }
 .header .pages { margin-left: auto; }
@@ -118,7 +118,7 @@ a { color: inherit; text-underline-offset: 0.2em; }
 .top.dark :focus-visible { outline-color: var(--mist); }
 
 /* The cube: a small green square that grows until it fills what it belongs to. On everything that can be clicked:
-   buttons, tiles, the way to the next project. */
+   buttons, tiles. */
 .button, .cube { position: relative; isolation: isolate; text-decoration: none; transition: color 0.2s; }
 .button::before, .cube::before {
   content: '';
@@ -201,7 +201,7 @@ main:has(.parts) h2 { scroll-margin-top: 6rem; } /* below the bar that stays on 
 
 /* Dark tiles, side by side: the drawing, then what it is.
    Like every block of the website, they stop at the margin of the titles and the strings.
-   What takes the whole width: the top of the home page, the games of /sandbox/, and the end of every page (.next, .foot). */
+   What takes the whole width: the top of the home page, the games of /sandbox/, and the end of every page (.foot). */
 .tiles {
   display: grid;
   grid-template-columns: repeat(var(--across, 4), minmax(0, 1fr));
@@ -226,17 +226,6 @@ main:has(.parts) h2 { scroll-margin-top: 6rem; } /* below the bar that stays on 
 .half p { max-width: 38ch; margin-top: var(--space-m); }
 .half .second { margin-top: var(--space-s); }
 
-.next {
-  --half: 0.55rem;
-  --left: var(--gutter);
-  --high: calc(100% - var(--space-l) - 0.6 * var(--size-section));
-  display: block;
-  margin: 0 calc(-1 * var(--gutter)) calc(-1 * var(--space-xl));
-  padding: var(--space-l) var(--gutter);
-  background: var(--mist);
-}
-.next:focus-visible { outline-offset: -5px; }
-.next strong { display: block; margin-top: var(--space-s); padding-left: 1.9rem; font: 800 var(--size-section)/1.2 var(--display); }
 main > :has(+ .siblings) { margin-bottom: var(--space-xl); }
 
 .foot {

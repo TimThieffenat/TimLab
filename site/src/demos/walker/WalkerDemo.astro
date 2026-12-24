@@ -34,7 +34,7 @@ const rankings = Object.keys(MODES).map((mode) => {
 ---
 <section class="walker" aria-labelledby="walker-title">
   <h2 id="walker-title" class="hidden">{t('Build a walker and watch it learn')}</h2>
-  <div class="track">
+  <div class="track insight">
     <div class="screen">
       <canvas class="field" role="img" aria-label={t('A walker seen from the side, on a track with a sign every five meters')}></canvas>
       <Victory />
@@ -42,32 +42,40 @@ const rankings = Object.keys(MODES).map((mode) => {
     <p class="no3d" hidden>{t('The walker needs 3D graphics, which this browser has turned off. It still walks: follow its distance and its network.')}</p>
   </div>
 
-  <div class="choices">
-    <div class="run">
-      <button type="button" class="button" data-pause>{t('Pause')}</button>
-      <button type="button" class="button" data-new>{t('Start again')}</button>
-    </div>
-    <fieldset class="pick row shape mode">
-      <legend>{t('Mode')}</legend>
-      {Object.entries(MODES).map(([value, label], i) => (
-        <label><input type="radio" name="mode" value={value} checked={i === 0} /><span>{t(label)}</span></label>
-      ))}
-    </fieldset>
-    {CHOICES.map(({ name, legend, options }) => (
-      <Choice as={name === 'count' ? 'steps' : 'menu'} legend={t(legend)} class="shape">
-        {Object.entries(options).map(([value, label], i) => (
-          <label hidden={value === '8'}><input type="radio" name={name} value={value} checked={i === 0} /><span>{t(label)}</span></label>
+  <div class="setup">
+    <div class="group">
+      <h3>{t('The game')}</h3>
+      <div class="run">
+        <button type="button" class="button" data-pause>{t('Pause')}</button>
+        <button type="button" class="button" data-new>{t('Start again')}</button>
+      </div>
+      <fieldset class="pick row shape mode">
+        <legend>{t('Mode')}</legend>
+        {Object.entries(MODES).map(([value, label], i) => (
+          <label><input type="radio" name="mode" value={value} checked={i === 0} /><span>{t(label)}</span></label>
         ))}
-      </Choice>
-    ))}
-    <Choice as="steps" legend={t('Training, in generations')} class="stages">
-      {first.map(({ generations, distance }, i) => (
-        <label>
-          <input type="radio" name="stage" value={i} checked={i === first.length - 1} />
-          <span><b>{generations}</b><small>{number(Math.max(0, distance / MEASURED), 2)} m/s</small></span>
-        </label>
-      ))}
-    </Choice>
+      </fieldset>
+    </div>
+    <div class="group">
+      <h3>{t('The AI')}</h3>
+      <div class="knobs">
+        {CHOICES.map(({ name, legend, options }) => (
+          <Choice as={name === 'count' ? 'steps' : 'menu'} legend={t(legend)} class="shape">
+            {Object.entries(options).map(([value, label], i) => (
+              <label hidden={value === '8'}><input type="radio" name={name} value={value} checked={i === 0} /><span>{t(label)}</span></label>
+            ))}
+          </Choice>
+        ))}
+        <Choice as="steps" legend={t('Training, in generations')} class="stages">
+          {first.map(({ generations, distance }, i) => (
+            <label>
+              <input type="radio" name="stage" value={i} checked={i === first.length - 1} />
+              <span><b>{generations}</b><small>{number(Math.max(0, distance / MEASURED), 2)} m/s</small></span>
+            </label>
+          ))}
+        </Choice>
+      </div>
+    </div>
   </div>
 
   <div class="side">
@@ -288,7 +296,7 @@ const rankings = Object.keys(MODES).map((mode) => {
   .walker :focus-visible { outline-color: var(--mist); }
   .walker {
     display: grid;
-    grid-template: 'track side' auto 'choices side' 1fr / minmax(0, 3fr) minmax(22rem, 2fr);
+    grid-template: 'track side' auto 'setup side' 1fr / minmax(0, 3fr) minmax(22rem, 2fr);
     gap: 1rem clamp(1rem, 2.5vw, 2.5rem);
   }
   .track { grid-area: track; min-width: 0; }
@@ -299,11 +307,11 @@ const rankings = Object.keys(MODES).map((mode) => {
   .network { display: block; flex: 1 0 20rem; width: 100%; min-height: 20rem; margin-bottom: 0.75rem; }
   .reading { text-align: center; }
 
-  .choices { grid-area: choices; display: flex; flex-wrap: wrap; align-content: start; align-items: end; gap: 1.5rem 1.75rem; }
+  .setup { grid-area: setup; }
   .pick input:disabled { cursor: default; }
   .pick input:disabled + span { opacity: 0.4; }
 
-  .run { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: 0.4rem; }
+  .run { display: flex; flex-wrap: wrap; gap: 0.4rem; }
   .walker .button { min-width: 6.75rem; min-height: 44px; text-align: left; background: var(--night); }
 
   h3 { margin: 0 0 0.25rem; }
@@ -334,19 +342,13 @@ const rankings = Object.keys(MODES).map((mode) => {
   @media (max-width: 48rem) {
     .walker { display: flex; flex-direction: column; }
     .side { display: contents; }
-    .choices { order: 1; }
+    .setup { order: 1; }
     .mind, .ranking { order: 2; }
     .field { height: 70vw; }
   }
-  /* On a phone held upright, the walker stays in sight while its settings change. */
-  @media (max-width: 34rem) and (min-height: 40rem) {
-    .track { position: sticky; z-index: 1; top: 0; }
-  }
   @media (max-width: 34rem) {
-    .walker .pick { flex: 1 1 8.5rem; }
-    .walker .mode, .run { flex: 1 0 100%; }
     .mode span { font-size: 0.95rem; }
-    .walker .mode { grid-auto-columns: minmax(0, 1fr); }
+    .walker .mode { width: 100%; grid-auto-columns: minmax(0, 1fr); }
     .mode span { padding: 0; }
     .best li::before { width: 1.9rem; }
     .best button { gap: 0.6rem; font-size: var(--size-small); }

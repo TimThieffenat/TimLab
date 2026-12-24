@@ -1,6 +1,6 @@
 ---
 title: Cat and Mouse
-summary: "Whisk the cat and Nibble the mouse, trained one against the other, chase and escape in a closed room."
+summary: "Whisk the cat chases Nibble the mouse, each trained against the other."
 ai: ["Two neural networks", "Evolution strategy"]
 kind: AI
 order: 14

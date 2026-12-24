@@ -12,7 +12,7 @@ const { t, number } = language(Astro);
 ---
 <section class="parkour" aria-labelledby="parkour-title">
   <h2 id="parkour-title" class="hidden">{t('Pick a course and watch the cube jump')}</h2>
-  <div class="track">
+  <div class="track insight">
     <div class="screen">
       <canvas class="field" role="img" aria-label={t('A cube that slides and jumps from one floating platform to the next, toward a column of light')}></canvas>
       <Victory />
@@ -20,31 +20,39 @@ const { t, number } = language(Astro);
     <p class="no3d" hidden>{t('Parkour needs 3D graphics, which this browser has turned off. The cube still runs: follow its jumps and its network.')}</p>
   </div>
 
-  <div class="choices">
-    <div class="run">
-      <button type="button" class="button" data-pause>{t('Pause')}</button>
-      <button type="button" class="button" data-new>{t('Start again')}</button>
-      <button type="button" class="button" data-whole aria-pressed="false">{t('Whole course')}</button>
-      <button type="button" class="button" data-sensors aria-pressed="false">{t('Sensors')}</button>
+  <div class="setup">
+    <div class="group">
+      <h3>{t('The game')}</h3>
+      <div class="run">
+        <button type="button" class="button" data-pause>{t('Pause')}</button>
+        <button type="button" class="button" data-new>{t('Start again')}</button>
+        <button type="button" class="button" data-whole aria-pressed="false">{t('Whole course')}</button>
+        <button type="button" class="button" data-sensors aria-pressed="false">{t('Sensors')}</button>
+      </div>
+      <div class="knobs">
+        <Choice as="menu" legend={t('Course')} class="again">
+          {Object.entries(TRACKS).map(([value, label], i) => (
+            <label><input type="radio" name="course" value={value} checked={i === 1} /><span>{t(label)}</span></label>
+          ))}
+        </Choice>
+        <Choice as="steps" legend={t('Checkpoint')} class="again">
+          {Object.entries(CHECKPOINTS).map(([value, label], i) => (
+            <label><input type="radio" name="every" value={value} checked={i === 0} /><span>{t(label)}</span></label>
+          ))}
+        </Choice>
+      </div>
     </div>
-    <Choice as="menu" legend={t('Course')} class="again">
-      {Object.entries(TRACKS).map(([value, label], i) => (
-        <label><input type="radio" name="course" value={value} checked={i === 1} /><span>{t(label)}</span></label>
-      ))}
-    </Choice>
-    <Choice as="steps" legend={t('Checkpoint')} class="again">
-      {Object.entries(CHECKPOINTS).map(([value, label], i) => (
-        <label><input type="radio" name="every" value={value} checked={i === 0} /><span>{t(label)}</span></label>
-      ))}
-    </Choice>
-    <Choice as="steps" legend={t('Training, in generations')} class="again stages">
-      {timeline.map(({ generations, finished }, i) => (
-        <label>
-          <input type="radio" name="stage" value={i} checked={i === timeline.length - 1} />
-          <span><b>{number(generations)}</b><small data-finished>{t('{n}% finished', { n: number(finished[0]) })}</small></span>
-        </label>
-      ))}
-    </Choice>
+    <div class="group">
+      <h3>{t('The AI')}</h3>
+      <Choice as="steps" legend={t('Training, in generations')} class="again stages">
+        {timeline.map(({ generations, finished }, i) => (
+          <label>
+            <input type="radio" name="stage" value={i} checked={i === timeline.length - 1} />
+            <span><b>{number(generations)}</b><small data-finished>{t('{n}% finished', { n: number(finished[0]) })}</small></span>
+          </label>
+        ))}
+      </Choice>
+    </div>
   </div>
 
   <div class="mind">
@@ -176,7 +184,7 @@ const { t, number } = language(Astro);
 <style>
   .parkour {
     display: grid;
-    grid-template: 'track side' auto 'choices side' 1fr / minmax(0, 3fr) minmax(22rem, 2fr);
+    grid-template: 'track side' auto 'setup side' 1fr / minmax(0, 3fr) minmax(22rem, 2fr);
     gap: 1rem clamp(1rem, 2.5vw, 2.5rem);
     padding: clamp(1rem, 2.5vw, 2rem) var(--inside) clamp(1.5rem, 3vw, 2.5rem);
     background: var(--ink);
@@ -190,22 +198,23 @@ const { t, number } = language(Astro);
   .network { display: block; flex: 1 0 20rem; width: 100%; min-height: 20rem; margin-block: 0.75rem; }
   .reading { text-align: center; }
 
-  .choices { grid-area: choices; display: flex; flex-wrap: wrap; align-content: start; align-items: start; gap: 1rem clamp(1.5rem, 3vw, 3rem); }
-  .run { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: 0.4rem; }
+  .setup { grid-area: setup; }
+  .run { display: flex; flex-wrap: wrap; gap: 0.4rem; }
   .parkour .button { min-width: 6.75rem; min-height: 44px; text-align: left; background: var(--night); }
 
   @media (max-width: 48rem) {
     .parkour { display: flex; flex-direction: column; }
     .mind { display: contents; }
-    .choices { order: 1; }
+    .setup { order: 1; }
     .network, .reading { order: 2; }
     .field { height: 80vw; }
     .network { flex: none; height: 56rem; } /* 74 inputs, one per line, and the neurons in one column */
   }
-  @media (max-width: 34rem) and (min-height: 40rem) {
-    .track { position: sticky; z-index: 1; top: 0; }
-  }
+  /* The longest value takes two lines. */
   @media (max-width: 34rem) {
-    .parkour .pick, .run { flex: 1 0 100%; }
+    .parkour :global(.pick.again) { min-width: 0; }
+    .parkour :global(.again .values) { grid-template-columns: 44px minmax(0, 1fr) 44px; }
+    .parkour :global(.again.menu .values) { grid-template-columns: minmax(0, 1fr); }
+    .again span { line-height: 1.15; text-align: center; white-space: normal; }
   }
 </style>

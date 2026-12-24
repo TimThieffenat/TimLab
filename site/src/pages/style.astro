@@ -12,7 +12,7 @@ const colors = [
   ['sky', 'Gray', 'The page. Flat, calm, never white.'],
   ['ink', 'Matte black', 'Text on the page, and every dark block.'],
   ['night', 'Board', 'Controls and game boards, on black.'],
-  ['mist', 'Mist', 'Text on dark, and the way to the next project.'],
+  ['mist', 'Mist', 'Text on dark.'],
   ['sun', 'Screen green', 'The green of dark blocks, bright like a screen: whatever is alive or chosen.'],
   ['green', 'String', 'The same green, dimmer: the strings of the page.'],
   ['pine', 'Screen off', 'The same green, almost out: second titles on gray, easy to read.'],
@@ -33,7 +33,7 @@ const rules = [
   ['Living scenery', 'What surrounds the projects is a simulation too, and it feels the pointer: the cubes of the home page, the room of the Sandbox page, the flock of birds of the Engine Room page.'],
   ['Three colors, matte and flat', 'Black, gray, and one green, bright on black and darker on gray. No shine, no gradient, no pale edge around a button.'],
   ['Evening in the games', 'The sky of a game and the light on its floor turn violet, late after sunset. It stays inside the drawings: no text and no button is violet.'],
-  ['Every game is laid out the same way', 'First the score, with the button to take the controls or give them back on its right. Then the game, a row with pause, start again and speed, the choices of the game, those of the AI, its training last, and its network.'],
+  ['Every game is laid out the same way', 'First the score, with the button to take the controls or give them back on its right. Then the game, and all its settings under it in two groups: The game, with pause, start again, speed and the choices of the game, then The AI, its training last. The network stands alone on the right. On a phone, the game stays in sight while its settings change.'],
   ['The same words everywhere', 'Training is counted in games, generations, rooms or digits. Start again plays the same thing from the start, and New draws another one. The one who plays is a cube, what it carries is a block.'],
   ['Smooth lines', 'Letters are square, but nothing imitates pixels.'],
   ['Sounds come from the string', 'Games and buttons are heard as plucked or muted strings, soft knocks and a little wind, and birds chirp. Nothing plays before a click, and the Sound switch in the settings turns it all off.'],
@@ -85,7 +85,7 @@ const rules = [
       <button class="button" aria-pressed="false">Off</button>
       <button class="button" disabled>Not available</button>
     </div>
-    <p class="note">In a game, a setting shows as little as it needs. Values that follow each other, such as a size or a speed, go up and down with − and +. A list of names stays closed until you open it. Only two or three options are all on the page, and the chosen one is full.</p>
+    <p class="note">In a game, a setting shows as little as it needs. Values that follow each other, such as a size or a speed, go up and down with − and +, with a small square for each one. A list of names stays closed until you open it. Only two or three options are all on the page, and the chosen one is full.</p>
     <div class="panel"><Speed speeds={[1, 2, 4, 10]} /></div>
   </section>
 

@@ -209,10 +209,10 @@ A training is saved every 25 generations, and the same command goes on from ther
 
 ### Rocket
 
-`train_rocket.py` trains a convolutional network of NeuroTrain to hear go, left and right in [Speech Commands](https://arxiv.org/abs/1804.03209) (Google, CC BY 4.0), 2.3 GB of recordings that it downloads into `workshop/data/` the first time.
+`train_rocket.py` trains a GRU of NeuroTrain, a network with a memory, to hear go, left and right in [Speech Commands](https://arxiv.org/abs/1804.03209) (Google, CC BY 4.0), 2.3 GB of recordings that it downloads into `workshop/data/` the first time.
 
 ```
-python train_rocket.py 3      # trained 3 times, to keep the best: about 25 minutes on 4 cores
+python train_rocket.py 3      # trained 3 times, to keep the best: about 30 minutes on 4 cores
 ```
 
 It writes the network at five points of its training to `site/src/data/rocket/`, the curves to `site/src/data/history/rocket.json`, a few words for the drawings to `site/src/data/rocket-voice.json`, and the sounds checked by `site/tests/rocket.test.js`. `site/src/demos/rocket/ear.js` is an exact copy of `listen()` and `hear()`: a change in one must go into the other. The rules of the game are only in `site/src/demos/rocket/game.js`, since no AI plays it. Browsers only give the microphone to `localhost` and to `https` addresses. After a new training, check the numbers quoted in `site/src/content/projects/rocket.md`, `site/src/content/making/rocket/` and `site/src/training/measures.js`.

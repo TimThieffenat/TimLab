@@ -35,3 +35,14 @@ document.addEventListener('keydown', (event) => {
   close(menu);
   if (event.key !== 'Tab') menu.querySelector('.open').focus();
 });
+
+// How many values there are between − and +, and the place of each (controls.css draws the squares). A game can hide some of them.
+for (const values of document.querySelectorAll('.steps .values')) {
+  const count = () => {
+    const shown = [...values.querySelectorAll('label:not([hidden])')];
+    values.style.setProperty('--count', shown.length);
+    shown.forEach((label, n) => label.style.setProperty('--n', n));
+  };
+  count();
+  new MutationObserver(count).observe(values, { subtree: true, attributeFilter: ['hidden'] });
+}

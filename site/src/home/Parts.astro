@@ -13,6 +13,13 @@ const { top, parts } = Astro.props; // top: the words that lead back to the top 
   const links = [...document.querySelectorAll<HTMLAnchorElement>('.parts a')];
   const targets = links.map(({ hash }) => document.getElementById(decodeURIComponent(hash.slice(1))));
   links.forEach((link, n) => (link.hidden = !targets[n])); // a game without curves yet has no such part
+  const bar = document.querySelector('.parts')!;
+  const fit = () => {
+    bar.classList.remove('tight');
+    bar.classList.toggle('tight', bar.scrollWidth > bar.clientWidth);
+  };
+  addEventListener('resize', fit);
+  document.fonts.ready.then(fit);
   let queued = false;
   const mark = () => {
     queued = false;
@@ -21,7 +28,6 @@ const { top, parts } = Astro.props; // top: the words that lead back to the top 
       if (n !== reached) return link.removeAttribute('aria-current');
       if (link.hasAttribute('aria-current')) return;
       link.setAttribute('aria-current', 'true');
-      const bar = link.parentElement!;
       bar.scrollTo({ left: link.offsetLeft - (bar.clientWidth - link.clientWidth) / 2, behavior: 'smooth' }); // on a phone the bar slides
     });
   };
@@ -49,7 +55,7 @@ const { top, parts } = Astro.props; // top: the words that lead back to the top 
   .parts a { flex: none; }
   .parts a[hidden] { display: none; }
   @media (min-width: 48.01rem) and (max-width: 90rem) { /* every part in sight, in French too */
-    .parts { column-gap: 0.6rem; }
     .parts a { font-size: calc(0.9 * var(--size-small)); }
+    .parts.tight { column-gap: 0.6rem; }
   }
 </style>

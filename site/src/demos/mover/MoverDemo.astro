@@ -14,9 +14,30 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
 ---
 <section class="game mover" aria-labelledby="mover-title">
   <div>
-    <div class="screen">
+    <div class="screen insight">
       <canvas class="field" role="img" aria-label={t('A closed square room seen from above. A white cube slides and jumps to put a green block on a button.')}></canvas>
       <Victory />
+    </div>
+    <div class="setup">
+      <div class="group">
+        <h3>{t('The game')}</h3>
+        <div class="buttons">
+          <button type="button" class="button" data-pause>{t('Pause')}</button>
+          <button type="button" class="button" data-again>{t('Start again')}</button>
+        </div>
+        <div class="knobs">
+          <Speed speeds={[1, 2, 4]} />
+          <Choice as="menu" legend={t('Room')}>
+            {ROOMS.map(({ name }, i) => <label><input type="radio" name="room" value={i} checked={name === 'ledge'} /><span>{names[name as keyof typeof names]}</span></label>)}
+          </Choice>
+        </div>
+      </div>
+      <div class="group">
+        <h3>{t('The AI')}</h3>
+        <Choice as="steps" legend={t('Training, in rooms')} class="stages">
+          {timeline.map(({ rooms }, i) => <label><input type="radio" name="stage" value={i} checked={i === timeline.length - 1} /><span>{number(rooms)}</span></label>)}
+        </Choice>
+      </div>
     </div>
     <div class="thinking">
       <div class="mind">
@@ -33,20 +54,7 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
       <span>{t('Missed')} <b data-missed>0</b></span>
       <span>{t('Time')} <b data-time>0.0</b></span>
     </p>
-    <div class="buttons">
-      <button type="button" class="button" data-pause>{t('Pause')}</button>
-      <button type="button" class="button" data-again>{t('Start again')}</button>
-      <Speed speeds={[1, 2, 4]} />
-    </div>
     <p class="status" data-status role="status"></p>
-    <div class="knobs">
-      <Choice as="menu" legend={t('Room')}>
-        {ROOMS.map(({ name }, i) => <label><input type="radio" name="room" value={i} checked={name === 'ledge'} /><span>{names[name as keyof typeof names]}</span></label>)}
-      </Choice>
-      <Choice as="steps" legend={t('Training, in rooms')} class="stages">
-        {timeline.map(({ rooms }, i) => <label><input type="radio" name="stage" value={i} checked={i === timeline.length - 1} /><span>{number(rooms)}</span></label>)}
-      </Choice>
-    </div>
     <canvas class="network" role="img" aria-label={t('The neural network of the cube, lighting up as it works')}></canvas>
     <p>{t('The second network moves the cube to get it done.')} <Fragment set:html={t('What it sees comes in on the left, and what it does lights up on the right. <span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.')} /></p>
   </div>
@@ -223,20 +231,21 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
 </script>
 
 <style>
-  .mover .screen { position: relative; }
   .mover .field { aspect-ratio: 1.05; }
   .mover .side { justify-items: stretch; max-width: 40rem; }
-  .thinking { display: grid; gap: 1.5rem; margin-top: 1.5rem; }
+  .setup { margin-top: 1rem; }
+  .thinking { display: grid; gap: 1.5rem; margin-top: 2rem; }
   .mind { display: grid; grid-template-columns: 11rem 1fr; gap: 1.5rem; align-items: center; }
   .mind b { display: block; margin-bottom: 0.4rem; }
   .map { width: 100%; aspect-ratio: 1; }
   .head { display: block; width: 100%; height: 27rem; } /* 28 inputs, one per line */
   .network { display: block; width: 100%; height: 56rem; } /* 78 inputs */
   @media (max-width: 48rem) {
-    /* The buttons right under the room, then what the networks think. */
+    /* The score and the settings right under the room, then what the networks think. */
     .mover > div { display: contents; }
-    .thinking { order: 1; margin-top: 0; }
-    .network, .network + p { order: 2; }
+    .setup { order: 1; margin-top: 0; }
+    .thinking { order: 2; margin-top: 0; }
+    .network, .network + p { order: 3; }
     .mind { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
     .map { width: 11rem; }
   }

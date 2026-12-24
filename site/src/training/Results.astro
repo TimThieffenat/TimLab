@@ -120,7 +120,7 @@ const start = board && (board.start ?? board.stages.length - 1);
   .matrix:is(.words, .list) .name { text-align: left; }
   .matrix .axis, .matrix .axis th { height: 1.8rem; font-weight: 400; }
   th.axis span { writing-mode: vertical-rl; text-orientation: sideways; transform: rotate(180deg); white-space: nowrap; }
-  .matrix.tall th[scope='col'] { font-size: 0.72rem; }
+  .matrix.tall th[scope='col'] { height: 8.5rem; vertical-align: middle; writing-mode: vertical-rl; text-orientation: sideways; transform: rotate(180deg); text-align: left; line-height: 1.15; }
   .matrix tbody td, .legend i { --hue: var(--mist); background: color-mix(in oklab, var(--hue) var(--share), var(--night)); }
   .matrix tbody td { height: 2.9rem; padding: 0; }
   .matrix.words tbody td { height: 4.5rem; font-size: var(--size-lead); }
@@ -151,7 +151,6 @@ const start = board && (board.start ?? board.stages.length - 1);
     .matrix:is(.words, .list) .axis td + td { width: 4.2rem; }
     .legend { font-size: 0.8rem; }
     .legend i { width: 0.7rem; }
-    .matrix.tall th[scope='col'] { height: 7.5rem; vertical-align: bottom; writing-mode: vertical-rl; text-orientation: sideways; transform: rotate(180deg); text-align: left; line-height: 1.1; }
     .matrix tbody td { height: 2.2rem; }
     .matrix.words tbody td { height: 3rem; }
     .classes :is(th, td) { padding-left: 0.4rem; font-size: 0.8rem; letter-spacing: -0.02em; }

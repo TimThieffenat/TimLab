@@ -11,6 +11,7 @@ export const INPUTS = [
   'Rival ahead', 'Rival aside', 'Rival close', 'Rival height',
 ];
 export const OUTPUTS = [...labels.outputs, 'Block ahead', 'Block aside', 'Block down'];
+export const FAMILIES = [5, 4, 4, 24, 5, 3, 32, 4];
 const HIDDEN = 64;
 
 // A network in the format of NeuroTrain, from its weights in a row: each neuron with its bias at the end.

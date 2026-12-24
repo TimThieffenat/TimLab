@@ -67,7 +67,7 @@ export const exams = {
     },
   },
   rocket: {
-    legend: 'Sounds it has learned from',
+    legend: 'Training, in sounds',
     main: 'orders followed, out of {n} given by voices it never heard.',
     asked: 3,
     rows: [...words, 'Other words'],

@@ -1,63 +1,67 @@
-// What made the network answer, from the real numbers that go through it. Drawn by hearing.js.
-//   const layers = createReader(model)(picture);        from digits/cnn.js
-//   flows(model, picture, layers)                       what each map sends to the next ones: one [to][from] per layer with weights
-//   evidence(model, picture, layers, answer)            how much each square of the picture speaks for this answer rather than for
-//                                                       its best rival, 0 to 1
-//   SIGHT[n].side, spotOf(n, row, column)               what one square of the maps of layer n looks at in the picture
-import { gradient } from '../digits/trace.js';
-import { pitches, SIDE } from './ear.js';
+// What goes on in the memory of the network, from the real numbers that go through it. Drawn by hearing.js.
+// A step is one moment of 30 ms, kept by ear.js: { sound, old, state, kept, reset, shares }.
+//   written(step)                   what is new in each cell: its value, less what the gate has kept of the old one
+//   pushes(model, step)             how much each cell pushes toward each answer: [answer][cell]
+//   sides(model)                    the cells in groups, one per answer: those that push toward it when they light up, strongest first
+//   tastes(model, cell)             how much each pitch, when it is loud, raises what the cell writes
+//   evidence(model, steps, answer)  how much each pitch of each moment speaks for this answer rather than for its best rival,
+//                                   0 to 1: one row of pitches per step
+import { PITCHES, pitches } from './ear.js';
 
-// Three times the same thing: filters, what they found, and the strongest of four neighbors. Where this ends in the model, the
-// size of its filters' windows in squares of the picture, and the distance between two of them.
-export const SIGHT = [{ after: 1, side: 5, step: 1 }, { after: 4, side: 10, step: 2 }, { after: 7, side: 20, step: 4 }];
+export const written = ({ state, old, kept }) => state.map((value, n) => value - kept[n] * old[n]);
 
-// The square of the picture where the window of a square starts: [row, column].
-export const spotOf = (n, row, column) => [row * SIGHT[n].step, column * SIGHT[n].step];
+// Only the difference between answers counts: what a cell gives to all of them is left out.
+export function pushes(model, { state }) {
+  const { weight } = model.layers.at(-1);
+  return weight[0].map((_, to) => state.map((value, n) => value * (weight[n][to] - weight[n].reduce((a, b) => a + b) / weight[n].length)));
+}
 
-export function flows(model, picture, layers) {
-  return model.layers.flatMap((layer, at) => {
-    const input = at ? layers[at - 1] : picture;
-    if (layer.type === 'Conv2D') return [between(layer, input, layers[at + 1])];
-    return layer.type === 'Linear' ? [toAnswers(layer, input, model.layers.findLast(({ type }) => type === 'Conv2D').out_channels)] : [];
+export function sides(model) {
+  const { weight } = model.layers.at(-1);
+  const groups = weight[0].map(() => []);
+  weight.forEach((row, cell) => {
+    const best = row.indexOf(Math.max(...row));
+    groups[best].push([cell, row[best] - row.reduce((a, b) => a + b) / row.length]);
   });
+  return groups.map((group) => group.sort((a, b) => b[1] - a[1]).map(([cell]) => cell));
 }
 
-function between({ weight, kernel_size: size, in_channels: channels }, input, found) {
-  const side = Math.sqrt(input.length / channels);
-  const out = side - size + 1;
-  return weight.map((filter, to) => filter.map((weights, from) => {
-    let sum = 0;
-    for (let n = 0; n < out ** 2; n++) {
-      if (!found[to * out ** 2 + n]) continue; // what this filter did not light up went nowhere
-      const start = (from * side + Math.floor(n / out)) * side + (n % out);
-      for (let i = 0; i < size; i++) for (let j = 0; j < size; j++) sum += weights[i][j] * input[start + i * side + j];
-    }
-    return sum;
-  }));
-}
+export const tastes = (model, cell) => model.layers[0].new_input.weight.map((row) => row[cell]);
 
-// Compared with what a map sends to the answers on average: only the difference between answers counts.
-function toAnswers({ weight, out_features: answers }, input, maps) {
-  const each = input.length / maps;
-  const sent = Array.from({ length: answers }, (_, to) => Array.from({ length: maps }, (_, from) => {
-    let sum = 0;
-    for (let n = from * each; n < (from + 1) * each; n++) sum += input[n] * weight[n][to];
-    return sum;
-  }));
-  return sent.map((row) => row.map((value, from) => value - sent.reduce((sum, other) => sum + other[from], 0) / answers));
-}
-
-export function evidence(model, picture, layers, answer) {
-  const scores = layers.at(-1);
-  const rival = [...scores.keys()].filter((n) => n !== answer).reduce((a, b) => (scores[b] > scores[a] ? b : a));
-  const [mine, other] = [answer, rival].map((n) => gradient(model, picture, layers, n, -1));
-  // Only where there is sound: a silence can speak too, but nobody hears it.
-  const found = picture.map((value, n) => (value > 0 ? Math.max(0, value * (mine[n] - other[n])) : 0));
-  const top = Math.max(1e-9, ...found);
-  return found.map((value) => value / top);
+// Backward in time, from the answer to every sound that led to it, through what the gates let pass.
+export function evidence(model, steps, answer) {
+  const [gru, last] = [model.layers[0], model.layers.at(-1)];
+  const size = gru.hidden_size;
+  const { shares } = steps.at(-1);
+  const rival = [...shares.keys()].filter((n) => n !== answer).reduce((a, b) => (shares[b] > shares[a] ? b : a));
+  let pull = Float64Array.from({ length: size }, (_, n) => last.weight[n][answer] - last.weight[n][rival]);
+  // What a change of the neurons does to what comes into them.
+  const back = ({ weight }, slopes) => weight.map((row) => row.reduce((sum, w, to) => sum + w * slopes[to], 0));
+  const found = steps.map(({ sound }) => Array(sound.length).fill(0));
+  for (let t = steps.length - 1; t >= 0; t--) {
+    const { sound, old, kept, reset } = steps[t];
+    const seen = old.map((value, n) => value * reset[n]);
+    const fresh = Float64Array.from({ length: size }, (_, n) => {
+      let sum = gru.new_input.bias[n];
+      for (let k = 0; k < sound.length; k++) sum += sound[k] * gru.new_input.weight[k][n];
+      for (let k = 0; k < size; k++) sum += seen[k] * gru.new_memory.weight[k][n];
+      return Math.tanh(sum);
+    });
+    const intoNew = fresh.map((value, n) => pull[n] * (1 - kept[n]) * (1 - value ** 2));
+    const intoUpdate = fresh.map((value, n) => pull[n] * (value - old[n]) * kept[n] * (1 - kept[n]));
+    const reread = back(gru.new_memory, intoNew);
+    const intoReset = reread.map((value, n) => value * old[n] * reset[n] * (1 - reset[n]));
+    const slopes = [back(gru.new_input, intoNew), back(gru.update_input, intoUpdate), back(gru.reset_input, intoReset)];
+    found[t] = Array.from(sound, (value, k) => (value > 0 ? Math.max(0, value * (slopes[0][k] + slopes[1][k] + slopes[2][k])) : 0)); // a silence can speak too, but nobody hears it
+    const [update, forget] = [back(gru.update_memory, intoUpdate), back(gru.reset_memory, intoReset)];
+    if (steps[t - 1]?.state !== old) break; // the memory started again from nothing here
+    pull = pull.map((value, n) => value * kept[n] + reread[n] * reset[n] + update[n] + forget[n]);
+  }
+  const top = Math.max(1e-9, ...found.flat());
+  return found.map((row) => row.map((value) => value / top));
 }
 
 // Pitches in plain words, from the lowest: [up to this many hertz, name].
 export const VOICES = [[300, 'Deep notes'], [1000, 'Open vowels: o, a'], [3000, 'Bright vowels: e, i'], [Infinity, 'Hisses: f, s, t']];
 export const voiceOf = (row) => VOICES.findIndex(([end]) => pitches[row] < end);
-export const ROWS = VOICES.map((_, voice) => Array.from({ length: SIDE }, (_, row) => row).filter((row) => voiceOf(row) === voice));
+export const ROWS = VOICES.map((_, voice) => Array.from({ length: PITCHES }, (_, row) => row).filter((row) => voiceOf(row) === voice));

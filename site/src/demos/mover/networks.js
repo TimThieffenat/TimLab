@@ -16,7 +16,7 @@ const INPUTS = [
 const OUTPUTS = ['Push ahead', 'Push right', 'Jump', 'Hold', 'Block ahead', 'Block right', 'Block up'];
 
 // On a narrow screen, shorter names for the outputs leave some room for the network. Every input keeps its name.
-export const namesFor = (width) => ({ inputs: INPUTS, outputs: width < 520 ? ['Ahead', 'Side', 'Jump', 'Hold', 'Block ahead', 'Block side', 'Block up'] : OUTPUTS });
+export const namesFor = (width) => ({ inputs: INPUTS, families: [5, 4, 4, 24, 5, 4, 32], outputs: width < 520 ? ['Ahead', 'Side', 'Jump', 'Hold', 'Block ahead', 'Block side', 'Block up'] : OUTPUTS });
 
 // The head: what it knows of one choice, in the order of weigh().
 export const choice = {

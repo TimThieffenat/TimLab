@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { activations } from '../src/demos/network.js';
-import { layerView, neuronView, strongest, whole } from '../src/demos/network-layout.js';
+import { labels as parkour } from '../src/demos/parkour/labels.js';
+import { heightFor, layerView, neuronView, strongest, whole } from '../src/demos/network-layout.js';
 import { predict } from '../src/demos/neurotrain.js';
 import { Snake } from '../src/demos/snake/game.js';
 import { labels } from '../src/demos/snake/labels.js';
@@ -73,4 +74,12 @@ test('in each view, the neurons that show stay inside the drawing and apart from
 test('a neuron shows its strongest links, in the order of the network', () => {
   assert.deepEqual(strongest([0.1, -3, 0, 2, 1], 3), [1, 3, 4]);
   assert.deepEqual(strongest([0.1, -3], 3), [0, 1]);
+});
+
+test('the families of inputs hold every input, and their names keep a line each', () => {
+  const { inputs, families } = parkour;
+  assert.equal(families.reduce((a, b) => a + b), inputs.length);
+  const { places, gaps } = whole([inputs.length, 64, 7], 500, heightFor(inputs.length, families), 150, 400, families);
+  assert.ok(gaps[0] >= 12.99);
+  places[0].slice(1).forEach(([, y], n) => assert.ok(y - places[0][n][1] >= 12.99));
 });

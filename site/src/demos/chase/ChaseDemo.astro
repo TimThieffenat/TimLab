@@ -24,7 +24,7 @@ const animals = [{ id: 'cat', name: 'Cat' }, { id: 'mouse', name: 'Mouse' }];
     <button type="button" class="button" data-role="0">{t('Play the cat')}</button>
     <button type="button" class="button" data-role="1">{t('Play the mouse')}</button>
   </div>
-  <div class="screen">
+  <div class="screen insight">
     <canvas class="field" tabindex="-1" role="img" aria-label={t('A cat and a mouse, two sliding cubes with ears, chase each other in a closed square room with platforms and loose blocks.')}></canvas>
     <Victory />
   </div>
@@ -33,33 +33,44 @@ const animals = [{ id: 'cat', name: 'Cat' }, { id: 'mouse', name: 'Mouse' }];
     <button type="button" class="button" data-hold="carry">{t('Hold a block')}</button>
   </div>
   <div class="choices">
-    <div class="buttons">
-      <button type="button" class="button" data-pause>{t('Pause')}</button>
-      <button type="button" class="button" data-again>{t('New round')}</button>
-      <Speed speeds={[1, 2, 4, 10]} />
-    </div>
-    <Choice as="menu" legend={t('Room')} class="rooms">
-      {Object.keys(rooms).map((name, i) => (
-        <label><input type="radio" name="room" value={name} checked={i === 0} /><span>{t(name)}</span></label>
+    <div class="setup">
+      <div class="group">
+        <h3>{t('The game')}</h3>
+        <div class="buttons">
+          <button type="button" class="button" data-pause>{t('Pause')}</button>
+          <button type="button" class="button" data-again>{t('New round')}</button>
+        </div>
+        <div class="knobs">
+          <Speed speeds={[1, 2, 4, 10]} />
+          <Choice as="menu" legend={t('Room')} class="rooms">
+            {Object.keys(rooms).map((name, i) => (
+              <label><input type="radio" name="room" value={name} checked={i === 0} /><span>{t(name)}</span></label>
+            ))}
+          </Choice>
+        </div>
+      </div>
+      {animals.map(({ id, name }) => (
+        <div class:list={['group', id]}>
+          <h3>{t(name)}</h3>
+          <fieldset class="pick row">
+            <legend>{t('Which one')}</legend>
+            {Array.from({ length: lines }, (_, i) => (
+              <label><input type="radio" name={`${id}-line`} value={i} checked={i === 0} /><span>{`${t(name)} ${i + 1}`}</span></label>
+            ))}
+          </fieldset>
+          <Choice as="steps" legend={t('Training, in generations')}>
+            {stages.map((stage: number, i: number) => (
+              <label><input type="radio" name={`${id}-stage`} value={i} checked={i === stages.length - 1} /><span>{stage}</span></label>
+            ))}
+          </Choice>
+        </div>
       ))}
-    </Choice>
+    </div>
     <p class="status" data-status role="status"></p>
   </div>
   <div class="minds">
-    {animals.map(({ id, name }, side) => (
+    {animals.map(({ id }, side) => (
       <div class:list={['mind', id]}>
-        <h3>{t(name)}</h3>
-        <fieldset class="pick row">
-          <legend>{t('Which one')}</legend>
-          {Array.from({ length: lines }, (_, i) => (
-            <label><input type="radio" name={`${id}-line`} value={i} checked={i === 0} /><span>{`${t(name)} ${i + 1}`}</span></label>
-          ))}
-        </fieldset>
-        <Choice as="steps" legend={t('Training, in generations')}>
-          {stages.map((stage: number, i: number) => (
-            <label><input type="radio" name={`${id}-stage`} value={i} checked={i === stages.length - 1} /><span>{stage}</span></label>
-          ))}
-        </Choice>
         <canvas class="network" data-network={side} role="img" aria-label={t(`The neural network of the ${id}, lighting up as it runs`)}></canvas>
       </div>
     ))}
@@ -82,7 +93,7 @@ const animals = [{ id: 'cat', name: 'Cat' }, { id: 'mouse', name: 'Mouse' }];
   import { watchVisible } from '../scene.js';
   import { createVictory } from '../victory.js';
   import { Chase, ROUND, SIDE, STEP_MS } from './game.js';
-  import { brainOf, catches, INPUTS, OUTPUTS } from './networks.js';
+  import { brainOf, catches, FAMILIES, INPUTS, OUTPUTS } from './networks.js';
   import { drawing, placeOf, snapshot } from './players.js';
   import rooms from './rooms.json';
 
@@ -107,7 +118,7 @@ const animals = [{ id: 'cat', name: 'Cat' }, { id: 'mouse', name: 'Mouse' }];
   const picked = (side: number) => ['stage', 'line'].map((what) => Number(chosen(`${side ? 'mouse' : 'cat'}-${what}`))) as [number, number];
 
   const brains = [0, 1].map((side) => brainOf(side, ...picked(side)));
-  const networks = brains.map((brain, side) => createNetworkView(find<HTMLCanvasElement>(`[data-network="${side}"]`), brain, { inputs: INPUTS, outputs: OUTPUTS }));
+  const networks = brains.map((brain, side) => createNetworkView(find<HTMLCanvasElement>(`[data-network="${side}"]`), brain, { inputs: INPUTS, outputs: OUTPUTS, families: FAMILIES }));
   const score = [0, 0];
   const ways = [[1, 0], [1, 0]]; // toward the target of each one, as it last saw it
   let share = 1; // of the way from before to after that is drawn
@@ -301,8 +312,7 @@ const animals = [{ id: 'cat', name: 'Cat' }, { id: 'mouse', name: 'Mouse' }];
   .hands { grid-area: hands; display: none; gap: 0.4rem; }
   .hands .button { flex: 1; min-height: 3.5rem; user-select: none; }
   @media (pointer: coarse) { .playing .hands { display: flex; } }
-  .choices { grid-area: choices; display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: end; }
-  .chase .status { flex-basis: 100%; }
+  .choices { grid-area: choices; display: grid; gap: 1rem; }
 
   .minds { grid-area: minds; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem clamp(1rem, 2.5vw, 2.5rem); }
   .mind { display: grid; gap: 1rem; align-content: start; min-width: 0; }
@@ -313,12 +323,9 @@ const animals = [{ id: 'cat', name: 'Cat' }, { id: 'mouse', name: 'Mouse' }];
   @media (max-width: 48rem) {
     .chase .field { height: 80vw; max-height: 70vh; }
     .minds { grid-template-columns: minmax(0, 1fr); }
-    .mind .pick { width: 100%; }
-    .pick.rooms { width: 100%; }
   }
   /* On a phone held upright, the chase stays in sight while its settings change. */
   @media (max-width: 34rem) and (min-height: 40rem) {
-    .chase .screen { position: sticky; z-index: 1; top: 0; }
     .chase .field { height: 80vw; }
     .chase { grid-template: 'field' auto 'hands' auto 'figures' auto 'roles' auto 'choices' auto 'minds' auto 'legend' auto / minmax(0, 1fr); } /* two buttons: a line of their own */
   }

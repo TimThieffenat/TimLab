@@ -5,20 +5,31 @@ const FOOT = 40; // under the network: the buttons of the layers
 const HEAD = 48; // above a closer view: the way back
 const ROW = 17; // the least height of a line of text
 const LINE = 34; // the most
+const APART = 0.8; // between two families of inputs, in lines
+
+// The height of a whole network whose names can all be read: a line each.
+export const heightFor = (inputs, families = [inputs]) => FOOT + 8 + 13 * (inputs + APART * (families.length - 1));
 
 // The columns of the whole network. A big layer is folded into a block, so that each neuron stays visible.
-export function whole(sizes, width, height, left, right) {
+// families: how many inputs go together, group after group.
+export function whole(sizes, width, height, left, right, families = [sizes[0]]) {
   const room = height - FOOT - 8;
   const lane = (right - left) / (sizes.length - 1);
   const wanted = lane < 150 ? 13 : 17;
   const folds = sizes.map((size, c) => (c ? Math.max(1, Math.ceil((size * wanted) / room)) : 1)); // each input stays level with its name
   const rows = sizes.map((size, c) => Math.ceil(size / folds[c]));
-  const gaps = rows.map((count) => Math.min(44, room / count));
+  const spare = APART * (families.length - 1);
+  const gaps = rows.map((count, c) => Math.min(44, room / (count + (c ? 0 : spare))));
   const places = sizes.map((size, c) => Array.from({ length: size }, (_, i) => [
     left + lane * c + ((i % folds[c]) - (folds[c] - 1) / 2) * gaps[c],
     4 + room / 2 + (Math.floor(i / folds[c]) - (rows[c] - 1) / 2) * gaps[c],
     Math.min(24, gaps[c] * 0.8),
   ]));
+  let first = 0;
+  families.forEach((size, n) => {
+    for (const spot of places[0].slice(first, first + size)) spot[1] += (n * APART - spare / 2) * gaps[0];
+    first += size;
+  });
   return { places, lane, folds, rows, gaps };
 }
 

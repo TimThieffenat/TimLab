@@ -70,18 +70,14 @@ const { Content, headings } = await render(text);
       {Demo ? <Story project={project} html={text.rendered.html} /> : <section class="end"><GuitarString gauge={2} /><article class="story"><Content /></article></section>}
     </>
   )}
-  {/* From any project to any other of its group, not only to the next one. */}
+  {/* From any project to any other of its group. */}
   <nav class="siblings menu" aria-label={t(demo ? 'Sandbox' : 'Other projects')}>
     {group.map(({ id, data }) => <a href={url(path(id))} aria-current={id === project.id ? 'page' : undefined}>{data.title}</a>)}
   </nav>
-  <a class="next cube" href={url(path(next.id))}>
-    <span>{t('Next project')}</span>
-    <strong>{next.data.title}</strong>
-  </a>
 </Page>
 
 <style>
-  .siblings { margin: auto 0 var(--space-m); }
+  .siblings { margin-top: auto; }
   .end .story { margin-top: 0; }
   .end :global(h2) { font-size: var(--size-section); }
 </style>

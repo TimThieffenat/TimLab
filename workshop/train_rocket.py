@@ -1,12 +1,12 @@
-"""Trains a small convolutional network of NeuroTrain to hear three words, go, left and right, and sends it to the website.
+"""Trains a small recurrent network of NeuroTrain, a GRU, to hear three words, go, left and right, and sends it to the website.
 
     python train_rocket.py        one training
     python train_rocket.py 4      4 trainings, several at once: the best one is kept
 
 The words come from Speech Commands (Google, CC BY 4.0): 105,000 recordings of one second by 2,618 people, downloaded into data/
 the first time (2.3 GB). Every weight starts at random: nothing comes from a network that already exists.
-The network never hears sound: listen() turns one second into a picture of 32 pitches by 32 moments, and
-site/src/demos/rocket/ear.js does the same in the browser. Change one and you must change the other.
+The network receives 32 numbers every 30 ms, the strength of 32 pitches. It keeps nothing of them but its memory, 64 numbers
+that it changes each time. site/src/demos/rocket/ear.js does the same in the browser: change one and you must change the other.
 In site/src/data/: rocket/ gets the network at each of the STAGES, history/rocket.json the scores on the way, and rocket-voice.json a few words for the drawings.
 In site/tests/: a few recordings with what listen() and the network make of them, which the website must find again.
 """
@@ -28,13 +28,14 @@ for library in ("OPENBLAS", "MKL", "OMP"):
 
 import numpy as np  # noqa: E402
 
-from brain import ROOT, Linear, NeuralNetwork, Tensor, relu, save_model  # noqa: E402
+from brain import ROOT, Linear, NeuralNetwork, Tensor, save_model  # noqa: E402
 
 from Core.activation import softmax  # noqa: E402  from NeuroTrain, which brain makes importable
-from Core.convolution import Conv2D, Flatten, MaxPool2D  # noqa: E402
 from Core.loss import categorical_cross_entropy  # noqa: E402
 from Core.model import one_hot  # noqa: E402
-from Core.optimizer import Adam, cosine_decay  # noqa: E402
+from Core.optimizer import Adam, clip_grad_norm, cosine_decay  # noqa: E402
+from Core.recurrent import GRU  # noqa: E402
+from Core.tensor import no_grad  # noqa: E402
 
 SITE = ROOT.parent / "site"
 SOURCE = "https://storage.googleapis.com/download.tensorflow.org/data/speech_commands_v0.02.tar.gz"
@@ -44,21 +45,24 @@ ANSWERS = [*WORDS, "other"]  # anything else: other words, noise, silence, piece
 OTHERS = 600  # recordings kept for each of the other words
 
 RATE = 16_000  # samples per second
-SIDE = 32  # pitches and moments of a picture
+PITCHES = 32
+MEMORY = 64  # numbers that the network remembers
 FRAME, HOP, FFT = 640, 480, 1024  # samples: 40 ms for each moment, one moment every 30 ms
-LENGTH = FRAME + (SIDE - 1) * HOP  # what the network hears at once: almost a second
+MOMENTS = 70  # in a sound to learn from
+LENGTH = FRAME + (MOMENTS - 1) * HOP  # 2.1 seconds
 LOW, HIGH = 120, 7000  # hertz
 FLOOR = 1e-6  # the energy of silence
+SLOW = 0.03  # how fast the usual loudness follows the sound
 
 BATCH = 50
 STAGES = [0, 5_000, 20_000, 100_000, 600_000]  # sounds heard, shown on the website
-LEARNING = 0.004, 0.00002  # learning rate, at the start and at the end
-SURE = 0.8  # share an answer needs, twice in a row, to count as heard. The same in ear.js
+LEARNING = 0.01, 0.00002  # learning rate, at the start and at the end
+SURE = 0.6  # share an answer needs, twice in a row, to count as heard. The same in ear.js
 
 
 def filters():
-    """How much each pitch of the picture takes from each frequency: triangles, evenly spaced for the ear (mel scale)."""
-    mel = np.linspace(*(2595 * np.log10(1 + np.array([LOW, HIGH]) / 700)), SIDE + 2)
+    """How much each pitch takes from each frequency: triangles, evenly spaced for the ear (mel scale)."""
+    mel = np.linspace(*(2595 * np.log10(1 + np.array([LOW, HIGH]) / 700)), PITCHES + 2)
     edges = 700 * (10 ** (mel / 2595) - 1)
     hertz = np.arange(FFT // 2 + 1) * RATE / FFT
     bands = [np.minimum((hertz - a) / (b - a), (c - hertz) / (c - b)) for a, b, c in zip(edges, edges[1:], edges[2:])]
@@ -76,18 +80,19 @@ def moments(sound):
     return np.log10(FILTERS @ power.T + FLOOR)
 
 
-def listen(sound):
-    """The picture that the network sees, low pitches first. Less its mean, so that speaking louder changes little."""
-    picture = moments(sound)
-    return picture - picture.mean()
+def listen(sound, tilt=0):
+    """What the network receives, one row per moment: each pitch, less the usual loudness, so that speaking louder changes little."""
+    rows = moments(sound).T + tilt
+    usual = rows[0].mean()
+    for row in rows:
+        usual += SLOW * (row.mean() - usual)
+        row -= usual
+    return rows
 
 
 def new_network():
     network = NeuralNetwork()
-    network.add(Conv2D(1, 8, 5)).add(relu).add(MaxPool2D(2))
-    network.add(Conv2D(8, 16, 3)).add(relu).add(MaxPool2D(2))
-    network.add(Conv2D(16, 24, 3)).add(relu).add(MaxPool2D(2))
-    network.add(Flatten()).add(Linear(24 * 2 * 2, len(ANSWERS)))
+    network.add(GRU(PITCHES, MEMORY, return_sequences=True)).add(Linear(MEMORY, len(ANSWERS)))
     for weights in network.parameters():
         weights.data = np.round(weights.data.astype(np.float32), 4)
     return network
@@ -156,51 +161,61 @@ def hiss(noises, length, rng):
 
 
 def sample(part, noises, rng):
-    """A second of sound as the microphone of a visitor could give it, and the number of the right answer."""
-    answer = rng.choice(4, p=[0.2, 0.2, 0.2, 0.4])
-    sound = np.zeros(LENGTH)
-    kind = "word"
-    if answer == 3:
-        kind = rng.choice(["word", "piece", "nothing"], p=[0.6, 0.25, 0.15])
-    level = 10 ** rng.uniform(-2, -0.7)  # how loud the voice is
-    if kind != "nothing":
-        words = part[ANSWERS[rng.integers(3) if kind == "piece" else answer]]
+    """Two seconds as the microphone of a visitor could give them, and the right answer at each moment, -1 where any will do."""
+    sound, answers = np.zeros(LENGTH), np.full(MOMENTS, 3)
+    now = np.arange(MOMENTS) * HOP + FRAME  # where each moment ends
+    level = 10 ** rng.uniform(-3, -0.7)  # how loud the voice is
+    pace = rng.uniform(0.87, 1.15)  # another voice, higher and faster, or the opposite
+    at = int(rng.uniform(-0.8, 0.6) * RATE)
+    while at < LENGTH and rng.random() < 0.95:
+        answer = rng.choice(4, p=[0.2, 0.2, 0.2, 0.4])
+        words = part[ANSWERS[answer]]
         voice, start, end = words[rng.integers(len(words))]
         word = voice[start:end] / 32768.0
-        word = word / max(1e-4, np.sqrt(np.mean(word**2))) * level
-        # The word has just ended, or did up to a third of a second ago.
-        stop = LENGTH - int(rng.uniform(0, 0.35) * RATE)
-        if kind == "piece":
-            share = int(len(word) * rng.uniform(0.15, 0.4))
-            if rng.random() < 0.5:  # only its beginning: it is still being said
-                word, stop = word[:share], LENGTH
-            else:  # only its end: the rest was already heard
-                word, stop = word[-share:], rng.integers(share, LENGTH)
-        word = word[-stop:]
-        sound[stop - len(word) : stop] = word
+        word = np.interp(np.arange(0, len(word) - 1, pace), np.arange(len(word)), word)
+        word = word / max(1e-4, np.sqrt(np.mean(word**2))) * level * rng.uniform(0.7, 1.4)
+        start, end = at, at + len(word)
+        at = end + int(rng.uniform(0.25, 1.2) * RATE)
+        if end <= 0:
+            continue
+        sound[max(0, start) : end] = word[max(0, -start) :][: LENGTH - max(0, start)]
+        # The memory is empty at the start, as it is after each order: a word cut by it is no longer an order.
+        lost = max(0, -start) / len(word)
+        if answer != 3 and lost < 0.5:
+            sure = lost < 0.25
+            answers[(now > start + 0.45 * len(word)) & (now < end + 0.42 * RATE)] = -1
+            if sure:
+                answers[(now >= end) & (now < end + 0.25 * RATE)] = answer
+    if rng.random() < 0.25:  # the echo of a room
+        echo = rng.normal(size=2400) * np.exp(-np.arange(2400) / rng.uniform(200, 900)) * rng.uniform(0.02, 0.12)
+        echo[0] = 1
+        size = 36_864
+        sound = np.fft.irfft(np.fft.rfft(sound, size) * np.fft.rfft(echo, size), size)[:LENGTH]
     sound += hiss(noises, LENGTH, rng) * level * 10 ** rng.uniform(-2.5, -0.5)
-    # After each word that it hears, the page forgets all that came before.
-    if kind != "nothing" and rng.random() < 0.4:
-        sound[: max(0, stop - len(word) - rng.integers(0, 3000))] = 0
-    return np.clip(sound, -1, 1), answer
+    return np.clip(sound, -1, 1), answers
 
 
 def lesson(part, noises, count, rng):
-    pictures, answers = np.zeros((count, 1, SIDE, SIDE), dtype=np.float32), np.zeros(count, dtype=int)
+    heard, answers = np.zeros((count, MOMENTS, PITCHES), dtype=np.float32), np.zeros((count, MOMENTS), dtype=int)
     for n in range(count):
         sound, answers[n] = sample(part, noises, rng)
-        pictures[n, 0] = listen(sound)
-    return pictures, answers
+        # Microphones do not all hear low and high pitches as well.
+        heard[n] = listen(sound, np.linspace(-1, 1, PITCHES) * rng.uniform(-0.4, 0.4))
+    return heard, answers
 
 
 # The training
 
 
-def exam(network, pictures, answers):
-    """Percentage of right answers, and the loss."""
-    scores = np.concatenate([network.predict(Tensor(pictures[n : n + 500])).numpy() for n in range(0, len(pictures), 500)])
+def exam(network, heard, answers):
+    """Percentage of right answers, each of the four counting as much, and the loss."""
+    with no_grad():
+        scores = np.concatenate([network.predict(Tensor(heard[n : n + 250])).numpy() for n in range(0, len(heard), 250)])
+    asked = answers >= 0
+    scores, answers = scores[asked], answers[asked]
     loss = categorical_cross_entropy(Tensor(one_hot(answers, 4)), softmax(Tensor(scores)))
-    return round(float(np.mean(scores.argmax(axis=1) == answers)) * 100, 2), round(float(loss.numpy()), 4)
+    right = scores.argmax(axis=1) == answers
+    return round(float(np.mean([right[answers == n].mean() for n in range(4)])) * 100, 2), round(float(loss.numpy()), 4)
 
 
 def snapshot(network):
@@ -208,9 +223,10 @@ def snapshot(network):
     with tempfile.TemporaryDirectory() as folder:
         model = json.loads(save_model(network, Path(folder) / "model.json").read_text("utf-8"))
     for layer in model["layers"]:
-        for key in ("weight", "bias"):
-            if key in layer:
-                layer[key] = np.round(np.array(layer[key], dtype=float), 4).tolist()
+        for inner in [layer, *(value for value in layer.values() if isinstance(value, dict))]:  # a GRU is made of six layers
+            for key in ("weight", "bias"):
+                if inner.get(key) is not None:
+                    inner[key] = np.round(np.array(inner[key], dtype=float), 4).tolist()
     return model
 
 
@@ -218,7 +234,7 @@ def train(seed):
     np.random.seed(seed)
     rng = np.random.default_rng(seed)
     (learned, choice, _), noises = RECORDINGS
-    kept = lesson(choice, noises, 4_000, np.random.default_rng(1))  # the same for every training
+    kept = lesson(choice, noises, 2_000, np.random.default_rng(1))  # the same for every training
     network = new_network()
     optimizer = Adam(network.parameters(), lr=LEARNING[0])
     stages, history, begun = [], [], time.time()
@@ -230,10 +246,13 @@ def train(seed):
             history.append({"seen": seen, "score": score, "loss": loss})
             if seen % 100_000 == 0:
                 print(f"training {seed}: {history[-1]}, {time.time() - begun:.0f} s", flush=True)
-        pictures, answers = lesson(learned, noises, BATCH, rng)
+        heard, answers = lesson(learned, noises, BATCH, rng)
+        asked = np.flatnonzero(answers >= 0)
         optimizer.lr = cosine_decay(seen, STAGES[-1], *LEARNING)
         optimizer.zero_grad()
-        categorical_cross_entropy(Tensor(one_hot(answers, 4)), softmax(network(Tensor(pictures)))).backward()
+        scores = network(Tensor(heard)).reshape(-1, 4)[asked]
+        categorical_cross_entropy(Tensor(one_hot(answers.ravel()[asked], 4)), softmax(scores)).backward()
+        clip_grad_norm(network.parameters(), 1.0)
         optimizer.step()
     return stages, history
 
@@ -262,18 +281,20 @@ def stream(part, noises, count, rng):
 
 def hear(network, sound):
     """What the page would do: (answer, sample) for each order it hears."""
-    columns = moments(sound)
-    memory = np.full((SIDE, SIDE), np.log10(FLOOR))
-    heard, before = [], 3
-    for n in range(columns.shape[1]):
-        memory = np.concatenate([memory[:, 1:], columns[:, n : n + 1]], axis=1)
-        shares = softmax(network.predict(Tensor((memory - memory.mean())[None, None]))).numpy()[0]
-        now = int(shares.argmax()) if shares.max() > SURE else 3
-        if now != 3 and now == before:
-            heard.append((now, n * HOP + FRAME))
-            memory[:] = np.log10(FLOOR)
-            now = 3
-        before = now
+    gru, last = network.layers
+    memory, usual, heard, before = None, None, [], 3
+    with no_grad():
+        for n, row in enumerate(moments(sound).T):
+            usual = row.mean() if usual is None else usual
+            usual += SLOW * (row.mean() - usual)
+            memory = gru.step(Tensor((row - usual)[None]), memory)
+            shares = softmax(last(memory)).numpy()[0]
+            now = int(shares.argmax()) if shares.max() > SURE else 3
+            if now != 3 and now == before:
+                heard.append((now, n * HOP + FRAME))
+                memory = None
+                now = 3
+            before = now
     return heard
 
 
@@ -308,22 +329,20 @@ def live(model, part, noises, count=1000, seed=7):
 
 
 def record(stage, part, noises):
-    """Three recordings per answer, with the sum of the picture and of what comes out of every layer, and the scores."""
+    """Eight sounds, the first moment and the last one as the network receives them, the size of its memory at each moment, and its last scores."""
     from Export.model_io import model_from_dict
 
-    network, rng = model_from_dict(stage["model"]), np.random.default_rng(3)
+    (gru, last), rng = model_from_dict(stage["model"]).layers, np.random.default_rng(3)
     samples = []
-    while len(samples) < 8:
-        sound, answer = sample(part, noises, rng)
-        if answer != len(samples) % 4:
-            continue
-        whole = np.round(sound * 32767).astype("<i2")
-        value = Tensor(listen(whole / 32768.0)[None, None])
-        kept = {"answer": int(answer), "sound": base64.b64encode(whole.tobytes()).decode(), "corners": value.numpy()[0, 0, ::31, ::31].ravel().tolist(), "sums": []}
-        for layer in network.layers:
-            value = layer(value)
-            kept["sums"].append(round(float(value.numpy().sum()), 6))
-        samples.append({**kept, "scores": value.numpy()[0].tolist()})
+    with no_grad():
+        for _ in range(8):
+            whole = np.round(sample(part, noises, rng)[0] * 32767).astype("<i2")
+            rows = listen(whole / 32768.0)
+            memories = gru(Tensor(rows[None])).numpy()[0]
+            samples.append({
+                "sound": base64.b64encode(whole.tobytes()).decode(), "first": rows[0].tolist(), "last": rows[-1].tolist(),
+                "sums": np.abs(memories).sum(axis=1).round(6).tolist(), "scores": last(Tensor(memories[-1:])).numpy()[0].tolist(),
+            })
     return samples
 
 

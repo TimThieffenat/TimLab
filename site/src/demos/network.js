@@ -1,6 +1,7 @@
 // Draws a network exported by NeuroTrain and lights it up as it works.
 //
-//   const view = createNetworkView(canvas, model, { inputs: ['Ball x', ...], outputs: ['Stay', ...] });
+//   const view = createNetworkView(canvas, model, { inputs: ['Ball x', ...], outputs: ['Stay', ...], families: [2, ...] });
+//                              // families, for many inputs: how many go together, group after group
 //   view.draw(input, action);  // at every move: light follows what the network sees and decides
 //                              // leave action out when the outputs all act at once
 //   view.setModel(model);      // another point in the training: the weights that change light up
@@ -10,7 +11,7 @@
 // A click on a layer or on a neuron goes closer: a layer shows the weights and the value of each of its neurons, a neuron
 // shows what it hears, what it makes of it, and who listens. network-layout.js says where everything goes.
 import { number, t } from '../translate.js';
-import { layerView, neuronView, whole } from './network-layout.js';
+import { heightFor, layerView, neuronView, whole } from './network-layout.js';
 import { predict } from './neurotrain.js';
 
 const EASE_MS = 160; // light fades in and out instead of flashing at every move
@@ -52,6 +53,7 @@ export function createNetworkView(canvas, model, labels) {
   const signed = (value) => `${value >= 0.005 ? '+' : ''}${plain(value)}`;
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const ctx = canvas.getContext('2d');
+  const least = parseFloat(getComputedStyle(canvas).minHeight) || 0;
 
   let weights; // what is drawn: moves from one model to the next
   let from;
@@ -76,6 +78,7 @@ export function createNetworkView(canvas, model, labels) {
   let places; // of each neuron, on their way to layout.places
   let shape = ''; // what the layout was made for
   let arrived = 1; // 0 when the view changes, 1 once everything is there
+  let near = null; // the family of inputs written larger: { x, y, w, h, line, first, count }
   let buttons = []; // drawn on the canvas: { x, y, w, h, go }
   let pictures = []; // the weights of each neuron, drawn once
 
@@ -92,6 +95,7 @@ export function createNetworkView(canvas, model, labels) {
     values = flow = where = pointed = places = null;
     pictures = [];
     shape = '';
+    canvas.style.minHeight = `${Math.max(least, heightFor(sizes[0], labels.families))}px`; // every input keeps a name that can be read
   }
   place(copyWeights(model));
 
@@ -155,7 +159,7 @@ export function createNetworkView(canvas, model, labels) {
     return Math.max(0, ...words.map((word) => ctx.measureText(word).width));
   };
   const everyName = (layer) => Array.from({ length: sizes[layer] }, (_, i) => nameOf(layer, i));
-  const textSize = (gap) => Math.max(9, Math.min(15, gap)); // many names: smaller, so they do not overlap
+  const textSize = (gap) => Math.max(9, Math.min(15, gap * 0.94)); // many names: smaller, so they do not overlap
 
   function arrange(w, h) {
     const wanted = [w, h, where?.layer, where?.neuron, labels.inputs, sizes, learning === 1].join();
@@ -169,7 +173,7 @@ export function createNetworkView(canvas, model, labels) {
       const beside = w - outputs - 24;
       // On a phone, the names of a few outputs go above their neurons, which leaves the room to the network.
       const above = (beside - left) / (sizes.length - 1) < 60 && room / sizes.at(-1) >= 40;
-      layout = { ...whole(sizes, w, h, left, above ? w - 14 : beside), above };
+      layout = { ...whole(sizes, w, h, left, above ? w - 14 : beside, labels.families), above };
     } else if (where.neuron === undefined) {
       const named = namesOf(where.layer);
       layout = layerView(sizes, w, h, where.layer, named ? measure(everyName(where.layer), 15) + 50 : 0);
@@ -281,20 +285,19 @@ export function createNetworkView(canvas, model, labels) {
     ctx.fillText(words, x, y, room);
   }
 
-  // Flat, with a small green square, like every button of the site. x: its left side, its middle or its right side.
-  function button(words, x, y, go, align = 'left') {
+  // Flat, with a small green square, like every button of the site. x: its left side.
+  function button(words, x, y, go, square = true) {
     pen(15, display, 650);
-    const w = ctx.measureText(words).width + 34;
-    const start = align === 'left' ? x : align === 'right' ? x - w : x - w / 2;
+    const w = ctx.measureText(words).width + (square ? 34 : 21);
     const over = pointed && go && pointed.layer === go.layer && pointed.neuron === undefined;
     ctx.globalAlpha = arrived;
     ctx.fillStyle = over ? mix(night, mist, 0.2) : night;
-    ctx.fillRect(start, y, w, 30);
+    ctx.fillRect(x, y, w, 30);
     ctx.fillStyle = sun;
-    ctx.fillRect(start + 11, y + 12, 7, 7);
-    write(words, start + 24, y + 16, { family: display, weight: 650, color: mist });
-    buttons.push({ x: start, y, w, h: 30, go });
-    return start + w;
+    if (square) ctx.fillRect(x + 11, y + 12, 7, 7);
+    write(words, x + (square ? 24 : 10.5), y + 16, { family: display, weight: 650, color: mist });
+    buttons.push({ x, y, w, h: 30, go });
+    return x + w;
   }
 
   function drawWhole(w, h) {
@@ -306,19 +309,55 @@ export function createNetworkView(canvas, model, labels) {
     });
     label(0, layout.places[0][0][0] - 18, 'right');
     label(lastLayer(), above ? w : layout.places.at(-1)[0][0] + 18, above ? 'right' : 'left');
-    // The layers, to look at one closer. The hidden ones first: the others only if there is room left.
-    let [start, end] = [w, 0];
-    for (let c = 1; c < lastLayer(); c++) {
-      const words = lane > 118 ? t('{n} neurons', { n: sizes[c] }) : String(sizes[c]);
-      end = button(words, layout.places[0][0][0] + lane * c, h - 32, { layer: c }, 'center');
-      start = Math.min(start, buttons.at(-1).x);
+    drawNear(h);
+    // The layers, to look at one closer: each button under its layer, or one after the other when they do not all fit there.
+    const names = sizes.map((size, c) => (c && c < lastLayer() ? (lane > 118 ? t('{n} neurons', { n: size }) : String(size)) : layerName(c)));
+    pen(15, display, 650);
+    const wide = names.map((name) => ctx.measureText(name).width + 34);
+    const middle = (c) => layout.places[0][0][0] + lane * c;
+    let starts = wide.map((size, c) => (c === 0 ? middle(0) + 12 - size : c < lastLayer() ? middle(c) - size / 2 : w - size));
+    const fits = starts.every((x, c) => x >= 0 && (!c || x >= starts[c - 1] + wide[c - 1] + 6));
+    if (!fits) {
+      const square = wide.reduce((a, b) => a + b, 6 * lastLayer()) <= w ? 0 : 13; // no room for the green squares
+      const free = (w - wide.reduce((all, size) => all + size - square, 0)) / lastLayer();
+      let x = 0;
+      starts = wide.map((size) => (x += size - square + free) - (size - square + free));
+      names.forEach((name, c) => button(name, starts[c], h - 32, { layer: c }, !square));
+    } else names.forEach((name, c) => button(name, starts[c], h - 32, { layer: c }));
+  }
+
+  // Many inputs have small names: the family that is pointed at comes closer, over the others.
+  function drawNear(h) {
+    const { places: spots, gaps } = layout;
+    near = null;
+    if (pointed?.layer !== 0 || pointed.neuron === undefined || textSize(gaps[0]) >= 14) return;
+    let [first, count] = [0, 0];
+    for (const size of labels.families ?? [sizes[0]]) {
+      [first, count] = [first + count, size];
+      if (pointed.neuron < first + count) break;
     }
-    const wide = (c) => {
-      pen(15, display, 650);
-      return ctx.measureText(layerName(c)).width + 40;
-    };
-    if (start > wide(0)) button(layerName(0), Math.min(layout.places[0][0][0] + 12, start - 6), h - 32, { layer: 0 }, 'right');
-    if (w - end > wide(lastLayer())) button(layerName(lastLayer()), w, h - 32, { layer: lastLayer() }, 'right');
+    const line = Math.min(20, (h - 48) / count);
+    const size = Math.min(15, line * 0.8);
+    const names = everyName(0).slice(first, first + count);
+    const x = Math.max(spots[0][0][0], measure(names, size) + 32); // of the neurons
+    const middle = (spots[0][first][1] + spots[0][first + count - 1][1]) / 2;
+    const tall = line * count + 12;
+    near = { x: 0, y: Math.max(1, Math.min(h - 41 - tall, middle - tall / 2)), w: x + 14, h: tall, line, first, count };
+    ctx.globalAlpha = arrived;
+    ctx.fillStyle = back;
+    ctx.fillRect(1, near.y, near.w, tall);
+    ctx.strokeStyle = mix(night, mist, 0.3);
+    ctx.lineWidth = 1;
+    ctx.strokeRect(1.5, near.y + 0.5, near.w - 1, tall - 1);
+    names.forEach((name, n) => {
+      const y = near.y + 6 + line * (n + 0.5);
+      const mine = pointed.neuron === first + n;
+      const light = neurons[0][first + n];
+      ctx.globalAlpha = arrived;
+      ctx.fillStyle = shade('neuron', light);
+      ctx.fillRect(x - 6, y - 6, 12, 12);
+      write(name, x - 16, y, { size, align: 'right', color: mine ? sun : white, alpha: mine ? 1 : 0.8 + 0.2 * Math.abs(light) });
+    });
   }
 
   function drawLayer(w) {
@@ -329,7 +368,7 @@ export function createNetworkView(canvas, model, labels) {
     layout.places[layer].forEach(([x, y, size], i) => {
       const value = values ? plain(values[layer][i]) : '';
       if (!namesOf(layer)) return void (size > 26 && write(value, x, y + size / 2 + Math.min(11, size * 0.17), { size: Math.min(14, size * 0.26), align: 'center', alpha: 0.72 + 0.28 * Math.abs(neurons[layer][i]) }));
-      const font = textSize(tall * 0.8);
+      const font = textSize(tall * 0.9);
       const from = x + size / 2 + 8;
       const numbers = measure(['−0.00'], font);
       write(value, from, y, { size: font, color: sun });
@@ -407,6 +446,7 @@ export function createNetworkView(canvas, model, labels) {
     ctx.globalAlpha = 1;
     neurons.forEach((column, c) => column.forEach((_, i) => drawNeuron(c, i)));
     buttons = [];
+    near = null;
     if (!where) drawWhole(w, h);
     else if (where.neuron === undefined) drawLayer(w);
     else drawCloser(w, h);
@@ -445,6 +485,9 @@ export function createNetworkView(canvas, model, labels) {
     const button = buttons.find((one) => x >= one.x && x <= one.x + one.w && y >= one.y - 4 && y <= one.y + one.h + 4);
     if (button) return { go: button.go };
     if (!layout) return null;
+    if (near && x <= near.w && y >= near.y && y < near.y + near.h) {
+      return { layer: 0, neuron: near.first + Math.max(0, Math.min(near.count - 1, Math.floor((y - near.y - 6) / near.line))) };
+    }
     let best = null;
     let nearest = Infinity;
     layout.places.forEach((column, layer) => column.forEach(([px, py, size], neuron) => {
@@ -460,6 +503,8 @@ export function createNetworkView(canvas, model, labels) {
         best = { layer, neuron };
       }
     }));
+    // Small names: a finger first brings their family closer.
+    if (best?.layer === 0 && pointerType === 'touch' && !where && textSize(layout.gaps[0]) < 14) return { closer: best };
     // A finger is too large for the small neurons of a layer: it opens the layer, where they are bigger.
     if (best && pointerType === 'touch' && !where && layout.gaps[best.layer] < 30) return { go: { layer: best.layer } };
     if (best && where && where.neuron === undefined && best.layer !== where.layer) return { go: { layer: best.layer } };
@@ -481,7 +526,10 @@ export function createNetworkView(canvas, model, labels) {
   canvas.addEventListener('mousedown', (event) => event.preventDefault()); // the keyboard stays with the game
   canvas.addEventListener('click', (event) => {
     const hit = under(event);
-    if (!hit) return;
+    if (!hit || hit.closer) {
+      pointed = hit?.closer ?? null;
+      return wake();
+    }
     go('go' in hit ? hit.go : hit);
     canvas.dispatchEvent(new Event('look', { bubbles: true })); // the game may have to come back in sight: see marks.js
   });
@@ -494,7 +542,8 @@ export function createNetworkView(canvas, model, labels) {
     pointed = next;
     wake();
   });
-  for (const end of ['pointerleave', 'blur']) canvas.addEventListener(end, () => {
+  for (const end of ['pointerleave', 'blur']) canvas.addEventListener(end, (event) => {
+    if (event.pointerType === 'touch') return; // a finger that is lifted leaves the names it brought closer
     pointed = null;
     wake();
   });

@@ -55,7 +55,20 @@
 .opened label { z-index: 3; visibility: visible !important; transform: translateY(calc(var(--row) * 100%)); }
 .opened .values::after { content: ''; position: absolute; z-index: -1; inset: 0; box-shadow: 0 0.8rem 2rem rgb(0 0 0 / 0.5); }
 .pick:disabled .values > button { cursor: default; }
-/* The settings of a game, side by side as long as there is room. */
+/* Under the value, a small square for each possible one (choice.js counts them), green for the current one. */
+.steps label { position: relative; }
+.steps span { min-width: max(4rem, var(--count) * 8px + 0.5rem); padding-bottom: 0.5rem; }
+.steps label::after { content: ''; position: absolute; bottom: 1px; left: calc(50% + (var(--n) - var(--count) / 2) * 8px); width: 5px; height: 5px; visibility: visible; background: var(--steel); }
+.steps label:has(:checked)::after { background: var(--sun); }
+/* All the settings of a game, under it: "The game", then "The AI", side by side as long as there is room. */
+.setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1.75rem clamp(1.5rem, 3vw, 3rem); align-content: start; }
+.group { display: grid; gap: 1rem; align-content: start; min-width: 0; }
+.group h3 { margin: 0; }
+/* On a phone held upright, the game stays in sight while its settings change. */
+@media (max-width: 34rem) and (min-height: 40rem) {
+  .insight { position: sticky; z-index: 2; top: 0; background: var(--ink); }
+}
+/* The settings of a group. */
 .knobs { display: flex; flex-wrap: wrap; gap: 1rem 1.75rem; align-items: end; }
 @media (max-width: 34rem) {
   .values { width: 100%; }
@@ -63,7 +76,7 @@
   .knobs > .pick { flex: 1 1 8.5rem; }
   .menu span { min-width: 0; }
   .steps span { min-width: 0; padding-inline: 0.25rem; }
-  .pick.steps { min-width: min-content; }
+  .pick.steps, .knobs > * { min-width: min-content; }
 }
 .pick:disabled { opacity: 0.45; }
 .pick input:focus-visible + span { outline: 3px solid var(--mist); outline-offset: 3px; }
