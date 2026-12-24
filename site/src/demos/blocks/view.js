@@ -19,7 +19,7 @@
 import { AdditiveBlending, BoxGeometry, BufferAttribute, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, Float32BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Points, PointsMaterial, Quaternion, RingGeometry, ShaderMaterial, SphereGeometry, SpotLight, Sprite, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { color, createStage, drawnTexture, floatingLights, glow, haloTexture, metal, neon, paint, worn } from '../scene.js';
+import { color, createStage, drawnTexture, floatingLights, glow, haloTexture, metal, neon, paint, softSpot, worn } from '../scene.js';
 import { sunset } from '../sky.js';
 
 export const BODY = 0.6; // side of a player
@@ -313,7 +313,7 @@ export function createBlocksView(canvas, { floating = false } = {}) {
   const key = new SpotLight(mix(mist, color('--ember'), 0.55), 1, 0, 0.5, 0.35, 0); // as strong at any distance
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
-  key.shadow.radius = 4;
+  softSpot(key);
   key.shadow.normalBias = 0.03;
   key.shadow.camera.near = 4;
   key.shadow.camera.far = 60;

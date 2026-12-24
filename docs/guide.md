@@ -185,15 +185,16 @@ After any change to the physics, change `site/src/demos/blocks/physics.js` in th
 
 ### Mover
 
-`games/mover.py` holds the seven rooms (`games/mover_rooms.json`) and their rules, with the same physics as Parkour, and `games/mover_random.py` draws new rooms of each kind. Two networks work together: the legs run an errand (take, climb, put down, go), the head chooses it. The legs start from weights learned on the Parkour courses, in one row of a `.npy` file:
+`games/mover.py` holds the seven rooms (`games/mover_rooms.json`) and their rules, with the same physics as Parkour, and `games/mover_random.py` draws new rooms of each kind. Two networks work together: the legs run an errand (take, climb, put down, go), the head chooses it. The legs start from weights learned on the Parkour courses. `legs.py` reads them in four sizes, all in one row: 64 neurons, 128, 32x32 or 64x64.
 
 ```
-python train_mover.py parkour.npy 0              # the legs, one jump at a time
-python train_mover_far.py teach legs.npz 0       # the legs again, toward targets several jumps away
-python train_solver.py legs.npz 0                # the head, by trial and error; another number gives another training
+python train_mover.py parkour.npy 0                                      # the first legs, one jump at a time
+python train_mover_far.py teach first.npz 64 parkour.npz parkour.npz     # new legs from Parkour, toward targets several jumps away
+python train_mover_far.py evolve taught.npz 64                           # they go on alone, by evolution: 40 minutes to an hour
+python train_solver.py legs.npz 20 "" parkour-64                         # the head, by trial and error: about 10 minutes
 ```
 
-The networks go to `workshop/history/mover/`. `publish()` in `train_solver.py` writes the rooms, both networks, the curve and the games checked by `site/tests/mover.test.js`. After a change to the rooms, `python test_mover_rooms.py` checks that each one can still be solved. `python test_blocks.py` checks the hands of the blocks.
+The networks go to `workshop/history/mover/`. `publish()` in `train_solver.py` writes one version of the game to `site/src/data/timelines/mover/`; for the one that plays first, `mover.json`, it also writes the rooms, the curve and the games checked by `site/tests/mover.test.js`. `plan.json` is the first version, which followed a given plan: `demos/mover/plan.js` keeps its rules. `python test_legs.py` checks the four sizes. After a change to the rooms, `python test_mover_rooms.py` checks that each one can still be solved. `python test_blocks.py` checks the hands of the blocks.
 
 ### Cat and Mouse
 
@@ -219,14 +220,16 @@ It writes the network at five points of its training to `site/src/data/rocket/`,
 
 ### Hoot
 
-`train_hoot.py` trains the random forest that guesses animals, with NeuroTrain.
+`train_hoot.py` trains the random forest that guesses animals, and `train_hoot_boost.py` the XGBoost, both on the trees of NeuroTrain.
 
 ```
 python train_hoot.py      # 8 forests of 16 trees, to keep the best: about a minute
+python train_hoot_boost.py  # about two minutes, after train_hoot.py
+python results.py hoot
 python test_hoot.py
 ```
 
-The animals, the questions and their answers are in `workshop/games/animals.py`. It writes the animals and the trees to `site/src/data/hoot/`, the curves to `site/src/data/history/hoot.json`, and the games checked by `site/tests/hoot.test.js`. The site plays with the same rules as the workshop, in `site/src/demos/hoot/forest.js`: a change in one must go into the other. After a new training, check the numbers quoted in `site/src/content/projects/hoot.md`, `site/src/content/making/hoot/`, their French versions, and `site/src/demos/hoot/HootDemo.astro`.
+The animals, the questions and their answers are in `workshop/games/animals.py`. It writes the animals and the trees to `site/src/data/hoot/`, the curves to `site/src/data/history/hoot.json`, and the games checked by `site/tests/hoot.test.js`. The site plays with the same rules as the workshop, in `site/src/demos/hoot/forest.js` and `boost.js`: a change in one must go into the other. After a new training, check the numbers quoted in `site/src/content/projects/hoot.md`, `site/src/content/making/hoot/`, their French versions, and `site/src/demos/hoot/HootDemo.astro`.
 
 ### Results
 

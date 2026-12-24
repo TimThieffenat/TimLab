@@ -1,9 +1,10 @@
 // The trees of forest.json in 3D: a branch for each answer, a bunch of leaves for each end. What the answers exclude falls to
 // the ground, and light climbs to what is left.
-//   const { grown, show, move } = createForest(group, trees);
+//   const { grown, show, move, clear } = createForest(group, trees);
 //   grown[0].group.scale.setScalar(5);     each tree is 1 tall, and hidden until its group is visible
 //   show(read(1, known), 3);               what forest.js reads, and how many questions are answered
 //   move(grown[0], elapsed);               at each picture
+//   clear();                               takes the trees away for good
 import {
   BufferGeometry, Color, CylinderGeometry, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedMesh, MathUtils, Matrix4, Quaternion, Vector3,
 } from 'three';
@@ -179,5 +180,14 @@ export function createForest(world, trees) {
     tree.busy = busy;
   }
 
-  return { grown, show, move };
+  function clear() {
+    for (const { group, branches, crown } of grown) {
+      group.removeFromParent();
+      branches.dispose();
+      crown.dispose();
+    }
+    for (const used of [twig, leaves, wood, leafage]) used.dispose();
+  }
+
+  return { grown, show, move, clear };
 }

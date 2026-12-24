@@ -23,8 +23,8 @@ from Core.loss import mse_loss
 from Core.optimizer import Adam
 from games import mover_random
 from games.mover import CHOICES, DATA, FEATURES, FIXED, GRID, HANDS, NAMES, OUTPUTS, PATIENCE, SEEN, build, choices, finished, observe, play, pressed, weigh
-from train_mover import draw_room, neurons
-from train_parkour import think
+from legs import layers, neurons, think
+from train_mover import draw_room
 
 KEPT = Path(__file__).resolve().parent / "history" / "mover"
 LIMIT = 900  # decisions: 45 seconds
@@ -169,10 +169,10 @@ def flat(model):
     return np.concatenate([np.concatenate([layer.weight.numpy().T, layer.bias.numpy().reshape(-1, 1)], 1).ravel() for layer in model.layers if isinstance(layer, Linear)])
 
 
-def train(legs, seed=0, start=None, iterations=300, many=1500, keep=16, log=10):
+def train(legs, seed=0, start=None, name=None, iterations=300, many=1500, keep=16, log=10):
     rng = np.random.default_rng(seed)
     np.random.seed(seed)
-    legs = np.load(legs)["weights"] if legs.endswith("z") else np.load(legs)
+    legs, name = np.load(legs)["weights"] if legs.endswith("z") else np.load(legs), name or seed
     model = NeuralNetwork().add(Linear(FEATURES, WIDTH)).add(relu).add(Linear(WIDTH, WIDTH)).add(relu).add(Linear(WIDTH, 1))
     optimizer = Adam(model.parameters(), lr=0.001)
     KEPT.mkdir(parents=True, exist_ok=True)
@@ -196,9 +196,9 @@ def train(legs, seed=0, start=None, iterations=300, many=1500, keep=16, log=10):
             won = ends[:, :, 2].mean(1)
             if known < len(NAMES) and (won[known - 1] >= READY or iteration - since >= WAIT):
                 known, since = known + 1, iteration
-            print(f"{seed} {iteration:4} | {known} kinds | " + " ".join(f"{name} {w:.2f}" for name, w in zip(NAMES, won))
+            print(f"{name} {iteration:4} | {known} kinds | " + " ".join(f"{name} {w:.2f}" for name, w in zip(NAMES, won))
                   + f" | random rooms {random[:, 2].mean():.2f} | {ends[:, :, 1][ends[:, :, 2] > 0].mean() / 20 if won.any() else 0:.1f} s | {time.time() - begun:.0f}s", flush=True)
-            np.savez(KEPT / f"head-{seed}-{iteration:05}.npz", weights=head, won=won, random=random[:, 2].mean())
+            np.savez(KEPT / f"head-{name}-{iteration:05}.npz", weights=head, won=won, random=random[:, 2].mean())
         explore = max(0.1, (0.3 if start else 0.6) * (1 - iteration / (iterations * 0.5)))
         found = lessons(*attempts(legs, head, *rooms([practice(rng, won[:known]) for _ in range(many)]), explore, int(rng.integers(1 << 30)))[:3])
         memory = [*memory[-keep + 1:], found]
@@ -262,23 +262,26 @@ def record(legs, head, stretches=((1, 1, 1), (-1.1, 0.9, 0.9))):
     return games
 
 
-def publish(legs, seed, stages, site):
-    """Writes for the website the rooms, both networks, the curve, and the games of the test."""
+def publish(legs, name, stages, site, latest=False):
+    """Writes one version for the website. The latest one is what plays first: with it go the rooms, the curve, and the games of
+    the test."""
     legs = np.round(np.load(legs)["weights"], 3)
     tests, timeline = exam(300, np.random.default_rng(12)), []
     for stage in stages:
-        head = np.round(np.load(KEPT / f"head-{seed}-{stage:05}.npz")["weights"], 3)
+        head = np.round(np.load(KEPT / f"head-{name}-{stage:05}.npz")["weights"], 3)
         won = attempts(legs, head, *tests, 0.0, 1)[2][:, 2].reshape(len(NAMES), -1).mean(1)
-        print(stage, dict(zip(NAMES, won.round(2))), flush=True)
+        print(name, stage, dict(zip(NAMES, won.round(3))), flush=True)
         timeline.append({"rooms": stage * 1500, "won": [round(100 * share) for share in won], "head": exported((FEATURES, WIDTH, WIDTH, 1), head, "relu")})
-    files = [np.load(file) for file in sorted(KEPT.glob(f"head-{seed}-*.npz")) if int(file.stem[-5:]) <= stages[-1]]
-    history = [{"rooms": 15000 * n, "won": [round(100 * float(share)) for share in file["won"]]} for n, file in enumerate(files)]
-    for path, content in (
-        ("src/data/mover-rooms.json", DATA), ("src/data/history/mover.json", history), ("tests/mover-games.json", record(legs, head)),
-        ("src/data/timelines/mover.json", {"legs": exported((SEEN, neurons(legs), OUTPUTS), legs, "tanh", last=True), "timeline": timeline}),
-    ):  # fmt: skip
+    deep, wide = layers(legs)
+    version = {"version": name, "legs": exported((SEEN, *[wide] * deep, OUTPUTS), legs, "tanh", last=True), "timeline": timeline}
+    files = {f"src/data/timelines/mover{'' if latest else '/' + name}.json": version}
+    if latest:
+        kept = [np.load(file) for file in sorted(KEPT.glob(f"head-{name}-*.npz")) if int(file.stem[-5:]) <= stages[-1]]
+        history = [{"rooms": 15000 * n, "won": [round(100 * float(share)) for share in file["won"]]} for n, file in enumerate(kept)]
+        files |= {"src/data/mover-rooms.json": DATA, "src/data/history/mover.json": history, "tests/mover-games.json": record(legs, head)}
+    for path, content in files.items():
         (Path(site) / path).write_text(json.dumps(content), encoding="utf-8")
 
 
 if __name__ == "__main__":
-    train(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 0, sys.argv[3] if len(sys.argv) > 3 else None)
+    train(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 0, sys.argv[3] if len(sys.argv) > 3 else None, sys.argv[4] if len(sys.argv) > 4 else None)

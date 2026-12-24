@@ -2,4 +2,4 @@
 title: "Les mêmes votes dans le navigateur"
 ---
 
-La forêt est entraînée en Python avec NeuroTrain, puis lue en JavaScript. Un test rejoue 36 parties enregistrées des deux côtés et vérifie qu’elles posent les mêmes questions et finissent avec les mêmes votes.
+Les arbres sont entraînés en Python avec NeuroTrain, puis lus en JavaScript. Un test rejoue des parties enregistrées des deux côtés, 36 avec la forêt et 24 avec XGBoost, et vérifie qu’elles posent les mêmes questions et finissent avec les mêmes votes.

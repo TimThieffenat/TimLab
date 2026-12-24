@@ -31,6 +31,40 @@ SURE = 0.5  # it guesses once an animal has this share of the votes
 MOST = 25  # or after this many questions
 
 
+# Families of questions where one answer often settles another: size, body, water.
+FAMILIES = [
+    ["size0", "size1", "size2", "size3"],
+    ["fur", "feathers", "insect", "fish", "legs", "four", "eight", "hooves", "scales", "rope", "soft", "flat", "beak", "bill", "webbed", "catlike", "rodent", "hands"],
+    ["water", "sea", "river", "desert"],
+]
+
+
+def settled():
+    """settled[answer][question]: the questions of the same family that nobody would ask anymore after this answer, 0 or 1.
+
+    No animal bigger than a cat fits in a hand: once the visitor said yes to the first, the second is never asked.
+    """
+    names = [name for name, *_ in QUESTIONS]
+    family = np.zeros((len(names), len(names)), bool)
+    for group in FAMILIES:
+        members = [names.index(name) for name in group]
+        family[np.ix_(members, members)] = True
+    same = np.zeros((2, *family.shape), bool)
+    for answer in (0, 1):
+        for question in range(len(names)):
+            left = TABLE[np.isin(TABLE[:, question], (answer, 0.5))]
+            same[answer, question] = (left == 0).all(axis=0) | (left == 1).all(axis=0)
+    return same & family
+
+
+SETTLED = settled()
+
+
+def useless(known):
+    """For each game, the questions already asked or settled by an answer."""
+    return ~np.isnan(known) | ((known == 0) @ SETTLED[0]) | ((known == 1) @ SETTLED[1])
+
+
 def visitors(animals, rng, wrong=WRONG, unsure=UNSURE):
     """What visitors who think of these animals answer to every question: 1 yes, 0 no, 0.5 not sure."""
     truth = TABLE[animals]
@@ -121,7 +155,7 @@ class Reader:
             here[nodes + 1] = here[nodes] * left
             here[self.right[nodes]] = here[nodes] * (1 - left)
         told = np.stack([self.gain[nodes] @ here[nodes] for nodes in self.asked_at], axis=1)
-        told[~np.isnan(known)] = 0
+        told[useless(known)] = 0
         return here[self.leaves].T @ self.votes, told
 
     def play(self, answers):
@@ -175,6 +209,7 @@ def main():
         "animals": [[english, other] for english, other, _ in ANIMALS.values()],
         "questions": [[english, french(other)] for _, english, other, _, _ in QUESTIONS],
         "table": ["".join({0: "n", 1: "y"}.get(value, "?") for value in row) for row in TABLE],
+        "settled": [[np.flatnonzero(SETTLED[answer, n]).tolist() for answer in (0, 1)] for n in range(len(QUESTIONS))],
         "sure": SURE,
         "most": MOST,
     })

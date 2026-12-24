@@ -380,7 +380,6 @@ export function create({ scene, sun, look }) {
   sun.position.set(-1.2, 6.5, 7.5);
   sun.target.position.set(2, 0, 2);
   sun.intensity = 2.1;
-  sun.shadow.radius = 5;
   const rim = new DirectionalLight(color('--mist'), 2.2);
   rim.position.set(6, 4, -3);
   rim.target = person;

@@ -4,6 +4,7 @@
 import apps from './french/apps.js';
 import digits from './french/digits.js';
 import games from './french/games.js';
+import highway from './french/highway.js';
 import hoot from './french/hoot.js';
 import rocket from './french/rocket.js';
 import neurotrain from './french/neurotrain.js';
@@ -15,6 +16,7 @@ export default {
   ...games,
   ...rocket,
   ...hoot,
+  ...highway,
   ...neurotrain,
   ...training,
 
@@ -73,7 +75,7 @@ export default {
   '2020 to 2022': '2020 à 2022',
   // Projects, on their tiles
   'Think of an animal, and Hoot the robot owl guesses it from your answers.': 'Pensez à un animal\u00a0: Hoot, le hibou robot, le devine d’après vos réponses.',
-  'Random forest, up to 16 decision trees': 'Forêt aléatoire, jusqu’à 16 arbres de décision',
+  'Random forest or XGBoost, made of decision trees': 'Forêt aléatoire ou XGBoost, faits d’arbres de décision',
   'Supervised learning': 'Apprentissage supervisé',
   'Fly a rocket to orbit with your voice. Hoot, the pilot, recognizes three words: go, left and right.': 'Menez une fusée en orbite à la voix. Hoot, le pilote, reconnaît trois mots\u00a0: go, left et right.',
   'Convolutional neural network (CNN)': 'Réseau de neurones convolutif (CNN)',

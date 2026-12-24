@@ -58,7 +58,7 @@ const facts = {
   },
   mover: {
     is: 'Two neural networks: small units called neurons, linked together. The first one gives a mark to everything the cube could do now: take a block, climb on it, put it down, or go somewhere. The second one gets the best choice done: it pushes, jumps, and moves the block it holds.',
-    learns: 'The second network learns by evolution, then by imitation: it first makes one jump at a time, then copies itself on targets that are several jumps away. The first network learns by trial and error, in new rooms drawn at random, easy ones first. At the start it tries anything. When the button is pressed, the good marks spread back to what came before. This is called deep Q-learning.',
+    learns: 'The second network comes from Parkour, where it learned to reach the finish without any checkpoint. It learns the rooms by imitation, then gets better by evolution, and keeps practicing the courses so that it does not forget its jumps. The first network learns by trial and error, in new rooms drawn at random, easy ones first. At the start it tries anything. When the button is pressed, the good marks spread back to what came before. This is called deep Q-learning.',
     aims: 'Put the green block on the button, as fast as it can.',
     rewarded: 'only the button, and the sooner the better. No reward for a good idea on the way, such as using a block as a step.',
     penalized: 'no points are taken away, but the reward shrinks as time goes by.',
@@ -71,7 +71,7 @@ const facts = {
     penalized: 'no points are taken away: what one side wins, the other one misses.',
   },
   hoot: {
-    is: 'A random forest: up to 16 decision trees that vote. Each tree is a chain of yes or no questions that ends with a few possible animals. There is no neural network here.',
+    is: 'A random forest: up to 16 decision trees that vote. Each tree is a chain of yes or no questions that ends with a few possible animals. XGBoost also uses trees, but each one corrects the ones before it. There is no neural network here.',
     learns: 'From examples with their answers: 7,920 made-up players, 60 for each animal, who are sometimes wrong or not sure. At each fork, a tree tries its questions and keeps the one that separates the animals best. This is called supervised learning.',
     aims: 'Give as many votes as possible to the right animal, even when some answers are wrong.',
   },

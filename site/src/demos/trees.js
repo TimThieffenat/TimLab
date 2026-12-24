@@ -6,7 +6,7 @@ import {
   BufferGeometry, Color, ConeGeometry, CustomBlending, CylinderGeometry, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, OneFactor, PlaneGeometry, Quaternion, RepeatWrapping, ShaderChunk, Vector3, ZeroFactor,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { color, drawnTexture, haloTexture, paint } from './scene.js';
+import { BUMP, color, drawnTexture, driftTexture, haloTexture, paint } from './scene.js';
 
 const gray = (value) => new Color(value, value, value);
 const between = (low, high) => low + Math.random() * (high - low);
@@ -18,11 +18,14 @@ function inTheWind(material, strength) {
   const light = material.map ? '0.95, 0.9, 1.25' : '0.3, 0.28, 0.4'; // grass has bright tips already
   material.onBeforeCompile = (shader) => {
     shader.uniforms.breeze = breeze;
-    shader.vertexShader = `uniform float breeze;\n${shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    shader.uniforms.drift = { value: driftTexture() };
+    shader.vertexShader = `uniform float breeze;\nuniform sampler2D drift;\nvarying float leafy;\n${shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vec3 root = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
-      transformed.xz += position.y * ${strength.toFixed(3)} * vec2(sin(breeze * 1.6 + root.x * 0.9 + root.z * 0.6), sin(breeze * 1.1 + root.z));`)
+      float gust = texture2D(drift, root.xz * 0.021 - breeze * vec2(0.011, 0.006)).r; // the wind comes in waves
+      transformed.xz += position.y * ${strength.toFixed(3)} * (0.4 + 2.4 * smoothstep(0.35, 0.68, gust)) * vec2(sin(breeze * 1.6 + root.x * 0.9 + root.z * 0.6), sin(breeze * 1.1 + root.z));
+      leafy = texture2D(drift, position.xy * 0.7 + position.zx * 0.4 + root.xz * 0.13).r;`)
       .replace('#include <color_vertex>', '#include <color_vertex>\nif (uv.x > 1.0) vColor.rgb = color.rgb;')}`; // wood is not tinted green
-    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>',
+    shader.fragmentShader = `varying float leafy;\n${shader.fragmentShader}`.replace('#include <normal_fragment_begin>',
       ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'))
       // Far away the picture is blurred, and thin needles would vanish.
       .replace('#include <alphatest_fragment>', `#ifdef USE_MAP
@@ -30,6 +33,8 @@ function inTheWind(material, strength) {
         diffuseColor.a *= 1.0 + 0.45 * max(0.0, log2(max(dots.x, dots.y)));
       #endif
       #include <alphatest_fragment>`)
+      // Clumps of leaves are never of the same green.
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(vec3(0.78, 0.8, 0.88), vec3(1.75, 1.62, 1.3), smoothstep(0.32, 0.68, leafy));')
       // The sky behind draws a pale edge on top of the leaves.
       .replace('#include <opaque_fragment>', `outgoingLight += diffuseColor.rgb * vec3(${light}) * pow(max(0.0, dot(normal, vec3(-0.25, 0.8, -0.54))), 3.0);
       #include <opaque_fragment>`);
@@ -353,6 +358,24 @@ export function lawn(width, depth, size, repeat = Infinity) {
     paint(0xffffff, { roughness: 1, map: shortGrass().clone(), vertexColors: true, envMapIntensity: 0.4 }),
   );
   ground.material.map.repeat.set(width / 1.6, depth / 1.6);
+  // A noise at three sizes: bare earth where it is low, lighter grass where it is high, and small mounds.
+  const across = repeat === Infinity ? 1 / (size * 5) : Math.max(1, Math.round(repeat / (size * 5))) / repeat;
+  ground.material.onBeforeCompile = (shader) => {
+    shader.uniforms.drift = { value: driftTexture() };
+    shader.vertexShader = `varying vec2 soil;\n${shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nsoil = position.xz * ${across.toFixed(5)};`)}`;
+    shader.fragmentShader = `uniform sampler2D drift;\nvarying vec2 soil;\n${shader.fragmentShader
+      .replace('void main() {', `${BUMP}\nvoid main() {`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float broad = texture2D(drift, soil).r;
+        float middle = texture2D(drift, soil.yx * 3.0 + 0.3).r;
+        float small = texture2D(drift, soil * 11.0).r;
+        float mound = 0.5 * broad + 0.3 * middle + 0.2 * small;
+        float bare = smoothstep(0.47, 0.37, mound);
+        diffuseColor.rgb *= 0.7 + 1.0 * mound + 0.5 * (small - 0.5);
+        diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.4)) * vec3(1.15, 0.95, 0.78), 0.65 * bare);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal = bumped(normal, ${(0.14 / across / 12).toFixed(4)} * (middle * 0.6 + small * 0.4));`)}`;
+  };
+  ground.material.customProgramCacheKey = () => `lawn ${across}`;
   const [dry, lush] = [0.2, 0.75].map((share) => color('--night').lerp(color('--green'), share));
   const spots = ground.geometry.getAttribute('position');
   const colors = [];

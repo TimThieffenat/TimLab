@@ -35,5 +35,12 @@ class HootTest(unittest.TestCase):
         np.testing.assert_allclose(votes, forest.predict_proba(Tensor(answers[::7])).numpy(), atol=1e-3)
 
 
+    def test_never_asks_what_an_answer_settled(self):
+        column = [name for name, *_ in QUESTIONS].index
+        known = np.full((2, len(QUESTIONS)), np.nan)
+        known[:, column("size1")] = [1, 0]  # bigger than a cat, or not
+        self.assertEqual(train_hoot.useless(known)[:, column("size0")].tolist(), [True, False])
+
+
 if __name__ == "__main__":
     unittest.main()

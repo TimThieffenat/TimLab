@@ -3,7 +3,7 @@
 import { BufferGeometry, Color, ConeGeometry, Float32BufferAttribute, Group, InstancedMesh, Object3D } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { color } from '../../demos/scene.js';
-import { openness, rocky } from '../../demos/rocks.js';
+import { daylight, openness, rocky } from '../../demos/rocks.js';
 import { erode } from '../../demos/sky.js';
 import { add, ease, mix, paint } from './parts.js';
 
@@ -66,6 +66,8 @@ export function* buildMountains() {
   const shade = new Color();
   const [points, colors, cover, faces] = [[], [], [], []];
   const open = openness(places.ground, COLUMNS, ROWS, false, 0.12);
+  yield;
+  const light = daylight(places.ground, COLUMNS, ROWS, false, {}); // the sun of the scene makes the shadows
   for (let n = 0; n < heights.length; n++) {
     const [x, z, y] = [WEST + (n % COLUMNS) * STEP, NORTH + Math.floor(n / COLUMNS) * STEP, heights[n]];
     if (n % COLUMNS === 0) yield;
@@ -73,7 +75,7 @@ export function* buildMountains() {
     const grain = dice(x, z);
     points.push(WEST + places.x[n] * STEP, y, NORTH + places.z[n] * STEP);
     shade.copy(grass).lerp(rock, Math.max(ease(steep, 0.45, 0.9), ease(y + grain * 0.3, 0.9, 1.6)));
-    cover.push((y + (noise(x * 1.3, z * 1.3) - 0.5) * 1.6 - 2.5) / 1.2, open[n]);
+    cover.push((y + (noise(x * 1.3, z * 1.3) - 0.5) * 1.6 - 2.5) / 1.2, open[n], light[n]);
     colors.push(shade.r, shade.g, shade.b);
     if (n % COLUMNS < COLUMNS - 1 && n < heights.length - COLUMNS) faces.push(n, n + COLUMNS, n + 1, n + 1, n + COLUMNS, n + COLUMNS + 1);
   }
@@ -81,7 +83,7 @@ export function* buildMountains() {
   const land = new BufferGeometry();
   land.setAttribute('position', new Float32BufferAttribute(points, 3));
   land.setAttribute('color', new Float32BufferAttribute(colors, 3));
-  land.setAttribute('cover', new Float32BufferAttribute(cover, 2));
+  land.setAttribute('cover', new Float32BufferAttribute(cover, 3));
   land.setIndex(faces);
   land.computeVertexNormals();
   const mountains = new Group();

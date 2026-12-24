@@ -234,8 +234,8 @@ export function createFlappyView(canvas, most) {
   const columns = crowd(mergeGeometries([
     new RoundedBoxGeometry(2 * side, COLUMN, DEEP - 0.4, 2, 0.05),
     ...[-side, 0, side].flatMap((x) => [post(x, DEEP / 2 - 0.2), post(x, 0.2 - DEEP / 2)]),
-  ]).translate(0, -COLUMN / 2 - 0.3, 0), worn(metal(color('--steel').lerp(night, 0.55), { metalness: 0.5, roughness: 0.5 }), 3), 2 * GATES);
-  const ends = crowd(new RoundedBoxGeometry(2 * GATE, 0.42, DEEP, 4, 0.08).translate(0, -0.21, 0), worn(metal(color('--steel'), { metalness: 0.45, roughness: 0.4 }), 2.5), 2 * GATES);
+  ]).translate(0, -COLUMN / 2 - 0.3, 0), worn(metal(color('--steel').lerp(night, 0.55), { metalness: 0.5, roughness: 0.5 }), 3, 0.004), 2 * GATES);
+  const ends = crowd(new RoundedBoxGeometry(2 * GATE, 0.42, DEEP, 4, 0.08).translate(0, -0.21, 0), worn(metal(color('--steel'), { metalness: 0.45, roughness: 0.4 }), 2.5, 0.004), 2 * GATES);
   const lights = crowd(new RoundedBoxGeometry(2 * GATE + 0.03, 0.05, DEEP + 0.03, 2, 0.02).translate(0, -0.12, 0), neon(color('--sun'), 1.5), 2 * GATES, false);
 
   const shape = pieces(0.5); // looking at us as they fly

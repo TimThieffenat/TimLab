@@ -8,11 +8,19 @@ import trees from '../../data/hoot/forest.json' with { type: 'json' };
 
 export const { animals, questions } = data;
 export { trees };
-const { most, sure, table } = data;
+const { settled, sure, table } = data;
+export const { most } = data;
 
 export const best = (votes) => votes.reduce((top, share, n) => (share > votes[top] ? n : top), 0);
 // What the table says of an animal: 1 yes, 0 no, 0.5 when it depends on who answers.
 export const truth = (animal, question) => ({ y: 1, n: 0 })[table[animal][question]] ?? 0.5;
+
+// By question, whether it was asked already, or an answer settled it: no animal bigger than a cat fits in a hand.
+export function settledBy(known) {
+  const done = known.map((answer) => answer !== undefined);
+  known.forEach((answer, question) => settled[question][answer]?.forEach((other) => (done[other] = true)));
+  return done;
+}
 
 // The visitor starts at the foot of each tree. Where a question is not asked yet, they go both ways at once, in the same
 // shares as in the training. A node comes before its branches, so one pass is enough.
@@ -39,6 +47,7 @@ export function read(count, known) {
     own.forEach((part, animal) => (votes[animal] += part / count));
     return { here, votes: own };
   });
+  settledBy(known).forEach((done, question) => done && (told[question] = 0));
   const top = best(told);
   const asked = known.filter((answer) => answer !== undefined).length;
   const ready = votes[best(votes)] >= sure || asked >= most || told[top] <= 1e-9;
@@ -46,11 +55,11 @@ export function read(count, known) {
 }
 
 // The answers of a visitor who plays with this forest and says `answers`, one by question. Returns the guess, and what it asked.
-export function play(count, answers) {
+export function play(count, answers, brain = (known) => read(count, known)) {
   const known = Array(questions.length).fill(undefined);
   const asked = [];
   for (;;) {
-    const { votes, next } = read(count, known);
+    const { votes, next } = brain(known);
     if (next < 0) return { guess: best(votes), asked, known };
     known[next] = answers[next];
     asked.push(next);

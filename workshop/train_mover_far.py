@@ -1,11 +1,12 @@
 """Teaches the legs of Mover to reach a place several jumps away, by finding the platforms in between by themselves.
 
-    python train_mover_far.py teach legs.npz [seed]    # imitates the legs of train_mover.py
-    python train_mover_far.py evolve far.npz [seed]    # goes on from there by evolution
+    python train_mover_far.py teach legs.npz name parkour.npz parkour.npz    # starts from a network of Parkour, imitates the first legs
+    python train_mover_far.py evolve taught.npz name                          # goes on from there by evolution
 
-The first legs do one jump at a time. The new ones are twice as big, and learn in two steps, both with NeuroTrain, as in
+The first legs do one jump at a time. The new ones start from Parkour and learn in two steps, both with NeuroTrain, as in
 train_parkour_far.py. First they play and only see where the errand ends, and at each decision they copy what the first legs
-would do if they were told each platform on the way. Then evolution goes on without a teacher.
+would do if they were told each platform on the way. Then evolution goes on without a teacher. In both steps they also keep
+practicing the courses of Parkour: without that, they forget them in a few minutes.
 """
 
 import sys
@@ -15,19 +16,19 @@ import numpy as np
 from numba import njit, prange
 
 import train_mover
-from brain import Linear, NeuralNetwork, Tensor  # finds NeuroTrain, so it comes before the next ones
-from Core.activation import tanh
+from brain import Tensor  # finds NeuroTrain, so it comes before the next ones
 from Core.loss import mse_loss
 from Core.optimizer import Adam, cosine_decay
 from Evolution import EvolutionStrategy
 from games import mover_random
 from games.blocks import HALF, LOOSE, TALL, aim, carry
-from games.mover import CLIMB, FIXED, GO, GRID, HANDS, HIGH, NEURONS, OUTPUTS, PATIENCE, PUT, SEEN, TAKE, apart, finished, fits, observe, play, reach, stands, survey, under, ways, where
-from train_mover import KEPT, MIRROR, SIGNS, TURNED, draw_errand, neurons, trials
-from train_parkour import think
+from games.mover import CLIMB, FIXED, GO, GRID, HANDS, HIGH, OUTPUTS, PATIENCE, PUT, SEEN, TAKE, apart, finished, fits, observe, play, reach, stands, survey, under, ways, where
+from legs import Legs, adopt, genome, half, layer, layers, neurons, think, whole
+from train_mover import KEPT, draw_errand, trials
+from train_parkour_far import EVERY, INPUTS, LIMIT, advance, lost, touched, view, visit
+from train_parkour_far import draw as draw_courses
 from numba.typed import List
 
-PAIRS = NEURONS // 2
 JUMP = 0.9  # what a jump can climb
 
 
@@ -165,6 +166,70 @@ def exam(many=1500):
     return packed([draw_far(rng) for _ in range(many)] + [draw_errand(rng) for _ in range(many)])
 
 
+# The courses of Parkour, so that it does not forget them
+
+
+@njit
+def stroll(net, old, course, boxes, begin, last, every, views, wanted):
+    """The run() of train_parkour_far.py, for legs. With old, a network of Parkour, keeps what these would do."""
+    sliders, falling = np.zeros((1, 8)), np.zeros(0)
+    s = sliders[0]
+    s[0], s[2], s[6], s[7] = begin[0], begin[1], 1.0, -1.0
+    seen, narrow, hidden, out, actions = np.zeros(SEEN), np.zeros(INPUTS), np.zeros(neurons(net)), np.zeros(OUTPUTS), np.zeros((1, 4))
+    old_hidden, best = np.zeros(64), np.zeros(4)
+    goal, after = np.zeros(5), np.zeros(2)
+    visited = boxes.copy()
+    target, total, onward = min(every, last), 0.0, 1
+    for step in range(LIMIT):
+        on = visit(s, visited, boxes)
+        if on >= onward:
+            total += 2 * (on + 1 - onward)
+            onward = on + 1
+        dx, dz = view(s, boxes, visited, falling, course, last, target, every, goal, after, narrow)
+        seen[:42], seen[46:] = narrow[:42], narrow[42:]
+        think(net, seen, hidden, out)
+        if len(old):
+            at = layer(old, 0, narrow, old_hidden)
+            layer(old, at, old_hidden, best)
+            views[step], wanted[step, :4] = seen, best
+        aim(out[:4], dx, dz, actions[0])
+        actions[0, 3] = 0
+        x, z = course[min(onward, target), 0], course[min(onward, target), 2]
+        before = np.sqrt((x - s[0]) ** 2 + (z - s[2]) ** 2)
+        advance(sliders, boxes, len(boxes), falling, actions)
+        total += before - np.sqrt((x - s[0]) ** 2 + (z - s[2]) ** 2)
+        if lost(s, course, target, every):
+            return total - 6, False, step + 1
+        if touched(s, course, target):
+            if target == last:
+                return total + (LIMIT - step) * 0.2, True, step + 1
+            target = min(target + every, last)
+    return total, False, LIMIT
+
+
+@njit(parallel=True)
+def strolls(nets, old, courses, boxes, begins, lengths):
+    """Returns the rewards, what was finished, and what the first network saw."""
+    many, kept = len(courses), len(old) > 0
+    result, steps = np.zeros((2, len(nets), many)), np.zeros(many, np.int64)
+    views, wanted = np.zeros((many, LIMIT if kept else 0, SEEN)), np.zeros((many, LIMIT if kept else 0, OUTPUTS))
+    for i in prange(len(nets) * many):
+        n, c = i // many, i % many
+        result[0, n, c], result[1, n, c], took = stroll(nets[n], old, courses[c], boxes[c], begins[c], lengths[c], EVERY[c % len(EVERY)], views[c], wanted[c])
+        if n == 0:
+            steps[c] = took
+    return result[0], result[1], views, wanted, steps
+
+
+NOBODY = np.zeros(0)
+
+
+def jumps(net, many=300):
+    """Share of the hardest courses finished, with a checkpoint every 1, 2, 3 and 5 platforms, and with only the finish."""
+    done = strolls(net[None], NOBODY, *draw_courses([1.0] * many, np.random.default_rng(3)))[1][0]
+    return " ".join(f"{done[n::len(EVERY)].mean():.2f}" for n in range(len(EVERY)))
+
+
 # First step: copy the first legs
 
 
@@ -218,59 +283,42 @@ def lessons(net, old, sliders, boxes, falling, errands, buttons, trust, seed):
     return views, wanted, steps
 
 
-def half():
-    return NeuralNetwork([Linear(SEEN, PAIRS), Linear(PAIRS, OUTPUTS)])
-
-
-def whole(genomes):
-    """The whole network of each genome, as in train_mover.py."""
-    genomes = np.atleast_2d(genomes)
-    first = genomes[:, :(SEEN + 1) * PAIRS].reshape(-1, SEEN + 1, PAIRS).transpose(0, 2, 1)
-    second = genomes[:, (SEEN + 1) * PAIRS:].reshape(-1, PAIRS + 1, OUTPUTS).transpose(0, 2, 1).copy()
-    second[:, TURNED < 0, -1] = 0  # no favorite side
-    other = first[:, :, np.r_[MIRROR, SEEN]] * np.r_[SIGNS, 1]
-    end = np.concatenate([second[:, :, :-1], second[:, :, :-1] * TURNED[:, None], second[:, :, -1:]], 2)
-    return np.concatenate([part.reshape(len(genomes), -1) for part in (first, other, end)], 1)
-
-
-def genome(net):
-    first, second = net[:(SEEN + 1) * NEURONS].reshape(NEURONS, SEEN + 1), net[(SEEN + 1) * NEURONS:].reshape(OUTPUTS, NEURONS + 1)
-    return np.r_[first[:PAIRS].T.ravel(), np.c_[second[:, :PAIRS], second[:, -1]].T.ravel()]
-
-
-def flat(one, two):
-    """The whole network, from the two layers that teach() trains."""
-    bias = two.bias.data.ravel() * (1 + TURNED)  # counted once for each half
-    return whole(np.r_[one.weight.data.ravel(), one.bias.data.ravel(), two.weight.data.ravel(), bias])[0]
-
-
-def teach(old, seed=0, rounds=200, many=300, batches=150, kept=900_000, start=None):
+def teach(old, name, start, parkour=None, rounds=200, many=300, batches=150, kept=900_000, seed=0):
+    """start: the network to go on from, such as the one of Parkour, or its layers to start from nothing: 64 or 64x64.
+    parkour: the network to keep copying on the courses, 60 for 300 errands."""
     rng = np.random.default_rng(seed)
     np.random.seed(seed)
     old = np.load(old)["weights"]
-    one, two = half().layers
-    adam = Adam([one.weight, one.bias, two.weight, two.bias])
+    parkour = np.load(parkour)["weights"] if parkour else NOBODY
+    if start.endswith(".npz"):
+        begin = adopt(np.load(start)["weights"])
+        legs = Legs(*layers(begin))
+        legs.load(begin)
+    else:
+        legs = Legs(start.count("x") + 1, int(start.split("x")[0]))
+    adam = Adam(legs.parameters)
     views, wanted, at, full = np.zeros((kept, SEEN), np.float32), np.zeros((kept, OUTPUTS), np.float32), 0, 0
     tests = exam()
     print("first legs", measure(old, tests)[0], flush=True)
     begun = time.time()
     for turn in range(rounds + 1):
-        net = flat(one, two)
+        net = legs.net()
         if turn % 10 == 0:
             text, score = measure(net, tests)
-            print(f"teach {turn:4} | {text} | {time.time() - begun:.0f}s", flush=True)
-            np.savez(KEPT / f"taught-{seed}.npz", weights=net, score=score)
+            print(f"teach {turn:4} | {text} | courses {jumps(net)} | {time.time() - begun:.0f}s", flush=True)
+            np.savez(KEPT / f"taught-{name}-{turn:03}.npz", weights=net, score=score)
         found = lessons(net, old, *draw(many, rng), max(0.05, 1 - turn / 10), int(rng.integers(1 << 30)))
-        for seen, best, steps in zip(*found):
+        found = list(zip(*found))
+        if len(parkour):
+            found += zip(*strolls(net[None], parkour, *draw_courses(rng.uniform(0.4, 1, 60), rng, 0.25))[2:])
+        for seen, best, steps in found:
             place = (at + np.arange(steps)) % kept
             views[place], wanted[place] = seen[:steps], best[:steps]
             at, full = (at + steps) % kept, min(kept, full + steps)
         adam.lr = cosine_decay(turn, rounds, 0.003, 0.0001)
         for _ in range(batches):
             batch = rng.integers(full, size=2048)
-            x, y = views[batch].astype(float), wanted[batch].astype(float)
-            out = two(tanh(one(Tensor(x)))) + two(tanh(one(Tensor(x[:, MIRROR] * SIGNS)))) * TURNED
-            loss = mse_loss(Tensor(y), tanh(out))
+            loss = mse_loss(Tensor(wanted[batch].astype(float)), legs(views[batch].astype(float)))
             adam.zero_grad()
             loss.backward()
             adam.step()
@@ -279,21 +327,30 @@ def teach(old, seed=0, rounds=200, many=300, batches=150, kept=900_000, start=No
 # Second step: evolution
 
 
-def evolve(begin, seed=0, generations=1500, pairs=64, spread=0.025, rate=0.01, many=96):
-    rng = np.random.default_rng(seed)
-    evolution = EvolutionStrategy(half, pairs, spread, rate, weight_decay=0, seed=seed)
-    evolution.center.data[:] = genome(np.load(begin)["weights"])
+def evolve(begin, name, generations=500, pairs=64, spread=0.025, rate=0.004, many=120, share=1.0, seed=0):
+    """share: what the courses of Parkour count for, next to the errands in the rooms.
+    Saves itself every 20 generations: the same command goes on from there."""
+    kept = sorted(KEPT.glob(f"far-{name}-[0-9]*.npz"))
+    first = int(kept[-1].stem[-5:]) if kept else 0
+    rng = np.random.default_rng(seed + first)
+    begin = adopt(np.load(kept[-1] if kept else begin)["weights"])
+    shape = layers(begin)
+    evolution = EvolutionStrategy(half(*shape), pairs, spread, rate, weight_decay=0, seed=seed + first)
+    evolution.center.data[:] = genome(begin)
     evolution._draw()
     tests, begun = exam(), time.time()
-    for generation in range(generations + 1):
+    for generation in range(first, generations + 1):
         if generation % 20 == 0:
-            net = whole(evolution.center.data)[0]
+            net = whole(evolution.center.data, *shape)[0]
             text, score = measure(net, tests)
-            print(f"evolve {generation:4} | {text} | {time.time() - begun:.0f}s", flush=True)
-            np.savez(KEPT / f"far-{seed}-{generation:05}.npz", weights=net, score=score)
+            print(f"evolve {generation:4} | {text} | courses {jumps(net)} | {time.time() - begun:.0f}s", flush=True)
+            np.savez(KEPT / f"far-{name}-{generation:05}.npz", weights=net, score=score)
         evolution.optimizer.lr = cosine_decay(generation, generations, rate, rate / 5)
-        evolution.step(trials(whole(evolution.genomes), *draw(many, rng))[0].mean(1))
+        nets = whole(evolution.genomes, *shape)
+        grades = trials(nets, *draw(many, rng))[0].mean(1)
+        courses = strolls(nets, NOBODY, *draw_courses(rng.uniform(0.6, 1, 40), rng, 0.25))[0].mean(1)
+        evolution.step(grades / grades.std() + share * courses / courses.std())
 
 
 if __name__ == "__main__":
-    {"teach": teach, "evolve": evolve}[sys.argv[1]](sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 0)
+    {"teach": teach, "evolve": evolve}[sys.argv[1]](*sys.argv[2:])

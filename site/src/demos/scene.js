@@ -5,7 +5,7 @@
 //   stage.render(canvas);                                once per frame, any canvas sized with CSS
 // Set stage.scene.background to null to let the page show through.
 // createStage(10, 512, { bloom: 0.6, daylight: 0.4 }) dims the lamps and makes neon() spill light around it. It
-// costs more to draw. It also shades corners and whatever touches something else, and softens the
+// costs more to draw. It also shades corners and whatever touches something else (shade: 0.35 for less of it), and softens the
 // brightest colors. vignette: 0.3 also darkens its corners. dusk: 1 is the light just after sunset: dark, violet in the shade,
 // rose where the sun was, and soft shafts that come down from the top left. mist: 0.5 lays a thin mist on the ground, half
 // opaque where it is thick: stage.mist.set(x, z, seconds) opens it around a point, and makes it drift.
@@ -14,7 +14,7 @@
 // browsers limit how many 3D canvases a page can have.
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, DataUtils, DirectionalLight, DepthTexture, HalfFloatType, HemisphereLight, MathUtils, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Points, PointsMaterial, RedFormat, RepeatWrapping, RGFormat, Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, UniformsUtils, Vector2, Vector3, WebGLRenderer,
+  MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Points, PointsMaterial, RedFormat, RepeatWrapping, RGFormat, Scene, ShaderChunk, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, UniformsUtils, Vector2, Vector3, WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -75,10 +75,19 @@ export function grain(repeat, strength) {
   return texture;
 }
 
-// Large pieces of metal or stone are never the same everywhere: stains, duller spots and a few scratches, on whatever is
-// drawn with this material. size is the width of the pattern, in the units of the shape.
+// GLSL: bends `normal` as if the surface were `high` tall there, in the units of the scene. high has to come from a texture.
+export const BUMP = `vec3 bumped(vec3 normal, float high) {
+  vec3 ahead = dFdx(-vViewPosition), aside = dFdy(-vViewPosition);
+  vec3 a = cross(aside, normal), b = cross(normal, ahead);
+  float turn = dot(ahead, a);
+  return normalize(abs(turn) * normal - sign(turn) * (dFdx(high) * a + dFdy(high) * b));
+}`;
+
+// Large pieces of metal or stone are never the same everywhere: stains, duller spots, small hollows and a few scratches, on
+// whatever is drawn with this material. size is the width of the pattern, in the units of the shape;
+// relief is how deep the hollows are, for a pattern 1 wide.
 let stains;
-export function worn(material, size) {
+export function worn(material, size, relief = 0.0012) {
   stains ??= drawnTexture(512, (ctx) => {
     ctx.fillStyle = '#808080';
     ctx.fillRect(0, 0, 512, 512);
@@ -102,16 +111,23 @@ export function worn(material, size) {
   material.onBeforeCompile = (shader) => {
     onBeforeCompile(shader);
     shader.uniforms.stains = { value: stains };
+    shader.uniforms.drift = { value: driftTexture() };
     shader.vertexShader = `varying vec2 stainSpot;\n${shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       stainSpot = (abs(normal.x) > 0.6 ? position.zy : abs(normal.y) > 0.6 ? position.xz : position.xy) / ${size.toFixed(2)};
       #ifdef USE_INSTANCING
         stainSpot += fract(float(gl_InstanceID) * vec2(0.618, 0.414));
       #endif`)}`;
-    shader.fragmentShader = `uniform sampler2D stains;\nvarying vec2 stainSpot;\n${shader.fragmentShader
-      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat stain = texture2D(stains, stainSpot).r;\ndiffuseColor.rgb *= 0.5 + stain;')
+    shader.fragmentShader = `uniform sampler2D stains, drift;\nvarying vec2 stainSpot;\n${shader.fragmentShader
+      .replace('void main() {', `${BUMP}\nvoid main() {`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float broad = texture2D(drift, stainSpot * 0.61).r;
+        float small = texture2D(drift, stainSpot.yx * 2.3 + 0.25 * broad).r; // one noise bent by the other: no two spots look alike
+        float stain = texture2D(stains, stainSpot).r + 0.55 * (broad - 0.5) + 0.35 * (small - 0.5);
+        diffuseColor.rgb *= 0.5 + stain;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal = bumped(normal, ${(size * relief).toFixed(5)} * small);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + 0.7 * (0.5 - stain), 0.1, 1.0);')}`;
   };
-  material.customProgramCacheKey = () => `worn ${size} ${onBeforeCompile}`;
+  material.customProgramCacheKey = () => `worn ${size} ${relief} ${onBeforeCompile}`;
   return material;
 }
 
@@ -227,18 +243,20 @@ const CORNERS = {
       vec3 across = shorter(place(spot + vec2(dot1.x, 0.0)) - here, here - place(spot - vec2(dot1.x, 0.0)));
       vec3 along = shorter(place(spot + vec2(0.0, dot1.y)) - here, here - place(spot - vec2(0.0, dot1.y)));
       vec3 facing = normalize(cross(across, along) + 1e-9);
+      // Looks close first, then farther and farther: small gaps and large hollows are both dark.
       vec2 round = 0.5 * reach * vec2(lens[0][0], lens[1][1]) / -here.z;
       // 16 different turns, in squares of 4 dots that the next pass blends.
       vec2 cell = mod(floor(gl_FragCoord.xy), 4.0);
       float turn = mod(cell.x * 5.0 + cell.y * 7.0 + cell.x * cell.y * 2.0, 16.0) * 0.3927;
       float hidden = 0.0;
       for (int n = 0; n < 12; n++) {
-        float far = (float(n) + 0.5) / 12.0;
+        float far = pow((float(n) + 0.5) / 12.0, 1.5);
         float angle = turn + float(n) * 2.4;
         vec3 way = place(spot + round * far * vec2(cos(angle), sin(angle))) - here;
         float gap = dot(way, way);
-        hidden += max(0.0, dot(way, facing) - 0.03 * reach) / (gap + 0.02 * reach * reach) * max(0.0, 1.0 - gap / (reach * reach));
+        hidden += max(0.0, dot(way, facing) - 0.02 * reach) / (gap + 0.008 * reach * reach) * max(0.0, 1.0 - gap / (reach * reach));
       }
+      hidden *= 1.0 - smoothstep(40.0, 60.0, -here.z); // mountains bring their own shade
       gl_FragColor = vec4(max(0.0, 1.0 - hidden * reach * 0.13), -here.z, 0.0, 1.0);
     }`,
 };
@@ -287,7 +305,7 @@ const FINISH = {
       float solid = clamp(drawn.a, 0.0, 1.0); // less than 1 where the page shows through
       vec3 light = max(drawn.rgb, 0.0) / max(solid, 0.001);
       float peak = max(light.r, max(light.g, light.b));
-      light *= mix(1.0, texture2D(corners, spot).r, depth * (1.0 - smoothstep(0.6, 1.2, peak))); // lamps have no shade
+      light *= mix(1.0, pow(texture2D(corners, spot).r, 1.9), depth * (1.0 - smoothstep(0.6, 1.2, peak))); // lamps have no shade
       peak = max(light.r, max(light.g, light.b));
       if (mist > 0.0) {
         vec4 point = unlens * vec4(vec3(spot, texture2D(depths, spot).r) * 2.0 - 1.0, 1.0);
@@ -350,6 +368,31 @@ class CornersPass extends Pass {
   }
 }
 
+// The farther something is above the ground, the softer the edge of its shadow, as under a real lamp: a few looks around each
+// point tell whether what hides the light is near or far, then the edge is drawn that wide. shadow.radius says how many dots
+// of the shadow a tile takes: all of them for the sun, whose shadow is 40 tiles deep; one tile away from it for a spotlight,
+// see softSpot(). A spotlight with a small radius keeps the shadow of Three.js.
+ShaderChunk.shadowmap_pars_fragment = ShaderChunk.shadowmap_pars_fragment
+  .replace('float shadow = 1.0;', 'float shadow = 1.0;\nfloat away = shadowCoord.w;')
+  .replace(/shadow = \([^;]*0, 5, phi[^;]*;/, (plain) => `bool sunny = abs(away - 1.0) < 1e-5;
+  if (sunny || shadowRadius > 100.0) {
+    float tile = shadowRadius * texelSize.x / away;
+    float deep = sunny ? 0.025 : (1.07 - shadowCoord.z) / away; // what a tile is worth in z
+    vec2 far = vec2(0.0);
+    for (int n = 0; n < 3; n++) {
+      vec2 at = shadowCoord.xy + vogelDiskSample(n, 3, phi) * 0.2 * tile;
+      far += vec2(texture(shadowMap, vec3(at, shadowCoord.z - 0.6 * deep)), texture(shadowMap, vec3(at, shadowCoord.z - 2.4 * deep)));
+    }
+    float wide = 0.02 + dot(1.0 - far / 3.0, vec2(0.05, 0.13)); // half of the edge, in tiles
+    shadow = 0.0;
+    for (int n = 0; n < 6; n++) {
+      vec2 at = vogelDiskSample(n, 6, phi) * wide;
+      shadow += texture(shadowMap, vec3(shadowCoord.xy + at * tile, shadowCoord.z - 0.8 * length(at) * deep));
+    }
+    shadow /= 6.0;
+  } else { ${plain} }`);
+export const softSpot = (light) => (light.shadow.radius = light.shadow.mapSize.x / (2 * Math.tan(light.angle)));
+
 // Drawings in 2D over the picture of a canvas: overlays.set(canvas, [(ctx, camera) => ...]). They are called after each picture.
 export const overlays = new WeakMap();
 
@@ -397,7 +440,7 @@ async function drawReflections() {
 
 // A square field of `size` tiles, x to the right and z down, lit from the top left. All colors come from the
 // variables of global.css. null without 3D support.
-export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vignette = 0, dusk = 0, mist = 0 } = {}) {
+export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vignette = 0, dusk = 0, mist = 0, shade = 1 } = {}) {
   try {
     renderer ??= new WebGLRenderer({ antialias: true, alpha: true });
   } catch {
@@ -418,7 +461,6 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
   sun.target.position.set(size / 2, 0, size / 2);
   sun.castShadow = true;
   sun.shadow.mapSize.set(shadowDetail, shadowDetail);
-  sun.shadow.radius = 3;
   sun.shadow.normalBias = 0.03;
   sun.shadow.camera.near = 0.1;
   sun.shadow.camera.far = 40;
@@ -434,6 +476,7 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
       covered = reach;
       Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach });
       sun.shadow.camera.updateProjectionMatrix();
+      sun.shadow.radius = shadowDetail / (2 * reach);
     }
     if (!close && !moved) return;
     // By whole dots of the shadow, or its edges would tremble.
@@ -459,7 +502,7 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
 
   function aim() {
     const [x, z, width, tilt] = view;
-    if (corners) corners.reach = width * 0.05;
+    if (corners) corners.reach = width * 0.08;
     cover(view);
     camera.up.set(0, tilt ? 1 : 0, tilt ? 0 : -1); // straight down, the vertical is no guide
     const distance = width / 2 / camera.aspect / Math.tan(MathUtils.degToRad(camera.fov / 2));
@@ -485,6 +528,7 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
     finish.needsSwap = false; // or every other picture would get the shade of the one before
     finish.uniforms.corners.value = corners.targets[1].texture;
     finish.uniforms.vignette.value = vignette;
+    finish.uniforms.depth.value = shade;
     finish.uniforms.shafts.value = violet.lerp(rose, 0.3).multiplyScalar(0.09 * dusk);
     finish.uniforms.mist.value = mist;
     if (mist) {

@@ -25,10 +25,11 @@ test('the results are those of the networks on the website', () => {
 
 test('Hoot, Pong and Racer also have the results of the AIs on the website', () => {
   const history = read('history/hoot.json');
+  const boosted = read('hoot/boost.json').right;
   for (const { seen, table, found } of read('results/hoot.json')) {
     const all = table.flat().reduce((a, b) => a + b);
     const right = (100 * found.reduce((a, b) => a + b)) / all;
-    assert.ok(Math.abs(right - history.find(({ trees }) => trees === seen).right[1]) < 0.06, `${seen} trees`);
+    assert.ok(Math.abs(right - (seen === 'XGBoost' ? boosted : history.find(({ trees }) => trees === seen).right)[1]) < 0.06, `Hoot, ${seen}`);
   }
   // Pong plays again, with more games: close to the scores of the training, not the same.
   const files = (project) => readdirSync(new URL(`${project}/`, data)).sort().map((file) => read(`${project}/${file}`));

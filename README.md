@@ -21,7 +21,7 @@ The AIs were saved at several points of their training, from the first tries to 
 - **Mover**: a sliding cube carries a block from A to B in closed rooms, jumping with it, and sometimes using another block as a step.
 - **Cat and Mouse**: two sliding blocks, each with its own network, learn to chase and to escape in closed rooms. Watch them, or take the place of either one.
 - **Rocket**: say go, left or right, and climb to orbit between parachutes, planes and satellites. A small network with a memory, a GRU, hears the three words, inside the browser.
-- **Hoot**: think of an animal, and a robot owl finds it with yes or no questions. It is a random forest of 1, 4 or 16 decision trees, all of them on screen.
+- **Hoot**: think of an animal, and a robot owl finds it with yes or no questions. It is a random forest of 1, 4 or 16 decision trees, all of them on screen, or an XGBoost.
 
 ## Other projects
 

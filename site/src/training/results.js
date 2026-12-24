@@ -78,7 +78,7 @@ export const exams = {
     note: ({ table }) => ['Any other word should do nothing. Out of {n}, {moved} still moved the rocket.', { n: sum(table[3]), moved: sum(table[3].slice(0, 3)) }],
   },
   hoot: {
-    legend: 'Trees that vote',
+    legend: 'Trees that vote, or XGBoost',
     main: 'of the animals found, out of {n} games with made-up players who are wrong 1 time in 20.',
     right: ({ table, found }) => (100 * sum(found)) / sum(table.flat()),
     asked: 6,
@@ -102,7 +102,7 @@ const confusion = (project) => async (data, { t, number, lang }) => {
       const { table, seen } = stage;
       const score = right ? right(stage) : accuracy(table, asked);
       return {
-        name: number(seen),
+        name: typeof seen === 'string' ? seen : number(seen),
         small: t('{n}% right', { n: number(score, 1) }),
         score: percent(score),
         text: t(main, { n: number(sum(table.slice(0, asked).flat())) }),

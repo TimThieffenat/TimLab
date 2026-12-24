@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Mover, ROOMS } from '../src/demos/mover/game.js';
+import { Planned } from '../src/demos/mover/plan.js';
 import { randomRoom } from '../src/demos/mover/random.js';
 import { predict } from '../src/demos/neurotrain.js';
 
@@ -26,24 +27,28 @@ test('the block is carried exactly as in Python', () => {
   }
 });
 
-test('the last head presses the button about as often as the page says', () => {
-  const { legs, timeline } = read('../src/data/timelines/mover.json');
-  const { head, won } = timeline.at(-1);
-  let seed = 1;
-  const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  ROOMS.forEach(({ name }, n) => {
-    let count = 0;
-    for (let i = 0; i < 15; i++) {
-      const game = new Mover(randomRoom(name, rng));
-      while (!game.done) {
-        if (!game.errand) game.think(head);
-        game.step(predict(legs, game.observe()));
+const FOLDER = '../src/data/timelines/mover/';
+for (const file of ['../src/data/timelines/mover.json', ...readdirSync(new URL(FOLDER, import.meta.url)).map((name) => FOLDER + name)]) {
+  const { version, legs, timeline } = read(file);
+  test(`${version}: it presses the button about as often as the page says`, () => {
+    const last = timeline.at(-1);
+    let seed = 1;
+    const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    last.won.forEach((share, n) => {
+      const { name } = ROOMS[n];
+      let count = 0;
+      for (let i = 0; i < 15; i++) {
+        const game = new (legs ? Mover : Planned)(randomRoom(name, rng));
+        while (!game.done) {
+          if (legs && !game.errand) game.think(last.head);
+          game.step(predict(legs ?? last.legs, game.observe()));
+        }
+        count += Number(game.won);
       }
-      count += Number(game.won);
-    }
-    assert.ok(Math.abs((100 * count) / 15 - won[n]) < 40, `${name}: ${count} of 15, ${won[n]}%`);
+      assert.ok(Math.abs((100 * count) / 15 - share) < 40, `${name}: ${count} of 15, ${share}%`);
+    });
   });
-});
+}
 
 test('rooms drawn at random can be played: nothing overlaps, and what has to be reached is on a floor', () => {
   let seed = 1;

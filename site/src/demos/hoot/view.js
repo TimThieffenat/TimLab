@@ -1,5 +1,6 @@
 // Draws Hoot in its forest at dusk. Each tree is a real one from forest.json: a branch for each answer, a bunch of leaves
-// for each end. What the answers exclude falls to the ground, and light climbs to what is left.
+// for each end. What the answers exclude falls to the ground, and light climbs to what is left. With XGBoost, the small
+// trees of the animal that is ahead take their place.
 import { CylinderGeometry, DirectionalLight, Fog, Group, InstancedMesh, Mesh, Object3D, Vector3 } from 'three';
 import { color, createStage, overlays, paint } from '../scene.js';
 import { mountains, stars, sunset } from '../sky.js';
@@ -23,6 +24,11 @@ const PLACES = {
   }),
 };
 
+const GROVE = [9, 8, 7, 6].flatMap((count, row) => Array.from({ length: count }, (_, n) => {
+  const off = spread[(n * 5 + row * 3) % spread.length];
+  return [[3.2, 5.2, 6, 6.6][row] + (n * [11.6, 9.2, 7.4, 6][row]) / (count - 1) + off, [-1.5, 3, 6.8, 10][row] + off, [3.9, 3.4, 3, 2.7][row] + 0.5 * off];
+}));
+
 function many(geometry, material, spots) {
   const mesh = new InstancedMesh(geometry, material, spots.length);
   const spot = new Object3D();
@@ -39,8 +45,8 @@ function many(geometry, material, spots) {
   return mesh;
 }
 
-// null without 3D support. label(tree) is what is written above a tree: { text, good }, or nothing.
-export function createHootView(canvas, trees, label) {
+// treesOf(animal): its trees in XGBoost, for setCount('boost'). null without 3D support. label(tree) is what is written above a tree: { text, good }, or nothing.
+export function createHootView(canvas, trees, label, treesOf) {
   const stage = createStage(FIELD, 2048, { bloom: 0.4, daylight: 0.8, vignette: 0.3, dusk: 1 });
   if (!stage) return null;
   const { scene, sun, look, render } = stage;
@@ -77,22 +83,39 @@ export function createHootView(canvas, trees, label) {
   stump.castShadow = stump.receiveShadow = true;
   world.add(owl.group, stump);
 
-  const { grown, show, move } = createForest(world, trees);
+  const forest = createForest(world, trees);
+  const { grown } = forest;
+  let grove = null;
   let count = 0;
   function setCount(next) {
     const first = !count;
     count = next;
     grown.forEach((tree, n) => {
-      const wanted = PLACES[count][n];
+      const wanted = PLACES[count]?.[n];
       if (wanted && (first || !tree.group.visible || calm)) tree.place = [wanted[0], wanted[1], first || calm ? wanted[2] : 0]; // a new tree grows from the ground
       tree.wanted = wanted ?? [tree.place[0], tree.place[1], 0];
     });
+    if (count !== 'boost') grove = grove?.clear();
+  }
+
+  function show(reading, asked) {
+    if (count !== 'boost') return forest.show(reading, asked);
+    if (grove?.favorite !== reading.favorite) {
+      grove?.clear();
+      grove = { favorite: reading.favorite, ...createForest(world, treesOf(reading.favorite)) };
+      grove.grown.forEach((tree, n) => {
+        tree.wanted = GROVE[n];
+        tree.place = calm ? GROVE[n] : [GROVE[n][0], GROVE[n][1], 0.4 * GROVE[n][2]];
+      });
+    }
+    grove.show(reading, asked);
   }
 
   const letters = getComputedStyle(document.documentElement).getPropertyValue('--display');
   overlays.set(canvas, [(ctx, camera) => {
     const dot = canvas.width / canvas.clientWidth;
     const small = count === 16;
+    if (count === 'boost') return;
     if (small && canvas.clientWidth < 520) return; // sixteen names would hide the trees of a phone
     const line = (small ? 13 : 19) * dot;
     ctx.font = `700 ${line}px ${letters}`;
@@ -125,7 +148,7 @@ export function createHootView(canvas, trees, label) {
       clock += calm ? 0 : elapsed;
       breeze.value = clock / 1000;
       const ease = calm ? 1 : 1 - Math.exp(-elapsed / 220);
-      for (const tree of grown) {
+      for (const tree of [...grown, ...(grove?.grown ?? [])]) {
         tree.place = tree.place.map((value, axis) => value + (tree.wanted[axis] - value) * ease);
         const [x, z, high] = tree.place;
         const visible = high > 0.02;
@@ -133,7 +156,7 @@ export function createHootView(canvas, trees, label) {
         tree.group.visible = visible;
         tree.group.position.set(x, 0, z);
         tree.group.scale.setScalar(high);
-        if (visible) move(tree, elapsed);
+        if (visible) forest.move(tree, elapsed);
       }
       owl.update({ elapsed: calm ? 0 : elapsed, mood, look: gaze });
       look(FIELD / 2, FIELD / 2, FIELD, 1.4);

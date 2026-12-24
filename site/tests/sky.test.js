@@ -17,7 +17,7 @@ test('the mountains are the same at both ends, so that copies meet, and always t
   for (let start = 0; start < places.count; start += wide) {
     const end = start + wide - 1;
     assert.ok(Math.abs(places.getX(end) - places.getX(start) - 60) < 1e-4);
-    for (const [list, axes] of [[places, [1, 2]], [normals, [0, 1, 2]], [colors, [0, 1, 2]], [cover, [0, 1]]]) {
+    for (const [list, axes] of [[places, [1, 2]], [normals, [0, 1, 2]], [colors, [0, 1, 2]], [cover, [0, 1, 2]]]) {
       for (const axis of axes) assert.equal(list.getComponent(end, axis), list.getComponent(start, axis));
     }
   }

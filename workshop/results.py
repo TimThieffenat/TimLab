@@ -69,9 +69,10 @@ def rocket():
 
 
 def hoot():
-    """The same made-up visitors as the curve of train_hoot.py: 8 for each animal, wrong 1 time in 20."""
+    """The same made-up visitors as the exams of train_hoot.py and train_hoot_boost.py: 8 for each animal, wrong 1 time in 20."""
     from games.animals import ANIMALS
     from train_hoot import Reader, visitors
+    from train_hoot_boost import load
 
     names = list(ANIMALS)
     # The groups of games/animals.py, by their first animal: mammals, birds, reptiles and amphibians, fish, and without bones, in the sea and on land.
@@ -81,12 +82,12 @@ def hoot():
     right = np.repeat(np.arange(len(names)), 8)
     answers = visitors(right, np.random.default_rng(2000))
     stages = []
-    for trees in (1, 4, 16):
-        given, _ = Reader(forest[:trees]).play(answers)
+    for seen, reader in [*((trees, Reader(forest[:trees])) for trees in (1, 4, 16)), ("XGBoost", load())]:
+        given, _ = reader.play(answers)
         mistakes = count(right, given, len(names)) * (1 - np.eye(len(names), dtype=int))
         most = np.unravel_index(mistakes.argmax(), mistakes.shape)
         stages.append({
-            "seen": trees,
+            "seen": seen,
             "table": count(group[right], group[given], len(firsts)).tolist(),
             "found": np.bincount(group[right], given == right).astype(int).tolist(),  # the very animal, for each group
             "mistake": [int(most[0]), int(most[1]), int(mistakes[most])],  # the most common one: the animal, the guess, how many times

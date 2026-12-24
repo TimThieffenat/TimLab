@@ -1,11 +1,13 @@
 ---
-// Hoot, a robot owl, guesses the animal the visitor thinks of. Its random forest has 1, 4 or 16 trees, all on the picture.
-// The trees are in src/data/hoot, written by workshop/train_hoot.py, and read by forest.js.
+// Hoot, a robot owl, guesses the animal the visitor thinks of, with a random forest of 1, 4 or 16 trees, all on the picture,
+// or with XGBoost. Both are in src/data/hoot, written by workshop/train_hoot.py and train_hoot_boost.py, and read by forest.js
+// and boost.js.
 import '../game.css';
 import './bubble.css';
 import history from '../../data/history/hoot.json';
 import { language } from '../../language.js';
 import Victory from '../Victory.astro';
+import { right as boosted } from './boost.js';
 import { animals, questions } from './forest.js';
 
 const { t, lang } = language(Astro);
@@ -52,14 +54,16 @@ const right = (trees) => Math.round(history.find((row) => row.trees === trees)!.
       <button type="button" class="button" data-again>{t('Start again')}</button>
     </div>
     <fieldset class="pick trees">
-      <legend>{t('Trees that vote')}</legend>
+      <legend>{t('Trees that vote, or XGBoost')}</legend>
       <div>
         {[1, 4, 16].map((trees) => (
-          <label><input type="radio" name="trees" value={trees} checked={trees === 16} /><span><b>{trees}</b><small>{t('{n}% right', { n: right(trees) })}</small></span></label>
+          <label><input type="radio" name="trees" value={trees} checked={trees === 16} /><span><b>{trees}</b><small>{t('{n}%', { n: right(trees) })}</small></span></label>
         ))}
+        <label><input type="radio" name="trees" value="boost" /><span><b>XGBoost</b><small>{t('{n}%', { n: Math.round(boosted) })}</small></span></label>
       </div>
     </fieldset>
-    <p class="hint">{t('Under each number: how often it finds the animal when 1 answer in 20 is wrong. Change it at any time, your answers stay.')}</p>
+    <p class="hint">{t('Under each one: the animals it finds when 1 answer in 20 is wrong.')}</p>
+    <p class="hint" data-grove hidden></p>
     <details class="known">
       <summary>{t('The {n} animals it knows', { n: animals.length })}</summary>
       <p>{listed.map(({ name }) => name).join(', ')}.</p>
@@ -72,6 +76,7 @@ const right = (trees) => Math.round(history.find((row) => row.trees === trees)!.
   import { t } from '../../translate.js';
   import { watchVisible } from '../scene.js';
   import { createVictory } from '../victory.js';
+  import { readBoost, treesOf } from './boost.js';
   import { best, questions as asked, read, trees, truth } from './forest.js';
   import { createHootView } from './view.js';
 
@@ -94,7 +99,7 @@ const right = (trees) => Math.round(history.find((row) => row.trees === trees)!.
 
   let known: (number | undefined)[]; // the answers, by question
   let order: number[]; // the questions, in the order they were asked
-  let now: ReturnType<typeof read>;
+  let now: ReturnType<typeof read> | ReturnType<typeof readBoost>;
   let guess = -1; // what Hoot has said it is
   let over = false;
   let mood = 'idle';
@@ -102,12 +107,16 @@ const right = (trees) => Math.round(history.find((row) => row.trees === trees)!.
   let gaze = [0, 0];
   let wait = 0;
 
-  const count = () => Number(sizes.find((input) => input.checked)!.value);
+  const count = () => {
+    const { value } = sizes.find((input) => input.checked)!;
+    return value === 'boost' ? value : Number(value);
+  };
+  const readWith = (size: number | 'boost') => (size === 'boost' ? readBoost(known) : read(size, known));
   const view = createHootView(canvas, trees, (tree: number) => {
     if (!order.length) return;
-    const favorite = best(now.trees[tree].votes);
+    const favorite = best((now as ReturnType<typeof read>).trees[tree].votes);
     return { text: animals[favorite], good: favorite === best(now.votes) };
-  });
+  }, treesOf);
 
   function feel(next: string) {
     mood = next;
@@ -129,7 +138,7 @@ const right = (trees) => Math.round(history.find((row) => row.trees === trees)!.
     const size = count();
     find('[data-count]').textContent = String(order.length);
     find('[data-state]').textContent = t(order.length === 1 ? 'question answered' : 'questions answered');
-    find('[data-heading]').textContent = size === 1 ? t('What its tree thinks') : t('The votes of its {n} trees', { n: size });
+    find('[data-heading]').textContent = size === 'boost' ? t('How sure XGBoost is') : size === 1 ? t('What its tree thinks') : t('The votes of its {n} trees', { n: size });
     const first = [...now.votes.keys()].sort((a, b) => now.votes[b] - now.votes[a]).slice(0, SHOWN);
     find('[data-votes]').replaceChildren(...first.map((n) => {
       const line = document.createElement('li');
@@ -138,13 +147,16 @@ const right = (trees) => Math.round(history.find((row) => row.trees === trees)!.
       line.append(Object.assign(document.createElement('span'), { textContent: order.length ? animals[n] : '–' }), Object.assign(document.createElement('b'), { textContent: t('{n}%', { n: Math.round(100 * share) }) }));
       return line;
     }));
+    const grove = find('[data-grove]');
+    grove.hidden = size !== 'boost' || !order.length;
+    grove.textContent = t('In the picture: the 30 small trees that give or take away points for one animal, {animal}.', { animal: animals[first[0]] });
     find<HTMLButtonElement>('[data-back]').disabled = !order.length || over;
   }
 
   // Reads the forest again: after an answer, or with more or fewer trees.
   function think(slow = true) {
     const size = count();
-    now = read(size, known);
+    now = readWith(size);
     view?.setCount(size);
     view?.show(now, order.length);
     tellVotes();
@@ -178,8 +190,8 @@ const right = (trees) => Math.round(history.find((row) => row.trees === trees)!.
   }
 
   // What each size of forest says with these answers.
-  const verdicts = () => [1, 4, 16].map((size) => ({ size, said: best(read(size, known).votes) }));
-  const compare = () => verdicts().map(({ size, said }) => (size === 1 ? t('1 tree says {animal}', { animal: animals[said] }) : t('{n} trees say {animal}', { n: size, animal: animals[said] }))).join(', ');
+  const verdicts = () => ([1, 4, 16, 'boost'] as const).map((size) => ({ size, said: best(readWith(size).votes) }));
+  const compare = () => verdicts().map(({ size, said }) => (size === 'boost' ? t('XGBoost says {animal}', { animal: animals[said] }) : size === 1 ? t('1 tree says {animal}', { animal: animals[said] }) : t('{n} trees say {animal}', { n: size, animal: animals[said] }))).join(', ');
 
   for (const button of root.querySelectorAll<HTMLButtonElement>('[data-answer]')) {
     button.addEventListener('click', () => {
@@ -240,7 +252,9 @@ const right = (trees) => Math.round(history.find((row) => row.trees === trees)!.
     const found = verdicts().filter(({ said }) => said === real).map(({ size }) => size);
     say(other.length ? t('{animal}! I expected other answers:', { animal: Name(real) }) : t('{animal}! Your answers fit, my trees got lost.', { animal: Name(real) }));
     const lines = other.slice(0, 3).map((question) => `${questions[question]} ${t(truth(real, question) ? 'Yes' : 'No')}`);
-    if (found.at(-1)! > 1) lines.push(t('With the same answers, {n} trees find it.', { n: found.at(-1) }));
+    const last = found.at(-1);
+    if (last === 'boost') lines.push(t('With the same answers, XGBoost finds it.'));
+    else if (last && last > 1) lines.push(t('With the same answers, {n} trees find it.', { n: last }));
     find('[data-why]').replaceChildren(...lines.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
   });
 
@@ -288,8 +302,9 @@ const right = (trees) => Math.round(history.find((row) => row.trees === trees)!.
   .votes :global(li::before), .votes :global(li::after) { content: ''; position: absolute; left: 0; bottom: 0; width: 100%; height: 4px; background: var(--night); }
   .votes :global(li::after) { background: var(--sun); transform: scaleX(var(--share)); transform-origin: left; transition: transform 0.4s; }
   .votes :global(li:first-child) { font-weight: 700; }
-  .trees div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
+  .trees div { display: grid; grid-template-columns: repeat(3, 1fr) 1.6fr; gap: 0.4rem; }
   .hint { margin-top: -0.6rem; font-size: var(--size-small); }
+  .known summary { white-space: normal; }
   .known p { max-height: 11rem; margin-top: 0.6rem; overflow-y: auto; font-size: var(--size-small); }
   @media (max-width: 64rem) {
     .hoot { grid-template-columns: minmax(0, 1fr); }
@@ -301,6 +316,9 @@ const right = (trees) => Math.round(history.find((row) => row.trees === trees)!.
     .hoot .bubble::before { top: auto; right: auto; bottom: 100%; left: 12%; width: 1.4rem; height: 0.8rem; margin: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
     .bubble .buttons { flex-wrap: wrap; }
     .bubble .button { flex: auto; }
+  }
+  @media (max-width: 24rem) {
+    .trees div { grid-template-columns: repeat(2, 1fr); }
   }
   @media (prefers-reduced-motion: reduce) {
     .votes :global(li::after) { transition: none; }

@@ -231,8 +231,8 @@ export const measures = {
       text: 'How often the button is pressed in time, in 60 rooms of each kind that it never saw. The network that moves the cube is already trained and does not change: only the one that chooses what to do is learning.',
       moments: [
         { at: 0, line: 0, title: 'It tries anything', text: 'Before any practice, it never presses the button, in any of the seven kinds of rooms.' },
-        { at: 30_000, line: 0, title: 'More than walls', text: 'So far it has mostly practiced rooms with a wall. Yet it already gets over gaps and up the stairs, 9 times out of 10.' },
-        { at: 90_000, line: 1, title: 'A block can be a step', text: 'In 15,000 rooms, the score of the hard rooms goes from 1 out of 10 to 6 out of 10. It has found out what the gray block is for.' },
+        { at: 75_000, line: 0, title: 'One block is easy', text: 'Walls, low steps, gaps and stairs: it solves at least 9 out of 10 of each. In the hard rooms, the gray block does not help it much yet.' },
+        { at: 90_000, line: 1, title: 'A block can be a step', text: 'In 15,000 rooms, the score of the hard rooms goes from 27% to 75%. It has found out what the gray block is for.' },
         { at: 120_000, line: 1, title: 'All seven kinds', text: 'From here on, it presses the button in at least 9 rooms out of 10, whatever the kind.' },
       ],
     },
@@ -323,9 +323,9 @@ export const measures = {
         lines: lines('right'),
         text: 'How often the forest finds the right animal, by the number of trees that vote. Each point comes from 1,056 new made-up players, who also answer “not sure” 1 time in 20.',
         moments: [
-          { at: 1, line: 1, title: 'Alone, one slip is enough', text: 'One tree finds 75% of the animals when every answer is right, but only 51% when 1 in 20 is wrong.' },
-          { at: 4, line: 1, title: 'Four already help a lot', text: 'They reach 71%. A mistake that fools one tree often leaves the others on the right side.' },
-          { at: 11, line: 1, title: 'More would hardly help', text: 'From 11 trees on, the curve stays around 80%. Sixteen are enough.' },
+          { at: 1, line: 1, title: 'Alone, one slip is enough', text: 'One tree finds 80% of the animals when every answer is right, but only 53% when 1 in 20 is wrong.' },
+          { at: 4, line: 1, title: 'Four already help a lot', text: 'They reach 72%. A mistake that fools one tree often leaves the others on the right side.' },
+          { at: 11, line: 1, title: 'More would hardly help', text: 'From 11 trees on, the curve stays close to 80%. Sixteen are enough.' },
         ],
       },
       {

@@ -14,7 +14,7 @@ const SIDES = 240; // of a circle
 
 export const still = 6;
 export const size = WIDTH * SCALE;
-export const light = { bloom: 0.45, daylight: 0.7 };
+export const light = { bloom: 0.45, daylight: 0.7, shade: 0.35 }; // the mountains bring their own shade
 
 const place = (object, [x, y], above) => object.position.set(x * SCALE, ground(x * SCALE, y * SCALE + TOP) + above, y * SCALE + TOP);
 

@@ -1,8 +1,8 @@
 // Rock, for the mountains of every scene and for the stones on the ground.
 //   rocky(paint(0xffffff, { vertexColors: true }), { top: color('--mist'), tile: 6 })   cracks and beds, `top` lies on what is flat
 //   new InstancedMesh(stones(), stone(), 200)                                           a stone and two pebbles, 1 wide, on the ground
-// The shape gives, for each point, a `cover` of two numbers: how much of `top` it can hold (it starts above 0), and how
-// open to the sky it is (1 is flat ground, less is a hollow).
+// The shape gives, for each point, a `cover` of three numbers: how much of `top` it can hold (it starts above 0), how open to
+// the sky it is close by (1 is flat ground, less is a hollow), and how much light it gets from further away (daylight()).
 import { BufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter, MathUtils, RepeatWrapping, Vector3, Vector4 } from 'three';
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -57,7 +57,7 @@ function crackedTexture() {
 export function rocky(material, { top, tile, depth = 1, side = 0, above = 1 }) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { cracks: { value: crackedTexture() }, top: { value: top }, rock: { value: new Vector4(1 / tile, depth, side, 0.1 + 0.6 * above) } });
-    shader.vertexShader = `attribute vec2 cover;\nvarying vec2 vCover;\nvarying vec3 rockPlace;\nvarying vec3 rockWay;\n${shader.vertexShader
+    shader.vertexShader = `attribute vec3 cover;\nvarying vec3 vCover;\nvarying vec3 rockPlace;\nvarying vec3 rockWay;\n${shader.vertexShader
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vCover = cover;
       rockPlace = position;
@@ -66,25 +66,26 @@ export function rocky(material, { top, tile, depth = 1, side = 0, above = 1 }) {
         rockWay = mat3(instanceMatrix) * normal;
         rockPlace = (instanceMatrix * vec4(position, 1.0)).xyz;
       #endif`)}`;
-    shader.fragmentShader = `uniform sampler2D cracks;\nuniform vec3 top;\nuniform vec4 rock;\nvarying vec2 vCover;\nvarying vec3 rockPlace;\nvarying vec3 rockWay;\n${shader.fragmentShader
+    shader.fragmentShader = `uniform sampler2D cracks;\nuniform vec3 top;\nuniform vec4 rock;\nvarying vec3 vCover;\nvarying vec3 rockPlace;\nvarying vec3 rockWay;\n${shader.fragmentShader
       .replace('#include <normal_fragment_maps>', `
       // Seen from the front or from above, this never stretches the pattern.
       vec2 rockSpot = vec2(rockPlace.x, rockPlace.y - rock.w * rockPlace.z) * rock.x;
       vec3 broad = texture2D(cracks, rockSpot).xyz;
       vec3 fine = texture2D(cracks, rockSpot * 3.0 + 0.37).xyz;
       float bed = texture2D(cracks, vec2(rockSpot.x, rockPlace.y * rock.x * 4.0 + 0.2 * broad.z)).z; // layers of rock, one on another
+      float patches = texture2D(cracks, rockSpot * 0.2 + 0.6).z; // wide ones, or it looks the same everywhere
       float bump = 0.6 * broad.z + 0.4 * fine.z;
       vec2 lean = ((broad.xy - 0.5) * 1.1 + (fine.xy - 0.5) * 0.9) * rock.y;
       vec3 way = normalize(rockWay);
       vec3 rise = vec3(lean.x, lean.y, -rock.w * lean.y);
       vec3 rough = normalize(way - rise + dot(rise, way) * way);
-      float hold = min(vCover.x + 0.5 * (0.42 - bump), 4.0 * (way.y - 0.44) + 2.5 * (1.09 - vCover.y) + 0.5 * (0.42 - bump));
+      float hold = min(vCover.x + 0.5 * (0.42 - bump) + 0.35 * (0.4 - patches), 4.0 * (way.y - 0.44) + 2.5 * (1.09 - vCover.y) + 0.5 * (0.42 - bump));
       float soft = max(0.13, fwidth(hold));
       float laid = smoothstep(-soft, soft, hold);
       way = normalize(mix(rough, way, 0.55 * laid)); // it fills the cracks
       normal = normalize((viewMatrix * vec4(way, 0.0)).xyz);
-      diffuseColor.rgb = mix(diffuseColor.rgb * (0.45 + 0.6 * bump + 0.5 * bed), top, laid);
-      diffuseColor.rgb *= vCover.y * mix(1.0, mix(1.35, 0.17, smoothstep(-0.55, 0.45, way.x)), rock.z);
+      diffuseColor.rgb = mix(diffuseColor.rgb * (0.3 + 0.6 * bump + 0.6 * bed + 0.5 * patches), top * (0.88 + 0.3 * fine.z), laid);
+      diffuseColor.rgb *= vCover.y * vCover.z * mix(1.0, mix(1.35, 0.17, smoothstep(-0.55, 0.45, way.x)), rock.z);
       roughnessFactor = mix(roughnessFactor, 0.8, laid);`)}`;
   };
   material.customProgramCacheKey = () => 'rocky';
@@ -109,6 +110,28 @@ export function openness(ground, columns, rows, round, strength) {
   return open;
 }
 
+// How much light each point of a ground gets, once and for all: less where the land around hides the sky, and in the soft shadow
+// of what stands to the left. Shadows get softer further away. high turns the ground into points; low is how high the light is.
+export function daylight(ground, columns, rows, round, { high = 1, low = 0 }) {
+  const light = new Float32Array(ground.length);
+  const at = (column, row) => high * ground[MathUtils.clamp(row, 0, rows - 1) * columns + (round ? (column + columns) % columns : MathUtils.clamp(column, 0, columns - 1))];
+  for (let n = 0; n < light.length; n++) {
+    const [column, row] = [n % columns, Math.floor(n / columns)];
+    const here = high * ground[n];
+    let hidden = 0;
+    for (let way = 0; way < 8; way++) {
+      const [dx, dy] = [(way % 4 ? 1 : 0) * (way < 4 ? 1 : -1), ((way + 2) % 4 ? 1 : 0) * (way > 1 && way < 6 ? 1 : -1)];
+      let rise = 0;
+      for (const far of [3, 6, 12, 20]) rise = Math.max(rise, (at(column + dx * far, row + dy * far) - here) / (dx && dy ? far * 1.41 : far));
+      hidden += (rise * rise) / (1 + rise * rise) / 8;
+    }
+    let over = -1;
+    if (low) for (let far = 2; far < 60; far += 1 + (far >> 3)) over = Math.max(over, (at(column - far, row + (far >> 2)) - here) / far - low);
+    light[n] = (1.15 - 0.9 * hidden) * (1 - 0.6 * MathUtils.smoothstep(over, -0.12, 0.22));
+  }
+  return light;
+}
+
 // Broken stones have flat sides: the shell around a few points.
 function lump(seed, size, x, z) {
   const points = Array.from({ length: 16 }, (_, n) => {
@@ -121,12 +144,13 @@ function lump(seed, size, x, z) {
 
 export function stones() {
   const shape = mergeGeometries([lump(3, 0.72, -0.12, 0), lump(9, 0.34, 0.33, 0.16), lump(14, 0.2, 0.2, -0.3)]);
-  const cover = new Float32Array(2 * shape.getAttribute('position').count);
-  for (let n = 0; n < cover.length; n += 2) {
+  const cover = new Float32Array(3 * shape.getAttribute('position').count);
+  for (let n = 0; n < cover.length; n += 3) {
     cover[n] = -0.03;
-    cover[n + 1] = MathUtils.clamp(0.5 + 2.5 * shape.getAttribute('position').getY(n / 2), 0.4, 1.1); // darker by the ground
+    cover[n + 1] = MathUtils.clamp(0.5 + 2.5 * shape.getAttribute('position').getY(n / 3), 0.4, 1.1); // darker by the ground
+    cover[n + 2] = 1;
   }
-  shape.setAttribute('cover', new BufferAttribute(cover, 2));
+  shape.setAttribute('cover', new BufferAttribute(cover, 3));
   return shape;
 }
 

@@ -12,7 +12,7 @@ import { createOwl } from '../demos/hoot/owl.js';
 import { legs } from '../demos/mover/networks.js';
 import { ROAD } from '../demos/racer/game.js';
 import { buildCar } from '../demos/racer/view.js';
-import { color, neon, paint } from '../demos/scene.js';
+import { color, neon, paint, worn } from '../demos/scene.js';
 import { along, buildApple, buildBody, buildHead, buildSkin } from '../demos/snake/view.js';
 
 const mix = (a, b, share) => a.map((value, n) => value + (b[n] - value) * share);
@@ -45,7 +45,7 @@ function buildTrack(world) {
   const line = neon(sun, 0.7);
   line.side = BackSide; // a flat shape laid down shows its back
   lay(band(0.035, 0.006), line);
-  lay(band(0, 0.012), paint(ink.clone().lerp(night, 0.5), { roughness: 0.85, side: BackSide }));
+  lay(band(0, 0.012), worn(paint(ink.clone().lerp(night, 0.5), { roughness: 0.85, side: BackSide }), 3));
 }
 
 function buildSnake(world) {

@@ -3,7 +3,7 @@
 //   scene.add(mountains({ period: 60, copies: 3, near: 38, far: 56, height: 12, seed: 1 }));   the same shapes come back every `period`
 //   scene.add(stars(160, 90, 24, 60));                                                       160 of them, over 90 x 24, 60 away
 import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, InstancedMesh, MathUtils, Matrix4, Mesh, Points, PointsMaterial, ShaderMaterial, SphereGeometry, BackSide } from 'three';
-import { openness, rocky } from './rocks.js';
+import { daylight, openness, rocky } from './rocks.js';
 import { color, driftTexture, haloTexture, paint } from './scene.js';
 
 const { lerp, smoothstep, smootherstep } = MathUtils;
@@ -103,6 +103,9 @@ export function mountains({ period, copies, near, far, height, seed = 0 }) {
   let step = work.next();
   while (!step.done) step = work.next();
   const { x, z, ground } = step.value;
+  // Water makes slopes too smooth: broken rock stands out of them, more on the way up.
+  const rough = [84, 210].map((period) => (n) => (1 - Math.abs(2 * noise((x[n] / columns) * period, (z[n] / columns) * period, period) - 1)) ** 2);
+  for (let n = 0; n < ground.length; n++) ground[n] += 0.045 * Math.min(ground[n], 12) * (0.5 * rough[0](n) + 0.5 * rough[1](n) - 0.4);
   let top = 0;
   for (const high of ground) top = Math.max(top, high);
   const wide = columns + 1; // the first column comes again at the end
@@ -132,17 +135,18 @@ export function mountains({ period, copies, near, far, height, seed = 0 }) {
   const rock = night.clone().lerp(steel, 0.16);
   const shade = new Color();
   const colors = new Float32Array(points.length);
-  const cover = new Float32Array(2 * wide * rows);
+  const cover = new Float32Array(3 * wide * rows);
   const open = openness(ground, columns, rows, true, 0.12);
+  const light = daylight(ground, columns, rows, true, { high: height / top / STEP, low: 0.75 });
   for (let n = 0; n < wide * rows; n++) {
     const at = from(n);
     const [high, grain] = [(ground[at] / top) * height, dice(at, 3) - 0.5];
     shade.copy(grass).lerp(rock, smoothstep(high + grain, 2, 5)).toArray(colors, 3 * n);
     const uneven = noise((x[at] / columns) * 4 * cells, z[at] * 0.09 + 50, 4 * cells) - 0.5;
-    cover.set([(high - 6.3) / 3.5 + 0.7 * uneven + 0.8 * (1 - open[at]), open[at]], 2 * n); // snow starts lower in the hollows
+    cover.set([(high - 6.3) / 3.5 + 0.7 * uneven + 0.8 * (1 - open[at]), open[at], light[at]], 3 * n); // snow starts lower in the hollows
   }
   land.setAttribute('color', new BufferAttribute(colors, 3));
-  land.setAttribute('cover', new BufferAttribute(cover, 2));
+  land.setAttribute('cover', new BufferAttribute(cover, 3));
   const material = rocky(paint(0xffffff, { vertexColors: true, roughness: 1, envMapIntensity: 0.4 }), { top: snow.multiplyScalar(0.85), tile: period / Math.round(period / 6), side: 1, above: 0, depth: 1.4 });
   const range = new InstancedMesh(land, material, copies);
   for (let n = 0; n < copies; n++) range.setMatrixAt(n, new Matrix4().makeTranslation((n - copies / 2) * period, 0, 0));

@@ -17,16 +17,14 @@ from numba.typed import List
 
 from brain import Linear, NeuralNetwork  # finds NeuroTrain, so it comes before the next ones
 from Evolution import EvolutionStrategy
-from games.blocks import LOOSE, MIRROR, SIGNS, TALL, carry
+from games.blocks import LOOSE, TALL, carry
 from games import mover_random
 from games.mover import CLIMB, DATA, FIXED, GO, GRID, HANDS, OUTPUTS, PATIENCE, PUT, SEEN, TAKE, finished, fits, observe, play, shape, survey, where
-from train_parkour import HIDDEN, think
+from legs import MIRROR, SIGNS, TURNED, neurons, think
+from train_parkour import HIDDEN
 
 KEPT = Path(__file__).resolve().parent / "history" / "mover"
 PAIRS = HIDDEN // 2
-MIRROR = np.r_[MIRROR, 42:46, [46 + 2 * ((16 - ray) % 16) + n for ray in range(16) for n in (0, 1)]]
-SIGNS = np.r_[SIGNS, 1, -1, 1, 1, np.ones(32)]
-TURNED = np.array([1, -1, 1, 1, 1, -1, 1])
 
 
 # Rooms
@@ -164,12 +162,6 @@ def draw_hop(rng):
 
 
 # Attempts
-
-
-@njit
-def neurons(net):
-    """How many hidden neurons this network has."""
-    return (len(net) - OUTPUTS) // (SEEN + 1 + OUTPUTS)
 
 
 @njit
