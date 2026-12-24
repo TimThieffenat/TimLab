@@ -1,4 +1,4 @@
-// Where each input and output of the network is on the road. rays: the ends of its rays, from oval() in game.js.
+// Where each input and output of the network is on the road. rays: the ends of its rays, from eyes() in game.js.
 // car: { x, y, angle }, as it is drawn.
 export function marks({ output, index, seen }, rays, { x, y, angle }) {
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];

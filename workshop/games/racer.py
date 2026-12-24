@@ -40,8 +40,8 @@ TRAINING = {"gamma": 0.95, "exploration": 200, "memory": 200_000, "hold": 3}
 NETWORKS = [("8", {"rays": 8}), ("16", {"rays": 12}), ("32", {"rays": 20}), ("32x32", {"rays": 32})]
 # The rivals on the website, slowest first: folder in models/racer and games played. The first one leaves the road.
 RIVALS = [
-    ("20-32", 150), ("20-32", 200), ("12-16", 300), ("20-32", 300), ("8-8", 1000),
-    ("32-32x32", 300), ("20-32", 500), ("12-16", 500), ("12-16", 1000), ("32-32x32", 1000),
+    ("20-32", 150), ("12-16", 300), ("20-32", 200), ("8-8", 1000), ("32-32x32", 300),
+    ("12-16", 500), ("20-32", 300), ("20-32", 1000), ("12-16", 1000), ("32-32x32", 1000),
 ]  # fmt: skip
 
 
@@ -127,9 +127,10 @@ class Game:
         """rng() returns a number in [0, 1). Pass a track to drive it again.
 
         Leaving the road ends the run at once, unless forgiving: then the grass slows the car, and the run only ends if it
-        stays there too long. rays is one of RAYS: how many distances the AI sees.
+        stays there too long. rays is one of RAYS: how many lines leave the car.
         """
-        self.oval = oval(rays)
+        # With more than 8 rays, an AI drives as well or better without the one right behind it, its slide and its wheel.
+        self.oval = oval(rays)[1:] if rays > 8 else oval(rays)
         self.track = track or Track(rng)
         self.forgiving = forgiving
         self.reached = 0  # tiles passed
@@ -169,8 +170,9 @@ class Game:
         return [self._look(end) for end in self.oval]
 
     def observe(self):
-        """What the AI sees: the edge of the road along each ray, then its speed, its slide and its wheel."""
-        return self.sight() + [self.speed * DRAG / ACCELERATION, self.slide * DRAG / ACCELERATION, self.wheel]
+        """What the AI sees: the edge of the road along each ray, then its speed and, with 8 rays, its slide and its wheel."""
+        seen = [*self.sight(), self.speed * DRAG / ACCELERATION]
+        return seen if len(self.oval) > 8 else [*seen, self.slide * DRAG / ACCELERATION, self.wheel]
 
     def step(self, action):
         """action: 0 straight on, 1 left, 2 right while accelerating; 3, 4, 5 the same while braking.

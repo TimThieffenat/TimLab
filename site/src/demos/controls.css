@@ -78,6 +78,19 @@
   .steps span { min-width: 0; padding-inline: 0.25rem; }
   .pick.steps, .knobs > * { min-width: min-content; }
 }
+/* On a phone, what matters first, and larger: the buttons of the game, then its training (class "first"). The other settings
+   wait behind one button (More.astro). */
+.button.unfold { display: none; }
+@media (max-width: 34rem) {
+  :is(.run, .buttons, .roles, .head) > .button.button.button, .button.unfold.unfold.unfold { min-height: 3.5rem; }
+  .steps .values { grid-template-columns: 3.5rem minmax(max-content, 1fr) 3.5rem; }
+  .steps span:not(:has(small)) { height: 3.5rem; }
+  .button.unfold { display: flex; align-items: center; width: 100%; }
+  .unfold::after { content: ''; width: 0.5rem; height: 0.5rem; margin: 0 0.4rem 0 auto; border: solid var(--sun); border-width: 0 2px 2px 0; transform: translateY(-25%) rotate(45deg); }
+  .unfold[aria-expanded='true']::after { transform: translateY(25%) rotate(225deg); }
+  :has(> .unfold[aria-expanded='false']) :is(.group > :not(.run, .buttons, .knobs, .first), .knobs > :not(.first), .extra, .group:not(:has(.run, .buttons, .first))) { display: none; }
+  :has(> .unfold[aria-expanded='false']) { row-gap: 1rem; }
+}
 .pick:disabled { opacity: 0.45; }
 .pick input:focus-visible + span { outline: 3px solid var(--mist); outline-offset: 3px; }
 

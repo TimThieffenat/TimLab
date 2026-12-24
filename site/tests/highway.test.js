@@ -2,18 +2,23 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { Highway } from '../src/demos/highway/game.js';
+import { COLUMNS, picture, ROWS } from '../src/demos/highway/camera.js';
+import { createDriver } from '../src/demos/highway/driver.js';
+import { beside, feel, Highway } from '../src/demos/highway/game.js';
 
 const games = JSON.parse(readFileSync(new URL('highway-games.json', import.meta.url)));
 
 test('the same games as in Python', () => {
-  for (const { seed, first, changes, steps, car, traffic, passed, crashed } of games) {
+  for (const { seed, first, changes, steps, car, traffic, passed, crashed, seen, picture: gray } of games) {
     const game = new Highway(seed, first);
     for (let n = 0; n < steps; n++) game.step(changes[Math.floor(n / 10)]);
     assert.deepEqual(Object.values(game.car), car);
     assert.deepEqual(game.traffic.filter(({ used }) => used).map((t) => Object.values(t).map(Number)), traffic);
     assert.equal(game.passed, passed);
     assert.equal(game.crashed, crashed);
+    // What the camera sees, and what the car knows about itself.
+    assert.deepEqual([...feel(game), ...beside(game)], seen);
+    picture(game, Array(ROWS * COLUMNS)).filter((_, n) => n % 7 === 0).forEach((value, n) => assert.ok(Math.abs(value - gray[n]) < 1e-8));
   }
 });
 
@@ -27,4 +32,18 @@ test('a jump clears a car, and thrusters a truck', () => {
     }
     assert.ok(highest > tall + 0.1, `${highest} for ${tall}`);
   }
+});
+
+test('the two networks see and drive as in Python', () => {
+  const read = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url)));
+  const { stage, seed, first, reads, car, crashed } = read('highway-ai.json');
+  const driver = createDriver(read(`../src/data/highway/${stage}.json`).model);
+  const game = new Highway(seed, first);
+  for (const read of reads) {
+    const { action, seen } = driver.drive(game);
+    read.forEach((value, n) => assert.ok(Math.abs(value - seen[n]) < 0.01));
+    game.step(action);
+  }
+  Object.values(game.car).forEach((value, n) => assert.ok(Math.abs(value - car[n]) < 0.01));
+  assert.equal(game.crashed, crashed);
 });

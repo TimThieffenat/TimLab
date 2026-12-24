@@ -8,7 +8,7 @@
 import { advance, aim, HALF, landings, look, LOOSE, TALL } from '../blocks/physics.js';
 import { Chase } from '../chase/game.js';
 import { bestAction, predict } from '../neurotrain.js';
-import { Racer, SIZE, Track } from '../racer/game.js';
+import { Racer, raysOf, SIZE, Track } from '../racer/game.js';
 import { Snake, WALL } from '../snake/game.js';
 import { birdHits, birdLook, birdStep, SIDE, SPOT, touches } from './game.js';
 
@@ -114,7 +114,7 @@ export class Room {
     this.boxes = Object.fromEntries(['cat', 'mouse', 'robot', 'car', 'crate0', 'crate1', ...Array.from({ length: LONGEST + 1 }, (_, n) => `snake${n}`)].map((name) => [name, NOWHERE]));
     this.robot = new Wanderer(brains.legs, [3.4, 0, 3.6], Object.values(this.boxes), CRATES);
     this.track = loop(TRACK);
-    this.rays = brains.car.layers[0].in_features - 3;
+    this.rays = raysOf(brains.car);
     this.car = new Racer(Math.random, this.track, true, this.rays);
     this.owl = [6, 2.4, 6.6, 0.5, 0, 0, 1, 0];
     this.above = this.air();

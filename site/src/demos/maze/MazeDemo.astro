@@ -2,6 +2,7 @@
 // A snake that learns the way out of a maze by Q-learning, with everything it has learned drawn on the floor. The visitor
 // can also look for the way out, in the dark. The mazes and trainings come from workshop/train_maze.py.
 import Choice from '../Choice.astro';
+import More from '../More.astro';
 import '../game.css';
 import Speed from '../Speed.astro';
 import { Learner } from './learner.js';
@@ -27,12 +28,6 @@ const { lengths } = new Learner(first);
       <canvas class="field" tabindex="-1" role="img" aria-label={t('A maze seen from above. A snake slides through it, and the squares from where it knows a way out light up in green.')}></canvas>
       <Victory />
     </div>
-    <div class="pedals" data-pedals hidden>
-      <button type="button" data-hold="left" aria-label={t('Left')}>◀</button>
-      <button type="button" data-hold="up" aria-label={t('Up')}>▲</button>
-      <button type="button" data-hold="down" aria-label={t('Down')}>▼</button>
-      <button type="button" data-hold="right" aria-label={t('Right')}>▶</button>
-    </div>
   </div>
   <div class="setup">
     <div class="group">
@@ -53,7 +48,7 @@ const { lengths } = new Learner(first);
     </div>
     <div class="group" data-only-ai>
       <h3>{t('The AI')}</h3>
-      <Choice as="steps" legend={t('Training, in games')} data-stages>
+      <Choice as="steps" legend={t('Training, in games')} class="first" data-stages>
         {STAGES.map((game, i) => (
           <label>
             <input type="radio" name="stage" value={game} checked={i === 0} />
@@ -62,6 +57,7 @@ const { lengths } = new Learner(first);
         ))}
       </Choice>
     </div>
+    <More />
   </div>
   <div class="side">
     <p class="status" data-status role="status"></p>
@@ -97,6 +93,7 @@ const { lengths } = new Learner(first);
   const root = document.querySelector<HTMLElement>('.maze')!;
   const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const canvas = find<HTMLCanvasElement>('.field');
+  const touch = matchMedia('(pointer: coarse)').matches;
   const pause = find<HTMLButtonElement>('[data-pause]');
   const walk = find<HTMLButtonElement>('[data-walk]');
   const speed = pickOf(find('[data-speed]'));
@@ -147,7 +144,8 @@ const { lengths } = new Learner(first);
     lit = maze.open.filter((_: string, square: number) => learner.value(square) > 0).length;
     view?.forget();
     [from, move, pressed, rest] = [maze.square, -1, -1, 0];
-    status.textContent = playing ? t('The exit is in the far corner, and you only see what is near. Use the arrows to go.') : '';
+    status.textContent = !playing ? '' : touch ? t('The exit is in the far corner, and you only see what is near. Slide your finger on the maze to go.')
+      : t('The exit is in the far corner, and you only see what is near. Use the arrows to go.');
     tell();
   }
 
@@ -230,7 +228,30 @@ const { lengths } = new Learner(first);
     pressedAt = performance.now();
   }
   const held = holdDirections(root, () => playing && visible.has(canvas), press);
-  for (const button of root.querySelectorAll<HTMLElement>('[data-hold]')) button.addEventListener('pointerdown', () => press(button.dataset.hold!));
+  // A finger that slides on the maze goes that way until it is lifted, and can turn on the way.
+  let finger: { x: number; y: number } | null = null;
+  canvas.addEventListener('pointerdown', (event) => {
+    if (!playing) return;
+    canvas.setPointerCapture(event.pointerId);
+    finger = { x: event.clientX, y: event.clientY };
+  });
+  canvas.addEventListener('pointermove', (event) => {
+    if (!finger) return;
+    const [dx, dy] = [event.clientX - finger.x, event.clientY - finger.y];
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+    const direction = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
+    finger = { x: event.clientX, y: event.clientY };
+    if (held.has(direction)) return;
+    held.clear();
+    held.add(direction);
+    press(direction);
+  });
+  for (const end of ['pointerup', 'pointercancel']) {
+    canvas.addEventListener(end, () => {
+      if (finger) held.clear();
+      finger = null;
+    });
+  }
 
   function setPaused(value: boolean) {
     paused = value;
@@ -241,7 +262,8 @@ const { lengths } = new Learner(first);
     playing = !playing;
     walk.textContent = playing ? t('Watch the AI') : t('Find it yourself');
     for (const part of root.querySelectorAll<HTMLElement>('[data-only-ai]')) part.hidden = playing;
-    find('[data-pedals]').hidden = !playing;
+    canvas.style.touchAction = playing ? 'none' : ''; // a finger on the maze scrolls the page the rest of the time
+    held.clear();
     speed.disabled = playing;
     if (playing) {
       setPaused(false);

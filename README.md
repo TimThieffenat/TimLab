@@ -22,10 +22,11 @@ The AIs were saved at several points of their training, from the first tries to 
 - **Cat and Mouse**: two sliding blocks, each with its own network, learn to chase and to escape in closed rooms. Watch them, or take the place of either one.
 - **Rocket**: say go, left or right, and climb to orbit between parachutes, planes and satellites. A small network with a memory, a GRU, hears the three words, inside the browser.
 - **Hoot**: think of an animal, and a robot owl finds it with yes or no questions. It is a random forest of 1, 4 or 16 decision trees, all of them on screen, or an XGBoost.
+- **Highway**: a car that drives flat out, passes everyone, jumps and flies a little, for as long as it can. A convolutional network finds the others in the picture of its camera, and a GRU, a network with a memory, drives.
 
 ## Other projects
 
-- **[NeuroTrain](https://github.com/TimThieffenat/NeuroTrain)**: my deep learning library in Python, on top of NumPy. It trained the AIs of Snake, Pong, Racer, Walker, Flappy, Maze, Digits, Parkour, Mover, Cat and Mouse, Rocket and Hoot. Its page explains the models it contains, with an animation for each.
+- **[NeuroTrain](https://github.com/TimThieffenat/NeuroTrain)**: my deep learning library in Python, on top of NumPy. It trained the AIs of Snake, Pong, Racer, Walker, Flappy, Maze, Digits, Parkour, Mover, Cat and Mouse, Rocket, Hoot and Highway. Its page explains the models it contains, with an animation for each.
 - **RiffFinder** and **RiffFinder Bass**: Android apps for guitarists and bass players. The fretboard and some patterns can be played in the browser.
 - **PerfectPitch**: an Android ear-training game, with a round to try.
 

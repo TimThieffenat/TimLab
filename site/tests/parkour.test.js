@@ -58,3 +58,14 @@ test('the trained block finishes the four courses, the beginner does not', () =>
     assert.ok(!play(timeline[0].model, course).finished, name);
   }
 });
+
+test('every size of network finishes the four courses once trained', () => {
+  for (const [size, neurons] of Object.entries({ 128: [128], '32x32': [32, 32], '64x64': [64, 64] })) {
+    const { model } = read(`../src/data/timelines/parkour/${size}.json`).at(-1);
+    const layers = model.layers.filter(({ type }) => type === 'Linear').map(({ out_features: out }) => out);
+    assert.deepEqual(layers, [...neurons, 4]);
+    for (const [name, course] of Object.entries(COURSES)) {
+      for (const every of [1, 2, 3, 5, 20]) assert.ok(play(model, course, every).finished, `${size}, ${name}, every ${every}`);
+    }
+  }
+});

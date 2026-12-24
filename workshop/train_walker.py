@@ -5,6 +5,7 @@
     python train_walker.py 100m person-human-2        # only this one, in a few minutes
     python train_walker.py 100m 5 person-human-2      # trained 5 times from different random numbers, to keep the best
     python train_walker.py faster endless             # goes on from those networks, to walk faster: also with 100m
+    python train_walker.py careful endless ball-human-4   # the same, for a shape that falls when it goes fast
     python train_walker.py 500m                       # no training: measures those of the 100 meters over 500
 
 There is no gradient here, unlike train.py. At each generation, slightly different copies of the network all try to walk,
@@ -40,6 +41,7 @@ PAIRS = 64  # copies per generation, each with its opposite
 SPREAD = 0.08  # how different the copies are
 RATE = 0.04
 SPEED = 1.2  # meters per second, a brisk walk: in the first endless training, going faster is worth less
+CAREFUL = 4.0  # what a moment on its feet earns, for the shapes that fall when they go fast
 ATTEMPTS = 20  # to measure a network
 FAR = 10_000  # meters: a walker that gets there every time is taken for endless
 LONG = 500  # meters of the long race, run by the networks trained over 100
@@ -65,7 +67,7 @@ def think(nets, seen, hidden, action, wide):
 
 
 @njit(error_model="numpy")
-def walk(nets, x0, y0, inverse, rods, lengths, leg, count, draws, limit, race, goal=GOAL, fast=False):
+def walk(nets, x0, y0, inverse, rods, lengths, leg, count, draws, limit, race, goal=GOAL, fast=0.0):
     """One attempt per row of nets, from the start given by the same row of draws. Returns their rewards, the distances
     covered and their numbers of steps.
 
@@ -122,7 +124,7 @@ def walk(nets, x0, y0, inverse, rods, lengths, leg, count, draws, limit, race, g
                         if down[i, w]:
                             held = 1.0
                             slide += abs(x[i, w] - before[i, w]) * STEPS_PER_SECOND
-                    pace = 1 + speed / 3 if fast else 1.5 - abs(speed - SPEED) / SPEED
+                    pace = fast + speed / 3 if fast else 1.5 - abs(speed - SPEED) / SPEED
                     gain = pace - tilt * tilt - 0.15 * jerk / count
                     gain -= 0.1 * slide / count + 0.3 * (1 - held)
                 rewards[one] += max(0.0, gain)  # never negative: falling at once would become a way out
@@ -135,9 +137,9 @@ def walk(nets, x0, y0, inverse, rods, lengths, leg, count, draws, limit, race, g
             fallen[w], who[w] = fallen[busy], who[busy]
 
 
-def trials(nets, shape, count, draws, limit, race, fast=False):
-    """Reward of each network, on the same start. When fast, a race goes on after the goal: stopping there gave less to
-    those who arrived early, so many walkers slowed down."""
+def trials(nets, shape, count, draws, limit, race, fast=0.0):
+    """Reward of each network, on the same start. fast is what a moment on its feet earns in the second training, 0 in the first one. In the second one, a race goes on
+    after the goal: stopping there gave less to those who arrived early, so many walkers slowed down."""
     goal = np.inf if fast else GOAL
     return walk(nets, *shape, count, np.tile(draws, (len(nets), 1)), limit, race, goal, fast)[0]
 
@@ -246,9 +248,10 @@ def load(snapshot):
     return np.concatenate([np.vstack([layer["weight"], layer["bias"]]).T.ravel() for layer in layers])
 
 
-def faster(name, race, seed=0):
+def faster(name, race, seed=0, upright=1.0):
     """A second training that starts from the last network of the first one, with a reward that always grows with the
-    speed. Returns the networks of the first one with the new one, and the history of the second training."""
+    speed. Returns the networks of the first one with the new one, and the history of the second training. The more
+    upright counts, the more it costs to fall, compared with the speed."""
     body, legs, count = name.split("-")
     count = int(count)
     shape = build(body, legs, count)
@@ -265,7 +268,9 @@ def faster(name, race, seed=0):
             kept = np.round(evolution.center.data, 3)[index] * signs
             result = measure(kept, shape, count, race)
             history["distance"].append([generation, result["distance"]])
-        rewards = trials(evolution.genomes[:, index] * signs, shape, count, rng.random(2 * count), 600, race, True)
+        # These shapes fall about once a minute: attempts of 20 seconds rarely show it.
+        limit = 1800 if upright > 1 and generation >= (STAGES[-1] + FASTER) // 2 else 600
+        rewards = trials(evolution.genomes[:, index] * signs, shape, count, rng.random(2 * count), limit, race, upright)
         history["reward"].append(round(float(rewards.mean()), 3))
         evolution.optimizer.lr = RATE * (1 - 0.8 * (generation - STAGES[-1]) / (FASTER - STAGES[-1]))
         evolution.step(rewards)
@@ -292,7 +297,9 @@ def score(timeline):
 
 def make(job):
     mode, name, seed, second = job
-    return name, *(faster if second else train)(name, mode == "100m", seed=seed)
+    if second:
+        return name, *faster(name, mode == "100m", seed, CAREFUL if second == "careful" else 1.0)
+    return name, *train(name, mode == "100m", seed=seed)
 
 
 def write(mode, name, timeline, history, second):
@@ -322,13 +329,13 @@ def record(name, seed):
 if __name__ == "__main__":
     every = shapes()
     mode, *names = sys.argv[1:] or [""]
-    second = mode == "faster"
+    second = mode if mode in ("faster", "careful") else None
     if second:
         mode, *names = names or [""]
     seeds = range(int(names.pop(0))) if names and names[0].isdigit() else range(1)
     names = names or every
     if mode not in ("endless", "100m", "500m") or (second and mode == "500m") or not seeds or set(names) - set(every):
-        sys.exit(f"python train_walker.py [faster] endless|100m|500m [trainings] [shape ...], with these shapes: {', '.join(every)}")
+        sys.exit(f"python train_walker.py [faster|careful] endless|100m|500m [trainings] [shape ...], with these shapes: {', '.join(every)}")
     jobs = [(mode, name, seed, second) for seed in seeds for name in names] if mode != "500m" else []
     best = {}
     with multiprocessing.Pool() as pool:

@@ -1,4 +1,4 @@
-// Draws Highway in 3D: a motorway through the forest in the first hour of the night, seen from behind Zoom. The rules are
+// Draws Highway in 3D: a highway through the forest in the first hour of the night, seen from behind Zoom. The rules are
 // in game.js: nothing here changes them.
 //   const view = createHighwayView(canvas);        null without 3D support
 //   view.keep(game);                                before each step, to move smoothly from one to the next
@@ -6,7 +6,7 @@
 // Zoom never leaves the middle of the scene: the road comes to it. North, -z, is ahead.
 import {
   AdditiveBlending, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DynamicDrawUsage, ExtrudeGeometry, Fog, Group, InstancedMesh,
-  MathUtils, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, RepeatWrapping, Shape, Vector2,
+  MathUtils, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, RepeatWrapping, Shape, Vector2, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { moon } from '../moon.js';
@@ -107,12 +107,12 @@ function buildRoadside() {
   const map = asphalt();
   map.repeat.set(2 * HALF, length / 4);
   const tar = paint(steel.clone().lerp(ink, 0.45), { map, roughness: 0.82 });
-  const kerb = paint(night.clone().lerp(steel, 0.25), { roughness: 0.9 });
+  const curb = paint(night.clone().lerp(steel, 0.25), { roughness: 0.9 });
   for (const x of [0, OTHER]) {
     const road = new Mesh(new PlaneGeometry(2 * HALF, length).rotateX(-Math.PI / 2), tar);
     road.position.set(x, 0, middle);
     road.receiveShadow = true;
-    const bank = new Mesh(new BoxGeometry(2 * HALF + 0.5, 0.05, length), kerb);
+    const bank = new Mesh(new BoxGeometry(2 * HALF + 0.5, 0.05, length), curb);
     bank.position.set(x, -0.03, middle);
     bank.receiveShadow = true;
     world.add(road, bank);
@@ -185,7 +185,7 @@ function buildRoadside() {
   return { world, woods };
 }
 
-// A sign over the road, as on a real motorway.
+// A sign over the road, as on a real highway.
 function buildGantry() {
   const gantry = new Group();
   const steel = metal(color('--steel').lerp(color('--night'), 0.5));
@@ -260,7 +260,7 @@ export function createHighwayView(canvas) {
   // Zoom, on a base that stays on the road: its shadow tells where it will land.
   const base = new Group();
   const body = new Group();
-  const { car, brakes } = buildCar(color('--sun'));
+  const { car, brakes, jets } = buildCar(color('--sun'));
   car.scale.setScalar(SCALE);
   car.rotation.y = Math.PI / 2; // it was made to point east
   const flats = new Group(); // its shadow and its light on the road
@@ -269,20 +269,21 @@ export function createHighwayView(canvas) {
   flats.add(...car.children.filter(({ geometry }) => geometry?.type === 'PlaneGeometry'));
   body.add(car);
   const tail = neon(new Color(0xff3b3b), 1); // brighter when it brakes
-  body.add(new Mesh(merged([-0.19, 0.19].map((x) => box(0.17, 0.045, 0.03, x, 0.265, 0.6))), tail));
-  // Four thrusters below, two at the back.
-  const nozzle = metal(color('--steel').lerp(color('--night'), 0.4));
-  const spots = [[-0.22, 0.4], [0.22, 0.4], [-0.22, -0.42], [0.22, -0.42]];
-  body.add(new Mesh(merged(spots.map(([x, z]) => new CylinderGeometry(0.06, 0.085, 0.09, 14).translate(x, 0.1, z))), nozzle));
+  body.add(new Mesh(merged([-0.19, 0.19].map((x) => box(0.13, 0.03, 0.03, x, 0.263, 0.6))), tail));
+  // The flames of its twelve small thrusters, like those announced for the Tesla Roadster. buildCar() tells where they sit.
   const fire = new MeshBasicMaterial({ color: color('--mist').lerp(color('--sun'), 0.35).multiplyScalar(2.4), transparent: true, opacity: 0.8, blending: AdditiveBlending, depthWrite: false });
-  const flames = spots.map(([x, z]) => {
-    const flame = new Mesh(new ConeGeometry(0.07, 1, 12, 1, true).rotateX(Math.PI).translate(0, -0.5, 0), fire);
-    flame.position.set(x, 0.07, z);
-    return flame;
-  });
+  const DOWN = new Vector3(0, -1, 0);
+  const WAYS = { under: [0, -1, 0], back: [0, 0, 1], front: [0, 0, -1], left: [-1, 0, 0], right: [1, 0, 0] };
+  const flames = Object.entries(jets).flatMap(([name, places]) => places.map(([x, y, z]) => {
+    const flame = new Mesh(new ConeGeometry(name === 'under' ? 0.07 : 0.042, 1, 12, 1, true).rotateX(Math.PI).translate(0, -0.5, 0), fire);
+    flame.position.set(z, y, -x).multiplyScalar(SCALE); // the car was made to point east
+    flame.quaternion.setFromUnitVectors(DOWN, new Vector3(...WAYS[name]));
+    body.add(flame);
+    return { name, flame };
+  }));
   const blaze = glow(color('--sun'), 2.2, 0);
   blaze.position.y = -0.1;
-  body.add(...flames, blaze);
+  body.add(blaze);
   base.add(flats, body);
   scene.add(base);
   const sparks = createSparks(scene, 60);
@@ -385,9 +386,18 @@ export function createHighwayView(canvas) {
       }
     }
     sparks.update(elapsed);
-    const power = push ? 0.45 + 0.12 * Math.random() : y > 0.01 && now.up > 1.5 ? 0.2 : 0;
-    for (const flame of flames) {
-      flame.scale.y += (power - flame.scale.y) * ease(40);
+    const flying = y > 0.01;
+    const [steer, gas] = game.crashed || !elapsed ? [0, 0] : action;
+    const strong = (value, from) => Math.max(0, (value - from) / (1 - from));
+    const power = {
+      under: push ? 0.5 : flying && now.up > 1.5 ? 0.25 : 0,
+      back: push ? 0.75 : flying ? 0 : 0.3 * strong(gas, 0.2),
+      front: flying ? 0 : 0.45 * strong(-gas, 0.2),
+      left: (flying ? 0.55 : 0.35) * strong(steer, 0.4), // it blows to the left to go right
+      right: (flying ? 0.55 : 0.35) * strong(-steer, 0.4),
+    };
+    for (const { name, flame } of flames) {
+      flame.scale.y += (power[name] * (0.85 + 0.3 * Math.random()) - flame.scale.y) * ease(40);
       flame.visible = flame.scale.y > 0.02;
     }
     blaze.material.opacity += ((push ? 0.6 : 0) - blaze.material.opacity) * ease(80);

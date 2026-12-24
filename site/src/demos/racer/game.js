@@ -8,7 +8,8 @@ const FEWEST = 5; // bends of a track
 const MOST = 30;
 const BACKTRACK = 5; // bends given up at most when the way is blocked
 const ACCELERATION = 0.01;
-const DRAG = 0.045; // top speed: ACCELERATION / DRAG
+const DRAG = 0.045;
+export const TOP_SPEED = ACCELERATION / DRAG;
 const BRAKE = 0.02;
 const MIN_SPEED = 0.045;
 const GRIP = 0.5; // share of the sideways slide kept at each step
@@ -41,6 +42,12 @@ export function oval(rays) {
     return end;
   });
 }
+
+// The rays that an AI gets. With more than 8, it drives as well or better without the one right behind it, its slide and
+// its wheel (workshop/games/racer.py).
+export const eyes = (rays) => (rays > 8 ? oval(rays).slice(1) : oval(rays));
+// The number of rays of a network, from its number of inputs.
+export const raysOf = ({ layers: [{ in_features: inputs }] }) => (inputs === 11 ? 8 : inputs);
 
 const minus = (a, b) => [a[0] - b[0], a[1] - b[1]];
 const key = (x, y) => y * SIZE + x;
@@ -126,9 +133,9 @@ export class Track {
 
 export class Racer {
   // Pass a track to drive it again. Leaving the road ends the run at once, unless forgiving: then the grass slows the
-  // car, and the run only ends if it stays there too long. rays is one of RAYS: how many distances the AI sees.
+  // car, and the run only ends if it stays there too long. rays is one of RAYS: how many lines leave the car.
   constructor(rng = Math.random, track = new Track(rng), forgiving = false, rays = 20) {
-    this.oval = oval(rays);
+    this.oval = eyes(rays);
     this.track = track;
     this.forgiving = forgiving;
     this.reached = 0; // tiles passed
@@ -171,14 +178,10 @@ export class Racer {
     return this.oval.map((end) => this.look(end));
   }
 
-  // The edge of the road along each ray, then the speed, the slide and the wheel.
+  // The edge of the road along each ray, then the speed and, with 8 rays, the slide and the wheel.
   observe() {
-    return [
-      ...this.sight(),
-      (this.speed * DRAG) / ACCELERATION,
-      (this.slide * DRAG) / ACCELERATION,
-      this.wheel,
-    ];
+    const seen = [...this.sight(), (this.speed * DRAG) / ACCELERATION];
+    return this.oval.length > 8 ? seen : [...seen, (this.slide * DRAG) / ACCELERATION, this.wheel];
   }
 
   // action: 0 straight on, 1 left, 2 right while accelerating; 3, 4, 5 the same while braking.

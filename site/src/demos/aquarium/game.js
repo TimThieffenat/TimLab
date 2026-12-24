@@ -7,7 +7,7 @@ export const SIDE = 12;
 export const SPOT = 0.6;
 const REST = 5;
 const D = 0.7071067811865476;
-const AROUND = [[1, 0], [D, D], [0, 1], [-D, D], [-1, 0], [-D, -D], [0, -1], [D, -D]];
+const AROUND = [[1, 0], [D, D], [0, 1], [-D, -D], [0, -1], [D, -D]];
 const [SIGHT, BIRD_STEP, BIRD_HALF, BIRD_TOP, GRAVITY, FLAP, SINK] = [3, 0.05, 0.28, 3.5, 6, 2.1, 1.6];
 const { abs, max, min, sqrt } = Math;
 

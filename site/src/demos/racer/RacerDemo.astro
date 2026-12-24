@@ -3,6 +3,8 @@ import '../game.css';
 import { networkIcon } from '../icons.js';
 import { language } from '../../language.js';
 import Victory from '../Victory.astro';
+import More from '../More.astro';
+import { eyes, raysOf } from './game.js';
 
 const { t, number } = language(Astro);
 
@@ -15,7 +17,7 @@ const trained = Object.entries(import.meta.glob('../../data/racer/*.json', { eag
     return {
       name: t('{n} neurons', { n: hidden.join(' + ') }),
       more: t(hidden.length > 1 ? '<span class="wide">{layers} layers, </span>{lines} lines<span class="wide"> of sight</span>, {runs} runs' : '<span class="wide">1 layer, </span>{lines} lines<span class="wide"> of sight</span>, {runs} runs', {
-        layers: hidden.length, lines: model.layers[0].in_features - 3, runs: number(games),
+        layers: hidden.length, lines: eyes(raysOf(model)).length, runs: number(games),
       }),
       icon: networkIcon(hidden),
     };
@@ -73,6 +75,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
           {trained.length > 0 && <label class="menu-of"><span>{t('Network of')}</span> <select data-watched><button type="button"><selectedcontent></selectedcontent></button></select></label>}
         </div>
       </div>
+      <More />
     </div>
     <div class="notes">
       <p><span data-bends>{t('5 to 30')}</span> {t('turns to the finish')}.</p>
@@ -114,7 +117,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   import { watchVisible } from '../scene.js';
   import { createVictory } from '../victory.js';
   import { botAction } from './bots.js';
-  import { Racer, STEP_MS } from './game.js';
+  import { Racer, raysOf, STEP_MS, TOP_SPEED } from './game.js';
   import { labels } from './labels.js';
   import { marks } from './marks.js';
   import { createRacerView } from './view.js';
@@ -151,7 +154,6 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   const outputs = [...root.querySelectorAll<HTMLOutputElement>('.times output')];
   // The network of one rival in the race. Bots have none.
   const watched = root.querySelector<HTMLSelectElement>('[data-watched]');
-  const raysOf = (model: any) => model.layers[0].in_features - 3;
   const names: { inputs?: string[]; outputs?: string[] } = {}; // the network view reads them again at each drawing
   const name = (model: any) => Object.assign(names, labels(raysOf(model)));
   const network = watched && createNetworkView(find<HTMLCanvasElement>('.network'), models.at(-1), name(models.at(-1)));
@@ -273,8 +275,10 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
       return;
     }
     start.textContent = t('Start again');
-    // On a phone the pedals are below the track.
-    canvas.scrollIntoView({ block: matchMedia('(pointer: coarse)').matches ? 'start' : 'nearest', behavior: calm ? 'auto' : 'smooth' });
+    // On a phone the pedals are below the track, which stays at the top of the screen and must not cover them.
+    const touch = matchMedia('(pointer: coarse)').matches && !watching;
+    root.classList.toggle('driving', playing); // shows them
+    (touch ? find('.pedals') : canvas).scrollIntoView({ block: touch ? 'end' : 'nearest', behavior: calm ? 'auto' : 'smooth' });
   }
   start.addEventListener('click', go);
   const watchButton = root.querySelector<HTMLButtonElement>('[data-watch]');
@@ -414,8 +418,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     const rival = watching && racing ? rivals[spied()] : undefined;
     const car = rival ? rival.game : game;
     if (rival ? car.done : !playing) return null;
-    const [speed, slide] = car.observe().slice(-3);
-    return { speed, slide: Math.abs(slide), onGrass: car.lost > 0 };
+    return { speed: car.speed / TOP_SPEED, slide: Math.abs(car.slide) / TOP_SPEED, onGrass: car.lost > 0 };
   }
 
   function draw(progress: number, elapsed: number) {
@@ -497,12 +500,9 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     fieldset .glyph, fieldset :global(.wide) { display: none; }
     fieldset label { grid-template-columns: auto auto 1fr auto; }
   }
-  /* Pedals under the thumbs, one hand steers and the other drives. They only show while driving. */
+  /* The pedals only show while driving. */
   @media (pointer: coarse) {
     .racer:not(.driving) .pedals { display: none; }
-    .pedals button { padding-block: 2rem; }
-    .pedals [data-hold='down'] { margin-left: 0.75rem; }
-    .pedals [data-hold]:active { background: var(--sun); color: var(--ink); }
   }
   .number {
     width: 1.6rem;

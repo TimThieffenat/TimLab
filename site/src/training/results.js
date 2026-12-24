@@ -9,6 +9,7 @@
 //   right: { title, text, columns, rows: [[name, value...]], note }        the table; a name can be [name, details]
 import { CHOICES, MODES, RACES } from '../demos/walker/labels.js';
 import { CHECKPOINTS } from '../demos/parkour/labels.js';
+import { eyes, raysOf } from '../demos/racer/game.js';
 
 const sum = (values) => values.reduce((a, b) => a + b, 0);
 const mean = (values) => sum(values) / values.length;
@@ -208,7 +209,7 @@ async function racer(data, { t, number }) {
     const arrived = steps.filter(Boolean);
     return {
       steps,
-      name: [t('{n} neurons', { n: hidden.join(' + ') }), t('{lines} lines of sight, {runs} runs', { lines: layers[0].in_features - 3, runs: number(games) })],
+      name: [t('{n} neurons', { n: hidden.join(' + ') }), t('{lines} lines of sight, {runs} runs', { lines: eyes(raysOf(files[n].model)).length, runs: number(games) })],
       arrives: (100 * arrived.length) / tracks,
       time: arrived.length ? mean(arrived) * STEP : Infinity,
     };

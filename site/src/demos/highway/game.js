@@ -18,10 +18,11 @@ export const TRUCK_TALL = 1.1;
 export const TOP_SPEED = 24;
 const [ENGINE, BRAKE] = [7, 14];
 const [ASIDE, TIRES, FLAPS] = [3.6, 22, 7]; // speed aside, and how fast it changes on the road and in the air
-const [GRAVITY, JUMP, AGAIN, THRUST] = [5, 2.6, 0.4, 6];
+const [GRAVITY, JUMP, AGAIN, THRUST] = [5, 3.2, 0.4, 6];
+const [PUSH, FASTEST] = [9, 30]; // the thrusters also push ahead, up to this speed
 const [FUEL_USE, FUEL_BACK] = [0.8, 0.12]; // shares of the tank: per second in flight, per second on the road
 export const FUEL_JUMP = 0.2;
-const SLOWEST = 5;
+const [SLOWEST, HASTE] = [12, 6]; // it never drives slower than anyone else, and that limit grows with the distance
 const [AHEAD, BEHIND] = [46, 10]; // where vehicles come and go
 const TILE = 3.5; // meters
 
@@ -30,11 +31,11 @@ export const kmh = (speed) => speed * TILE * 3.6;
 
 const { min, max, abs, trunc } = Math;
 const limited = (value) => min(1, max(-1, value));
-const crowd = (s) => min(1, s / 2500);
+const crowd = (s) => min(1, s / 4000);
 
 export class Highway {
   constructor(seed = 1 + trunc(Math.random() * 2147483645), first = 0) {
-    this.car = { x: 0.5, y: 0, s: first, aside: 0, up: 0, ahead: 10, fuel: 1, rest: 0 };
+    this.car = { x: 0.5, y: 0, s: first, aside: 0, up: 0, ahead: SLOWEST, fuel: 1, rest: 0 };
     this.traffic = Array.from({ length: VEHICLES }, () => ({ x: 0, s: 0, speed: 0, long: 0, tall: 0, to: 0, wanted: 0, used: false }));
     this.random = seed;
     this.next = first + 16;
@@ -54,7 +55,7 @@ export class Highway {
     const { car, traffic } = this;
     while (this.next < car.s + AHEAD) {
       const busy = crowd(this.next);
-      const wall = this.chance() < 0.06 + 0.12 * busy;
+      const wall = this.chance() < 0.05 + 0.1 * busy;
       const many = wall ? 4 : 1 + trunc(this.chance() * (2 + 0.99 * busy));
       const first = trunc(this.chance() * LANES);
       const together = 7 + 2 * this.chance();
@@ -110,6 +111,7 @@ export class Highway {
   step([steer, gas, jump, thrust]) {
     const { car, traffic } = this;
     let grounded = car.y <= 0 && car.up <= 0;
+    const slowest = SLOWEST + HASTE * crowd(car.s);
     const limit = (grounded ? TIRES : FLAPS) * DT;
     car.aside += min(limit, max(-limit, ASIDE * limited(steer) - car.aside));
     if (grounded) {
@@ -128,10 +130,11 @@ export class Highway {
       car.up -= GRAVITY * DT;
       if (thrust > 0 && car.fuel > 0) {
         car.up += THRUST * DT;
+        car.ahead += DT * PUSH * (1 - car.ahead / FASTEST);
         car.fuel = max(0, car.fuel - FUEL_USE * DT);
       }
     }
-    car.ahead = max(SLOWEST, car.ahead);
+    car.ahead = max(slowest, car.ahead);
     const before = traffic.map((t) => t.used && t.s > car.s);
     car.x += car.aside * DT;
     car.y += car.up * DT;
@@ -140,7 +143,7 @@ export class Highway {
     if (abs(car.x) > EDGE) { // it scrapes along the rail
       car.x = car.x > 0 ? EDGE : -EDGE;
       car.aside = 0;
-      car.ahead = max(SLOWEST, car.ahead - 6 * DT);
+      car.ahead = max(slowest, car.ahead - 6 * DT);
     }
     this.flow();
     traffic.forEach((t, n) => {
@@ -151,4 +154,20 @@ export class Highway {
     });
     this.fill();
   }
+}
+
+// What the car knows about itself.
+export const feel = ({ car }) => [
+  car.x / EDGE, car.aside / ASIDE, car.ahead / TOP_SPEED, car.y, car.up / JUMP, car.fuel,
+  car.rest <= 0 && car.y <= 0 && car.fuel >= FUEL_JUMP ? 1 : 0,
+];
+
+// Two short sensors, left and right, for what the camera cannot see: 1 when a vehicle is right there.
+export function beside({ car, traffic }) {
+  const seen = [0, 0];
+  for (const t of traffic) {
+    const aside = t.x - car.x;
+    if (t.used && abs(t.s - car.s) < (LONG + t.long) / 2 + 0.4 && abs(aside) >= WIDE && abs(aside) < 1.5 && car.y < t.tall) seen[aside < 0 ? 0 : 1] = 1;
+  }
+  return seen;
 }

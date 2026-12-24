@@ -58,7 +58,7 @@ export const rays = {
     const SCALE = 5.4; // one tile of the game
     const ground = copies(scene, new BoxGeometry(TILE, 0.3, TILE), COLS * ROWS, { roughness: 0.9 });
     const COUNT = 12;
-    const lines = Array.from({ length: COUNT }, () => rod(scene, sun, 0.16, 0.6));
+    const lines = Array.from({ length: COUNT - 1 }, () => rod(scene, sun, 0.16, 0.6)); // none right behind the car
     const ends = balls(scene, COUNT + 1, 0.34);
     const car = rod(scene, white, 0.9, 0.7);
     let game, before;

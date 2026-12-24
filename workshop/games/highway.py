@@ -22,13 +22,14 @@ LONG, WIDE, TALL = 1.2, 0.62, 0.4  # Zoom, and every car
 TRUCK_LONG, TRUCK_TALL = 3.6, 1.1
 TOP_SPEED, ENGINE, BRAKE = 24.0, 7.0, 14.0
 ASIDE, TIRES, FLAPS = 3.6, 22.0, 7.0  # speed aside, and how fast it changes on the road and in the air
-GRAVITY, JUMP, AGAIN, THRUST = 5.0, 2.6, 0.4, 6.0
+GRAVITY, JUMP, AGAIN, THRUST = 5.0, 3.2, 0.4, 6.0
+PUSH, FASTEST = 9.0, 30.0  # the thrusters also push ahead, up to this speed
 FUEL_USE, FUEL_BACK, FUEL_JUMP = 0.8, 0.12, 0.2  # shares of the tank: per second in flight, per second on the road, per jump
-SLOWEST = 5.0  # it never stops
-SIGHT = 24.0  # how far the camera tells vehicles apart
+SLOWEST, HASTE = 12.0, 6.0  # it never drives slower than anyone else, and that limit grows with the distance
 AHEAD, BEHIND = 46.0, 10.0  # where vehicles come and go
 KM_PER_TILE = 0.0035
-SEEN, ACTIONS = 15, 4  # steer, gas or brake, jump, thrust
+HIGH, FIELD = 0.9, (0.7, 0.75)  # the camera: above the wheels, then how wide and how high its picture is, one tile away
+SEEN, ACTIONS = 17, 4  # steer, gas or brake, jump, thrust
 
 
 @njit
@@ -42,7 +43,7 @@ def chance(road):
 def begin(car, traffic, road, seed, first):
     car[:] = 0
     traffic[:] = 0
-    car[0], car[2], car[5], car[6] = 0.5, first, 10.0, 1.0
+    car[0], car[2], car[5], car[6] = 0.5, first, SLOWEST, 1.0
     road[0], road[1], road[2], road[3] = seed, first + 16, 0, 0
     for _ in range(5):
         chance(road)
@@ -51,8 +52,8 @@ def begin(car, traffic, road, seed, first):
 
 @njit
 def crowd(s):
-    """How busy the road is, from 0 at the start to 1 after 2,500 tiles, about 9 km."""
-    return min(1.0, s / 2500)
+    """How busy the road is, from 0 at the start to 1 after 4,000 tiles, or 14 km."""
+    return min(1.0, s / 4000)
 
 
 @njit
@@ -60,7 +61,7 @@ def fill(car, traffic, road):
     """New vehicles far ahead, in rows. Now and then a row takes all the lanes: there is no way around that one."""
     while road[1] < car[2] + AHEAD:
         busy = crowd(road[1])
-        wall = chance(road) < 0.06 + 0.12 * busy
+        wall = chance(road) < 0.05 + 0.1 * busy
         many = 4 if wall else 1 + int(chance(road) * (2 + 0.99 * busy))
         first = int(chance(road) * LANES)
         together = 7 + 2 * chance(road)
@@ -132,6 +133,7 @@ def flow(car, traffic, road):
 def advance(car, traffic, road, action):
     """One step of a twentieth of a second. action: four numbers from -1 to 1. Jump and thrust are on above 0."""
     grounded = car[1] <= 0 and car[4] <= 0
+    slowest = SLOWEST + HASTE * crowd(car[2])
     aside = ASIDE * min(1.0, max(-1.0, action[0])) - car[3]
     limit = (TIRES if grounded else FLAPS) * DT
     car[3] += min(limit, max(-limit, aside))
@@ -151,8 +153,9 @@ def advance(car, traffic, road, action):
         car[4] -= GRAVITY * DT
         if action[3] > 0 and car[6] > 0:
             car[4] += THRUST * DT
+            car[5] += DT * PUSH * (1 - car[5] / FASTEST)
             car[6] = max(0.0, car[6] - FUEL_USE * DT)
-    car[5] = max(SLOWEST, car[5])
+    car[5] = max(slowest, car[5])
     before = car[2]
     ahead = np.zeros(VEHICLES)
     for i in range(VEHICLES):
@@ -164,7 +167,7 @@ def advance(car, traffic, road, action):
         car[1], car[4] = 0.0, 0.0
     if abs(car[0]) > EDGE:  # it scrapes along the rail
         car[0], car[3] = (EDGE if car[0] > 0 else -EDGE), 0.0
-        car[5] = max(SLOWEST, car[5] - 6 * DT)
+        car[5] = max(slowest, car[5] - 6 * DT)
     flow(car, traffic, road)
     for i in range(VEHICLES):
         t = traffic[i]
@@ -180,19 +183,50 @@ def advance(car, traffic, road, action):
 
 
 @njit
+def tilt(car):
+    """How high the top of the picture looks. The camera leans down as Zoom climbs, to show where it will land."""
+    return 0.1 - 0.12 * car[1]
+
+
+@njit
+def hidden(car, traffic, me, x, s, y):
+    """Is another vehicle between the camera and this dot of vehicle me? x and s from Zoom, y below the camera."""
+    for i in range(VEHICLES):
+        t = traffic[i]
+        near, far, left = t[1] - t[3] / 2 - car[2], t[1] + t[3] / 2 - car[2], t[0] - WIDE / 2 - car[0]
+        if i == me or t[7] == 0 or far <= 0 or near >= s or x == 0 or y == 0:
+            continue
+        # The part of the line of sight, from 0 to 1, that is inside the box: along s, x, then y.
+        a, b, low, top = left / x, (left + WIDE) / x, (-car[1] - HIGH) / y, (t[4] - car[1] - HIGH) / y
+        begins, ends = max(0.0, near / s, min(a, b), min(low, top)), min(0.98, far / s, max(a, b), max(low, top))
+        if begins < ends:
+            return True
+    return False
+
+
+@njit
 def truth(car, traffic, seen):
-    """What the camera should tell: how close the next vehicle is on each lane, from 0 to 1, then if it is a truck."""
+    """The best the camera could tell: how close the next vehicle is on each lane, from 0 to 1, then if it is a truck. A
+    vehicle counts when at least 2 of 12 dots on it are in the picture, with nothing in front."""
     seen[:8] = 0
     for i in range(VEHICLES):
         t = traffic[i]
-        if t[7] == 0 or t[1] + t[3] / 2 < car[2] + 1.5:
+        near, far = t[1] - t[3] / 2 - car[2], t[1] + t[3] / 2 - car[2]
+        close = (1 / (1 + max(0.0, near - LONG / 2) / 6) - 0.2) / 0.8
+        if t[7] == 0 or far < 1 or close <= 0:
             continue
-        gap = max(0.0, t[1] - t[3] / 2 - car[2] - LONG / 2)
-        near = (1 / (1 + gap / 6) - 0.2) / 0.8
+        dots = 0
+        for n in range(12):
+            x = t[0] - car[0] + (n % 4 / 3 - 0.5) * 0.9 * WIDE
+            s = max(0.6, near) if n < 8 else far - 0.1  # its back, then the end of its roof
+            y = t[4] * (0.15 if n < 4 else 0.85 if n < 8 else 1.001) - car[1] - HIGH
+            if abs(x) < FIELD[0] * s and tilt(car) - FIELD[1] < y / s < tilt(car) and not hidden(car, traffic, i, x, s, y):
+                dots += 1
+                if dots > 1:
+                    break
         for lane in range(LANES):
-            if abs(t[0] - (lane - 1.5)) < 0.7 and near > seen[lane]:
-                seen[lane] = near
-                seen[4 + lane] = 1.0 if t[4] > TALL else 0.0
+            if dots > 1 and abs(t[0] - (lane - 1.5)) < 0.6 and close > seen[lane]:
+                seen[lane], seen[4 + lane] = close, 1.0 if t[4] > TALL else 0.0
 
 
 @njit
@@ -207,7 +241,18 @@ def feel(car, seen):
     seen[14] = 1.0 if car[7] <= 0 and car[1] <= 0 and car[6] >= FUEL_JUMP else 0.0
 
 
+@njit
+def beside(car, traffic, seen):
+    """Two short sensors, one on each side, for what the camera cannot see: 1 when a vehicle is right there."""
+    seen[15] = seen[16] = 0
+    for i in range(VEHICLES):
+        t = traffic[i]
+        aside = t[0] - car[0]
+        if t[7] and abs(t[1] - car[2]) < (LONG + t[3]) / 2 + 0.4 and WIDE <= abs(aside) < 1.5 and car[1] < t[4]:
+            seen[15 if aside < 0 else 16] = 1
+
+
 # In a mirror, left becomes right: the lanes trade places, and two numbers change sign. So does the first output.
-MIRROR = np.array([3, 2, 1, 0, 7, 6, 5, 4, 8, 9, 10, 11, 12, 13, 14])
-SIGNS = np.array([1.0] * 8 + [-1, -1, 1, 1, 1, 1, 1])
+MIRROR = np.array([3, 2, 1, 0, 7, 6, 5, 4, 8, 9, 10, 11, 12, 13, 14, 16, 15])
+SIGNS = np.array([1.0] * 8 + [-1, -1, 1, 1, 1, 1, 1, 1, 1])
 OUT_SIGNS = np.array([-1.0, 1, 1, 1])

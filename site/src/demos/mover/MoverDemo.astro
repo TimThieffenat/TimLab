@@ -6,6 +6,7 @@ import { language } from '../../language.js';
 import Victory from '../Victory.astro';
 import '../game.css';
 import Choice from '../Choice.astro';
+import More from '../More.astro';
 import Speed from '../Speed.astro';
 import { ROOMS } from './game.js';
 import { SIZES, timeline, version, VERSIONS } from './networks.js';
@@ -44,15 +45,16 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
           <Choice as="steps" legend={t('Neurons that move it')} data-sizes>
             {SIZES.map((value) => <label><input type="radio" name="size" value={value} checked={value === size} /><span>{value.replace('x', ' × ')}</span></label>)}
           </Choice>
-          <Choice as="steps" legend={t('Training, in rooms')} class="stages" data-rooms>
+          <Choice as="steps" legend={t('Training, in rooms')} class="stages first" data-rooms>
             {timeline.map(({ rooms }, i) => <label><input type="radio" name="stage" value={i} checked={i === timeline.length - 1} /><span>{number(rooms)}</span></label>)}
           </Choice>
-          <Choice as="steps" legend={t('Training, in generations')} class="stages" data-generations hidden>
+          <Choice as="steps" legend={t('Training, in generations')} class="stages first" data-generations hidden>
             {plan.timeline.map(({ generations }, i) => <label><input type="radio" name="generation" value={i} checked={i === plan.timeline.length - 1} /><span>{number(generations)}</span></label>)}
           </Choice>
         </div>
         <p class="about" data-about></p>
       </div>
+      <More />
     </div>
     <div class="thinking">
       <div class="mind">

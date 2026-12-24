@@ -4,6 +4,8 @@ export const TRACKS = { line: 'Straight', slalom: 'Slalom', stairs: 'Stairs', sp
 // How many platforms from one checkpoint to the next. No course has more than 20: only the finish is left.
 export const CHECKPOINTS = { 1: 'Every platform', 2: 'Every 2', 3: 'Every 3', 5: 'Every 5', 20: 'Only the finish' };
 
+export const SIZES = ['64', '128', '32x32', '64x64']; // neurons: one or two layers
+
 const AROUND = ['ahead', 'ahead right', 'right', 'behind right', 'behind', 'behind left', 'left', 'ahead left'];
 // Where it could land, in 16 directions: 23° right, 45° right...
 const FINE = Array.from({ length: 16 }, (_, n) => (n % 8 ? `${Math.round((n < 8 ? n : 16 - n) * 22.5)}° ${n < 8 ? 'right' : 'left'}` : n ? 'behind' : 'ahead'));

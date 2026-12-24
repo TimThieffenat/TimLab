@@ -7,6 +7,7 @@ import { CHOICES, MODES, RACES, fileOf } from './labels.js';
 import over500 from '../../data/walker/500m.json';
 import { language } from '../../language.js';
 import Choice from '../Choice.astro';
+import More from '../More.astro';
 import Victory from '../Victory.astro';
 
 const { t, number } = language(Astro);
@@ -66,7 +67,7 @@ const rankings = Object.keys(MODES).map((mode) => {
             ))}
           </Choice>
         ))}
-        <Choice as="steps" legend={t('Training, in generations')} class="stages">
+        <Choice as="steps" legend={t('Training, in generations')} class="stages first">
           {first.map(({ generations, distance }, i) => (
             <label>
               <input type="radio" name="stage" value={i} checked={i === first.length - 1} />
@@ -76,6 +77,7 @@ const rankings = Object.keys(MODES).map((mode) => {
         </Choice>
       </div>
     </div>
+    <More />
   </div>
 
   <div class="side">

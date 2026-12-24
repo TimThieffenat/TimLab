@@ -43,7 +43,7 @@ const facts = {
     penalized: 'no points are taken away, but a crash ends the flight, and with it the chance to earn more.',
   },
   parkour: {
-    is: `${NETWORK} what the cube sees around it into a push and a jump. It has 64 neurons, and half of them are the mirror image of the others.`,
+    is: `${NETWORK} what the cube sees around it into a push and a jump. It has 64 neurons, unless you pick another size, and half of them are the mirror image of the others.`,
     learns: 'First by copying a smaller network that had learned the courses with a checkpoint on every platform. Then by evolution: 160 copies, each a little different, try the same courses, and the network moves a little toward those that did best. This is called an evolution strategy.',
     aims: 'Touch every checkpoint, as fast as it can, without falling into the void.',
     rewarded: 'every meter closer to the next platform, every new platform, and the time left at the end of the course.',
@@ -79,6 +79,13 @@ const facts = {
     is: 'A recurrent neural network, made for things that come one after another. It hears the sound moment by moment and keeps what matters in a small memory of 64 numbers. At each moment, two gates choose what to replace in it, and a last layer gives a score to each word. This kind of network is called a GRU, for gated recurrent unit.',
     learns: 'From examples with their answers: 600,000 sounds of two seconds, each one made of real voices and real noise mixed at random. It answers at every moment. After each group of 50 sounds, it compares its answers with the right ones, goes back through each sound to see what it should have kept in memory, and corrects itself a little. This is called supervised learning.',
     aims: 'Give the word that was said a share as close to 100% as it can, and answer “anything else” to all other sounds.',
+  },
+  highway: {
+    is: 'Two neural networks, one after the other. The first is a convolutional network (CNN), made for pictures: small filters slide over what the camera sees and find the pieces of cars and trucks. The second is a recurrent network (GRU), which has a memory: it receives how close the next vehicle is on each lane, remembers what came before, and turns the wheel.',
+    learns: 'Each one on its own. The CNN learns from pictures with their answers, which the game knows: it compares, and corrects itself a little. The GRU learns by evolution: 192 copies, each a little different, drive on the same roads. The network then moves a little toward the copies that went the furthest, and it starts again.',
+    aims: 'Go as far as possible in the time it is given, so both fast and without a crash.',
+    rewarded: 'the distance, and nothing else.',
+    penalized: 'no points are taken away, but the first crash ends the run.',
   },
   digits: {
     is: 'A convolutional neural network, made for pictures. Small filters slide over the drawing and light up where they find their pattern. A last layer weighs what they found, and gives a score to each digit.',

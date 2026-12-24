@@ -1,0 +1,13 @@
+---
+// The last button of the settings of a game, on a phone only. Until it is pressed, they only show the buttons of the game and
+// what has the class "first": its training (controls.css hides the rest).
+import { language } from '../language.js';
+
+const { t } = language(Astro);
+---
+<button type="button" class="button unfold" aria-expanded="false">{t('More settings')}</button>
+<script>
+  for (const button of document.querySelectorAll('.unfold')) {
+    button.addEventListener('click', () => button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') === 'false')));
+  }
+</script>

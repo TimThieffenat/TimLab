@@ -121,6 +121,7 @@ python train_walker.py 100m                     # to be the first at 100 meters
 python train_walker.py 100m person-human-2      # only one shape, a few minutes
 python train_walker.py 100m 5 person-human-2    # trained 5 times, to keep the best
 python train_walker.py faster endless           # second training, from the networks of the first one, to go faster: also with 100m
+python train_walker.py careful endless ball-human-4  # the same, for a shape that falls when it goes fast
 python train_walker.py 500m                     # no training: measures the networks of the 100 meters over 500
 ```
 
@@ -178,6 +179,8 @@ python train_parkour_far.py evolve all-taught
 python train_parkour_far.py average all
 python train_parkour_far.py relearn mean-all
 python train_parkour_far.py evolve relearned climb
+SIZES=32x32 python train_parkour_far.py resize climb-00480 copy-32x32      # the same network in another size: 64, 128, 32x32 or 64x64
+SIZES=32x32 python train_parkour_far.py publish_size copy-32x32 size-32x32-00240 240   # to site/src/data/timelines/parkour/32x32.json
 ```
 
 Every 20 generations, the network goes to `workshop/history/parkour/`. `publish()` in `train_parkour.py` writes the curve to `site/src/data/history/parkour.json`, then `publish()` in `train_parkour_far.py` writes the chosen stages to `site/src/data/timelines/parkour.json`. The page checks its rules against Python with `site/tests/blocks.test.js` and `site/tests/parkour.test.js`.
@@ -231,6 +234,21 @@ python test_hoot.py
 ```
 
 The animals, the questions and their answers are in `workshop/games/animals.py`. It writes the animals and the trees to `site/src/data/hoot/`, the curves to `site/src/data/history/hoot.json`, and the games checked by `site/tests/hoot.test.js`. The site plays with the same rules as the workshop, in `site/src/demos/hoot/forest.js` and `boost.js`: a change in one must go into the other. After a new training, check the numbers quoted in `site/src/content/projects/hoot.md`, `site/src/content/making/hoot/`, their French versions, and `site/src/demos/hoot/HootDemo.astro`.
+
+### Highway
+
+Two networks, trained one after the other. `train_highway_eye.py` trains the CNN on pictures that the game draws, with their answers. `train_highway.py` trains the GRU with the evolution strategy. Drawing a picture at each step would be far too slow, so the GRU learns with the best a camera could tell, then with the mistakes that the CNN really makes.
+
+```
+python train_highway_eye.py 0 320000                              # the CNN: about 35 minutes on 4 cores
+python train_highway.py 0 600                                     # the GRU: about 30 minutes
+python highway_together.py eye.json driver.npz mistakes.npy       # both together: the real score, and the mistakes of the CNN
+python train_highway.py 1 220 driver.npz mistakes.npy             # it learns to live with them
+python publish_highway.py 820 eye.json driver.npz                 # one stage for the website, with its score
+python test_highway.py
+```
+
+The networks go to `workshop/history/highway/`, and the stages to `site/src/data/highway/`, listed in `site/src/demos/highway/stages.js`. `game.js`, `camera.js` and `driver.js` of the site are copies of `games/highway.py`, `games/highway_camera.py`, `think()` in `train_highway.py` and `lanes()` in `train_highway_eye.py`: a change in one must go into the other. `test_highway.py` writes the games checked by `site/tests/highway.test.js`. After a new training, check the numbers quoted in `site/src/content/making/highway/`, `site/src/content/projects/highway.md` and their French versions.
 
 ### Results
 

@@ -13,9 +13,9 @@ const linesOf = (networks) => (history, value) => networks.map(([name, file]) =>
 // The networks of Racer, from the smallest to the largest.
 const drivers = linesOf([
   ['8 neurons, 8 lines of sight', '8-8'],
-  ['16 neurons, 12 lines', '12-16'],
-  ['32 neurons, 20 lines', '20-32'],
-  ['2 × 32 neurons, 32 lines', '32-32x32'],
+  ['16 neurons, 11 lines', '12-16'],
+  ['32 neurons, 19 lines', '20-32'],
+  ['2 × 32 neurons, 31 lines', '32-32x32'],
 ]);
 // Four of the networks of Snake: the same size, 32 neurons, but they do not see as far.
 const snakes = linesOf([['Sees 1 cell', '1-32'], ['3 cells', '3-32'], ['10 cells', '10-32'], ['The whole board', '0-32']]);

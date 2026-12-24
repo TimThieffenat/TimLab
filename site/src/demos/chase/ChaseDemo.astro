@@ -3,6 +3,7 @@
 // cat, the mouse and their training, or takes the place of one of them. The networks are in src/data/timelines/chase.json, written
 // by workshop/train_chase.py.
 import Choice from '../Choice.astro';
+import More from '../More.astro';
 import { language } from '../../language.js';
 import Victory from '../Victory.astro';
 import '../game.css';
@@ -51,20 +52,21 @@ const animals = [{ id: 'cat', name: 'Cat' }, { id: 'mouse', name: 'Mouse' }];
       </div>
       {animals.map(({ id, name }) => (
         <div class:list={['group', id]}>
-          <h3>{t(name)}</h3>
+          <h3 class="first">{t(name)}</h3>
           <fieldset class="pick row">
             <legend>{t('Which one')}</legend>
             {Array.from({ length: lines }, (_, i) => (
               <label><input type="radio" name={`${id}-line`} value={i} checked={i === 0} /><span>{`${t(name)} ${i + 1}`}</span></label>
             ))}
           </fieldset>
-          <Choice as="steps" legend={t('Training, in generations')}>
+          <Choice as="steps" legend={t('Training, in generations')} class="first">
             {stages.map((stage: number, i: number) => (
               <label><input type="radio" name={`${id}-stage`} value={i} checked={i === stages.length - 1} /><span>{stage}</span></label>
             ))}
           </Choice>
         </div>
       ))}
+      <More />
     </div>
     <p class="status" data-status role="status"></p>
   </div>
@@ -251,7 +253,8 @@ const animals = [{ id: 'cat', name: 'Cat' }, { id: 'mouse', name: 'Mouse' }];
       speed.value = '1';
       setPaused(false);
       canvas.focus({ preventScroll: true });
-      canvas.scrollIntoView({ block: 'nearest' });
+      const touch = matchMedia('(pointer: coarse)').matches;
+      (touch ? find('.hands') : canvas).scrollIntoView({ block: touch ? 'end' : 'nearest' }); // the field, kept at the top of a phone, must not cover them
     }
     change();
   }
@@ -310,7 +313,7 @@ const animals = [{ id: 'cat', name: 'Cat' }, { id: 'mouse', name: 'Mouse' }];
   .chase .field { display: block; width: 100%; height: clamp(22rem, 100vh - 20.25rem, 46rem); aspect-ratio: auto; }
   .field:focus { outline: 0; } /* only there to receive the keys */
   .hands { grid-area: hands; display: none; gap: 0.4rem; }
-  .hands .button { flex: 1; min-height: 3.5rem; user-select: none; }
+  .hands .button { flex: 1; min-height: 4.5rem; user-select: none; }
   @media (pointer: coarse) { .playing .hands { display: flex; } }
   .choices { grid-area: choices; display: grid; gap: 1rem; }
 
@@ -323,6 +326,13 @@ const animals = [{ id: 'cat', name: 'Cat' }, { id: 'mouse', name: 'Mouse' }];
   @media (max-width: 48rem) {
     .chase .field { height: 80vw; max-height: 70vh; }
     .minds { grid-template-columns: minmax(0, 1fr); }
+  }
+  /* The training of the cat and that of the mouse, side by side until the other settings show. */
+  @media (max-width: 34rem) {
+    .setup:not(:has([aria-expanded='true'])) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1rem; }
+    .setup > :first-child, .setup > :global(.unfold) { grid-column: 1 / -1; }
+    .setup:not(:has([aria-expanded='true'])) :global(.steps .values) { grid-template-columns: 44px minmax(0, 1fr) 44px; }
+    .setup:not(:has([aria-expanded='true'])) :global(.steps span) { min-width: 0; padding-inline: 0; }
   }
   /* On a phone held upright, the chase stays in sight while its settings change. */
   @media (max-width: 34rem) and (min-height: 40rem) {

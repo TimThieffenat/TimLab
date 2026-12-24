@@ -4,11 +4,11 @@ Un jeu de course vu de dessus, dans l’esprit de Trackmania, avec une nouvelle 
 
 Le menu à côté de la piste classe dix IA selon leur temps sur cette piste précise. Choisissez-y vos rivaux, ou laissez l’IA conduire et suivez celle que vous voulez. Tout le monde part en même temps sur la même piste, et les voitures passent les unes à travers les autres, donc seule la vitesse compte. Leurs temps s’affichent à côté de leur numéro.
 
-Les réseaux des dix IA ont des tailles et des lignes de vue différentes, et se sont entraînés sur 150 à 1 000 courses. La plus faible quitte vite la route. Les deux meilleures mettent moins de 13 secondes en moyenne. Le réseau du rival que vous choisissez s’allume pendant qu’il conduit.
+Les réseaux des dix IA ont des tailles et des lignes de vue différentes, et se sont entraînés sur 150 à 1 000 courses. La plus faible quitte vite la route. Les trois meilleures mettent moins de 13 secondes en moyenne. Le réseau du rival que vous choisissez s’allume pendant qu’il conduit.
 
 ## Ce que voit une IA
 
-Des lignes partent du centre de la voiture dans toutes les directions, dans un ovale qui va plus loin devant que derrière. Chaque ligne mesure à quelle distance se trouve le bord de la route, ou dit qu’il n’y en a pas à cette portée. L’IA reçoit ces distances, sa vitesse, sa glisse et la position de son volant, et rien d’autre : elle ne connaît pas la piste. Vous pouvez afficher ces lignes autour de votre propre voiture, de 8 à 32.
+Des lignes partent du centre de la voiture dans presque toutes les directions, dans un ovale qui va plus loin devant que derrière. Chaque ligne mesure à quelle distance se trouve le bord de la route, ou dit qu’il n’y en a pas à cette portée. L’IA reçoit ces distances et sa vitesse, et rien d’autre : elle ne connaît pas la piste. Le plus petit réseau, avec 8 lignes, reçoit aussi la glisse de la voiture et la position de son volant. Les autres conduisent mieux sans, et sans ligne juste derrière la voiture. Vous pouvez afficher ces lignes autour de votre propre voiture.
 
 ## Des pistes au hasard
 

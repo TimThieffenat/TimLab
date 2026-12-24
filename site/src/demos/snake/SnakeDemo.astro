@@ -2,6 +2,7 @@
 // One big game, played by the visitor or by the AI. The visitor chooses its network: how many neurons, and how long it trained.
 // networks.js explains the files in src/data/timelines/snake that it chooses from.
 import Choice from '../Choice.astro';
+import More from '../More.astro';
 import '../controls.css';
 import { labels } from './labels.js';
 import { BOARDS, CHOICES, describe, optionsOf, TRAINED_ON } from './networks.js';
@@ -71,7 +72,7 @@ const last = files[chosen.path].at(-1)!;
             </Choice>
           );
         })}
-        <Choice as="steps" legend={t('Training, in generations')} class="stages">
+        <Choice as="steps" legend={t('Training, in generations')} class="stages first">
           {files[chosen.path].map(({ games }, i) => (
             <label>
               <input type="radio" name="stage" value={i} checked={i === files[chosen.path].length - 1} />
@@ -80,8 +81,9 @@ const last = files[chosen.path].at(-1)!;
           ))}
         </Choice>
       </div>
-      <p class="average" set:html={t('Average score of this AI on a {n}&nbsp;×&nbsp;{n} board: <strong data-average>{score}</strong> apples. It fills <strong data-full>{full}%</strong> of its boards.', { n: TRAINED_ON, score: number(last.score, 1), full: Math.round(last.full) })} />
+      <p class="average first" set:html={t('Average score of this AI on a {n}&nbsp;×&nbsp;{n} board: <strong data-average>{score}</strong> apples. It fills <strong data-full>{full}%</strong> of its boards.', { n: TRAINED_ON, score: number(last.score, 1), full: Math.round(last.full) })} />
     </div>
+    <More />
   </div>
 </section>
 

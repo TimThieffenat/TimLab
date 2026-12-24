@@ -39,6 +39,7 @@
 - [x] Rocket: flies with the voice, three words heard in the browser by a convolutional network trained with NeuroTrain
 - [x] Hoot: a random forest trained with NeuroTrain finds one animal out of 132, with 1, 4 or 16 trees to compare
 - [x] Hoot: XGBoost next to the forests, and no more questions that an answer already settled
+- [x] Highway: a convolutional network that finds the cars and a GRU that drives, both trained with NeuroTrain, in five stages
 - [x] The whole site in French too, under `/fr/`
 - [x] About: a few words on who I am, and my CV
 - [x] Racer and Walker: same trees and grass, light enough to stay smooth

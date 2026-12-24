@@ -11,7 +11,7 @@ import { Mover, ROOMS } from '../src/demos/mover/game.js';
 import { COURSES, Runner } from '../src/demos/parkour/game.js';
 import { Pong } from '../src/demos/pong/game.js';
 import { marks as pongMarks } from '../src/demos/pong/marks.js';
-import { oval } from '../src/demos/racer/game.js';
+import { eyes } from '../src/demos/racer/game.js';
 import { marks as carMarks } from '../src/demos/racer/marks.js';
 import { Snake } from '../src/demos/snake/game.js';
 import { marks as snakeMarks } from '../src/demos/snake/marks.js';
@@ -38,7 +38,7 @@ test('every input and output shows somewhere in its game', () => {
   for (const player of [0, 1]) complete(pong.observe(player), 3, (spot) => pongMarks(spot, player, { ...pong, tops: pong.paddles }));
   const flock = new Flock(1, () => 0.3);
   complete(flock.observe(0), 2, (spot) => birdMarks(spot, [0, flock.y[0], 0], flock.nextGate()));
-  for (const rays of [8, 12, 20, 32]) complete(Array(rays + 3).fill(0.5), 6, (spot) => carMarks(spot, oval(rays), { x: 3, y: 4, angle: 1 }));
+  for (const rays of [8, 12, 20, 32]) complete(Array(rays > 8 ? rays : 11).fill(0.5), 6, (spot) => carMarks(spot, eyes(rays), { x: 3, y: 4, angle: 1 }));
   const part = { position: { x: 1, y: 1, z: 0.1 }, rotation: { z: 0.2 } };
   for (const count of [2, 4]) {
     const walker = new Walker({ body: 'animal', legs: 'human', count });

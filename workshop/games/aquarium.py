@@ -10,7 +10,8 @@ from numba import njit
 
 SIDE = 12.0  # of the room
 D = 0.7071067811865476
-AROUND = np.array([[1, 0], [D, D], [0, 1], [-D, D], [-1, 0], [-D, -D], [0, -1], [D, -D]])
+# Nothing right behind it, nor behind on its right: without these two rays, it flies as well and crashes no more often.
+AROUND = np.array([[1, 0], [D, D], [0, 1], [-D, -D], [0, -1], [D, -D]])
 SIGHT = 3.0  # how far it sees a box
 
 BIRD_STEP = 0.05  # seconds, one decision
@@ -62,8 +63,8 @@ def touches(boxes, x, z, half, low, high):
 
 @njit(cache=True)
 def sense(boxes, x, z, hx, hz, half, low, high, seen, first):
-    """Eight rays around where it heads, 0 for nothing in sight and 1 for a box that it touches."""
-    for n in range(8):
+    """Six rays around where it heads, 0 for nothing in sight and 1 for a box that it touches."""
+    for n in range(6):
         a, c = AROUND[n, 0], AROUND[n, 1]
         seen[first + n] = 1 - ray(boxes, x, z, hx * a - hz * c, hz * a + hx * c, half, low, high) / SIGHT
 
@@ -79,7 +80,7 @@ def toward(x, z, hx, hz, tx, tz, seen, first):
 
 
 # The bird: x, y, z, speed ahead, speed up, where it heads (x, z), decisions before its next flap.
-BIRD_INPUTS, BIRD_OUTPUTS = 17, 3
+BIRD_INPUTS, BIRD_OUTPUTS = 15, 3
 
 
 @njit(cache=True)

@@ -145,7 +145,8 @@ def race(model):
     from games.racer import Game
 
     act = quick(model)
-    lines = len(model["layers"][0]["weight"]) - 3
+    inputs = len(model["layers"][0]["weight"])
+    lines = 8 if inputs == 11 else inputs  # as raysOf() in site/src/demos/racer/game.js
     steps = []
     for seed in range(TRACKS):
         game = Game(random.Random(5_000_000 + seed).random, forgiving=True, rays=lines)  # the rules of the website

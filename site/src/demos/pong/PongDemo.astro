@@ -2,6 +2,7 @@
 import '../game.css';
 import { language } from '../../language.js';
 import Choice from '../Choice.astro';
+import More from '../More.astro';
 import Speed from '../Speed.astro';
 import Victory from '../Victory.astro';
 
@@ -35,14 +36,14 @@ const easy = Math.floor((opponents.length - 1) / 2);
     <div class="group">
       <h3>{t('The AI')}</h3>
       <div class="knobs">
-        <div data-left-choice hidden>
+        <div class="first" data-left-choice hidden>
           <Choice as="steps" legend={t('Training of the left AI')} data-left-ai>
             {opponents.map(({ games, score }, i) => (
               <label title={t('Wins {n}% of its games against the others', { n: Math.round(score) })}><input type="radio" name="left" value={i} checked={i === opponents.length - 1} /><span>{games}</span></label>
             ))}
           </Choice>
         </div>
-        <Choice as="steps" legend={t('Training, in games')} data-opponent>
+        <Choice as="steps" legend={t('Training, in games')} class="first" data-opponent>
           {opponents.map(({ games, score }, i) => (
             <label title={t('Wins {n}% of its games against the others', { n: Math.round(score) })}><input type="radio" name="right" value={i} checked={i === easy} /><span>{games}</span></label>
           ))}
@@ -50,6 +51,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
       </div>
     </div>
     )}
+    <More />
   </div>
   <div class="mind left">
     <p data-help>{t('First to 5 points')}. <span class="keys">{t('Move with the mouse, or the up and down keys.')}</span><span class="touch">{t('Slide your finger to move.')}</span></p>

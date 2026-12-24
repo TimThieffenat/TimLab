@@ -3,6 +3,7 @@
 // many birds fly, always the best ones, or joins the flight. The birds are in src/data/timelines/flappy.json, written by
 // workshop/train_flappy.py.
 import Choice from '../Choice.astro';
+import More from '../More.astro';
 import '../game.css';
 import Speed from '../Speed.astro';
 import { average, timeline } from './networks.js';
@@ -42,7 +43,7 @@ const { t, number } = language(Astro);
             <label><input type="radio" name="count" value={count} checked={count === 100} /><span>{count}</span></label>
           ))}
         </Choice>
-        <Choice as="steps" legend={t('Training, in generations')} data-generations>
+        <Choice as="steps" legend={t('Training, in generations')} class="first" data-generations>
           {timeline.map((stage, i) => (
             <label>
               <input type="radio" name="generation" value={i} checked={i === 0} />
@@ -52,6 +53,7 @@ const { t, number } = language(Astro);
         </Choice>
         <p class="hint">{t('Under each generation: the gates these birds pass, on average.')}</p>
       </div>
+      <More />
     </div>
     <p class="status" data-status role="status"></p>
   </div>

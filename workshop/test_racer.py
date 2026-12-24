@@ -46,8 +46,9 @@ class RacerTest(unittest.TestCase):
         for rays in RAYS:
             game = Game(random.Random(0).random, rays=rays)
             sight = game.sight()
-            self.assertEqual((len(sight), len(game.observe())), (rays, rays + 3))
-            left, front, right = (sight[rays * n // 4] for n in (1, 2, 3))
+            # With more than 8 rays, the one behind, the slide and the wheel are left out.
+            self.assertEqual((len(sight), len(game.observe())), (rays - 1, rays) if rays > 8 else (8, 11))
+            left, front, right = (sight[rays * n // 4 - (rays > 8)] for n in (1, 2, 3))
             self.assertAlmostEqual(left, right)  # the car starts in the middle of the road
             self.assertGreater(front, 1 / 3)
 
