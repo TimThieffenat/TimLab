@@ -1,4 +1,4 @@
-Le sol n’a aucune friction, donc le cube ne s’arrête jamais tout seul : pour freiner ou tourner, il doit pousser dans l’autre sens. Il sait aussi sauter, toujours à la même hauteur, et tenir un bloc, qu’il déplace autour de lui comme il veut. Avec seulement cela, il doit poser le bloc vert sur un bouton, dans sept types de pièces fermées, tirées au hasard à chaque fois. Personne ne lui dit comment faire.
+Le sol n’a aucune friction, donc Bolt ne s’arrête jamais tout seul : pour freiner ou tourner, il doit pousser dans l’autre sens. Il sait aussi sauter, toujours à la même hauteur, et tenir un bloc, qu’il déplace autour de lui comme il veut. Avec seulement cela, il doit poser le bloc vert sur un bouton, dans sept types de pièces fermées, tirées au hasard à chaque fois. Personne ne lui dit comment faire.
 
 ## Glisser les bras chargés
 

@@ -158,11 +158,9 @@ export function shapes() {
       tinted(box(0.075, 0.14, 0.01, 0.72, 0.02, side * 0.199), gray), // a door
     ];
     return mergeGeometries([
-      tinted(hull, (x, y, z) => (y < -0.1 && x > -0.45 ? gray : x < -0.72 && y > 0.02 ? rose : white)),
+      tinted(hull, (x, y) => (x < -0.72 && y > 0.02 ? rose : x > 0.9 && x < 1.01 && y > 0.045 && y < 0.125 ? black : white.clone().lerp(gray, Math.min(1, Math.max(0, -y * 9 - 0.4)) * Math.min(1, Math.max(0, x * 4 + 2.6))))),
       tinted(blade([[-0.6, 0.12], [-0.98, 0.62], [-1.17, 0.62], [-1.1, 0.12]], 0.045), rose),
       tinted(blade([[-0.99, 0.5], [-1.03, 0.56], [-1.16, 0.56], [-1.15, 0.5]], 0.05), white),
-      ...[-1, 1].flatMap((side) => [tinted(box(0.1, 0.055, 0.01).rotateX(side * -0.35).rotateY(side * 0.42).translate(0.985, 0.068, side * 0.137), black)]), // the cockpit
-      tinted(box(0.012, 0.055, 0.17).rotateZ(0.7).translate(1.06, 0.07, 0), black),
       ...[-1, 1].flatMap(wing),
     ]);
   }

@@ -2,7 +2,7 @@ Choisissez un parcours et regardez. La colonne de lumière est le prochain point
 
 ## Un sol comme de la glace
 
-Le cube glisse sans frottement : s’il ne fait rien, il garde sa vitesse pour toujours. Pour freiner ou tourner, il doit pousser dans l’autre sens, et il lui faut 1,5 mètre pour s’arrêter à pleine vitesse. En l’air, sa poussée est trois fois plus faible. Un bon saut se décide donc bien avant le bord.
+Bolt glisse sans frottement : s’il ne fait rien, il garde sa vitesse pour toujours. Pour freiner ou tourner, il doit pousser dans l’autre sens, et il lui faut 1,5 mètre pour s’arrêter à pleine vitesse. En l’air, sa poussée est trois fois plus faible. Un bon saut se décide donc bien avant le bord.
 
 ## Il suit une cible
 

@@ -1,6 +1,6 @@
 ---
 title: Hoot
-summary: "Think of an animal, and a robot owl guesses it from your answers."
+summary: "Think of an animal, and Hoot the robot owl guesses it from your answers."
 ai: ["Random forest, up to 16 decision trees", "Supervised learning"]
 kind: AI
 order: 16

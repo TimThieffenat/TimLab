@@ -1,4 +1,4 @@
-Cent oiseaux décollent ensemble, et presque tous tombent avant la première porte. Deux cents générations plus tard, ils en passent 85 en moyenne.
+Cent Hoot décollent ensemble, et presque tous tombent avant la première porte. Deux cents générations plus tard, ils en passent 85 en moyenne.
 
 ## Ce que voit un oiseau
 

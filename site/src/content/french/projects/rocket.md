@@ -1,4 +1,4 @@
-Trois mots pilotent cette fusée. « Go » allume les moteurs, « left » (gauche) et « right » (droite) la font changer de couloir, entre les parachutes, les avions et les satellites. Un petit réseau de neurones guette ces mots, dans votre navigateur.
+Hoot est aux commandes, et trois mots pilotent cette fusée. « Go » allume les moteurs, « left » (gauche) et « right » (droite) la font changer de couloir, entre les parachutes, les avions et les satellites. Un petit réseau de neurones guette ces mots, dans votre navigateur.
 
 ## Un son est une image
 

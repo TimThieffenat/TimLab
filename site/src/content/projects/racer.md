@@ -1,6 +1,6 @@
 ---
 title: Racer
-summary: "Race against cars that learned to drive on random tracks."
+summary: "Drive Zoom against cars that learned on random tracks."
 ai: ["Neural network", "Reinforcement learning (DQN)"]
 kind: Game
 order: 6
@@ -14,7 +14,7 @@ drawings: # one for each title below, from src/home/scenes/story/
     label: "A track draws itself. Twice it takes a wrong way, goes back a few turns and tries another one."
 ---
 
-A racing game seen from above, in the spirit of Trackmania, with a new track every time. Accelerate on the straights, and brake before the turns. The car slides a little when it turns, so the whole width of the road counts: go in wide and cut close to the inside.
+A racing game seen from above, in the spirit of Trackmania, with a new track every time. Accelerate on the straights, and brake before the turns. Zoom slides a little when it turns, so the whole width of the road counts: go in wide and cut close to the inside.
 
 ## Race against the others
 

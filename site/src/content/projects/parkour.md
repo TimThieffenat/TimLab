@@ -1,6 +1,6 @@
 ---
 title: Parkour
-summary: "A cube jumps from platform to platform to reach every checkpoint, above the void."
+summary: "Bolt the robot cube jumps from platform to platform to reach every checkpoint, above the void."
 ai: ["Neural network", "Imitation learning, then evolution strategy"]
 kind: AI
 order: 11
@@ -18,7 +18,7 @@ Pick a course and watch. The column of light is the next checkpoint, and the net
 
 ## A floor like ice
 
-The cube glides without friction: if it does nothing, it keeps its speed forever. To brake or to turn, it has to push the other way, and it takes 1.5 meters to stop at full speed. In the air, its push is three times weaker. So a good jump is decided long before the edge.
+Bolt glides without friction: if it does nothing, it keeps its speed forever. To brake or to turn, it has to push the other way, and it takes 1.5 meters to stop at full speed. In the air, its push is three times weaker. So a good jump is decided long before the edge.
 
 ## It follows a target
 

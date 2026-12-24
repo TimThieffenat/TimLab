@@ -1,4 +1,4 @@
-Au début, il ne sait rien : ni où est la sortie, ni même qu’il y a des murs. Il se cogne partout pendant des centaines de pas. Deux cents parties plus tard, il prend le plus court chemin sans une erreur.
+Au début, Slink ne sait rien : ni où est la sortie, ni même qu’il y a des murs. Il se cogne partout pendant des centaines de pas. Deux cents parties plus tard, il prend le plus court chemin sans une erreur.
 
 ## Pas de réseau cette fois
 

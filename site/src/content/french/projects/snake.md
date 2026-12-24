@@ -1,4 +1,4 @@
-Personne n’a expliqué les règles à cette IA. Choisissez jusqu’où elle voit, la taille de son réseau et la durée de son entraînement, puis regardez-la jouer ou prenez sa place.
+Personne n’a expliqué les règles à l’IA de Slink. Choisissez jusqu’où elle voit, la taille de son réseau et la durée de son entraînement, puis regardez-la jouer ou prenez sa place.
 
 ## Ce qu’elle voit
 

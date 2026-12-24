@@ -1,6 +1,6 @@
 ---
 title: Snake
-summary: "An AI learns to fill the whole board without dying."
+summary: "Slink the snake learns to fill the whole board without dying."
 ai: ["Neural network", "Evolution strategy"]
 kind: AI
 order: 1
@@ -16,7 +16,7 @@ drawings: # one for each title below, from src/home/scenes/story/
     label: "A snake turns inward in a spiral until no free cell is left around its head."
 ---
 
-Nobody explained the rules to this AI. Choose how far it sees, how big its network is and how long it trained, then watch it play or take its place.
+Nobody explained the rules to Slink. Choose how far it sees, how big its network is and how long it trained, then watch it play or take its place.
 
 ## What it sees
 

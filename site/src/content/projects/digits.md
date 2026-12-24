@@ -1,6 +1,6 @@
 ---
 title: Digits
-summary: "Draw a digit, and a network of only 713 parameters reads it."
+summary: "Draw a digit, and Hoot reads it with a network of only 713 parameters."
 ai: ["Convolutional neural network (CNN)", "Supervised learning"]
 kind: AI
 order: 10
@@ -14,7 +14,7 @@ drawings: # one for each title below, from src/home/scenes/story/
     label: "On the left, a digit written by hand that is hard to read. On the right, the wrong digit that the network sees in it."
 ---
 
-Nobody told it what a seven looks like. It was shown handwritten digits, guessed each one, and corrected itself a little every time. Now it reads yours while you are still drawing it.
+Nobody told Hoot what a seven looks like. It was shown handwritten digits, guessed each one, and corrected itself a little every time. Now it reads yours while you are still drawing it.
 
 ## Filters that nobody drew
 

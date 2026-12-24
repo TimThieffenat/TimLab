@@ -1,4 +1,4 @@
-Choisissez un corps, ses jambes et leur nombre : cela fait 52 formes. Puis choisissez un objectif, marcher sans jamais tomber ou arriver le premier aux 100 ou aux 500 mètres. Chaque réseau est montré à cinq moments de son entraînement, des premières chutes à une marche régulière.
+Bolt garde sa tête, et vous choisissez le corps, les jambes et leur nombre : cela fait 52 formes. Puis choisissez un objectif, marcher sans jamais tomber ou arriver le premier aux 100 ou aux 500 mètres. Chaque réseau est montré à cinq moments de son entraînement, des premières chutes à une marche régulière.
 
 ## Ses sens, ses gestes
 

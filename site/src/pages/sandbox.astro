@@ -15,7 +15,7 @@ const lab = (await getCollection('projects', ({ data }) => data.demo)).sort((a, 
       <h1>{t('Sandbox')}</h1>
       <p>{t('I train AIs on small games, on my own computer, with a deep learning library I wrote. Watch them, or take their place.')}</p>
     </div>
-    <canvas data-game="aquarium" role="img" aria-label={t('A room where the characters of the games live together: a cat chases a mouse, a small robot carries crates, a car goes around its track, a snake looks for apples and an owl flies above them.')}></canvas>
+    <canvas data-game="aquarium" role="img" aria-label={t('A room where the characters of the games live together: Whisk the cat chases Nibble the mouse, Bolt the robot cube carries crates, Zoom the car goes around its track, Slink the snake looks for apples and Hoot the owl flies above them.')}></canvas>
   </div>
   <div class="large"><GameList projects={lab} Title="h2" /></div>
   <Motion />
@@ -25,6 +25,7 @@ const lab = (await getCollection('projects', ({ data }) => data.demo)).sort((a, 
   /* The text right under the title, in large, next to the room where the characters live. */
   .opening { display: grid; grid-template-columns: var(--columns); gap: var(--space-m) var(--gap); align-items: center; padding: var(--space-s) var(--gutter) var(--space-l); }
   .opening canvas { display: block; width: 100%; aspect-ratio: 5 / 4; }
+  @media (min-width: 48.01rem) { .opening canvas { max-height: max(20rem, 100vh - 19rem); } } /* the first games show under it */
   .opening p { max-width: 34ch; margin-top: var(--space-m); font-size: var(--size-part); line-height: 1.35; }
 
   /* On this page only, the games take the whole width of the screen, with black all around them. */

@@ -1,4 +1,4 @@
-Personne ne lui a dit à quoi ressemble un sept. On lui a montré des chiffres écrits à la main, il a deviné chacun d’eux, et s’est corrigé un peu à chaque fois. Maintenant, il lit le vôtre pendant que vous le dessinez.
+Personne n’a dit à Hoot à quoi ressemble un sept. On lui a montré des chiffres écrits à la main, il a deviné chacun d’eux, et s’est corrigé un peu à chaque fois. Maintenant, il lit le vôtre pendant que vous le dessinez.
 
 ## Des filtres appris
 

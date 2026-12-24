@@ -1,4 +1,4 @@
-Deux cubes glissent sans friction dans une pièce fermée. Le chat gagne s’il touche la souris, la souris si elle tient 20 secondes. Le chat est plus lourd et plus lent : il ne peut pas gagner en courant simplement derrière.
+Whisk, le chat, et Nibble, la souris, sont deux cubes qui glissent sans friction dans une pièce fermée. Le chat gagne s’il touche la souris, la souris si elle tient 20 secondes. Le chat est plus lourd et plus lent : il ne peut pas gagner en courant simplement derrière.
 
 ## Vers où chacun court
 

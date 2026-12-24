@@ -1,6 +1,6 @@
 ---
 title: Flappy
-summary: "A population of 100 birds learns to fly through the gates, generation after generation."
+summary: "A population of 100 Hoots learns to fly through the gates, generation after generation."
 ai: ["One neural network per bird", "Genetic algorithm"]
 kind: AI
 order: 8
@@ -14,7 +14,7 @@ drawings: # one for each title below, from src/home/scenes/story/
     label: "A flock follows the openings of eight gates. They get smaller, and the last ones slide up and down."
 ---
 
-One hundred birds take off together, and almost all of them fall before the first gate. Two hundred generations later, they pass 85 on average.
+One hundred Hoots take off together, and almost all of them fall before the first gate. Two hundred generations later, they pass 85 on average.
 
 ## What a bird sees
 

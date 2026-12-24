@@ -4,7 +4,7 @@
 //   view.reset();                                       a new rocket on its pad
 //   view.draw({ before, game, progress, elapsed });     before: { x, height } one step earlier
 import {
-  BoxGeometry, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DynamicDrawUsage, Float32BufferAttribute, Fog, Group, InstancedMesh, MathUtils, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, SphereGeometry, TorusGeometry, Vector3,
+  AdditiveBlending, BoxGeometry, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DynamicDrawUsage, Float32BufferAttribute, Fog, Group, InstancedMesh, MathUtils, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, SphereGeometry, TorusGeometry, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { color, createStage, glow, metal, neon, paint } from '../scene.js';
@@ -23,6 +23,7 @@ const PAD = 1.35; // from the ground to the middle of the rocket
 const MOST = 24; // obstacles drawn at once
 const CLOUDS = 26;
 const BITS = 140; // pieces of smoke and of explosions
+const STREAKS = 28;
 
 const { lerp: mix, smoothstep, clamp } = MathUtils;
 
@@ -157,7 +158,7 @@ export function createRocketView(canvas) {
     const close = n % 5 === 4;
     const puff = cloudBank(n, close ? 0.35 : 1);
     const size = close ? 9 : 6 + Math.random() * 7;
-    puff.position.set((Math.random() - 0.5) * 24, 15 + ((n + Math.random()) / CLOUDS) * 112, close ? 3 : -4 - Math.random() * 12);
+    puff.position.set((Math.random() - 0.5) * 24, 15 + ((n + Math.random()) / CLOUDS) * (SPACE - 40), close ? 3 : -4 - Math.random() * 12);
     puff.scale.set(Math.random() < 0.5 ? -size : size, size, 1);
     world.add(puff);
     return puff;
@@ -186,7 +187,9 @@ export function createRocketView(canvas) {
   const shine = glow(color('--ember'), 3.4, 0.5);
   shine.position.y = -1.5;
   rocket.add(body, flames, shine);
-  world.add(rocket);
+  const flash = glow(color('--ember').lerp(color('--mist'), 0.5).multiplyScalar(2.5), 1, 1); // of the explosion
+  flash.renderOrder = 1; // over the smoke
+  world.add(rocket, flash);
 
   // Smoke and pieces: small puffs that fly, grow and fade.
   const cloud = crowd(new PlaneGeometry(2.6, 2.6), new MeshBasicMaterial({ map: smokeTexture(), transparent: true, opacity: 0.8, depthWrite: false, fog: false }), BITS);
@@ -197,18 +200,25 @@ export function createRocketView(canvas) {
   const throwBit = (spot, way, size, life, tint) => Object.assign(bits[oldest++ % BITS], { age: 0, life, spot, way, size, tint });
   const [ash, ember, mist] = [color('--steel').lerp(color('--dusk'), 0.35), color('--ember'), color('--mist')];
 
+  // Dust that the rocket flies through: the faster it goes, the longer the lines.
+  const line = new PlaneGeometry(0.05, 1, 1, 2);
+  line.setAttribute('color', new Float32BufferAttribute([0, 0, 1, 1, 0, 0].flatMap((lit) => color('--mist').multiplyScalar(0.16 * lit).toArray()), 3)); // black adds nothing: its ends fade
+  const streaks = crowd(line, new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false }), STREAKS);
+  streaks.castShadow = false;
+  const dust = Array.from({ length: STREAKS }, () => [(Math.random() - 0.5) * 1.2 * WIDE, Math.random() * 30, -3 + Math.random() * 4, 0.4 + Math.random()]);
+
   const pose = new Object3D();
   const none = new Object3D();
   none.scale.setScalar(0);
   none.updateMatrix();
   let clock = 0;
   let due = 0; // of the next smoke
-  let burst = false;
+  let burst = 0; // milliseconds since the explosion
   let tilt = 0;
 
   function reset() {
     for (const bit of bits) bit.age = bit.life = 1;
-    burst = false;
+    burst = 0;
     tilt = 0;
   }
 
@@ -265,6 +275,19 @@ export function createRocketView(canvas) {
     cloud.instanceMatrix.needsUpdate = cloud.instanceColor.needsUpdate = true;
   }
 
+  function drawStreaks(height, long) {
+    streaks.visible = !calm && long > 0.2;
+    if (!streaks.visible) return;
+    pose.rotation.set(0, 0, 0);
+    dust.forEach(([x, y, z, size], n) => {
+      pose.position.set(x, height - 10 + MathUtils.euclideanModulo(y - height, 30), z);
+      pose.scale.set(1, long * size, 1);
+      pose.updateMatrix();
+      streaks.setMatrixAt(n, pose.matrix);
+    });
+    streaks.instanceMatrix.needsUpdate = true;
+  }
+
   function draw({ before, game, progress, elapsed }) {
     clock += elapsed;
     breeze.value = calm ? 0 : clock / 1000;
@@ -294,14 +317,20 @@ export function createRocketView(canvas) {
       throwBit([x + 0.2 * random(), height + PAD - 1.9, 0.2 * random()], [wide * random(), low ? 0.2 : -1.6, wide * random()], low ? 0.55 : 0.3, low ? 1.7 : 0.8, ash.clone().lerp(mist, Math.random() * 0.4));
     }
     if (game.hit && !burst) {
-      burst = true;
       for (let n = 0; n < 60; n++) {
         const [turn, push] = [Math.random() * 2 * Math.PI, 1 + Math.random() * 5];
         throwBit([x, height + PAD, 0], [Math.cos(turn) * push, Math.sin(turn) * push, 3 * random()], 0.12 + 0.5 * Math.random(), 0.6 + Math.random() * 1.2, (n % 3 ? ash : ember).clone().lerp(mist, Math.random() * 0.5));
       }
     }
+    if (game.hit) burst += elapsed;
+    const fade = Math.exp(-burst / 140);
+    flash.visible = burst > 0 && fade > 0.02;
+    flash.position.set(x, height + PAD, 0.6);
+    flash.scale.setScalar(4 + 6 * (1 - fade));
+    flash.material.opacity = fade;
     drawBits(elapsed);
     drawObstacles(game, height);
+    drawStreaks(height, flying && height > 4 ? (game.height - before.height - 0.06) * 26 : 0); // from what it climbs in one step
 
     // The picture stops where the lanes do, whatever its shape.
     const aspect = canvas.clientWidth / canvas.clientHeight || 1;
@@ -317,7 +346,7 @@ export function createRocketView(canvas) {
     Object.assign(far.material.uniforms, { shine: { value: 0.22 + 0.78 * out }, air: { value: 1 - out }, now: { value: calm ? 0 : clock / 1000 }, dots: { value: canvas.height / 700 } });
     pale.position.set(SIZE / 2 + 6.4, 7.6 - 1.4 * out, -26);
     for (const puff of clouds) puff.visible = Math.abs(puff.position.y - height) < 24;
-    earth.position.set(SIZE / 2 + 6, mix(-100, -72, smoothstep(height, SPACE - 4 * GAP, TOP)), -30);
+    earth.position.set(SIZE / 2 + 6, mix(-100, -72, smoothstep(height, SPACE - 4 * GAP, mix(SPACE, TOP, 0.6))), -30);
     earth.visible = out > 0.5;
     earth.turn(calm ? 0 : clock / 1000);
 

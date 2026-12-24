@@ -1,4 +1,4 @@
-Un jeu de course vu de dessus, dans l’esprit de Trackmania, avec une nouvelle piste à chaque fois. Accélérez dans les lignes droites, et freinez avant les virages. La voiture glisse un peu quand elle tourne, donc toute la largeur de la route compte : entrez large et coupez au plus près de l’intérieur.
+Un jeu de course vu de dessus, dans l’esprit de Trackmania, avec une nouvelle piste à chaque fois. Accélérez dans les lignes droites, et freinez avant les virages. Zoom glisse un peu quand elle tourne, donc toute la largeur de la route compte : entrez large et coupez au plus près de l’intérieur.
 
 ## Affrontez les autres
 

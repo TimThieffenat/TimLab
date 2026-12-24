@@ -1,6 +1,6 @@
 ---
 title: Cat and Mouse
-summary: "A cat and a mouse, trained one against the other, chase and escape in a closed room."
+summary: "Whisk the cat and Nibble the mouse, trained one against the other, chase and escape in a closed room."
 ai: ["Two neural networks", "Evolution strategy"]
 kind: AI
 order: 14
@@ -16,7 +16,7 @@ drawings: # one for each title below, from src/home/scenes/story/
     label: "A cat and a mouse stand on the two ends of a seesaw, which tips toward one, then toward the other."
 ---
 
-Two cubes slide without friction in a closed room. The cat wins when it touches the mouse, the mouse when it lasts 20 seconds. The cat is heavier and slower, so it cannot win by just running behind.
+Whisk, the cat, and Nibble, the mouse, are two cubes that slide without friction in a closed room. The cat wins when it touches the mouse, the mouse when it lasts 20 seconds. The cat is heavier and slower, so it cannot win by just running behind.
 
 ## What each one runs to
 

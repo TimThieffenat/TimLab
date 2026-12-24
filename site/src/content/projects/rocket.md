@@ -1,6 +1,6 @@
 ---
 title: Rocket
-summary: "Fly a rocket to orbit with your voice. It recognizes three words: go, left and right."
+summary: "Fly a rocket to orbit with your voice. Hoot, the pilot, recognizes three words: go, left and right."
 ai: ["Convolutional neural network (CNN)", "Supervised learning"]
 kind: Game
 order: 15
@@ -12,7 +12,7 @@ drawings: # one for each title below, from src/home/scenes/story/
     label: "A square relief where the sound of a voice slides from right to left. Beside it, four bars, one per answer. When a word is complete, its bar rises and turns green."
 ---
 
-Three words fly this rocket. Go lights the engines, left and right move it from lane to lane, between the parachutes, the planes and the satellites. A small neural network listens for these words, inside your browser.
+Hoot is at the controls, and three words fly this rocket. Go lights the engines, left and right move it from lane to lane, between the parachutes, the planes and the satellites. A small neural network listens for these words, inside your browser.
 
 ## A sound is a picture
 

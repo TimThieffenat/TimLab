@@ -1,6 +1,6 @@
 ---
 title: Maze
-summary: "A snake learns the shortest way out of a maze."
+summary: "Slink the snake learns the shortest way out of a maze."
 ai: ["Table of values, no neural network", "Reinforcement learning (Q-learning)"]
 kind: AI
 order: 9
@@ -16,7 +16,7 @@ drawings: # one for each title below, from src/home/scenes/story/
     label: "A snake crosses a maze without a mistake. The walls change, the squares keep their colors, and the snake knocks on a wall again and again."
 ---
 
-At first it knows nothing: not where the exit is, not even that there are walls. It bumps around for hundreds of steps. Two hundred games later, it takes the shortest way without a mistake.
+At first Slink knows nothing: not where the exit is, not even that there are walls. It bumps around for hundreds of steps. Two hundred games later, it takes the shortest way without a mistake.
 
 ## No network this time
 

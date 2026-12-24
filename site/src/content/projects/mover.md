@@ -1,6 +1,6 @@
 ---
 title: Mover
-summary: "A cube works out by itself how to carry a block to a button."
+summary: "Bolt the robot cube works out by itself how to carry a block to a button."
 ai: ["Two neural networks", "Reinforcement learning (DQN) and evolution strategy"]
 kind: AI
 order: 13
@@ -14,7 +14,7 @@ drawings: # one for each title below, from src/home/scenes/story/
     label: "A white ball climbs a hill. At each step, twelve copies leave in pairs on opposite sides of it, the higher half light up, and the ball moves toward them."
 ---
 
-The floor has no friction at all, so the cube never stops by itself: to brake or to turn, it has to push the other way. It can also jump, always to the same height, and hold a block, which it moves around itself as it likes. With only that, it has to put the green block on a button, in seven kinds of closed rooms drawn at random each time. Nobody tells it how.
+The floor has no friction at all, so Bolt never stops by itself: to brake or to turn, it has to push the other way. It can also jump, always to the same height, and hold a block, which it moves around itself as it likes. With only that, it has to put the green block on a button, in seven kinds of closed rooms drawn at random each time. Nobody tells it how.
 
 ## Sliding with its arms full
 
