@@ -9,7 +9,6 @@ export default {
   '{n}% right': '{n}\u00a0% justes',
   'A board of 28 by 28 squares that holds the drawing. Beside it, the whole network: four pictures show what the first filters find in it, five smaller ones what the next filters find in those, and lines lead from there to the ten digits.': 'Un tableau de 28 cases sur 28 qui porte le dessin. À côté, le réseau entier\u00a0: quatre images montrent ce que les premiers filtres y trouvent, cinq plus petites ce que les filtres suivants trouvent dans celles-ci, et des lignes mènent de là aux dix chiffres.',
   'How sure it is of each digit': 'À quel point il est sûr de chaque chiffre',
-  'Digits it has learned from': 'Chiffres qu’il a vus pour apprendre',
   'Follow the answer back to': 'Remonter la réponse jusqu’à',
   'Layer 2': 'Couche 2',
   'Layer 1': 'Couche 1',

@@ -232,13 +232,13 @@ export default {
   'The same walker reduced to points joined by rods. A point turns white when it pushes on the ground.': 'Le même marcheur, réduit à des points reliés par des tiges. Un point devient blanc quand il appuie sur le sol.',
 
   // Parkour
-  [`${english} what the block sees around it into a push and a jump. It has 64 neurons, and half of them are the mirror image of the others.`]: `${NETWORK} ce que le bloc voit autour de lui en une poussée et un saut. Il a 64 neurones, et la moitié sont l’image des autres dans un miroir.`,
+  [`${english} what the cube sees around it into a push and a jump. It has 64 neurons, and half of them are the mirror image of the others.`]: `${NETWORK} ce que le cube voit autour de lui en une poussée et un saut. Il a 64 neurones, et la moitié sont l’image des autres dans un miroir.`,
   'First by copying a smaller network that had learned the courses with a checkpoint on every platform. Then by evolution: 160 copies, each a little different, try the same courses, and the network moves a little toward those that did best. This is called an evolution strategy.': 'D’abord en copiant un réseau plus petit, qui avait appris les parcours avec un point de passage sur chaque plateforme. Ensuite par évolution\u00a0: 160 copies, chacune un peu différente, essaient les mêmes parcours, et le réseau se rapproche un peu de celles qui ont le mieux réussi. C’est ce qu’on appelle une stratégie d’évolution.',
   'Touch every checkpoint, as fast as it can, without falling into the void.': 'Toucher chaque point de passage, le plus vite possible, sans tomber dans le vide.',
   'every meter closer to the next platform, every new platform, and the time left at the end of the course.': 'chaque mètre gagné vers la plateforme suivante, chaque nouvelle plateforme, et le temps qui reste à la fin du parcours.',
   'a fall costs points and ends the attempt, so it earns nothing more.': 'une chute coûte des points et met fin à l’essai, donc elle ne gagne plus rien.',
   'Courses finished': 'Parcours finis',
-  'The share of 1,000 random courses that the block finishes, all at the hardest level: 16 platforms in a row, and one fall is the end. The network never trained on these.': 'La part de 1\u00a0000 parcours au hasard que le bloc finit, tous au niveau le plus dur\u00a0: 16 plateformes d’affilée, et une seule chute met fin à l’essai. Le réseau ne s’est jamais entraîné sur ceux-là.',
+  'The share of 1,000 random courses that the cube finishes, all at the hardest level: 16 platforms in a row, and one fall is the end. The network never trained on these.': 'La part de 1\u00a0000 parcours au hasard que le cube finit, tous au niveau le plus dur\u00a0: 16 plateformes d’affilée, et une seule chute met fin à l’essai. Le réseau ne s’est jamais entraîné sur ceux-là.',
   'One platform, then the void': 'Une plateforme, puis le vide',
   'It already jumps, but the holes of the training are still small. On the hardest courses, it reaches one platform on average.': 'Il saute déjà, mais les trous de l’entraînement sont encore petits. Sur les parcours les plus durs, il atteint une plateforme en moyenne.',
   'Half of them': 'La moitié',
@@ -250,14 +250,14 @@ export default {
   'Time to finish': 'Temps pour finir',
   'How long it takes on the courses it finishes. Before generation 100, it finishes too few of them to tell.': 'Le temps qu’il met sur les parcours qu’il finit. Avant la génération 100, il en finit trop peu pour le dire.',
   'Already quick': 'Déjà rapide',
-  'Less than a second per platform: the block hardly ever stops.': 'Moins d’une seconde par plateforme\u00a0: le bloc ne s’arrête presque jamais.',
+  'Less than a second per platform: the cube hardly ever stops.': 'Moins d’une seconde par plateforme\u00a0: le cube ne s’arrête presque jamais.',
   'A little slower, on purpose': 'Un peu plus lent, exprès',
   'Now that falls cost points, it gives up a few tenths of a second, and finishes many more courses.': 'Maintenant que les chutes coûtent des points, il cède quelques dixièmes de seconde, et finit bien plus de parcours.',
   'Safer and faster': 'Plus sûr et plus rapide',
   'In the end it wins back that time without falling more.': 'À la fin, il regagne ce temps sans tomber davantage.',
 
   // Cat and Mouse
-  [`${english} what each block knows of the other one and of the room into a push, a jump and a grip. The cat and the mouse each have their own.`]: `${NETWORK} ce que chaque bloc sait de l’autre et de la pièce en une poussée, un saut et une prise. Le chat et la souris ont chacun le leur.`,
+  [`${english} what each cube knows of the other one and of the room into a push, a jump and a grip. The cat and the mouse each have their own.`]: `${NETWORK} ce que chaque cube sait de l’autre et de la pièce en une poussée, un saut et une prise. Le chat et la souris ont chacun le leur.`,
   'First on the courses of Parkour, then with the blocks of Mover. After that by evolution, one against the other: 128 copies of each network, each a little different, play 16 rounds, half of them against earlier opponents. The network moves a little toward the copies that did best, and it starts again, 300 times. This is called an evolution strategy.': 'D’abord sur les parcours de Parkour, puis avec les blocs de Mover. Ensuite par évolution, l’un contre l’autre\u00a0: 128 copies de chaque réseau, chacune un peu différente, jouent 16 manches, dont la moitié contre d’anciens adversaires. Le réseau se rapproche un peu des copies qui ont le mieux réussi, et tout recommence, 300 fois. C’est ce qu’on appelle une stratégie d’évolution.',
   'For the cat, touch the mouse. For the mouse, last 20 seconds.': 'Pour le chat, toucher la souris. Pour la souris, tenir 20 secondes.',
   'for the cat, a catch, and more if it is quick; without one, a little for coming close. For the mouse, every second it lasts, and a prize if it gets away.': 'pour le chat, une prise, et plus si elle est rapide\u00a0; sinon, un peu pour s’être approché. Pour la souris, chaque seconde gagnée, et un bonus si elle s’échappe.',

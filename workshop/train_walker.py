@@ -4,6 +4,7 @@
     python train_walker.py 100m                       # to be the first at 100 meters
     python train_walker.py 100m person-human-2        # only this one, in a few minutes
     python train_walker.py 100m 5 person-human-2      # trained 5 times from different random numbers, to keep the best
+    python train_walker.py 500m                       # no training: measures those of the 100 meters over 500
 
 There is no gradient here, unlike train.py. At each generation, slightly different copies of the network all try to walk,
 and the weights move toward the copies that did best: this is EvolutionStrategy, in NeuroTrain. The walks themselves are
@@ -30,6 +31,7 @@ from games.walkers import advance, aim, look
 SITE = Path(__file__).resolve().parent.parent / "site"
 HISTORY = Path(__file__).resolve().parent / "history" / "walker"
 NETWORKS = SITE / "src" / "data" / "timelines" / "walker"
+LONGER = SITE / "src" / "data" / "walker" / "500m.json"
 HIDDEN = 16
 STAGES = [0, 25, 75, 150, 400]  # generations kept for the website
 PAIRS = 64  # copies per generation, each with its opposite
@@ -38,6 +40,7 @@ RATE = 0.04
 SPEED = 1.2  # meters per second, a brisk walk: in the endless walk, going faster is worth less, so that it does not leap
 ATTEMPTS = 20  # to measure a network
 FAR = 10_000  # meters: a walker that gets there every time is taken for endless
+LONG = 500  # meters of the long race, run by the networks trained over 100
 LANES = 32  # walkers that move together on one core
 ENDLESS = 180 * STEPS_PER_SECOND  # an endless walk is measured over three minutes
 
@@ -158,16 +161,16 @@ def mirror(count):
     return index, np.r_[np.ones(first.size), np.tile(signs, pairs), np.ones(2 * second.size)]
 
 
-def measure(net, shape, count, race):
+def measure(net, shape, count, race, goal=GOAL):
     """Over attempts that are always the same: the average distance, in three minutes at most, or for a race the average
-    distance, 100 meters at most, and the average time of the arrivals. No time if it often falls."""
+    distance, the goal at most, and the average time of the arrivals. No time if it often falls."""
     draws = calm(np.random.default_rng(1).random((ATTEMPTS, 2 * count)))
     nets = np.tile(net, (ATTEMPTS, 1))
-    tries = list(zip(*walk(nets, *shape, count, draws, RACE_LIMIT if race else ENDLESS, race)[1:]))
+    tries = list(zip(*walk(nets, *shape, count, draws, RACE_LIMIT * goal // GOAL if race else ENDLESS, race, goal)[1:]))
     if not race:
         return {"distance": round(float(np.mean([d for d, _ in tries])), 1)}
-    arrivals = [steps / STEPS_PER_SECOND for d, steps in tries if d >= GOAL]
-    return {"distance": round(float(np.mean([min(d, GOAL) for d, _ in tries])), 1),
+    arrivals = [steps / STEPS_PER_SECOND for d, steps in tries if d >= goal]
+    return {"distance": round(float(np.mean([min(d, goal) for d, _ in tries])), 1),
             "time": round(float(np.mean(arrivals)), 1) if len(arrivals) >= 0.9 * ATTEMPTS else None}
 
 
@@ -228,6 +231,18 @@ def train(name, race, stages=STAGES, seed=0):
     return saved, history
 
 
+def farther(name):
+    """The networks of the 100 meters over 500 meters: the measures of each stage."""
+    body, legs, count = name.split("-")
+    results = []
+    for snapshot in json.loads((NETWORKS / "100m" / f"{name}.json").read_text(encoding="utf-8")):
+        # The opposite of export(): one row per neuron, its weights then its bias.
+        layers = [layer for layer in snapshot["model"]["layers"] if "weight" in layer]
+        net = np.concatenate([np.vstack([layer["weight"], layer["bias"]]).T.ravel() for layer in layers])
+        results.append(measure(net, build(body, legs, int(count)), int(count), True, LONG))
+    return name, results
+
+
 def score(timeline):
     """To compare trainings of one shape: the speed in m/s of its best walker, 0 if none arrives."""
     return max([stage.get("speed", 0) for stage in timeline] + [GOAL / stage["time"] for stage in timeline if stage.get("time")])
@@ -267,14 +282,17 @@ if __name__ == "__main__":
     mode, *names = sys.argv[1:] or [""]
     seeds = range(int(names.pop(0))) if names and names[0].isdigit() else range(1)
     names = names or every
-    if mode not in ("endless", "100m") or not seeds or set(names) - set(every):
-        sys.exit(f"python train_walker.py endless|100m [trainings] [shape ...], with these shapes: {', '.join(every)}")
-    jobs = [(mode, name, seed) for name in names for seed in seeds]
+    if mode not in ("endless", "100m", "500m") or not seeds or set(names) - set(every):
+        sys.exit(f"python train_walker.py endless|100m|500m [trainings] [shape ...], with these shapes: {', '.join(every)}")
+    jobs = [(mode, name, seed) for name in names for seed in seeds] if mode != "500m" else []
     best = {}
-    with multiprocessing.Pool(min(len(jobs), os.cpu_count())) as pool:
+    with multiprocessing.Pool() as pool:
         for mode, name, timeline, history in pool.imap_unordered(make, jobs):
             if score(timeline) > best.get(name, -1):
                 best[name] = score(timeline)
                 write(mode, name, timeline, history)
+        if mode != "endless":
+            LONGER.parent.mkdir(exist_ok=True)
+            LONGER.write_text(json.dumps(dict(pool.map(farther, every))), encoding="utf-8")
     games = [record(name, seed) for seed, name in enumerate(every)]
     (SITE / "tests" / "walker-games.json").write_text(json.dumps(games), encoding="utf-8")

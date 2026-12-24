@@ -1,14 +1,14 @@
-Deux blocs glissent sans friction dans une pièce fermée. Le chat gagne s’il touche la souris, la souris si elle tient 20 secondes. Le chat est plus lourd et plus lent : il ne peut pas gagner en courant simplement derrière.
+Deux cubes glissent sans friction dans une pièce fermée. Le chat gagne s’il touche la souris, la souris si elle tient 20 secondes. Le chat est plus lourd et plus lent : il ne peut pas gagner en courant simplement derrière.
 
 ## Vers où chacun court
 
-Vingt fois par seconde, 81 nombres disent à chaque bloc comment il glisse, à quelle distance sont les murs, où un saut pourrait le mener, où se trouve le bloc libre le plus proche, et où est l’autre. Son réseau répond par sept nombres : deux pour pousser, un pour sauter, un pour tenir un bloc, et trois pour déplacer ce bloc autour de lui.
+Vingt fois par seconde, 81 nombres disent à chaque cube comment il glisse, à quelle distance sont les murs, où un saut pourrait le mener, où se trouve le bloc libre le plus proche, et où est l’autre. Son réseau répond par sept nombres : deux pour pousser, un pour sauter, un pour tenir un bloc, et trois pour déplacer ce bloc autour de lui.
 
 La cible du chat, c’est la souris. Il en faut une aussi à la souris, sinon elle ne ferait que dériver. Quatre fois par seconde, une règle simple lui donne donc un abri : un endroit loin du chat et pas trop loin d’elle, au sol ou sur un bloc où elle peut sauter. Comment y aller sans se faire attraper, c’est au réseau de le trouver.
 
 ## Trois jeux, un seul corps
 
-Aucun des deux ne part de zéro. Le même bloc a d’abord appris à sauter de plateforme en plateforme dans [Parkour](../parkour/), puis à porter des blocs dans [Mover](../mover/). Chaque chat et chaque souris commence avec ce réseau : dès la toute première manche, ils savent glisser, freiner et sauter.
+Aucun des deux ne part de zéro. Le même cube a d’abord appris à sauter de plateforme en plateforme dans [Parkour](../parkour/), puis à porter des blocs dans [Mover](../mover/). Chaque chat et chaque souris commence avec ce réseau : dès la toute première manche, ils savent glisser, freiner et sauter.
 
 Ce qu’ils ne connaissent pas encore, c’est l’autre. Les quatre nombres qui en parlent sont nouveaux, et au début ils n’ont aucun effet.
 

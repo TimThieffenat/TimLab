@@ -7,13 +7,14 @@
 // createStage(10, 512, { bloom: 0.6, daylight: 0.4 }) dims the lamps and makes neon() spill light around it. It needs a
 // background, and costs more to draw. It also shades corners and whatever touches something else, and softens the
 // brightest colors. vignette: 0.3 also darkens its corners. dusk: 1 is the light just after sunset: dark, violet in the shade,
-// rose where the sun was, and soft shafts that come down from the top left.
+// rose where the sun was, and soft shafts that come down from the top left. mist: 0.5 lays a thin mist on the ground, half
+// opaque where it is thick: stage.mist.set(x, z, seconds) opens it around a point, and makes it drift.
 //
 // Scenes are drawn in 3D by a single renderer, then copied to the canvas of each one:
 // browsers limit how many 3D canvases a page can have.
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DepthTexture, HalfFloatType, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Points, PointsMaterial, RepeatWrapping, RGFormat, Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, UniformsUtils, Vector2, Vector3, WebGLRenderer,
+  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, DataUtils, DirectionalLight, DepthTexture, HalfFloatType, HemisphereLight, MathUtils, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial,
+  MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Points, PointsMaterial, RedFormat, RepeatWrapping, RGFormat, Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, UniformsUtils, Vector2, Vector3, WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -176,6 +177,29 @@ export function floatingLights(scene, size, count, value, width, opacity = 0.5) 
   };
 }
 
+// Smooth random values around 0.5 for whatever drifts: clouds, mist. The picture is 8 patches wide, comes back forever,
+// and is worked out once: reading it costs far less than working it out for each dot.
+let drift;
+export function driftTexture() {
+  if (drift) return drift;
+  const SIDE = 256;
+  const values = new Float32Array(SIDE ** 2);
+  for (let [cells, weight] = [8, 0.5]; cells <= 64; cells *= 2, weight *= 0.55) {
+    const dice = Float32Array.from({ length: cells ** 2 }, () => Math.random() - 0.5);
+    const ease = Array.from({ length: SIDE / cells }, (_, n) => MathUtils.smootherstep((n * cells) / SIDE, 0, 1));
+    const at = (x, y) => dice[(y % cells) * cells + (x % cells)];
+    for (let n = 0; n < values.length; n++) {
+      const [x, y] = [n % SIDE, Math.floor(n / SIDE)];
+      const [a, b] = [Math.floor((x * cells) / SIDE), Math.floor((y * cells) / SIDE)];
+      const [u, v] = [ease[x % ease.length], ease[y % ease.length]];
+      values[n] += weight * ((at(a, b) * (1 - u) + at(a + 1, b) * u) * (1 - v) + (at(a, b + 1) * (1 - u) + at(a + 1, b + 1) * u) * v);
+    }
+  }
+  drift = new DataTexture(Uint16Array.from(values, (value) => DataUtils.toHalfFloat(value + 0.5)), SIDE, SIDE, RedFormat, HalfFloatType);
+  Object.assign(drift, { wrapS: RepeatWrapping, wrapT: RepeatWrapping, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
+  return drift;
+}
+
 const vertexShader = 'varying vec2 spot; void main() { spot = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
 // Light hardly reaches corners, nor what lies under something: looks around each point for what hides the sky from it.
@@ -237,10 +261,12 @@ const BLEND = {
     }`,
 };
 
-// Last touch on the picture: the shade of the corners, colors above white that fade to white like on film, darker
+// Last touch on the picture: the shade of the corners, mist on the ground, colors above white that fade to white like on film, darker
 // edges, and a noise too fine to see that hides the steps of dark gradients.
 const FINISH = {
-  uniforms: { tDiffuse: { value: null }, corners: { value: null }, depth: { value: 1 }, vignette: { value: 0 }, shafts: { value: new Color(0) } },
+  uniforms: { tDiffuse: { value: null }, corners: { value: null }, depth: { value: 1 }, vignette: { value: 0 }, shafts: { value: new Color(0) },
+    mist: { value: 0 }, haze: { value: new Color(0) }, open: { value: new Vector3() }, depths: { value: null }, drift: { value: null }, unlens: { value: new Matrix4() }, eye: { value: new Matrix4() },
+  },
   vertexShader,
   fragmentShader: `
     uniform sampler2D tDiffuse;
@@ -248,12 +274,29 @@ const FINISH = {
     uniform float depth;
     uniform float vignette;
     uniform vec3 shafts;
+    uniform float mist;
+    uniform vec3 haze;
+    uniform vec3 open; // x and z of the point it opens around, then the time
+    uniform sampler2D depths;
+    uniform sampler2D drift;
+    uniform mat4 unlens; // from the picture to the space in front of the camera
+    uniform mat4 eye; // and from there to the world
     varying vec2 spot;
     void main() {
       vec3 light = max(texture2D(tDiffuse, spot).rgb, 0.0);
       float peak = max(light.r, max(light.g, light.b));
       light *= mix(1.0, texture2D(corners, spot).r, depth * (1.0 - smoothstep(0.6, 1.2, peak))); // lamps have no shade
       peak = max(light.r, max(light.g, light.b));
+      if (mist > 0.0) {
+        vec4 point = unlens * vec4(vec3(spot, texture2D(depths, spot).r) * 2.0 - 1.0, 1.0);
+        vec3 here = (eye * vec4(point.xyz / point.w, 1.0)).xyz;
+        vec3 way = here - eye[3].xyz;
+        vec2 at = here.xz + way.xz / way.y * (0.15 - here.y); // where the look goes through the mist, whatever stands there
+        float slow = 0.52 * texture2D(drift, at * 0.034 + open.z * vec2(0.0021, 0.0008)).r + 0.33 * texture2D(drift, at.yx * 0.093 + open.z * vec2(-0.0019, 0.0043)).r
+          + 0.15 * texture2D(drift, at * 0.29 + open.z * vec2(0.006, -0.004)).r;
+        float thick = mist * smoothstep(0.38, 0.62, slow) * exp(-max(0.0, here.y) * 3.2) * (0.3 + 0.7 * smoothstep(0.3, 1.6, distance(at, open.xy)));
+        light = mix(light, haze + light * 0.45, thick * (1.0 - smoothstep(0.5, 1.2, peak))); // what shines goes through, and lights it
+      }
       if (shafts.b > 0.0) {
         vec2 way = spot - vec2(-0.12, 1.3);
         float turn = atan(way.x, -way.y);
@@ -304,6 +347,9 @@ class CornersPass extends Pass {
   }
 }
 
+// Drawings in 2D over the picture of a canvas: overlays.set(canvas, [(ctx, camera) => ...]). They are called after each picture.
+export const overlays = new WeakMap();
+
 let renderer;
 let reflections;
 let warming = Promise.resolve(); // scenes get ready one after another
@@ -348,7 +394,7 @@ async function drawReflections() {
 
 // A square field of `size` tiles, x to the right and z down, lit from the top left. All colors come from the
 // variables of global.css. null without 3D support.
-export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vignette = 0, dusk = 0 } = {}) {
+export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vignette = 0, dusk = 0, mist = 0 } = {}) {
   try {
     renderer ??= new WebGLRenderer({ antialias: true, alpha: true });
   } catch {
@@ -436,6 +482,14 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
     finish.uniforms.corners.value = corners.targets[1].texture;
     finish.uniforms.vignette.value = vignette;
     finish.uniforms.shafts.value = violet.lerp(rose, 0.3).multiplyScalar(0.09 * dusk);
+    finish.uniforms.mist.value = mist;
+    if (mist) {
+      finish.uniforms.haze.value = violet.clone().lerp(color('--mist'), 0.1).multiplyScalar(0.95);
+      finish.uniforms.depths.value = composer.renderTarget2.depthTexture;
+      finish.uniforms.drift.value = driftTexture();
+      finish.uniforms.unlens.value = camera.projectionMatrixInverse;
+      finish.uniforms.eye.value = camera.matrixWorld;
+    }
     composer.addPass(finish);
     for (const material of [corners.look, corners.blend, spill.materialHighPassFilter, ...spill.separableBlurMaterials, spill.compositeMaterial, spill.blendMaterial]) {
       touches.add(new Mesh(new PlaneGeometry().deleteAttribute('normal'), material));
@@ -517,6 +571,7 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, width, height);
     ctx.drawImage(area, 0, area.height - height, width, height, 0, 0, width, height);
+    overlays.get(canvas)?.forEach((draw) => draw(ctx, camera));
   }
 
   // Frees the memory of a scene that will not be drawn again.
@@ -534,7 +589,7 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
   }
 
   look(...view);
-  return { scene, camera, sun, sky, look, render, dispose };
+  return { scene, camera, sun, sky, mist: finish?.uniforms.open.value, look, render, dispose };
 }
 
 // Skips the drawing of canvases that are off screen.

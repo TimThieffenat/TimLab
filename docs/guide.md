@@ -120,9 +120,10 @@ python train_walker.py endless                  # to never fall: all 52 shapes, 
 python train_walker.py 100m                     # to be the first at 100 meters
 python train_walker.py 100m person-human-2      # only one shape, a few minutes
 python train_walker.py 100m 5 person-human-2    # trained 5 times, to keep the best
+python train_walker.py 500m                     # no training: measures the networks of the 100 meters over 500
 ```
 
-It writes the rewards and distances of the whole training to `history/walker/` (and `100m/`), the networks straight to the website, in `site/src/data/timelines/walker/<body>-<legs>-<count>.json` (in `100m/` for the races), and the walks replayed by `site/tests/walker.test.js`. Walker has no window in `play.py`: watch it on the website.
+It writes the rewards and distances of the whole training to `history/walker/` (and `100m/`), the networks straight to the website, in `site/src/data/timelines/walker/<body>-<legs>-<count>.json` (in `100m/` for the races), the results of the 100-meter networks over 500 meters in `site/src/data/walker/500m.json`, and the walks replayed by `site/tests/walker.test.js`. Walker has no window in `play.py`: watch it on the website.
 
 After any change to the physics, change `games/walkers.py` and `site/src/demos/walker/game.js` in the same way, then train every shape again.
 

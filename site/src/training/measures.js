@@ -171,7 +171,7 @@ export const measures = {
       unit: '%',
       reach: 1,
       points: history.map(({ generation, finished }) => [generation, finished]),
-      text: 'The share of 1,000 random courses that the block finishes, all at the hardest level: 16 platforms in a row, and one fall is the end. The network never trained on these.',
+      text: 'The share of 1,000 random courses that the cube finishes, all at the hardest level: 16 platforms in a row, and one fall is the end. The network never trained on these.',
       moments: [
         { at: 20, title: 'One platform, then the void', text: 'It already jumps, but the holes of the training are still small. On the hardest courses, it reaches one platform on average.' },
         { at: 140, title: 'Half of them', text: 'Forty to sixty generations earlier, it hardly finished any. The holes of the training have grown with it.' },
@@ -188,7 +188,7 @@ export const measures = {
       points: history.filter(({ generation }) => generation >= 100).map(({ generation, seconds }) => [generation, seconds]),
       text: 'How long it takes on the courses it finishes. Before generation 100, it finishes too few of them to tell.',
       moments: [
-        { at: 100, title: 'Already quick', text: 'Less than a second per platform: the block hardly ever stops.' },
+        { at: 100, title: 'Already quick', text: 'Less than a second per platform: the cube hardly ever stops.' },
         { at: 260, title: 'A little slower, on purpose', text: 'Now that falls cost points, it gives up a few tenths of a second, and finishes many more courses.' },
         { at: 640, title: 'Safer and faster', text: 'In the end it wins back that time without falling more.' },
       ],

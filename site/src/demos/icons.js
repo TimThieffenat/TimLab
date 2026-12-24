@@ -19,8 +19,3 @@ export function sightIcon(count) {
   return svg(26, `<path stroke-width=".8" d="${ends.map(([x, y]) => `M13 10L${x.toFixed(1)} ${y.toFixed(1)}`).join('')}"/>`);
 }
 
-export const speedIcon = (arrows) => svg(26, `<path stroke-width="2" d="${Array.from({ length: arrows }, (_, n) => `M${2 + n * 6} 5l5 5-5 5`).join('')}"/>`);
-
-// How strong an AI is, from 0 to 1.
-export const levelIcon = (share) =>
-  svg(40, `<path stroke-width="6" opacity=".25" d="M0 10h40"/><path stroke-width="6" d="M0 10h${Math.round(share * 40)}"/>`);

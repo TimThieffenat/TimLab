@@ -2,10 +2,11 @@
 import { t } from '../../translate.js';
 import {
   AdditiveBlending, BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DodecahedronGeometry, DoubleSide,
-  ExtrudeGeometry, Float32BufferAttribute, Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, NormalBlending,
-  Object3D, PlaneGeometry, Shape, ShaderMaterial, ShapeGeometry, SpotLight, Sprite, SpriteMaterial, Vector2,
+  ExtrudeGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, NormalBlending,
+  Object3D, PlaneGeometry, Shape, ShapeGeometry, SpotLight, Sprite, SpriteMaterial, Vector2,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { color, createSparks, createStage, drawnTexture, floatingLights, glow, grain, haloTexture, metal, neon, paint } from '../scene.js';
 import { blades, breeze, bush, feet, foliage, lawn, oak, patches, pine, tuft } from '../trees.js';
 import { oval, ROAD, SIZE } from './game.js';
@@ -73,22 +74,34 @@ function band(points, left, right, height, pick, { fade, map } = {}) {
   return mesh;
 }
 
-// A dark pillar with a line of light, as in the tombs of old machines.
-function monolith(x, z) {
+// Meshes that never move apart, as one for each material: the fewer there are, the quicker they are drawn.
+function fuse(meshes) {
+  return [...new Set(meshes.map((mesh) => mesh.material))].map((material) => {
+    const shapes = meshes.filter((mesh) => mesh.material === material).map((mesh) => {
+      mesh.updateMatrix();
+      return (mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry).applyMatrix4(mesh.matrix);
+    });
+    const mesh = new Mesh(mergeGeometries(shapes), material);
+    mesh.castShadow = true;
+    return mesh;
+  });
+}
+
+// Dark pillars with a line of light, as in the tombs of old machines.
+function monoliths(spots) {
   const group = new Group();
-  const pillar = new Mesh(new CylinderGeometry(0.1, 0.2, 0.8, 4).rotateY(Math.PI / 4), metal(color('--night'), { flatShading: true }));
-  pillar.position.y = 0.4;
-  pillar.castShadow = pillar.receiveShadow = true;
-  const strip = new Mesh(new BoxGeometry(0.035, 0.6, 0.02), neon(color('--sun'), 2.2));
-  strip.position.set(0, 0.42, 0.11);
-  strip.rotation.x = -0.088;
-  const cap = new Mesh(new BoxGeometry(0.09, 0.03, 0.09), neon(color('--sun'), 2.2));
-  cap.position.y = 0.81;
-  const light = glow(color('--sun'), 1.5, 0.45);
-  light.position.set(0, 0.6, 0.1);
-  group.add(pillar, strip, cap, light);
-  group.position.set(x, 0, z);
-  return group;
+  const lamps = mergeGeometries([new BoxGeometry(0.035, 0.6, 0.02).rotateX(-0.088).translate(0, 0.42, 0.11), new BoxGeometry(0.09, 0.03, 0.09).translate(0, 0.81, 0)]);
+  const pillars = new InstancedMesh(new CylinderGeometry(0.1, 0.2, 0.8, 4).rotateY(Math.PI / 4).translate(0, 0.4, 0), metal(color('--night'), { flatShading: true }), spots.length);
+  const strips = new InstancedMesh(lamps, neon(color('--sun'), 2.2), spots.length);
+  pillars.castShadow = pillars.receiveShadow = true;
+  const place = new Matrix4();
+  spots.forEach(([x, z], n) => {
+    for (const mesh of [pillars, strips]) mesh.setMatrixAt(n, place.makeTranslation(x + 0.5, 0, z + 0.5));
+    const light = glow(color('--sun'), 1.5, 0.45);
+    light.position.set(x + 0.5, 0.6, z + 0.6);
+    group.add(light);
+  });
+  return group.add(pillars, strips);
 }
 
 function box(width, height, depth, material, x, y, z) {
@@ -109,14 +122,14 @@ function profile(points, width, bevel, material) {
 }
 
 // Points toward +x.
-function buildCar(value) {
+export function buildCar(value) {
   const car = new Group();
   const body = new MeshPhysicalMaterial({ color: value, metalness: 0.35, roughness: 0.45, clearcoat: 1, clearcoatRoughness: 0.08 });
   const dark = metal(color('--ink'), { roughness: 0.25 });
   const glass = metal(color('--ink'), { metalness: 0.9, roughness: 0.08 });
   const light = neon(color('--mist'), 2.5);
   const red = neon(new Color(0xff3b3b), 3); // brake lights are red whatever the style
-  car.add(
+  car.add(...fuse([
     profile([[-0.2, 0.06], [-0.2, 0.1], [-0.12, 0.115], [0.04, 0.11], [0.17, 0.08], [0.2, 0.06]], 0.2, 0.02, body),
     profile([[-0.13, 0.12], [-0.08, 0.158], [0, 0.158], [0.07, 0.12]], 0.15, 0.015, glass),
     box(0.1, 0.012, 0.12, body, -0.04, 0.176, 0),
@@ -130,7 +143,7 @@ function buildCar(value) {
     box(0.02, 0.05, 0.015, dark, -0.19, 0.14, -0.07),
     box(0.03, 0.02, 0.045, light, 0.2, 0.082, 0.065),
     box(0.03, 0.02, 0.045, light, 0.2, 0.082, -0.065),
-  );
+  ]));
   const brakes = [0.065, -0.065].map((z) => box(0.02, 0.02, 0.055, red, -0.217, 0.092, z));
   const brakeLight = glow(new Color(0xff3b3b), 0.35, 0.7);
   brakeLight.position.set(-0.25, 0.1, 0);
@@ -291,9 +304,9 @@ function buildFinish() {
 
 // null without 3D support.
 export function createRacerView(canvas) {
-  const stage = createStage(SIZE, 2048, { bloom: 0.45, daylight: 0.72, vignette: 0.4, dusk: 1.3 });
+  const stage = createStage(SIZE, 2048, { bloom: 0.45, daylight: 0.72, vignette: 0.4, dusk: 1.3, mist: 0.8 });
   if (!stage) return null;
-  const { scene, sun, sky, look, render } = stage;
+  const { scene, sun, sky, mist, look, render } = stage;
   // Late in the day: a low sun, and long shadows.
   sun.intensity *= 2;
   sun.position.set(SIZE / 2 - 9, 10, SIZE / 2 - 6);
@@ -307,33 +320,6 @@ export function createRacerView(canvas) {
   const whole = { x: SIZE / 2, z: SIZE / 2, width: SIZE + 1 }; // what the camera shows of the track from far away
   const float = floatingLights(scene, SIZE, 60, color('--sun'), 0.16, 0.8);
   const tar = grain(1.6, 0.5);
-
-  // Mist that drifts just above the ground: a few thin sheets, one over the other. It opens around the car that is followed.
-  const mist = new ShaderMaterial({
-    transparent: true, depthWrite: false,
-    uniforms: { tone: { value: color('--dusk').lerp(color('--mist'), 0.35).multiplyScalar(0.62) }, now: { value: 0 }, car: { value: new Vector2() } },
-    vertexShader: `varying vec3 at;
-      void main() { at = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0); }`,
-    fragmentShader: `uniform vec3 tone; uniform float now; uniform vec2 car; varying vec3 at;
-      float dice(vec2 cell) { return fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453); }
-      float noise(vec2 spot) {
-        vec2 cell = floor(spot);
-        vec2 in1 = fract(spot);
-        in1 *= in1 * (3.0 - 2.0 * in1);
-        return mix(mix(dice(cell), dice(cell + vec2(1.0, 0.0)), in1.x), mix(dice(cell + vec2(0.0, 1.0)), dice(cell + 1.0), in1.x), in1.y);
-      }
-      void main() {
-        vec2 spot = at.xz * 0.55 + vec2(now * 0.05 + at.y * 3.0, now * 0.02) + 40.0;
-        float thick = 0.55 * noise(spot) + 0.3 * noise(spot * 2.3 + now * 0.04) + 0.15 * noise(spot * 5.1);
-        gl_FragColor = vec4(tone, 0.2 * smoothstep(0.38, 0.8, thick) * (0.25 + 0.75 * smoothstep(0.3, 1.5, distance(at.xz, car))));
-      }`,
-  });
-  for (const height of [0.07, 0.17, 0.28]) {
-    const sheet = new Mesh(new PlaneGeometry(60, 60).rotateX(-Math.PI / 2), mist);
-    sheet.position.set(SIZE / 2, height, SIZE / 2);
-    sheet.renderOrder = 1; // over the marks on the ground
-    scene.add(sheet);
-  }
 
   const mine = buildCar(color('--sun'));
   scene.add(mine.car);
@@ -498,10 +484,10 @@ export function createRacerView(canvas) {
     }
     // A few of the tiles in the field hold a glowing monolith instead.
     const near = free.filter(([x, y]) => x >= left && y >= top && x < right && y < bottom);
-    const monoliths = new Set(Array.from({ length: Math.ceil(near.length / 8) }, () => near[Math.floor(Math.random() * near.length)]));
-    for (const [x, y] of monoliths) scenery.add(monolith(x + 0.5, y + 0.5));
+    const lit = new Set(Array.from({ length: Math.ceil(near.length / 8) }, () => near[Math.floor(Math.random() * near.length)]));
+    scenery.add(monoliths([...lit]));
 
-    const scatter = (count, lowest, spread) => free.filter((tile) => !monoliths.has(tile)).flatMap(([x, y]) =>
+    const scatter = (count, lowest, spread) => free.filter((tile) => !lit.has(tile)).flatMap(([x, y]) =>
       Array.from({ length: Math.floor(Math.random() * (count + 1)) }, () => (
         [x + 0.15 + Math.random() * 0.7, y + 0.15 + Math.random() * 0.7, lowest + Math.random() * spread]
       )));
@@ -623,12 +609,12 @@ export function createRacerView(canvas) {
     }
     for (const { update } of sparks) update(elapsed);
     breeze.value = calm ? 0 : performance.now() / 1000;
-    mist.uniforms.now.value = breeze.value;
-    mist.uniforms.car.value.set(x, z);
+    mist.set(x, z, breeze.value); // it opens around the car that is followed
     float();
     look(eye.x, eye.z, eye.width, TILT);
     render(canvas);
   }
 
-  return { setTrack, setRivals, clearMarks, mark, draw };
+  // cars: the 3D objects, the visitor's first, for whoever draws over the picture.
+  return { setTrack, setRivals, clearMarks, mark, draw, cars: () => [mine, ...others].map(({ car }) => car) };
 }

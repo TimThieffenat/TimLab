@@ -5,6 +5,7 @@ import Motion from '../home/Motion.astro';
 import Page from '../layouts/Page.astro';
 import guide from '../styles/global.css?raw';
 import '../demos/controls.css';
+import Speed from '../demos/Speed.astro';
 
 const value = (name) => guide.match(new RegExp(`--${name}: ([^;]+);`))[1];
 const colors = [
@@ -31,6 +32,9 @@ const rules = [
   ['A win stops everything', 'At any speed, a game that is won stops. A string runs across it and rings, the result comes up underneath, and the same screen serves every game.'],
   ['Living scenery', 'What surrounds the projects is a simulation too, and it feels the pointer: the cubes of the home page, the flock of birds of the Sandbox page.'],
   ['Three colors, matte and flat', 'Black, gray, and one green, bright on black and darker on gray. No shine, no gradient, no pale edge around a button.'],
+  ['Evening in the games', 'The sky of a game and the light on its floor turn violet, late after sunset. It stays inside the drawings: no text and no button is violet.'],
+  ['Every game is laid out the same way', 'First the score, with the button to take the controls or give them back on its right. Then the game, a row with pause, start again and speed, the choices of the game, those of the AI, its training last, and its network.'],
+  ['The same words everywhere', 'Training is counted in games, generations, rooms or digits. Start again plays the same thing from the start, and New draws another one. The one who plays is a cube, what it carries is a block.'],
   ['Smooth lines', 'Letters are square, but nothing imitates pixels.'],
   ['Sounds come from the string', 'Games and buttons are heard as plucked or muted strings, soft knocks and a little wind, and birds chirp. Nothing plays before a click, and the Sound switch in the settings turns it all off.'],
   ['Text needs no frame', 'An explanation sits on the page, next to what it explains.'],
@@ -82,10 +86,7 @@ const rules = [
       <button class="button" disabled>Not available</button>
     </div>
     <p class="note">In a game, settings come in rows of plain blocks, and the chosen one is full.</p>
-    <fieldset class="pick">
-      <legend>Speed</legend>
-      {['×1', '×3', '×10'].map((speed, n) => <label><input type="radio" name="speed" checked={n === 0} /><span>{speed}</span></label>)}
-    </fieldset>
+    <div class="panel"><Speed speeds={[1, 2, 4, 10]} /></div>
   </section>
 
   <section class="part" aria-labelledby="string">
@@ -114,9 +115,7 @@ const rules = [
 <style>
   .note { max-width: 62ch; margin-top: var(--space-m); font-size: var(--size-lead); line-height: 1.45; }
   .buttons { margin-top: var(--space-l); }
-  .pick { display: flex; flex-wrap: wrap; gap: 0.4rem; width: fit-content; margin-top: var(--space-m); padding: var(--space-m) var(--inside); background: var(--ink); color: var(--mist); }
-  .pick legend { float: left; width: 100%; }
-  .pick span { min-width: 6rem; }
+  .panel { width: fit-content; margin-top: var(--space-m); padding: var(--space-m) var(--inside); background: var(--ink); color: var(--mist); }
   .colors { --across: 3; }
   .colors li { min-height: 13rem; padding: var(--space-m) var(--space-m) var(--space-l); }
   .colors h3 { padding: 0; }

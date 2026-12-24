@@ -267,7 +267,7 @@ function mover(canvas) {
       const [at, ...crates] = now.map((end, n) => end.map((value, axis) => mix(before[n][axis], value, game.done ? 1 : progress)));
       view.draw({
         players: [{ kind: 'runner', at, way: [game.slider[3], game.slider[5]], holds: game.held >= 0, block: game.held < 0 ? undefined : crates[game.held] }],
-        crates: crates.map((spot, block) => ({ at: spot, cargo: block === 0 })), goal: game.button, pressed: game.won, elapsed,
+        crates: crates.map((spot, block) => ({ at: spot, cargo: block === 0 })), goal: game.button, pressed: game.won, close: true, elapsed,
       });
     },
   };
@@ -297,7 +297,7 @@ function chase(canvas) {
       }));
       after = snapshot(game);
     },
-    draw: (progress, elapsed) => view.draw({ ...drawing(before, after, progress), elapsed }),
+    draw: (progress, elapsed) => view.draw({ ...drawing(before, after, progress), close: true, elapsed }),
   };
 }
 

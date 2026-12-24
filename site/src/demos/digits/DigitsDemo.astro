@@ -10,21 +10,19 @@ const { t, number } = language(Astro);
 const size = stages.at(-1)!.model.layers.flatMap(({ weight, bias }: any) => [weight ?? [], bias ?? []]).flat(4).length;
 ---
 <section class="game digits" aria-labelledby="digits-title">
-  <div class="head">
-    <h2 id="digits-title">{t('Draw a digit')}</h2>
-    <button type="button" class="button" data-clear>{t('Clear')}</button>
-  </div>
+  <h2 id="digits-title" class="hidden">{t('Draw a digit')}</h2>
   <p class="score" role="status"><span data-says>{t('It reads a')}</span> <strong data-answer>?</strong> <span data-sure></span></p>
   <div class="stage">
     <canvas class="field" role="img" aria-label={t('A board of 28 by 28 squares that holds the drawing. Beside it, the whole network: four pictures show what the first filters find in it, five smaller ones what the next filters find in those, and lines lead from there to the ten digits.')}></canvas>
     <div class="pad" data-pad></div>
   </div>
   <div class="side">
+    <button type="button" class="button" data-clear>{t('Clear')}</button>
     <ol class="votes" aria-label={t('How sure it is of each digit')}>
       {Array.from({ length: 10 }, (_, digit) => <li data-vote><i></i><span>{digit}</span></li>)}
     </ol>
     <fieldset class="pick" data-stages>
-      <legend>{t('Digits it has learned from')}</legend>
+      <legend>{t('Training, in digits')}</legend>
       {stages.map(({ seen, score }, i) => (
         <label>
           <input type="radio" name="digits-stage" value={i} checked={i === stages.length - 1} />
@@ -196,16 +194,15 @@ const size = stages.at(-1)!.model.layers.flatMap(({ weight, bias }: any) => [wei
 
 <style>
   .digits {
-    grid-template: 'title title' auto 'stage score' auto 'stage side' 1fr 'help side' auto / minmax(0, calc(2 * (100vh - 17rem))) minmax(18rem, 22rem); /* all of it shows under the title */
-    gap: 1.25rem clamp(1.5rem, 3vw, 3rem);
+    grid-template: 'stage score' auto 'stage side' 1fr 'help side' auto / minmax(0, calc(2 * (100vh - 14rem))) minmax(18rem, 22rem); /* all of it shows under the title */
+    gap: 1rem clamp(1rem, 2.5vw, 2.5rem);
   }
-  .head { grid-area: title; display: flex; gap: 1rem; align-items: center; justify-content: space-between; }
-  .head .button { min-width: 0; flex: none; margin-block: -0.4rem; }
   .help { grid-area: help; max-width: 62ch; }
   .stage { grid-area: stage; position: relative; }
   .digits .field { aspect-ratio: 2; }
   .pad { position: absolute; cursor: crosshair; touch-action: none; }
-  .digits .side { grid-area: side; justify-items: stretch; gap: 0.85rem; max-width: none; }
+  .digits .side { grid-area: side; justify-items: stretch; gap: 1rem; max-width: none; }
+  .side .button { justify-self: start; }
   .score { grid-area: score; display: flex; flex-wrap: wrap; gap: 0 0.6rem; align-items: baseline; min-height: 4rem; }
   .score strong { min-width: 1ch; }
 
@@ -225,7 +222,7 @@ const size = stages.at(-1)!.model.layers.flatMap(({ weight, bias }: any) => [wei
   .least:has(:disabled) { opacity: 0.5; }
 
   @media (max-width: 72rem) { /* the answer stays in sight above the board */
-    .digits { grid-template: 'title' auto 'score' auto 'stage' auto 'side' auto 'help' auto / minmax(0, 1fr); }
+    .digits { grid-template: 'score' auto 'stage' auto 'side' auto 'help' auto / minmax(0, 1fr); }
     .digits .side { max-width: 40rem; }
   }
   @media (max-width: 26rem) { .pick { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

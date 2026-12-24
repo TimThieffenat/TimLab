@@ -3,7 +3,7 @@
 // many birds fly, always the best ones, or joins the flight. The birds are in src/data/timelines/flappy.json, written by
 // workshop/train_flappy.py.
 import '../game.css';
-import { speedIcon } from '../icons.js';
+import Speed from '../Speed.astro';
 import { average, timeline } from './networks.js';
 import { language } from '../../language.js';
 import Victory from '../Victory.astro';
@@ -11,7 +11,7 @@ import Victory from '../Victory.astro';
 const { t, number } = language(Astro);
 ---
 <section class="game flappy" aria-labelledby="flappy-title">
-  <h2 id="flappy-title">{t('100 birds, 100 networks')}</h2>
+  <h2 id="flappy-title" class="hidden">{t('100 birds, 100 networks')}</h2>
   <button type="button" class="button join" data-join>{t('Fly with them')}</button>
   <div class="screen">
     <canvas class="field" tabindex="-1" role="img" aria-label={t('A flock of small robot birds flies through gates above a forest. Click a bird to follow it.')}></canvas>
@@ -22,6 +22,12 @@ const { t, number } = language(Astro);
     <span>{t('Gates passed')} <b data-gates>0</b></span>
   </p>
   <div class="below">
+    <div class="buttons">
+      <button type="button" class="button" data-pause>{t('Pause')}</button>
+      <button type="button" class="button" data-again>{t('New flight')}</button>
+      <button type="button" class="button" data-evolve aria-pressed="true">{t('Evolve by itself')}</button>
+      <Speed speeds={[1, 2, 4, 10]} />
+    </div>
     <p class="status" data-status role="status"></p>
     <fieldset class="pick count" data-counts>
       <legend>{t('Number of birds, the best of their generation')}</legend>
@@ -30,7 +36,7 @@ const { t, number } = language(Astro);
       ))}
     </fieldset>
     <fieldset class="pick" data-generations>
-      <legend>{t('Generation')}</legend>
+      <legend>{t('Training, in generations')}</legend>
       {timeline.map((stage, i) => (
         <label>
           <input type="radio" name="generation" value={i} checked={i === 0} />
@@ -39,18 +45,6 @@ const { t, number } = language(Astro);
       ))}
     </fieldset>
     <p class="hint">{t('Under each generation: the gates these birds pass, on average.')}</p>
-    <div class="buttons">
-      <button type="button" class="button" data-pause>{t('Pause')}</button>
-      <button type="button" class="button" data-again>{t('New flight')}</button>
-      <button type="button" class="button" data-evolve aria-pressed="true">{t('Evolve by itself')}</button>
-      <label class="speed">
-        {t('Speed')}
-        <select data-speed>
-          <button type="button"><selectedcontent></selectedcontent></button>
-          {[1, 2, 4, 10].map((times, i) => <option value={times}><Fragment set:html={speedIcon(i + 1)} /> ×{times}</option>)}
-        </select>
-      </label>
-    </div>
   </div>
   <div class="mind">
     <p set:html={t('The bird with the light: what it sees comes in on the left, and it flaps or waits. <span class="keys">Click</span><span class="touch">Tap</span> another bird to look into its head.')} />
@@ -60,6 +54,7 @@ const { t, number } = language(Astro);
 </section>
 
 <script>
+  import { pickOf } from '../pick.js';
   import { gameSounds } from '../../sounds.js';
   import { number, t } from '../../translate.js';
   import { runClock } from '../clock.js';
@@ -81,7 +76,7 @@ const { t, number } = language(Astro);
   const pause = find<HTMLButtonElement>('[data-pause]');
   const join = find<HTMLButtonElement>('[data-join]');
   const evolve = find<HTMLButtonElement>('[data-evolve]');
-  const speed = find<HTMLSelectElement>('[data-speed]');
+  const speed = pickOf(find('[data-speed]'));
   const status = find('[data-status]');
   const stages = [...root.querySelectorAll<HTMLInputElement>('[name=generation]')];
   const view = createFlappyView(canvas, BIRDS + 1);
@@ -293,17 +288,11 @@ const { t, number } = language(Astro);
 
 <style>
   .flappy {
-    grid-template: 'title figures join' auto 'field field field' auto 'below mind mind' auto / minmax(0, 3fr) minmax(0, 1fr) auto;
-    gap: 1.25rem clamp(1.5rem, 4vw, 4rem);
+    grid-template: 'figures join' auto 'field field' auto 'below mind' auto / minmax(0, 3fr) minmax(0, 2fr);
+    gap: 1rem clamp(1rem, 2.5vw, 2.5rem);
   }
-  h2 { grid-area: title; align-self: center; }
   .join { grid-area: join; justify-self: end; }
   .figures { grid-area: figures; }
-  @media (min-width: 64.01rem) { /* on the line of the title, to stay in sight with the flock */
-    .flappy .figures { flex-wrap: nowrap; white-space: nowrap; justify-self: end; }
-    .figures span { display: flex; align-items: center; gap: 0.6rem; }
-    .flappy .figures b { min-width: 3ch; font-size: var(--size-section); }
-  }
   .screen { grid-area: field; }
   .flappy .field { height: clamp(22rem, 100vh - 19rem, 46rem); aspect-ratio: auto; cursor: pointer; }
   .field:focus { outline: 0; } /* only there to receive the space bar */
@@ -311,24 +300,23 @@ const { t, number } = language(Astro);
   .mind { grid-area: mind; }
   .network { display: block; width: 100%; height: 17rem; margin-block: 0.75rem; }
 
-  .pick { display: grid; grid-template-columns: repeat(6, minmax(0, 7rem)); gap: 0.4rem; }
+  .pick:not(.row) { display: grid; grid-template-columns: repeat(6, minmax(0, 7rem)); gap: 0.4rem; }
   .hint { margin-top: -0.5rem; }
 
   @media (max-width: 64rem) {
-    .flappy { grid-template: 'title' auto 'field' auto 'join' auto 'figures' auto 'below' auto 'mind' auto / minmax(0, 1fr); }
-    .join { justify-self: start; }
+    .flappy { grid-template: 'field field' auto 'figures join' auto 'below below' auto 'mind mind' auto / minmax(0, 1fr) auto; }
   }
   @media (max-width: 48rem) {
     .flappy .field { height: 100vw; max-height: 70vh; }
-    .pick { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .pick:not(.row) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
   /* On a phone held upright, the flock stays in sight while its settings change. */
   @media (max-width: 34rem) and (min-height: 40rem) {
-    .flappy { display: flex; flex-direction: column; }
-    h2 { align-self: start; }
-    .screen { position: sticky; z-index: 1; top: 0; flex: none; }
+    .screen { position: sticky; z-index: 1; top: 0; }
     .flappy .field { height: 45vh; }
-    .join, .figures { order: 1; align-self: start; }
-    .below, .mind { order: 2; }
+  }
+  @media (max-width: 34rem) {
+    .flappy { grid-template: 'field' auto 'figures' auto 'join' auto 'below' auto 'mind' auto / minmax(0, 1fr); }
+    .join { justify-self: start; }
   }
 </style>

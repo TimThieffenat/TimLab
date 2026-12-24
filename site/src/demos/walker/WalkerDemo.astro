@@ -3,7 +3,8 @@
 // point of the training they choose. The files are in src/data/timelines/walker, one per shape.
 import '../controls.css';
 import { MEASURED } from './game.js';
-import { CHOICES, MODES, fileOf } from './labels.js';
+import { CHOICES, MODES, RACES, fileOf } from './labels.js';
+import over500 from '../../data/walker/500m.json';
 import { language } from '../../language.js';
 import Victory from '../Victory.astro';
 
@@ -17,11 +18,12 @@ const [bodies, legShapes, counts] = CHOICES.map(({ options }) => options as Reco
 // The ten best shapes of each mode, each at the point of its training that did best on average. Endless
 // ones must cover 10,000 meters at every attempt: train_walker.py writes the speed of the fastest that does.
 const rankings = Object.keys(MODES).map((mode) => {
-  const race = mode === '100m';
+  const race = RACES[mode];
   const best = [];
   for (const body in bodies) for (const legs in legShapes) for (const count in counts) {
+    const far = mode === '500m' && over500[`${body}-${legs}-${count}`];
     const tries = (files[fileOf({ mode, body, legs, count })] ?? []).map(({ generations, time, speed }, stage) =>
-      ({ body, legs, count, stage, generations, score: race ? time : speed }));
+      ({ body, legs, count, stage, generations, score: far ? far[stage].time : race ? time : speed }));
     const [top] = tries.filter(({ score }) => score).sort((a, b) => (race ? a.score! - b.score! : b.score! - a.score!));
     if (top) best.push(top);
   }
@@ -37,26 +39,29 @@ const rankings = Object.keys(MODES).map((mode) => {
       <Victory />
     </div>
     <p class="no3d" hidden>{t('The walker needs 3D graphics, which this browser has turned off. It still walks: follow its distance and its network.')}</p>
-    <p class="score"><strong data-distance>{number(0, 1)}</strong> {t('meters')} <span data-state></span></p>
   </div>
 
   <div class="choices">
-    <fieldset class="pick shape mode">
+    <div class="run">
+      <button type="button" class="button" data-pause>{t('Pause')}</button>
+      <button type="button" class="button" data-new>{t('Start again')}</button>
+    </div>
+    <fieldset class="pick row shape mode">
       <legend>{t('Mode')}</legend>
       {Object.entries(MODES).map(([value, label], i) => (
         <label><input type="radio" name="mode" value={value} checked={i === 0} /><span>{t(label)}</span></label>
       ))}
     </fieldset>
     {CHOICES.map(({ name, legend, options }) => (
-      <fieldset class="pick shape">
+      <fieldset class="pick row shape">
         <legend>{t(legend)}</legend>
         {Object.entries(options).map(([value, label], i) => (
           <label hidden={value === '8'}><input type="radio" name={name} value={value} checked={i === 0} /><span>{t(label)}</span></label>
         ))}
       </fieldset>
     ))}
-    <fieldset class="pick stages">
-      <legend>{t('Generations of training')}</legend>
+    <fieldset class="pick row stages">
+      <legend>{t('Training, in generations')}</legend>
       {first.map(({ generations, distance }, i) => (
         <label>
           <input type="radio" name="stage" value={i} checked={i === first.length - 1} />
@@ -64,13 +69,10 @@ const rankings = Object.keys(MODES).map((mode) => {
         </label>
       ))}
     </fieldset>
-    <div class="run">
-      <button type="button" class="button" data-pause>{t('Pause')}</button>
-      <button type="button" class="button" data-new>{t('New attempt')}</button>
-    </div>
   </div>
 
   <div class="side">
+    <p class="score"><strong data-distance>{number(0, 1)}</strong> {t('meters')} <span data-state></span></p>
     <div class="mind">
       <canvas class="network" role="img" aria-label={t('Its neural network, from what it feels (balance, speed, joints, feet on the ground) to the angle of each hip and knee')}></canvas>
       <p class="reading" set:html={t('<span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.')} />
@@ -79,7 +81,7 @@ const rankings = Object.keys(MODES).map((mode) => {
     {rankings.map(({ mode, race, best }, i) => (
       <div class="ranking" data-mode={mode} hidden={i > 0}>
         <h3>{t(race ? 'The ten fastest runners' : 'The ten fastest walkers')}</h3>
-        <p>{t(race ? 'Average time over 100 meters.' : 'Average speed of those that walk 10,000 meters without falling.')} {t('Pick one to watch it.')}</p>
+        <p>{t(race ? 'Average time over {n} meters.' : 'Average speed of those that walk 10,000 meters without falling.', { n: race })} {t('Pick one to watch it.')}</p>
         <ol class="best">
           {best.map(({ body, legs, count, stage, generations, score }) => (
             <li>
@@ -102,8 +104,9 @@ const rankings = Object.keys(MODES).map((mode) => {
   import { createNetworkView } from '../network.js';
   import { predict } from '../neurotrain.js';
   import { createVictory } from '../victory.js';
-  import { GOAL, MEASURED, STEP_MS, Walker } from './game.js';
-  import { CHOICES, fileOf, labels } from './labels.js';
+  import over500 from '../../data/walker/500m.json';
+  import { MEASURED, STEP_MS, Walker } from './game.js';
+  import { CHOICES, RACES, fileOf, labels } from './labels.js';
   import { createWalkerView } from './view.js';
 
   type Snapshot = { generations: number; distance: number; time?: number | null; model: any };
@@ -136,7 +139,7 @@ const rankings = Object.keys(MODES).map((mode) => {
   const remember = () => (before = { x: [...game.x], y: [...game.y] });
 
   function tell() {
-    const distance = game.race ? Math.min(GOAL, game.distance) : game.distance;
+    const distance = game.race ? Math.min(game.race, game.distance) : game.distance;
     find('[data-distance]').textContent = number(Math.max(0, distance), 1);
     const seconds = (game.steps * STEP_MS) / 1000;
     const speed = seconds ? Math.max(0, distance / seconds) : 0;
@@ -145,7 +148,7 @@ const rankings = Object.keys(MODES).map((mode) => {
 
   function restart() {
     const body = picked('body');
-    game = new Walker({ body, legs: picked('legs'), count: Number(picked('count')), race: picked('mode') === '100m' });
+    game = new Walker({ body, legs: picked('legs'), count: Number(picked('count')), race: RACES[picked('mode')] });
     rest = 0;
     victory.hide();
     airborne = Array(game.count).fill(0);
@@ -171,13 +174,13 @@ const rankings = Object.keys(MODES).map((mode) => {
       airborne[leg] = down ? 0 : steps + 1;
     });
     if (game.fallen) sounds.crash();
-    else if (game.done && game.distance >= GOAL) {
+    else if (game.done && game.distance >= game.race) {
       const seconds = (game.steps * STEP_MS) / 1000;
       sounds.won();
       victory.show({
-        title: t('{n} meters!', { n: GOAL }),
-        facts: [[t('Time'), `${number(seconds, 1)} s`], [t('Average speed'), `${number(GOAL / seconds, 1)} m/s`]],
-        button: t('New attempt'),
+        title: t('{n} meters!', { n: game.race }),
+        facts: [[t('Time'), `${number(seconds, 1)} s`], [t('Average speed'), `${number(game.race / seconds, 1)} m/s`]],
+        button: t('Start again'),
         next: restart,
         auto: true,
       });
@@ -186,8 +189,10 @@ const rankings = Object.keys(MODES).map((mode) => {
   }
 
   function showResults() {
+    const { mode, body, legs, count } = shape();
+    const results = mode === '500m' ? over500[`${body}-${legs}-${count}`] : timeline;
     section.querySelectorAll('.stages small').forEach((label, i) => {
-      const { distance, time } = timeline[i];
+      const { distance, time } = results[i];
       const meters = Math.max(0, distance);
       if (time === undefined) label.textContent = `${number(meters / MEASURED, 2)} m/s`;
       else label.textContent = time ? `${number(time, 1)} s` : `${number(meters, 0)} m`;
@@ -276,33 +281,27 @@ const rankings = Object.keys(MODES).map((mode) => {
     background: var(--ink);
     color: var(--mist);
   }
-  .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .walker :focus-visible { outline-color: var(--mist); }
   .walker {
     display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(22rem, 2fr);
-    grid-template-rows: auto 1fr;
-    gap: 1.5rem clamp(1rem, 2.5vw, 2.5rem);
+    grid-template: 'track side' auto 'choices side' 1fr / minmax(0, 3fr) minmax(22rem, 2fr);
+    gap: 1rem clamp(1rem, 2.5vw, 2.5rem);
   }
-  .track { min-width: 0; }
-  .field { display: block; width: 100%; height: clamp(24rem, 100vh - 18.5rem, 46rem); } /* the distance shows under it */
+  .track { grid-area: track; min-width: 0; }
+  .field { display: block; width: 100%; height: clamp(24rem, 100vh - 15rem, 46rem); }
   .field[hidden] { display: none; }
-  .side { display: flex; flex-direction: column; grid-row: 1 / 3; grid-column: 2; gap: 1.5rem; min-width: 0; }
+  .side { display: flex; flex-direction: column; grid-area: side; gap: 1rem; min-width: 0; }
   .mind { display: flex; flex: 1; flex-direction: column; } /* the network takes the height that is left */
-  .score { margin-top: 0.5rem; }
   .network { display: block; flex: 1 0 20rem; width: 100%; min-height: 20rem; margin-bottom: 0.75rem; }
   .reading { text-align: center; }
 
-  .choices { display: flex; flex-wrap: wrap; align-content: space-between; align-items: start; gap: 1.25rem clamp(1.5rem, 3vw, 3rem); }
-  .pick { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-  .mode { flex-basis: 100%; }
-  .pick span { min-width: 3.2rem; padding-inline: 0.75rem; }
+  .choices { grid-area: choices; display: flex; flex-wrap: wrap; align-content: space-between; align-items: start; gap: 1rem clamp(1.5rem, 3vw, 3rem); }
   .pick input:disabled { cursor: default; }
   .pick input:disabled + span { opacity: 0.4; }
   .stages span { min-width: 5.5rem; }
 
-  .run { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-  .walker .button { min-height: 44px; background: var(--night); }
+  .run { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: 0.4rem; }
+  .walker .button { min-width: 6.75rem; min-height: 44px; text-align: left; background: var(--night); }
 
   h3 { margin: 0 0 0.25rem; }
   .best { display: grid; gap: 0.4rem; margin: 0.75rem 0 0; padding: 0; list-style: none; counter-reset: rank; }
@@ -331,18 +330,23 @@ const rankings = Object.keys(MODES).map((mode) => {
   /* One column: the settings come right under the walker, and the network after them. */
   @media (max-width: 48rem) {
     .walker { display: flex; flex-direction: column; }
+    .side { display: contents; }
+    .choices { order: 1; }
+    .mind, .ranking { order: 2; }
     .field { height: 70vw; }
   }
   /* On a phone held upright, the walker stays in sight while its settings change. */
   @media (max-width: 34rem) and (min-height: 40rem) {
-    .track { position: sticky; z-index: 1; top: 0; padding-bottom: 0.5rem; background: var(--ink); }
+    .track { position: sticky; z-index: 1; top: 0; }
   }
   @media (max-width: 34rem) {
-    .shape, .stages, .run { flex: 1 0 100%; }
-    .shape label, .run .button { flex: 1; }
-    .shape span { min-width: 0; padding-inline: 0.4rem; }
-    .stages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .walker .pick, .run { flex: 1 0 100%; }
+    .run .button { flex: 1; min-width: 0; }
+    .walker .stages { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .stages span { min-width: 0; }
+    .shape span { padding-inline: 0.15rem; font-size: 0.95rem; }
+    .walker .mode { grid-auto-columns: minmax(0, 1fr); }
+    .mode span { padding: 0; }
     .run .button { padding-inline: 1.65rem 0.3rem; font-size: 0.95rem; text-align: left; white-space: nowrap; }
     .best li::before { width: 1.9rem; }
     .best button { gap: 0.6rem; font-size: var(--size-small); }

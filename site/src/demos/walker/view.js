@@ -9,10 +9,10 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { color, createStage, drawnTexture, glow, grain, haloTexture, metal, neon, paint } from '../scene.js';
 import { mountains, stars, sunset } from '../sky.js';
 import { blades, breeze, bush, feet, foliage, lawn, oak, pine, tuft } from '../trees.js';
+import { createCamera } from './camera.js';
 
 const FIELD = 6; // meters seen across a square view
 const MARK = 5; // meters between two signs
-const FINISH = 100; // meters, as GOAL in game.js
 const EYE = 0.95; // height the camera looks at
 const LANES = 1.7; // half the width of the track
 const REPEAT = 20; // meters after which the scenery starts again
@@ -328,7 +328,7 @@ export function createWalkerView(canvas) {
     group.position.set(meter, 0, -LANES - 0.55);
     world.add(group);
     posts.set(meter, group);
-    if (walker.race && meter === FINISH) return finish(group);
+    if (meter && meter === walker.race) return finish(group);
     const text = sign(`${meter} m`, 0.8, color('--mist'));
     text.position.set(0, 2.02, 0.05);
     const steel = metal(color('--night'));
@@ -370,6 +370,7 @@ export function createWalkerView(canvas) {
         part.material?.dispose();
       });
     }
+    follow = createCamera();
     for (const print of prints) print.age = Infinity;
     for (const meter of [...posts.keys()]) remove(meter);
     const group = new Group();
@@ -416,10 +417,10 @@ export function createWalkerView(canvas) {
       return { upper, lower };
     });
     world.add(group);
-    walker = { group, trunk, eyes, wagging, rings, legs, arms, print: foot + (spider ? 0.04 : 0.14), span: body === 'worm' ? 1.25 : 1, race: Boolean(game.race), rise: cy - game.y[3] };
+    walker = { group, trunk, eyes, wagging, rings, legs, arms, print: foot + (spider ? 0.04 : 0.14), span: body === 'worm' ? 1.25 : 1, race: game.race, rise: cy - game.y[3] };
   }
 
-  let eye = null;
+  let follow;
   let clock = 0; // ms
   // before holds the points one step earlier, as { x, y }; progress goes from 0 to 1 between the two.
   function draw({ before, game, progress, elapsed }) {
@@ -474,9 +475,7 @@ export function createWalkerView(canvas) {
       print.ring.material.opacity = 0.7 * (1 - spread) ** 1.5;
     }
 
-    const middle = (x(0) + x(1)) / 2;
-    // A new attempt starts back at 0: the camera follows at once instead of traveling.
-    eye = eye === null || Math.abs(middle - eye) > 3 ? middle : eye + (middle - eye) * (1 - Math.exp(-elapsed / 180));
+    const eye = follow((x(0) + x(1)) / 2, elapsed);
     world.position.x = FIELD / 2 - eye;
     scenery.position.x = Math.round(eye / REPEAT) * REPEAT;
     const around = Math.round(eye / MARK) * MARK;

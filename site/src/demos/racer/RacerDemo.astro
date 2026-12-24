@@ -68,21 +68,24 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
       {trained.length > 0 && <label class="extra"><span>{t('Network of')}</span> <select data-watched><button type="button"><selectedcontent></selectedcontent></button></select></label>}
     </div>
     <div class="notes">
+      <p><span data-bends>{t('5 to 30')}</span> {t('turns to the finish')}.</p>
       <p class="keys">{t('Hold the up arrow to accelerate, steer with left and right, and brake with the down arrow before tight turns.')}</p>
       <p class="touch">{t('Hold Go to accelerate, Left or Right to steer, and Brake before tight turns.')}</p>
       <p>{t('The grass slows you down. Stay on it for more than a second and a half, and you lose.')}</p>
     </div>
   </div>
   <div class="side">
-    <h2 id="racer-title"><span data-bends>{t('5 to 30')}</span> {t('turns to the finish')}</h2>
-    <p class="figures">
-      <span>{t('Time')} <b data-time>{number(0, 1)}</b></span>
-      <span class="accent" hidden>{t('Best here')} <b data-best></b></span>
-    </p>
-    <div class="buttons">
-      <button type="button" class="button" data-start>{t('Start')}</button>
-      <button type="button" class="button" data-new>{t('New track')}</button>
+    <h2 id="racer-title" class="hidden">{t('First to the finish')}</h2>
+    <div class="head">
+      <p class="figures">
+        <span class="accent">{t('Time')} <b data-time>{number(0, 1)}</b></span>
+        <span hidden>{t('Best here')} <b data-best></b></span>
+      </p>
       {trained.length > 0 && <button type="button" class="button" data-watch>{t('Let the AI drive')}</button>}
+    </div>
+    <div class="buttons">
+      <button type="button" class="button" data-start>{t('Play')}</button>
+      <button type="button" class="button" data-new>{t('New track')}</button>
     </div>
     <p class="status" data-status role="status"></p>
     <ul class="times" aria-label={t('Rivals in the race')}>
@@ -170,7 +173,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   const view = createRacerView(canvas);
   if (view) view.setTrack(game.track);
   else status.textContent = t('This game needs 3D graphics, which this browser has turned off.');
-  for (const button of root.querySelectorAll<HTMLButtonElement>('.buttons button')) button.disabled = !view;
+  for (const button of root.querySelectorAll<HTMLButtonElement>('.buttons button, [data-watch]')) button.disabled = !view;
   const visible = watchVisible([canvas]);
   const sounds = gameSounds(root);
   const victory = createVictory(root);
@@ -260,7 +263,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
       status.textContent = t('Choose at least one rival to watch.');
       return;
     }
-    start.textContent = t('Restart');
+    start.textContent = t('Start again');
     // On a phone the pedals are below the track.
     canvas.scrollIntoView({ block: matchMedia('(pointer: coarse)').matches ? 'start' : 'nearest', behavior: calm ? 'auto' : 'smooth' });
   }
@@ -273,7 +276,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     if (watching) return go();
     run(game.track);
     playing = racing = false;
-    start.textContent = t('Start');
+    start.textContent = t('Play');
   });
   find('[data-new]').addEventListener('click', () => {
     game = newGame();
@@ -283,7 +286,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     view!.setTrack(game.track);
     playing = racing = false;
     find('[data-best]').parentElement!.hidden = true;
-    start.textContent = t('Start');
+    start.textContent = t('Play');
   });
 
   // Another line-up starts a new race.
@@ -292,7 +295,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     box.addEventListener('change', () => {
       run(game.track);
       playing = racing = false;
-      start.textContent = t('Start');
+      start.textContent = t('Play');
     });
   }
   if (view) {
@@ -469,8 +472,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     .racer { grid-template-columns: minmax(0, 1fr); }
     /* Under the track: the time, the pedals or the buttons, then one row of settings. The network comes last. */
     .racer > div { display: contents; }
-    h2 { order: -1; }
-    .figures { order: 1; }
+    .racer .head { order: 1; }
     .pedals { order: 2; }
     .buttons { order: 3; }
     .status { order: 4; }
@@ -478,15 +480,10 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     .times { order: 6; }
     .network, .network ~ p { order: 7; }
     .notes { order: 8; margin-top: 0; }
-    .figures > span:not([hidden]) { display: flex; gap: 0.5rem; align-items: baseline; }
-    .figures b { font-size: 1.6rem; }
     .field { scroll-margin-top: 0.5rem; }
-    .buttons { display: grid; grid-template-columns: 4fr 1fr 4fr; }
-    .buttons :global(button), [data-more] { min-width: 0; padding-right: 0.25rem; font-size: 0.95rem; white-space: nowrap; }
+    .buttons { display: grid; grid-template-columns: 1fr 1fr; }
+    .buttons :global(button), [data-more] { min-width: 0; padding: 0 0 0 1.55rem; font-size: 0.9rem; white-space: nowrap; }
     .status:empty { display: none; }
-    .buttons :is([data-start], [data-watch]) { grid-column: span 2; }
-    .buttons :is([data-new], [data-watch]) { order: 1; } /* after Sound, which shares the line of Start */
-    .driving .buttons { grid-column: 1 / -1; }
     .driving :is([data-new], [data-watch]) { display: none; }
     .menus { grid-auto-flow: row; grid-template-columns: 1fr 1fr; margin-top: 0; }
     .menus [data-more] { display: block; }

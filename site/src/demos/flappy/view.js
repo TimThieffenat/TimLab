@@ -10,7 +10,7 @@ import {
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { color, createStage, glow, metal, neon, paint, worn } from '../scene.js';
+import { color, createStage, drawnTexture, glow, metal, neon, paint, worn } from '../scene.js';
 import { mountains, stars, sunset } from '../sky.js';
 import { blades, breeze, bush, feet, foliage, lawn, oak, pine, tuft } from '../trees.js';
 import { GATE, HEIGHT, MAX_FALL } from './game.js';
@@ -60,8 +60,8 @@ function feather(long, wide, thick = 0.012) {
 }
 
 // Pieces of a bird that flies toward x. Each one is drawn once for the whole flock.
-function pieces() {
-  const skin = new SphereGeometry(1, 34, 24);
+export function pieces() {
+  const skin = new SphereGeometry(1, 26, 18);
   const at = skin.getAttribute('position');
   const ray = new Vector3();
   for (let n = 0; n < at.count; n++) { // each point slides out from the middle until it meets the skin
@@ -181,7 +181,24 @@ export function createFlappyView(canvas, most) {
     [mountains({ period: RANGE, copies: 3, near: 36, far: 48, height: 6, seed: 3 }), 0.8],
     [mountains({ period: RANGE, copies: 3, near: 42, far: 62, height: 14, seed: 4 }), 0.9],
   ];
-  const moon = new Mesh(new CircleGeometry(1.5, 64), new MeshBasicMaterial({ color: color('--mist'), fog: false }));
+  const face = drawnTexture(256, (ctx) => { // its dark seas, and an edge that turns away from us
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.filter = 'blur(7px)';
+    ctx.fillStyle = 'rgb(70 66 100 / 0.3)';
+    for (const [x, y, wide, high] of [[92, 84, 34, 28], [146, 74, 26, 20], [172, 104, 24, 26], [70, 130, 26, 38], [104, 142, 20, 16], [186, 142, 15, 19], [120, 196, 22, 11]]) {
+      ctx.beginPath();
+      ctx.ellipse(x, y, wide, high, 0.4, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+    ctx.filter = 'none';
+    const edge = ctx.createRadialGradient(128, 128, 70, 128, 128, 128);
+    edge.addColorStop(0, 'rgb(90 80 140 / 0)');
+    edge.addColorStop(1, 'rgb(90 80 140 / 0.4)');
+    ctx.fillStyle = edge;
+    ctx.fillRect(0, 0, 256, 256);
+  });
+  const moon = new Mesh(new CircleGeometry(1.5, 64), new MeshBasicMaterial({ color: color('--mist'), map: face, fog: false }));
   moon.position.set(SIZE / 2 + 9, 8, SIZE / 2 - 50);
   const shine = glow(color('--mist'), 13, 0.3);
   shine.material.fog = false;
@@ -375,5 +392,5 @@ export function createFlappyView(canvas, most) {
     return best;
   }
 
-  return { setFlock, draw, birdAt };
+  return { setFlock, draw, birdAt, world, halo };
 }

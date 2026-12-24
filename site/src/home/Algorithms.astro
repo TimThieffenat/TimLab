@@ -153,19 +153,19 @@ const slug = (title) => title.toLowerCase().replaceAll(' ', '-');
   <div class="band">
     <Scene name="learning" label="A small neural network learns to tell two groups of points apart: the ground rises under one group and falls under the other." />
     <form class="choices" autocomplete="off">
-      <fieldset class="pick">
+      <fieldset class="pick row">
         <legend>{t('Shape to learn')}</legend>
         {Object.keys(SHAPES).map((shape, n) => (
           <label><input type="radio" name="shape" value={shape} checked={!n} /><span>{t(shape)}</span></label>
         ))}
       </fieldset>
-      <fieldset class="pick">
+      <fieldset class="pick row">
         <legend>{t('Neurons per layer')}</legend>
         {[2, 4, 8, 16].map((count) => (
           <label><input type="radio" name="neurons" value={count} checked={count === 8} /><span>{count}</span></label>
         ))}
       </fieldset>
-      <fieldset class="pick">
+      <fieldset class="pick row">
         <legend>{t('Hidden layers')}</legend>
         {[1, 2, 3].map((count) => (
           <label><input type="radio" name="layers" value={count} checked={count === 2} /><span>{count}</span></label>
@@ -270,9 +270,7 @@ const slug = (title) => title.toLowerCase().replaceAll(' ', '-');
   .reading { text-align: center; }
   #network { display: block; width: 100%; height: 20rem; margin-block: 0.75rem; }
   .choices { display: flex; flex-wrap: wrap; align-items: end; gap: 1.25rem 2.5rem; }
-  .pick { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-  .pick span { min-width: 3.2rem; padding-inline: 0.75rem; }
-  .choices .button { min-height: 44px; background: var(--night); } /* the band is as dark as the button */
+  .choices .button { min-width: 6.75rem; min-height: 44px; text-align: left; background: var(--night); } /* the band is as dark as the button */
   @media (min-width: 48.01rem) {
     .choices { grid-row: 2; grid-column: 1 / -1; }
   }

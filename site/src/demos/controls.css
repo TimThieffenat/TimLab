@@ -1,5 +1,7 @@
 /* What every page with an AI shares: rows of choices, the large number, the colors of a network.
-   The Snake page is the model. Each page only lays them out. */
+   The Snake page is the model. Each page only lays them out, always in the same order: the score, with the button that takes
+   or gives back the controls on its right; the game; pause, start again and speed; the choices of the game; those of the AI,
+   its training last; its network. */
 .pick { min-width: 0; margin: 0; padding: 0; border: 0; }
 .pick legend { padding: 0 0 0.4rem; }
 .pick label { position: relative; cursor: pointer; }
@@ -9,11 +11,19 @@
 .pick small { font-size: 0.95rem; font-weight: 400; }
 .pick label:hover span { background: color-mix(in oklab, var(--steel) 45%, var(--night)); }
 .pick input:checked + span { background: var(--sun); color: var(--ink); }
+/* Blocks of one width, that of the longest word. */
+.pick.row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.4rem; width: fit-content; max-width: 100%; }
+.row span { min-width: 3.4rem; padding-inline: 0.75rem; }
+@media (max-width: 34rem) { .row span { min-width: 0; padding-inline: 0.4rem; } }
+.pick:disabled { opacity: 0.45; }
 .pick input:focus-visible + span { outline: 3px solid var(--mist); outline-offset: 3px; }
 
 .score { font-size: 1.3rem; line-height: 1.2; }
 .score strong, .game .figures b { font: 800 var(--size-page)/1 var(--display); font-variant-numeric: tabular-nums; }
 .score strong { color: var(--sun); }
+
+/* The title of a game is right above it: the one inside is only heard. */
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .push { color: var(--sun); font-weight: 700; }
 .hold { color: var(--apple); font-weight: 700; }

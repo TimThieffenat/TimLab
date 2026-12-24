@@ -1,0 +1,4 @@
+/* What Hoot says: <p class="bubble" role="status">, with Hoot on its left. class="bubble up" when Hoot is under it. */
+.bubble { position: relative; padding: 0.75rem 1.1rem; background: var(--night); color: var(--mist); font: 700 var(--size-part)/1.2 var(--display); text-wrap: balance; }
+.bubble::before { content: ''; position: absolute; top: 50%; right: 100%; width: 0.8rem; height: 1.4rem; margin-top: -0.7rem; background: inherit; clip-path: polygon(100% 0, 100% 100%, 0 50%); }
+.bubble.up::before { top: 100%; right: auto; left: 3rem; width: 1.4rem; height: 0.8rem; margin: 0; clip-path: polygon(0 0, 100% 0, 50% 100%); }

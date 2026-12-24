@@ -2,7 +2,7 @@
 // A cube that learns the way out of a maze by Q-learning, with everything it has learned drawn on the floor. The visitor
 // can also look for the way out, in the dark. The mazes and trainings come from workshop/train_maze.py.
 import '../game.css';
-import { speedIcon } from '../icons.js';
+import Speed from '../Speed.astro';
 import { Learner } from './learner.js';
 import { mazesOf, SIZES, STAGES } from './mazes.js';
 import { language } from '../../language.js';
@@ -14,7 +14,12 @@ const [first] = mazesOf(SIZES[1]);
 const { lengths } = new Learner(first);
 ---
 <section class="game maze" aria-labelledby="maze-title">
-  <h2 id="maze-title">{t('Trial and error')}</h2>
+  <h2 id="maze-title" class="hidden">{t('Trial and error')}</h2>
+  <p class="figures">
+    <span class="accent" data-only-ai>{t('Game')} <b data-round>1</b></span>
+    <span>{t('Steps')} <b data-steps>0</b></span>
+    <span>{t('Shortest')} <b data-shortest>{first.shortest}</b></span>
+  </p>
   <button type="button" class="button walk" data-walk>{t('Find it yourself')}</button>
   <div class="stage">
     <div class="screen">
@@ -29,14 +34,20 @@ const { lengths } = new Learner(first);
     </div>
   </div>
   <div class="side">
-    <p class="figures">
-      <span class="accent" data-only-ai>{t('Game')} <b data-round>1</b></span>
-      <span>{t('Steps')} <b data-steps>0</b></span>
-      <span>{t('Shortest way')} <b data-shortest>{first.shortest}</b></span>
-    </p>
+    <div class="buttons">
+      <button type="button" class="button" data-pause>{t('Pause')}</button>
+      <button type="button" class="button" data-other>{t('New maze')}</button>
+      <Speed speeds={[1, 5, 20, 100]} start={5} />
+    </div>
     <p class="status" data-status role="status"></p>
+    <fieldset class="pick sizes" data-sizes>
+      <legend>{t('Size of the maze')}</legend>
+      {SIZES.map((size) => (
+        <label><input type="radio" name="size" value={size} checked={size === first.size} /><span>{size} × {size}</span></label>
+      ))}
+    </fieldset>
     <fieldset class="pick" data-stages>
-      <legend>{t('Game of its training')}</legend>
+      <legend>{t('Training, in games')}</legend>
       {STAGES.map((game, i) => (
         <label>
           <input type="radio" name="stage" value={game} checked={i === 0} />
@@ -44,23 +55,6 @@ const { lengths } = new Learner(first);
         </label>
       ))}
     </fieldset>
-    <fieldset class="pick sizes" data-sizes>
-      <legend>{t('Size of the maze')}</legend>
-      {SIZES.map((size) => (
-        <label><input type="radio" name="size" value={size} checked={size === first.size} /><span>{size} × {size}</span></label>
-      ))}
-    </fieldset>
-    <div class="buttons">
-      <button type="button" class="button" data-pause>{t('Pause')}</button>
-      <button type="button" class="button" data-other>{t('Another maze')}</button>
-      <label class="speed">
-        {t('Speed')}
-        <select data-speed>
-          <button type="button"><selectedcontent></selectedcontent></button>
-          {[1, 5, 20, 100].map((times, i) => <option value={times} selected={times === 5}><Fragment set:html={speedIcon(i + 1)} /> ×{times}</option>)}
-        </select>
-      </label>
-    </div>
     <div class="mind" data-only-ai>
       <p>{t('What it knows about its square, for each direction:')}</p>
       <dl>
@@ -74,6 +68,7 @@ const { lengths } = new Learner(first);
 </section>
 
 <script>
+  import { pickOf } from '../pick.js';
   import { gameSounds } from '../../sounds.js';
   import { number as figure, t } from '../../translate.js';
   import { runClock } from '../clock.js';
@@ -94,7 +89,7 @@ const { lengths } = new Learner(first);
   const canvas = find<HTMLCanvasElement>('.field');
   const pause = find<HTMLButtonElement>('[data-pause]');
   const walk = find<HTMLButtonElement>('[data-walk]');
-  const speed = find<HTMLSelectElement>('[data-speed]');
+  const speed = pickOf(find('[data-speed]'));
   const status = find('[data-status]');
   const stages = [...root.querySelectorAll<HTMLInputElement>('[name=stage]')];
   const sizes = [...root.querySelectorAll<HTMLInputElement>('[name=size]')];
@@ -164,7 +159,7 @@ const { lengths } = new Learner(first);
       title: t('You found the exit!'),
       facts: [[t('Steps'), figure(maze.steps)], [t('Shortest way'), figure(shortest)]],
       note: game === 1 ? t('The AI did as well in its very first game, by luck.') : t('The AI needed {n} games to do as well.', { n: game }),
-      button: t('Another maze'),
+      button: t('New maze'),
       next: () => find('[data-other]').click(),
     });
   }
@@ -279,16 +274,16 @@ const { lengths } = new Learner(first);
 
 <style>
   .maze {
-    grid-template: 'stage title walk' auto 'stage side side' 1fr / minmax(0, min(44rem, max(22rem, 100vh - 15rem), 50vw)) minmax(0, 1fr) auto; /* the whole maze shows under the title */
-    gap: 1.25rem clamp(1.5rem, 4vw, 4rem);
+    grid-template: 'stage figures walk' auto 'stage side side' 1fr / minmax(0, min(44rem, max(22rem, 100vh - 15rem), 50vw)) minmax(0, 1fr) auto; /* the whole maze shows under the title */
+    gap: 1rem clamp(1rem, 2.5vw, 2.5rem);
   }
-  h2 { grid-area: title; align-self: center; }
+  .figures { grid-area: figures; }
   .walk { grid-area: walk; justify-self: end; }
   .stage { grid-area: stage; }
   .field:focus { outline: 0; } /* only there to receive the keys */
   .maze .side { grid-area: side; justify-items: stretch; max-width: 40rem; }
-  .pick { display: grid; grid-template-columns: repeat(6, minmax(0, 7rem)); gap: 0.4rem; }
-  .sizes { grid-template-columns: repeat(3, minmax(0, 7rem)); }
+  .pick:not(.row) { display: grid; grid-template-columns: repeat(6, minmax(0, 7rem)); gap: 0.4rem; }
+  .pick.sizes { grid-template-columns: repeat(3, minmax(0, 7rem)); }
   [hidden] { display: none !important; }
 
   .maze .status:empty { display: none; }
@@ -302,11 +297,14 @@ const { lengths } = new Learner(first);
   .best i { background: var(--sun); }
 
   @media (max-width: 80rem) {
-    .pick:not(.sizes) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .pick:not(.sizes, .row) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
   @media (max-width: 64rem) {
-    .maze { grid-template: 'title' auto 'stage' auto 'walk' auto 'side' auto / minmax(0, 1fr); }
-    .walk { justify-self: start; }
+    .maze { grid-template: 'stage stage' auto 'figures walk' auto 'side side' auto / minmax(0, 1fr) auto; }
     .stage { width: min(100%, max(20rem, 100vh - 14rem)); }
+  }
+  @media (max-width: 34rem) {
+    .maze { grid-template: 'stage' auto 'figures' auto 'walk' auto 'side' auto / minmax(0, 1fr); }
+    .walk { justify-self: start; }
   }
 </style>

@@ -1,5 +1,5 @@
 ---
-// One big course. The visitor picks a course and a point of the training, then watches the block jump. The networks are in
+// One big course. The visitor picks a course and a point of the training, then watches the cube jump. The networks are in
 // src/data/timelines/parkour.json.
 import '../controls.css';
 import timeline from '../../data/timelines/parkour.json';
@@ -10,31 +10,36 @@ import Victory from '../Victory.astro';
 const { t, number } = language(Astro);
 ---
 <section class="parkour" aria-labelledby="parkour-title">
-  <h2 id="parkour-title" class="hidden">{t('Pick a course and watch the block jump')}</h2>
+  <h2 id="parkour-title" class="hidden">{t('Pick a course and watch the cube jump')}</h2>
   <div class="track">
     <div class="screen">
-      <canvas class="field" role="img" aria-label={t('A block that slides and jumps from one floating platform to the next, toward a column of light')}></canvas>
+      <canvas class="field" role="img" aria-label={t('A cube that slides and jumps from one floating platform to the next, toward a column of light')}></canvas>
       <Victory />
     </div>
-    <p class="no3d" hidden>{t('Parkour needs 3D graphics, which this browser has turned off. The block still runs: follow its jumps and its network.')}</p>
-    <p class="score"><strong data-reached>0</strong> <span data-state></span></p>
+    <p class="no3d" hidden>{t('Parkour needs 3D graphics, which this browser has turned off. The cube still runs: follow its jumps and its network.')}</p>
   </div>
 
   <div class="choices">
-    <fieldset class="pick again">
+    <div class="run">
+      <button type="button" class="button" data-pause>{t('Pause')}</button>
+      <button type="button" class="button" data-new>{t('Start again')}</button>
+      <button type="button" class="button" data-whole aria-pressed="false">{t('Whole course')}</button>
+      <button type="button" class="button" data-sensors aria-pressed="false">{t('Sensors')}</button>
+    </div>
+    <fieldset class="pick row again">
       <legend>{t('Course')}</legend>
       {Object.entries(TRACKS).map(([value, label], i) => (
         <label><input type="radio" name="course" value={value} checked={i === 1} /><span>{t(label)}</span></label>
       ))}
     </fieldset>
-    <fieldset class="pick again">
+    <fieldset class="pick row again">
       <legend>{t('Checkpoint')}</legend>
       {Object.entries(CHECKPOINTS).map(([value, label], i) => (
         <label><input type="radio" name="every" value={value} checked={i === 0} /><span>{t(label)}</span></label>
       ))}
     </fieldset>
-    <fieldset class="pick again stages">
-      <legend>{t('Generations of training')}</legend>
+    <fieldset class="pick row again stages">
+      <legend>{t('Training, in generations')}</legend>
       {timeline.map(({ generations, finished }, i) => (
         <label>
           <input type="radio" name="stage" value={i} checked={i === timeline.length - 1} />
@@ -42,15 +47,10 @@ const { t, number } = language(Astro);
         </label>
       ))}
     </fieldset>
-    <div class="run">
-      <button type="button" class="button" data-pause>{t('Pause')}</button>
-      <button type="button" class="button" data-new>{t('New attempt')}</button>
-      <button type="button" class="button" data-whole aria-pressed="false">{t('Whole course')}</button>
-      <button type="button" class="button" data-sensors aria-pressed="false">{t('Sensors')}</button>
-    </div>
   </div>
 
   <div class="mind">
+    <p class="score"><strong data-reached>0</strong> <span data-state></span></p>
     <canvas class="network" role="img" aria-label={t('Its neural network, from what it sees (speed, target, hole ahead, edges around) to its push and its jump')}></canvas>
     <p class="reading" set:html={t('<span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.')} />
   </div>
@@ -132,7 +132,7 @@ const { t, number } = language(Astro);
       victory.show({
         title: t('Course finished!'),
         facts: [[t('Time'), `${number((game.steps * STEP_MS) / 1000, 1)} s`], [t('Platforms'), String(game.course.length - 1)]],
-        button: t('New attempt'),
+        button: t('Start again'),
         next: restart,
         auto: true,
       });
@@ -173,42 +173,43 @@ const { t, number } = language(Astro);
 <style>
   .parkour {
     display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(22rem, 2fr);
-    grid-template-rows: auto 1fr;
-    gap: 1.5rem clamp(1rem, 2.5vw, 2.5rem);
+    grid-template: 'track side' auto 'choices side' 1fr / minmax(0, 3fr) minmax(22rem, 2fr);
+    gap: 1rem clamp(1rem, 2.5vw, 2.5rem);
     padding: clamp(1rem, 2.5vw, 2rem) var(--inside) clamp(1.5rem, 3vw, 2.5rem);
     background: var(--ink);
     color: var(--mist);
   }
-  .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .parkour :focus-visible { outline-color: var(--mist); }
-  .track { min-width: 0; }
-  .field { display: block; width: 100%; height: clamp(24rem, 100vh - 18rem, 46rem); }
+  .track { grid-area: track; min-width: 0; }
+  .field { display: block; width: 100%; height: clamp(24rem, 100vh - 15rem, 46rem); }
   .field[hidden] { display: none; }
-  .score { margin-top: 0.5rem; }
-  .mind { display: flex; grid-row: 1 / 3; grid-column: 2; flex-direction: column; min-width: 0; }
-  .network { display: block; flex: 1 0 20rem; width: 100%; min-height: 20rem; margin-bottom: 0.75rem; }
+  .mind { display: flex; grid-area: side; flex-direction: column; min-width: 0; }
+  .network { display: block; flex: 1 0 20rem; width: 100%; min-height: 20rem; margin-block: 0.75rem; }
   .reading { text-align: center; }
 
-  .choices { display: flex; flex-wrap: wrap; align-content: start; align-items: start; gap: 1.25rem clamp(1.5rem, 3vw, 3rem); }
-  .pick { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-  .pick span { min-width: 3.2rem; padding-inline: 0.75rem; }
+  .choices { grid-area: choices; display: flex; flex-wrap: wrap; align-content: start; align-items: start; gap: 1rem clamp(1.5rem, 3vw, 3rem); }
   .stages span { min-width: 5.5rem; }
-  .run { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-  .parkour :global(.button) { min-height: 44px; background: var(--night); }
+  .run { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: 0.4rem; }
+  .parkour .button { min-width: 6.75rem; min-height: 44px; text-align: left; background: var(--night); }
 
   @media (max-width: 48rem) {
     .parkour { display: flex; flex-direction: column; }
+    .mind { display: contents; }
+    .choices { order: 1; }
+    .network, .reading { order: 2; }
     .field { height: 80vw; }
-    .network { min-height: 56rem; } /* 74 inputs, one per line, and the neurons in one column */
+    .network { flex: none; height: 56rem; } /* 74 inputs, one per line, and the neurons in one column */
   }
   @media (max-width: 34rem) and (min-height: 40rem) {
-    .track { position: sticky; z-index: 1; top: 0; padding-bottom: 0.5rem; background: var(--ink); }
+    .track { position: sticky; z-index: 1; top: 0; }
   }
   @media (max-width: 34rem) {
-    .pick, .run { flex: 1 0 100%; }
-    .pick label { flex: 1; }
-    .pick span { min-width: 0; padding-inline: 0.4rem; }
+    .parkour .pick, .run { flex: 1 0 100%; }
+    .parkour .pick { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pick span { line-height: 1.15; text-align: center; white-space: normal; }
+    .parkour .stages { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .stages span { min-width: 0; padding: 0; }
     .run { display: grid; grid-template-columns: 1fr 1fr; }
+    .run .button { padding-inline: 1.65rem 0.3rem; font-size: 0.95rem; white-space: nowrap; }
   }
 </style>

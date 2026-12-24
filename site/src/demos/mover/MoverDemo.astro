@@ -4,7 +4,7 @@
 import { language } from '../../language.js';
 import Victory from '../Victory.astro';
 import '../game.css';
-import { speedIcon } from '../icons.js';
+import Speed from '../Speed.astro';
 import { ROOMS } from './game.js';
 import { timeline } from './networks.js';
 
@@ -26,38 +26,33 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
     </div>
   </div>
   <div class="side">
-    <h2 id="mover-title">{t('Press the button')}</h2>
+    <h2 id="mover-title" class="hidden">{t('Press the button')}</h2>
     <p class="figures">
       <span class="accent">{t('Delivered')} <b data-delivered>0</b></span>
       <span>{t('Missed')} <b data-missed>0</b></span>
       <span>{t('Time')} <b data-time>0.0</b></span>
     </p>
+    <div class="buttons">
+      <button type="button" class="button" data-pause>{t('Pause')}</button>
+      <button type="button" class="button" data-again>{t('Start again')}</button>
+      <Speed speeds={[1, 2, 4]} />
+    </div>
     <p class="status" data-status role="status"></p>
     <fieldset class="pick rooms">
       <legend>{t('Room')}</legend>
       {ROOMS.map(({ name }, i) => <label><input type="radio" name="room" value={i} checked={name === 'ledge'} /><span>{names[name as keyof typeof names]}</span></label>)}
     </fieldset>
     <fieldset class="pick stages">
-      <legend>{t('Rooms practiced')}</legend>
+      <legend>{t('Training, in rooms')}</legend>
       {timeline.map(({ rooms }, i) => <label><input type="radio" name="stage" value={i} checked={i === timeline.length - 1} /><span>{number(rooms)}</span></label>)}
     </fieldset>
-    <div class="buttons">
-      <button type="button" class="button" data-pause>{t('Pause')}</button>
-      <button type="button" class="button" data-again>{t('Start again')}</button>
-      <label class="speed">
-        {t('Speed')}
-        <select data-speed>
-          <button type="button"><selectedcontent></selectedcontent></button>
-          {[1, 2, 4].map((times, i) => <option value={times}><Fragment set:html={speedIcon(i + 1)} /> ×{times}</option>)}
-        </select>
-      </label>
-    </div>
     <canvas class="network" role="img" aria-label={t('The neural network of the cube, lighting up as it works')}></canvas>
     <p>{t('The second network moves the cube to get it done.')} <Fragment set:html={t('What it sees comes in on the left, and what it does lights up on the right. <span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.')} /></p>
   </div>
 </section>
 
 <script>
+  import { pickOf } from '../pick.js';
   import { number, t } from '../../translate.js';
   import { runClock } from '../clock.js';
   import { createBlocksView } from '../blocks/view.js';
@@ -77,7 +72,7 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
   const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const canvas = find<HTMLCanvasElement>('.field');
   const pause = find<HTMLButtonElement>('[data-pause]');
-  const speed = find<HTMLSelectElement>('[data-speed]');
+  const speed = pickOf(find('[data-speed]'));
   const status = find('[data-status]');
   const chosen = (name: string) => Number(find<HTMLInputElement>(`[name=${name}]:checked`).value); // the browser may remember a choice
   const view = createBlocksView(canvas);
@@ -220,7 +215,7 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
   .mover .field { aspect-ratio: 1.05; }
   .mover .side { justify-items: stretch; max-width: 40rem; }
   .thinking { display: grid; gap: 1.5rem; margin-top: 1.5rem; }
-  .pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0.4rem; }
+  .pick:not(.row) { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0.4rem; }
   .mind { display: grid; grid-template-columns: 11rem 1fr; gap: 1.5rem; align-items: center; }
   .mind b { display: block; margin-bottom: 0.4rem; }
   .map { width: 100%; aspect-ratio: 1; }
@@ -231,6 +226,7 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
     .mover > div { display: contents; }
     .thinking { order: 1; margin-top: 0; }
     .network, .network + p { order: 2; }
-    .mind { grid-template-columns: 8rem 1fr; gap: 1rem; }
+    .mind { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    .map { width: 11rem; }
   }
 </style>

@@ -132,7 +132,7 @@ a { color: inherit; text-underline-offset: 0.2em; }
 .button {
   display: inline-block;
   border: 0;
-  padding: 0.6rem 1rem 0.65rem 2rem;
+  padding: 0.72rem 1rem 0.76rem 2rem; /* 44px high, like the blocks of a game */
   background: var(--ink);
   color: var(--mist);
   font: 650 var(--size-small)/1.2 var(--display);
@@ -191,7 +191,7 @@ main:has(.parts) h2 { scroll-margin-top: 6rem; } /* below the bar that stays on 
 .around svg { width: 1.5rem; fill: none; stroke: var(--sun); stroke-width: 4; transition: stroke 0.2s; }
 .around .button:is(:hover, :focus-visible) svg { stroke: var(--ink); }
 @media (max-width: 89.99rem) { .around span { display: none; } } /* only the cross, so the summary stays on one line */
-@media (min-width: 80rem) { .intro.compact { grid-template-columns: minmax(15rem, max-content) minmax(0, 1fr) auto; column-gap: var(--space-s); align-items: baseline; } } /* on one line, so every game starts at the same height */
+@media (min-width: 80rem) { .intro.compact { grid-template-columns: minmax(14.25rem, max-content) minmax(0, 1fr) auto; column-gap: var(--space-m); align-items: baseline; } } /* on one line, so every game starts at the same height */
 .story { margin: var(--space-l) 0 var(--space-xl); }
 .story h2 { grid-column: 1; font-size: var(--size-part); }
 .story :is(h2, h2 + p) { margin-top: var(--space-l); }

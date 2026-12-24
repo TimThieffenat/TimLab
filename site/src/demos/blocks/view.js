@@ -13,6 +13,7 @@
 // goal is the spot to reach, [x, y, z], or nothing. With pressed, true or false, it is a button that a block pushes down.
 // sensors are lasers from the first player, up to 16: { way: [x, z], at }, at being the spot it found, or nothing.
 // Above the void, the camera follows the first player. In a room, it comes closer to the action. Neither when whole is true.
+// close: true brings it closer still, for small pictures of a room.
 import { AdditiveBlending, BoxGeometry, BufferAttribute, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, Float32BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Points, PointsMaterial, Quaternion, RingGeometry, ShaderMaterial, SphereGeometry, SpotLight, Sprite, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -285,7 +286,7 @@ export function createBlocksView(canvas) {
   const { scene, camera, sun, render } = stage;
   Object.assign(camera, { near: 1, far: 200 }).updateProjectionMatrix();
   const [ink, night, green, steel, bright, mist] = ['--ink', '--night', '--green', '--steel', '--sun', '--mist'].map(color);
-  scene.fog = new Fog(mix(color('--dusk'), ink, 0.8), 1e3, 2e3);
+  scene.fog = new Fog(mix(color('--dusk'), ink, 0.86), 1e3, 2e3);
   stage.sky.intensity *= 0.5;
   scene.environmentIntensity *= 0.75;
   sun.intensity *= 0.42;
@@ -652,7 +653,7 @@ export function createBlocksView(canvas) {
 
   const [grass, stone] = [floor.color.clone(), mix(ink, steel, 0.16)]; // the floor of puzzles, and of chases
 
-  function draw({ players: list, crates = [], goal = null, pressed, elapsed = 16, whole = false, sensors = [] }) {
+  function draw({ players: list, crates = [], goal = null, pressed, elapsed = 16, whole = false, close = false, sensors = [] }) {
     shoot(list[0]?.at ?? [0, 0, 0], sensors);
     for (const [kind, body] of Object.entries(players)) {
       const player = list.find((one) => one.kind === kind);
@@ -732,7 +733,7 @@ export function createBlocksView(canvas) {
       const seen = [...list, ...crates.filter((crate) => crate.cargo)].map((one) => one.at);
       if (goal) seen.push(goal);
       const [x0, x1, z0, z1] = [0, 2].flatMap((axis) => [Math.min(...seen.map((at) => at[axis])), Math.max(...seen.map((at) => at[axis]))]);
-      const tight = Math.max(CLOSEST * total, Math.min(total, Math.max(x1 - x0 + 8, (z1 - z0 + 7) * aspect)));
+      const tight = Math.max((close ? 0.4 : CLOSEST) * total, Math.min(total, Math.max(x1 - x0 + (close ? 4 : 8), (z1 - z0 + (close ? 4 : 7)) * aspect)));
       const part = Math.min(1, 1.3 * (1 - tight / total));
       wanted = [mx + part * ((x0 + x1) / 2 - mx), my, mz + part * ((z0 + z1) / 2 - mz), tight];
     } else if (!whole) wanted = [x, y, z, 10 * Math.max(1, aspect * 0.75)];

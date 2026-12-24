@@ -1,10 +1,9 @@
 // The top of the TimLab page: a flock over the page itself, which only receives its shadow. It flees the pointer.
-import { BufferAttribute, BufferGeometry, DoubleSide, InstancedMesh, Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, InstancedMesh, MeshLambertMaterial, Object3D } from 'three';
 import { color } from '../../demos/scene.js';
 import { playFlight } from '../../sounds.js';
 import { stand } from './field.js';
 import { Flock } from './flock.js';
-import { paint } from './parts.js';
 
 const TILE = 46; // pixels: the birds keep their size on every screen
 const STEP = 1 / 60;
@@ -24,7 +23,7 @@ export function create({ scene, camera, look }) {
   stand(scene);
   const canvas = document.querySelector('[data-scene="birds"]');
   const count = canvas.clientWidth > 768 ? 170 : 90;
-  const material = paint(0xffffff, { side: DoubleSide, roughness: 0.9 });
+  const material = new MeshLambertMaterial({ side: DoubleSide }); // no reflections: they would lay a gray veil over black birds
   const parts = [
     triangle(0.2, 0, 0, -0.18, 0, 0.045, -0.18, 0, -0.045), // body and tail
     triangle(0.09, 0, 0, -0.03, 0, 0, -0.1, 0, -0.3), // one wing

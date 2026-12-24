@@ -15,17 +15,17 @@ drawings: # one for each title below, from src/home/scenes/story/
     label: "A cat and a mouse stand on the two ends of a seesaw, which tips toward one, then toward the other."
 ---
 
-Two blocks slide without friction in a closed room. The cat wins when it touches the mouse, the mouse when it lasts 20 seconds. The cat is heavier and slower, so it cannot win by just running behind.
+Two cubes slide without friction in a closed room. The cat wins when it touches the mouse, the mouse when it lasts 20 seconds. The cat is heavier and slower, so it cannot win by just running behind.
 
 ## What each one runs to
 
-Twenty times a second, 81 numbers tell each block how it slides, how far the walls are, where a jump could land, where the nearest loose block lies, and where the other one is. Its network answers with seven: two to push, one to jump, one to hold a block, and three to move that block around itself.
+Twenty times a second, 81 numbers tell each cube how it slides, how far the walls are, where a jump could land, where the nearest loose block lies, and where the other one is. Its network answers with seven: two to push, one to jump, one to hold a block, and three to move that block around itself.
 
 The target of the cat is the mouse. The mouse needs one too, or it would only drift. So four times a second, a simple rule gives it a shelter: a place far from the cat and not too far from itself, on the floor or on a block it can jump on. How to get there without being caught is up to the network.
 
 ## Three games, one body
 
-Neither of them starts from zero. The same block first learned to jump from platform to platform in [Parkour](../parkour/), then to carry blocks in [Mover](../mover/). Every cat and every mouse begins with that network, so in the very first round they already slide, brake and jump.
+Neither of them starts from zero. The same cube first learned to jump from platform to platform in [Parkour](../parkour/), then to carry blocks in [Mover](../mover/). Every cat and every mouse begins with that network, so in the very first round they already slide, brake and jump.
 
 What they do not know yet is each other. The four numbers about the other one are new, and at first they have no effect.
 
