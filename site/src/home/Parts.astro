@@ -13,6 +13,7 @@ const { top, parts } = Astro.props; // top: the words that lead back to the top 
   const links = [...document.querySelectorAll<HTMLAnchorElement>('.parts a')];
   const targets = links.map(({ hash }) => document.getElementById(decodeURIComponent(hash.slice(1))));
   links.forEach((link, n) => (link.hidden = !targets[n])); // a game without curves yet has no such part
+  document.querySelector<HTMLElement>('.parts')!.hidden = links.filter((link) => !link.hidden).length < 2;
   const bar = document.querySelector('.parts')!;
   const fit = () => {
     bar.classList.remove('tight');
@@ -53,7 +54,7 @@ const { top, parts } = Astro.props; // top: the words that lead back to the top 
     scrollbar-width: none;
   }
   .parts a { flex: none; }
-  .parts a[hidden] { display: none; }
+  .parts[hidden], .parts a[hidden] { display: none; }
   @media (min-width: 48.01rem) and (max-width: 90rem) { /* every part in sight, in French too */
     .parts a { font-size: calc(0.9 * var(--size-small)); }
     .parts.tight { column-gap: 0.6rem; }

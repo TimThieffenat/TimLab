@@ -72,13 +72,15 @@ const { Content, headings } = await render(text);
     </>
   )}
   {/* From any project to any other of its group. */}
-  <nav class="siblings menu" aria-label={t(demo ? 'Sandbox' : 'Other projects')}>
+  <nav class="siblings menu" aria-labelledby="others">
+    <h2 class="second" id="others">{t(section === '/#apps' ? 'My apps' : 'All the games')}</h2>
     {group.map(({ id, data }) => <a href={url(path(id))} aria-current={id === project.id ? 'page' : undefined}>{data.title}</a>)}
   </nav>
 </Page>
 
 <style>
   .siblings { margin-top: auto; }
+  .siblings h2 { flex: 1 0 100%; }
   .end .story { margin-top: 0; }
   .end :global(h2) { font-size: var(--size-section); }
 </style>

@@ -171,15 +171,16 @@ const studies = [
   .more:is(:hover, :focus-visible) svg { stroke: var(--sun); opacity: 0.85; }
   .more:is(:hover, :focus-visible) span { transform: none; opacity: 1; }
   .more:focus-visible { outline-offset: -5px; outline-color: var(--mist); }
+  @media (max-width: 34rem) { .games:has(.more) :global(.tiles) { padding-bottom: 5.5rem; } } /* the texts are narrow and end at the ends of the arrow: a line of room */
   @media (hover: none) { /* a finger cannot point: the words are there from the start */
     .games:has(.more) :global(.tiles) { padding-bottom: calc(9.5rem - var(--space-l)); }
+    @media (max-width: 34rem) { .games:has(.more) :global(.tiles) { padding-bottom: 9rem; } }
     .more, .more:is(:hover, :focus-visible) { height: 10rem; background: none; }
     .more span { transform: none; opacity: 1; }
   }
   @media (prefers-reduced-motion: reduce) { .more, .more > * { transition: none; } }
 
   .studies { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-l) var(--gap); margin: var(--space-l) 0 0; padding: 0; list-style: none; }
-  .studies li { display: grid; grid-row: span 3; grid-template-rows: subgrid; gap: 0; } /* courses and dates line up, whatever the length of the names */
   .studies p { margin-top: var(--space-s); }
   @media (max-width: 48rem) {
     .hero { justify-content: start; min-height: 46rem; padding-top: var(--space-m); }

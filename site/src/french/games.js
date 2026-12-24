@@ -251,7 +251,7 @@ export default {
   Cube: 'Cube',
   Worm: 'Ver',
   'Leg shape': 'Forme des jambes',
-  Human: 'Homme',
+  Human: 'Humaine', // the shape of the legs
   Bird: 'Oiseau',
   Short: 'Courte',
   Spider: 'Araignée',

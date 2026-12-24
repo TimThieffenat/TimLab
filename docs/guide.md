@@ -120,6 +120,7 @@ python train_walker.py endless                  # to never fall: all 52 shapes, 
 python train_walker.py 100m                     # to be the first at 100 meters
 python train_walker.py 100m person-human-2      # only one shape, a few minutes
 python train_walker.py 100m 5 person-human-2    # trained 5 times, to keep the best
+python train_walker.py faster endless           # second training, from the networks of the first one, to go faster: also with 100m
 python train_walker.py 500m                     # no training: measures the networks of the 100 meters over 500
 ```
 
@@ -220,11 +221,11 @@ It writes the network at five points of its training to `site/src/data/rocket/`,
 
 ### Hoot
 
-`train_hoot.py` trains the random forest that guesses animals, and `train_hoot_boost.py` the XGBoost, both on the trees of NeuroTrain.
+`train_hoot.py` trains the random forest that guesses animals, and `train_hoot_boost.py` the XGBoost, both with NeuroTrain.
 
 ```
 python train_hoot.py      # 8 forests of 16 trees, to keep the best: about a minute
-python train_hoot_boost.py  # about two minutes, after train_hoot.py
+python train_hoot_boost.py  # about five minutes, after train_hoot.py
 python results.py hoot
 python test_hoot.py
 ```

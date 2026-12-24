@@ -21,7 +21,7 @@ const start = board && (board.start ?? board.stages.length - 1);
   <section class="results" aria-labelledby="results">
     <h2 id="results">{t('Results')}</h2>
     {board.legend && (
-      <Choice as={board.stages.length > 3 ? 'steps' : undefined} legend={t(board.legend)}>
+      <Choice as={board.stages.length > 4 ? 'steps' : undefined} legend={t(board.legend)}>
         {board.stages.map(({ name, small }, i) => (
           <label>
             <input type="radio" name="results-stage" value={i} checked={i === start} />
@@ -156,4 +156,9 @@ const start = board && (board.start ?? board.stages.length - 1);
     .classes :is(th, td) { padding-left: 0.4rem; font-size: 0.8rem; letter-spacing: -0.02em; }
     .classes small { font-size: 0.7rem; }
   }
+  @media (max-width: 24rem) { /* the smallest phones: 1,131 stays in its square, and 150,000 apart from 450,000 */
+    .matrix:not(.words, .list) .right { font-size: 0.6rem; }
+    .matrix.words th[scope='col'] { font-size: 0.6rem; }
+  }
+  @media (max-width: 34rem) { .results :global(.pick.row) { grid-auto-flow: row; grid-template-columns: repeat(2, 1fr); width: 100%; } }
 </style>

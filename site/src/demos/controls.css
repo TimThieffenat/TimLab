@@ -18,7 +18,7 @@
 /* On a phone, the buttons share the line, and go to the next one rather than shrink. */
 @media (max-width: 34rem) {
   .run.run, .buttons.buttons, .roles.roles { display: flex; flex-wrap: wrap; }
-  :is(.run, .buttons, .roles) > .button { flex: 1 0 auto; padding-right: 0.75rem; white-space: nowrap; }
+  :not(.foot) > :is(.run, .buttons, .roles) > .button { flex: 1 0 auto; padding-right: 0.75rem; white-space: nowrap; }
 }
 /* The other two ways to choose (Choice.astro). All the values lie on one another, so that the width never changes. */
 .values { display: grid; gap: 0.4rem; width: fit-content; max-width: 100%; }

@@ -10,7 +10,6 @@
 
 - [ ] Reread all the texts myself: home, About, projects
 - [ ] Download links for RiffFinder, RiffFinder Bass and PerfectPitch
-- [ ] Walker, endless mode: a longer training that also rewards speed, to get faster walkers. Today the reward is highest at 1.2 meters per second, and going faster earns less. They must still never fall
 
 ## Ideas, on hold until I decide
 
@@ -30,6 +29,7 @@
 - [x] Walker: physics, 52 shapes, endless and 100 meters, each with its own top 10, redrawn with the 3D engine
 - [x] Walker: all 104 networks trained with the evolution strategy of NeuroTrain, three times each, keeping the best
 - [x] Walker: a 500-meter race, run by the networks of the 100 meters without training them again
+- [x] Walker: a second training that rewards speed, in both modes, shown as a sixth stage
 - [x] Flappy: a hundred birds that evolve with the genetic algorithm of NeuroTrain, six generations to watch or fly with
 - [x] Maze: Q-learning with NeuroTrain, nine mazes, the whole training to watch or the exit to find in the dark
 - [x] Digits: a convolutional network trained from zero with NeuroTrain reads what the visitor draws, with its filters lit live

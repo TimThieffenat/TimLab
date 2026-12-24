@@ -21,6 +21,8 @@ const { t, url } = language(Astro);
 </ul>
 
 <style>
+  .tiles { gap: var(--space-m); } /* their skies are the same: without a gap they look like one picture */
+  @media (max-width: 34rem) { .tiles { gap: var(--space-s); } }
   /* What the AI is, then how it learns: the same two lines on every game. */
   .ai { color: var(--sun); font-size: var(--size-small); line-height: 1.35; }
   a:is(:hover, :focus-visible) .ai { color: inherit; } /* the tile turns green */

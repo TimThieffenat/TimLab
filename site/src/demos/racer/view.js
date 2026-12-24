@@ -1,16 +1,19 @@
 // Draws Racer in 3D. The rules are in game.js: nothing here changes them.
 import { t } from '../../translate.js';
 import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide,
-  ExtrudeGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, NormalBlending,
+  BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide,
+  Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, NormalBlending,
   Object3D, PlaneGeometry, Shape, ShapeGeometry, SpotLight, Sprite, SpriteMaterial, Vector2,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { color, createSparks, createStage, drawnTexture, floatingLights, glow, grain, haloTexture, metal, neon, paint } from '../scene.js';
+import { color, createSparks, createStage, drawnTexture, floatingLights, glow, grain, metal, neon, paint } from '../scene.js';
 import { stone, stones } from '../rocks.js';
 import { blades, breeze, bush, feet, foliage, lawn, oak, patches, pine, tuft } from '../trees.js';
+import { buildCar } from './car.js';
 import { oval, ROAD, SIZE } from './game.js';
+
+export { buildCar };
 
 const RAYS_MAX = 32;
 const MARKS = 500; // tire marks kept on the road
@@ -75,19 +78,6 @@ function band(points, left, right, height, pick, { fade, map } = {}) {
   return mesh;
 }
 
-// Meshes that never move apart, as one for each material: the fewer there are, the quicker they are drawn.
-function fuse(meshes) {
-  return [...new Set(meshes.map((mesh) => mesh.material))].map((material) => {
-    const shapes = meshes.filter((mesh) => mesh.material === material).map((mesh) => {
-      mesh.updateMatrix();
-      return (mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry).applyMatrix4(mesh.matrix);
-    });
-    const mesh = new Mesh(mergeGeometries(shapes), material);
-    mesh.castShadow = true;
-    return mesh;
-  });
-}
-
 // Dark pillars with a line of light, as in the tombs of old machines.
 function monoliths(spots) {
   const group = new Group();
@@ -110,71 +100,6 @@ function box(width, height, depth, material, x, y, z) {
   mesh.position.set(x, y, z);
   mesh.castShadow = true;
   return mesh;
-}
-
-// A solid with the given side view, as [x, y] points, centered on z.
-function profile(points, width, bevel, material) {
-  const shape = new Shape(points.map(([x, y]) => new Vector2(x, y)));
-  const depth = width - 2 * bevel;
-  const geometry = new ExtrudeGeometry(shape, { depth, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3 });
-  const mesh = new Mesh(geometry.translate(0, 0, -depth / 2), material);
-  mesh.castShadow = true;
-  return mesh;
-}
-
-// Points toward +x.
-export function buildCar(value) {
-  const car = new Group();
-  const body = new MeshPhysicalMaterial({ color: value, metalness: 0.35, roughness: 0.45, clearcoat: 1, clearcoatRoughness: 0.08 });
-  const dark = metal(color('--ink'), { roughness: 0.25 });
-  const glass = metal(color('--ink'), { metalness: 0.9, roughness: 0.08 });
-  const light = neon(color('--mist'), 2.5);
-  const red = neon(new Color(0xff3b3b), 3); // brake lights are red whatever the style
-  car.add(...fuse([
-    profile([[-0.2, 0.06], [-0.2, 0.1], [-0.12, 0.115], [0.04, 0.11], [0.17, 0.08], [0.2, 0.06]], 0.2, 0.02, body),
-    profile([[-0.13, 0.12], [-0.08, 0.158], [0, 0.158], [0.07, 0.12]], 0.15, 0.015, glass),
-    box(0.1, 0.012, 0.12, body, -0.04, 0.176, 0),
-    box(0.05, 0.014, 0.22, dark, -0.2, 0.17, 0),
-    box(0.03, 0.02, 0.25, dark, 0.19, 0.055, 0), // front blade
-    box(0.24, 0.02, 0.23, dark, 0, 0.055, 0), // skirts
-    box(0.025, 0.02, 0.02, body, 0.045, 0.135, 0.105), // mirrors
-    box(0.025, 0.02, 0.02, body, 0.045, 0.135, -0.105),
-    ...[0.022, -0.022].map((z) => box(0.1, 0.004, 0.022, dark, -0.04, 0.184, z)), // stripes on the roof
-    box(0.02, 0.05, 0.015, dark, -0.19, 0.14, 0.07),
-    box(0.02, 0.05, 0.015, dark, -0.19, 0.14, -0.07),
-    box(0.03, 0.02, 0.045, light, 0.2, 0.082, 0.065),
-    box(0.03, 0.02, 0.045, light, 0.2, 0.082, -0.065),
-  ]));
-  const brakes = [0.065, -0.065].map((z) => box(0.02, 0.02, 0.055, red, -0.217, 0.092, z));
-  const brakeLight = glow(new Color(0xff3b3b), 0.35, 0.7);
-  brakeLight.position.set(-0.25, 0.1, 0);
-  car.add(...brakes, brakeLight);
-  // Light under the car, and on the road ahead of it.
-  const flat = (value, width, depth, x, opacity) => {
-    const mesh = new Mesh(new PlaneGeometry(width, depth).rotateX(-Math.PI / 2), new MeshBasicMaterial({
-      map: haloTexture(), color: value, opacity, transparent: true, blending: AdditiveBlending, depthWrite: false,
-    }));
-    mesh.position.set(x, 0.022, 0);
-    return mesh;
-  };
-  const shadow = flat(new Color(0x000000), 0.62, 0.4, 0, 0.75);
-  shadow.material.blending = NormalBlending;
-  shadow.position.y = 0.012;
-  car.add(shadow, flat(value, 0.9, 0.6, 0, 0.3), flat(color('--mist'), 0.9, 0.42, 0.42, 0.4));
-  const tire = new CylinderGeometry(0.052, 0.052, 0.05, 20).rotateX(Math.PI / 2);
-  const rubber = paint(color('--ink'), { roughness: 0.9 });
-  const rim = new CylinderGeometry(0.03, 0.03, 0.054, 5).rotateX(Math.PI / 2);
-  const alloy = metal(color('--mist'), { roughness: 0.2, flatShading: true });
-  const wheels = [[0.125, 0.1], [0.125, -0.1], [-0.125, 0.1], [-0.125, -0.1]].map(([x, z]) => {
-    const wheel = new Mesh(tire, rubber);
-    wheel.position.set(x, 0.052, z);
-    wheel.castShadow = true;
-    wheel.add(new Mesh(rim, alloy));
-    car.add(wheel);
-    return wheel;
-  });
-  car.scale.setScalar(1.2);
-  return { car, front: wheels.slice(0, 2), brakes: [...brakes, brakeLight] };
 }
 
 // A number in a disc, to tell cars apart.

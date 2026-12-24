@@ -37,6 +37,7 @@ const parts = [['ai', t('The AI')], ['training', t('How it learned')], ['results
 
 <style>
   .opening { margin: var(--space-l) 0; }
+  .opening :global(p + p) { margin-top: var(--space-m); }
   .opening :global(p) { max-width: 46ch; font-size: var(--size-part); line-height: 1.35; }
 
   .curves:not(:empty) { margin-top: var(--space-l); }

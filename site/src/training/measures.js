@@ -133,7 +133,8 @@ export const measures = {
         { at: 50, line: 0, title: 'Falling over', text: 'For a hundred generations, the one that must never fall hardly leaves the starting point.' },
         { at: 125, line: 0, title: 'It finds its balance', text: 'In 25 generations, it goes from 3 meters to 177. Once it can stay up, every step adds distance.' },
         { at: 200, line: 0, title: 'One step back', text: 'A new generation is not always better than the last. This one covers 157 meters, and the next ones make up for it.' },
-        { at: 400, line: 1, title: 'Always there, and faster', text: 'From generation 125, the racer reaches the line every time, so its curve is flat. But it keeps gaining speed: 43.2 seconds at generation 150, 29.5 at the end.' },
+        { at: 500, line: 0, title: 'A second training', text: 'From generation 400, the reward grows with the speed. The one that must never fall goes from 231 meters to 382 in 25 generations, and to 625 at the end.' },
+        { at: 700, line: 1, title: 'Always there, and faster', text: 'From generation 125, the racer almost always reaches the line, so its curve is flat. But it keeps gaining speed: 43.2 seconds at generation 150, 29.5 at 400 and 28.3 at the end.' },
       ],
     },
     {
@@ -142,7 +143,7 @@ export const measures = {
       digits: 2,
       reach: 10,
       lines: walkers(goals, ({ reward }) => reward.map((value, generation) => [generation, value])),
-      text: 'There is no loss here. At each generation, 128 slightly different copies of the network all try to walk, and the weights move toward the best ones. Each goal has its own reward, so compare the shapes of the two curves, not their heights.',
+      text: 'There is no loss here. At each generation, 128 slightly different copies of the network all try to walk, and the weights move toward the best ones. Each goal has its own reward, so compare the shapes of the two curves, not their heights. They stop at generation 400: the second training counts its points in another way.',
       moments: [
         { at: 25, line: 0, title: 'Nothing to copy yet', text: 'Every copy falls almost at once, so there is little to tell them apart.' },
         { at: 100, line: 0, title: 'Longer attempts', text: 'From generation 100, attempts last 10 seconds instead of 5. The reward drops at first: it now has to stay up twice as long.' },

@@ -70,7 +70,7 @@ const rankings = Object.keys(MODES).map((mode) => {
           {first.map(({ generations, distance }, i) => (
             <label>
               <input type="radio" name="stage" value={i} checked={i === first.length - 1} />
-              <span><b>{generations}</b><small>{number(Math.max(0, distance / MEASURED), 2)} m/s</small></span>
+              <span><b>{number(generations)}</b><small>{number(Math.max(0, distance / MEASURED), 2)} m/s</small></span>
             </label>
           ))}
         </Choice>
@@ -94,7 +94,7 @@ const rankings = Object.keys(MODES).map((mode) => {
             <li>
               <button type="button" data-body={body} data-legs={legs} data-count={count} data-stage={stage}>
                 <b>{number(score!, race ? 1 : 2)} {race ? 's' : 'm/s'}</b>
-                <span>{t(bodies[body])}, {t(`{n} ${legs} legs`, { n: count })}<small>{generations} gen.</small></span>
+                <span>{t(bodies[body])}, {t(`{n} ${legs} legs`, { n: count })}<small>{number(generations)} gen.</small></span>
               </button>
             </li>
           ))}
@@ -311,7 +311,7 @@ const rankings = Object.keys(MODES).map((mode) => {
   .pick input:disabled { cursor: default; }
   .pick input:disabled + span { opacity: 0.4; }
 
-  .run { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .run, .walker .mode { display: flex; flex-wrap: wrap; gap: 0.4rem; }
   .walker .button { min-width: 6.75rem; min-height: 44px; text-align: left; background: var(--night); }
 
   h3 { margin: 0 0 0.25rem; }
@@ -348,7 +348,7 @@ const rankings = Object.keys(MODES).map((mode) => {
   }
   @media (max-width: 34rem) {
     .mode span { font-size: 0.95rem; }
-    .walker .mode { width: 100%; grid-auto-columns: minmax(0, 1fr); }
+    .walker .mode { display: grid; width: 100%; grid-auto-columns: minmax(0, 1fr); }
     .mode span { padding: 0; }
     .best li::before { width: 1.9rem; }
     .best button { gap: 0.6rem; font-size: var(--size-small); }
