@@ -39,7 +39,7 @@ export function createPlot(svg, onPoint) {
     const levels = ticks(Math.max(...lines.flat().concat(noise).map(([, y]) => y)));
     const digits = Math.max(measure.digits, ...levels.map((n) => (String(n).split('.')[1] ?? '').length));
     const names = levels.map((n) => say(n, { ...measure, digits: n ? digits : 0 }));
-    const [left, right, top, bottom] = [Math.max(...names.map((name) => name.length)) * 10 + 18, w - 16, 22, h - 56];
+    const [left, right, top, bottom] = [Math.max(...names.map((name) => name.length)) * 10 + 18, w - 16, 52, h - 56];
     const last = lines[0].at(-1)[0];
     place = ([x, y]) => [left + (x / last) * (right - left), bottom - (y / levels.at(-1)) * (bottom - top)];
 
@@ -51,7 +51,8 @@ export function createPlot(svg, onPoint) {
     for (const x of ticks(last, w < 500 ? 3 : 6)) {
       if (x <= last) add('text', { x: place([x, 0])[0], y: bottom + 24, 'text-anchor': x === last ? 'end' : 'middle' }, number(x));
     }
-    add('text', { x: (left + right) / 2, y: h - 8, 'text-anchor': 'middle' }, measure.xName);
+    add('text', { class: 'axis', x: (left + right) / 2, y: h - 8, 'text-anchor': 'middle' }, measure.xName);
+    add('text', { class: 'axis', x: 0, y: 16 }, measure.unit ? `${measure.name} (${measure.unit})` : measure.name);
 
     if (noise.length) add('path', { class: 'noise', d: path(noise) });
     lines.forEach((line, i) => {

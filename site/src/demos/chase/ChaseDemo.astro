@@ -2,6 +2,7 @@
 // A cat and a mouse, two sliding cubes with their own networks, chase each other in a closed room. The visitor chooses the room, the
 // cat, the mouse and their training, or takes the place of one of them. The networks are in src/data/timelines/chase.json, written
 // by workshop/train_chase.py.
+import Choice from '../Choice.astro';
 import { language } from '../../language.js';
 import Victory from '../Victory.astro';
 import '../game.css';
@@ -37,12 +38,11 @@ const animals = [{ id: 'cat', name: 'Cat' }, { id: 'mouse', name: 'Mouse' }];
       <button type="button" class="button" data-again>{t('New round')}</button>
       <Speed speeds={[1, 2, 4, 10]} />
     </div>
-    <fieldset class="pick row rooms">
-      <legend>{t('Room')}</legend>
+    <Choice as="menu" legend={t('Room')} class="rooms">
       {Object.keys(rooms).map((name, i) => (
         <label><input type="radio" name="room" value={name} checked={i === 0} /><span>{t(name)}</span></label>
       ))}
-    </fieldset>
+    </Choice>
     <p class="status" data-status role="status"></p>
   </div>
   <div class="minds">
@@ -55,12 +55,11 @@ const animals = [{ id: 'cat', name: 'Cat' }, { id: 'mouse', name: 'Mouse' }];
             <label><input type="radio" name={`${id}-line`} value={i} checked={i === 0} /><span>{`${t(name)} ${i + 1}`}</span></label>
           ))}
         </fieldset>
-        <fieldset class="pick row">
-          <legend>{t('Training, in generations')}</legend>
+        <Choice as="steps" legend={t('Training, in generations')}>
           {stages.map((stage: number, i: number) => (
             <label><input type="radio" name={`${id}-stage`} value={i} checked={i === stages.length - 1} /><span>{stage}</span></label>
           ))}
-        </fieldset>
+        </Choice>
         <canvas class="network" data-network={side} role="img" aria-label={t(`The neural network of the ${id}, lighting up as it runs`)}></canvas>
       </div>
     ))}
@@ -73,9 +72,11 @@ const animals = [{ id: 'cat', name: 'Cat' }, { id: 'mouse', name: 'Mouse' }];
   import { gameSounds } from '../../sounds.js';
   import { number, t } from '../../translate.js';
   import { aim } from '../blocks/physics.js';
+  import { marks } from '../blocks/marks.js';
   import { createBlocksView } from '../blocks/view.js';
   import { runClock } from '../clock.js';
   import { holdDirections } from '../keys.js';
+  import { showMarks } from '../marks.js';
   import { createNetworkView } from '../network.js';
   import { predict } from '../neurotrain.js';
   import { watchVisible } from '../scene.js';
@@ -108,6 +109,17 @@ const animals = [{ id: 'cat', name: 'Cat' }, { id: 'mouse', name: 'Mouse' }];
   const brains = [0, 1].map((side) => brainOf(side, ...picked(side)));
   const networks = brains.map((brain, side) => createNetworkView(find<HTMLCanvasElement>(`[data-network="${side}"]`), brain, { inputs: INPUTS, outputs: OUTPUTS }));
   const score = [0, 0];
+  const ways = [[1, 0], [1, 0]]; // toward the target of each one, as it last saw it
+  let share = 1; // of the way from before to after that is drawn
+  networks.forEach((network, side) => showMarks(canvas, () => (side === you ? null : network), (spot: any) => {
+    const [from, to] = [before, after].map(({ sliders }) => sliders[side]);
+    const other = before.sliders[1 - side];
+    return marks(spot, {
+      at: [0, 1, 2].map((n) => from[n] + (to[n] - from[n]) * share),
+      from, way: ways[side], target: side ? game.goal : other, landings: 45,
+      extra: (thing: any) => thing(spot.seen[77], spot.seen[78], (1 - spot.seen[79]) * SIDE, spot.seen[80]),
+    });
+  }));
   let fastest = 0; // s, the quickest catch of the match
   let you = -1; // the animal of the visitor, or -1
   let game: Chase;
@@ -136,6 +148,7 @@ const animals = [{ id: 'cat', name: 'Cat' }, { id: 'mouse', name: 'Mouse' }];
   function think(side: number) {
     const { seen, dx, dz } = game.observe(side);
     networks[side].draw(seen);
+    ways[side] = [dx, dz];
     return aim(predict(brains[side], seen), dx, dz);
   }
 
@@ -267,7 +280,8 @@ const animals = [{ id: 'cat', name: 'Cat' }, { id: 'mouse', name: 'Mouse' }];
       isPlaying: active,
       step,
       draw(progress, elapsed) {
-        if (visible.has(canvas)) view.draw({ ...drawing(before, after, wait > 0 ? 1 : progress), elapsed });
+        share = wait > 0 ? 1 : progress;
+        if (visible.has(canvas)) view.draw({ ...drawing(before, after, share), elapsed });
       },
       speed: () => Number(speed.value),
     });
@@ -282,7 +296,7 @@ const animals = [{ id: 'cat', name: 'Cat' }, { id: 'mouse', name: 'Mouse' }];
   .figures { grid-area: figures; }
   .roles { grid-area: roles; display: flex; gap: 0.4rem; }
   .chase .screen { grid-area: field; }
-  .chase .field { display: block; width: 100%; height: clamp(22rem, 100vh - 19rem, 46rem); aspect-ratio: auto; }
+  .chase .field { display: block; width: 100%; height: clamp(22rem, 100vh - 20.25rem, 46rem); aspect-ratio: auto; }
   .field:focus { outline: 0; } /* only there to receive the keys */
   .hands { grid-area: hands; display: none; gap: 0.4rem; }
   .hands .button { flex: 1; min-height: 3.5rem; user-select: none; }
@@ -300,7 +314,7 @@ const animals = [{ id: 'cat', name: 'Cat' }, { id: 'mouse', name: 'Mouse' }];
     .chase .field { height: 80vw; max-height: 70vh; }
     .minds { grid-template-columns: minmax(0, 1fr); }
     .mind .pick { width: 100%; }
-    .pick.rooms { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+    .pick.rooms { width: 100%; }
   }
   /* On a phone held upright, the chase stays in sight while its settings change. */
   @media (max-width: 34rem) and (min-height: 40rem) {

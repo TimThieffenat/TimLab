@@ -3,6 +3,7 @@ export default {
   'A small deep learning library written in Python, without any machine learning library.': 'Une petite bibliothèque de deep learning écrite en Python, sans aucune bibliothèque de machine learning.',
   'View the code on GitHub': 'Voir le code sur GitHub',
   'The library': 'Bibliothèque',
+  'A flock of birds flies all over the page. It follows the pointer from a distance, and flees when it comes close.': 'Une nuée d’oiseaux vole sur toute la page. Elle suit le pointeur de loin, et fuit quand il s’approche.',
   'Neural network': 'Réseau de\u00a0neurones',
   'Each neuron adds up what the layer before sends it, more or less strongly depending on the connection. After every mistake, the connections change a little. The ground is what the network thinks: high and green where it expects the green points. Change the shape and watch it adapt, or see how far it gets with only two neurons.': 'Chaque neurone additionne ce que lui envoie la couche précédente, plus ou moins fort selon la connexion. Après chaque erreur, les connexions changent un peu. Le sol montre ce que pense le réseau\u00a0: haut et vert là où il attend les points verts. Changez la forme et regardez-le s’adapter, ou voyez jusqu’où il va avec seulement deux neurones.',
   'A small neural network learns to tell two groups of points apart: the ground rises under one group and falls under the other.': 'Un petit réseau de neurones apprend à distinguer deux groupes de points\u00a0: le sol monte sous un groupe et descend sous l’autre.',

@@ -1,6 +1,7 @@
 ---
 title: Maze
-summary: Q-learning teaches a cube the shortest way out of a maze.
+summary: "A snake learns the shortest way out of a maze."
+ai: ["Table of values, no neural network", "Reinforcement learning (Q-learning)"]
 kind: AI
 order: 9
 demo: maze
@@ -10,9 +11,9 @@ drawings: # one for each title below, from src/home/scenes/story/
   - scene: backward
     label: "Light spreads over the squares of a maze, from the exit back to the start, a little farther at each game."
   - scene: night
-    label: "A cube walks through a dark maze. Only what is near it is lit, and what it has seen stays dimly visible."
+    label: "A snake goes through a dark maze. Only what is near it is lit, and what it has seen stays dimly visible."
   - scene: elsewhere
-    label: "A cube crosses a maze without a mistake. The walls change, the squares keep their colors, and the cube knocks on a wall again and again."
+    label: "A snake crosses a maze without a mistake. The walls change, the squares keep their colors, and the snake knocks on a wall again and again."
 ---
 
 At first it knows nothing: not where the exit is, not even that there are walls. It bumps around for hundreds of steps. Two hundred games later, it takes the shortest way without a mistake.
@@ -25,7 +26,7 @@ The table has four numbers for each square, one for each direction. The 12 × 12
 
 Only the exit gives a reward, so the first number to grow is the one just before it. In the next game, the square before that one learns from its neighbor, and so on. Good news travels back through the maze, about one square per game, until it reaches the start.
 
-Every other step costs a tiny bit. That is enough for the cube to get tired of the squares that lead nowhere, and to try the others.
+Every other step costs a tiny bit. That is enough for the snake to get tired of the squares that lead nowhere, and to try the others.
 
 ## You, in the dark
 

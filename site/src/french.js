@@ -4,6 +4,8 @@
 import apps from './french/apps.js';
 import digits from './french/digits.js';
 import games from './french/games.js';
+import hoot from './french/hoot.js';
+import rocket from './french/rocket.js';
 import neurotrain from './french/neurotrain.js';
 import training from './french/training.js';
 
@@ -11,6 +13,8 @@ export default {
   ...apps,
   ...digits,
   ...games,
+  ...rocket,
+  ...hoot,
   ...neurotrain,
   ...training,
 
@@ -68,16 +72,32 @@ export default {
   'Preparatory classes for engineering schools, MPSI and MP': 'Classes préparatoires aux grandes écoles, MPSI et MP',
   '2020 to 2022': '2020 à 2022',
   // Projects, on their tiles
-  'A tiny convolutional network reads the digit you draw.': 'Un tout petit réseau convolutif lit le chiffre que vous dessinez.',
-  'Q-learning teaches a cube the shortest way out of a maze.': 'Le Q-learning apprend à un cube le plus court chemin vers la sortie d’un labyrinthe.',
-  'A genetic algorithm evolves 100 birds to fly as far as they can.': 'Un algorithme génétique fait évoluer 100 oiseaux pour qu’ils volent le plus loin possible.',
+  'Think of an animal, and a robot owl guesses it from your answers.': 'Pensez à un animal, un hibou robot le devine d’après vos réponses.',
+  'Random forest, up to 16 decision trees': 'Forêt aléatoire, jusqu’à 16 arbres de décision',
+  'Supervised learning': 'Apprentissage supervisé',
+  'Fly a rocket to orbit with your voice. It recognizes three words: go, left and right.': 'Menez une fusée en orbite à la voix. Elle reconnaît trois mots\u00a0: go, left et right.',
+  'Convolutional neural network (CNN)': 'Réseau de neurones convolutif (CNN)',
+  'A cat and a mouse, trained one against the other, chase and escape in a closed room.': 'Un chat et une souris, entraînés l’un contre l’autre, se poursuivent dans une pièce fermée.',
+  'Two neural networks': 'Deux réseaux de\u00a0neurones',
+  'Evolution strategy': 'Stratégie d’évolution',
+  'A cube works out by itself how to carry a block to a button.': 'Un cube trouve seul comment porter un bloc jusqu’à un bouton.',
+  'Reinforcement learning (DQN) and evolution strategy': 'Apprentissage par renforcement (DQN) et stratégie d’évolution',
+  'A cube jumps from platform to platform to reach every checkpoint, above the void.': 'Un cube saute de plateforme en plateforme pour atteindre chaque checkpoint, au-dessus du vide.',
+  'Imitation learning, then evolution strategy': 'Apprentissage par imitation, puis stratégie d’évolution',
+  'Draw a digit, and a network of only 713 parameters reads it.': 'Dessinez un chiffre, un réseau de seulement 713 paramètres le lit.',
+  'A snake learns the shortest way out of a maze.': 'Un serpent apprend le plus court chemin vers la sortie d’un labyrinthe.',
+  'Table of values, no neural network': 'Tableau de valeurs, sans réseau de\u00a0neurones',
+  'Reinforcement learning (Q-learning)': 'Apprentissage par renforcement (Q-\u2060learning)',
+  'A population of 100 birds learns to fly through the gates, generation after generation.': 'Une population de 100 oiseaux apprend à passer les portes, génération après génération.',
+  'One neural network per bird': 'Un réseau de neurones par oiseau',
+  'Genetic algorithm': 'Algorithme génétique',
+  'Choose a body and its legs, and watch it walk without falling, or race.': 'Choisissez un corps et ses jambes, et regardez-le marcher sans tomber, ou faire la course.',
+  'Race against cars that learned to drive on random tracks.': 'Affrontez des voitures qui ont appris à conduire sur des circuits tirés au hasard.',
+  'Reinforcement learning (DQN)': 'Apprentissage par renforcement (DQN)',
+  'An AI that learned Pong by playing against itself. Take the other paddle.': 'Une IA qui a appris Pong en jouant contre elle-même. Prenez l’autre raquette.',
+  'An AI learns to fill the whole board without dying.': 'Une IA apprend à remplir tout le plateau sans mourir.',
   'A room seen from above. A white cube takes a green block, climbs with it, and jumps over a gap to put it on a green button.': 'Une pièce vue de dessus. Un cube blanc prend un bloc vert, monte avec, et saute par-dessus un trou pour le poser sur un bouton vert.',
   'A white cube puts a gray block against a high ledge, takes the green one, and climbs on the gray one to get up.': 'Un cube blanc pose un bloc gris contre un rebord trop haut, prend le vert, et monte sur le gris pour passer.',
-  'A sliding cube finds by itself how to bring a block to a button.': 'Un cube qui glisse trouve tout seul comment amener un bloc sur un bouton.',
-  'An evolution strategy teaches the body you build to walk without falling.': 'Une stratégie d’évolution apprend au corps que vous construisez à marcher sans tomber.',
-  'Deep Q-learning teaches cars to reach the finish as fast as they can.': 'Le deep Q-learning apprend à des voitures à rejoindre l’arrivée le plus vite possible.',
-  'Deep Q-learning teaches an AI to win every point, by playing against itself.': 'Le deep Q-learning apprend à une IA à gagner chaque point, en jouant contre elle-même.',
-  'An evolution strategy teaches an AI to fill the whole board without dying.': 'Une stratégie d’évolution apprend à une IA à remplir tout le plateau sans mourir.',
   'The bass version of RiffFinder, for 4, 5 and 6 strings.': 'La version basse de RiffFinder, pour 4, 5 et 6 cordes.',
   'An Android game to train your ear.': 'Un jeu Android pour entraîner votre oreille.',
   'A guitar companion for Android, with a tuner, that works offline.': 'Un compagnon de guitare pour Android, avec un accordeur, qui marche sans connexion.',
@@ -87,7 +107,7 @@ export default {
   // The Sandbox page
   'Sandbox, games and AIs to play with': 'Sandbox, des jeux et des IA à essayer',
   'Games made by Tim Thieffenat, and the AIs that learned to play them. Watch them, or take their place.': 'Des jeux faits par Tim Thieffenat, et les IA qui ont appris à y jouer. Regardez-les, ou prenez leur place.',
-  'A flock of birds flies over the page and flees the pointer.': 'Une nuée d’oiseaux survole la page et fuit le pointeur.',
+  'A room where the characters of the games live together: a cat chases a mouse, a small robot carries crates, a car goes around its track, a snake looks for apples and an owl flies above them.': 'Une salle où les personnages des jeux vivent ensemble\u00a0: un chat poursuit une souris, un petit robot porte des caisses, une voiture tourne sur son circuit, un serpent cherche des pommes et un hibou vole au-dessus d’eux.',
   'I train AIs on small games, on my own computer, with a deep learning library I wrote. Watch them, or take their place.': 'J’entraîne des IA sur de petits jeux, sur mon propre ordinateur, avec une bibliothèque de deep learning que j’ai écrite. Regardez-les, ou prenez leur place.',
   // About
   'About TimLab': 'À propos de TimLab',

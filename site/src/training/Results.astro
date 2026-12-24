@@ -1,0 +1,160 @@
+---
+// "Results": how good an AI is, in tables, often at each stage of its training. results.js says what is in them.
+import Choice from '../demos/Choice.astro';
+import { boards } from './results.js';
+import '../demos/controls.css';
+import { language } from '../language.js';
+
+const page = language(Astro);
+const SHADES = [16, 24, 34, 62, 80, 100]; // of shade(), in results.js
+const { t } = page;
+const { project } = Astro.props;
+const files = import.meta.glob('../data/{results,history,hoot,mazes,racer,timelines,walker}/**/*.json', { import: 'default' });
+const data = {
+  list: (folder: string) => Object.keys(files).map((path) => path.slice('../data/'.length)).filter((path) => path.startsWith(folder)).sort(),
+  read: (path: string) => files[`../data/${path}`](),
+};
+const board = await boards[project]?.(data, page);
+const start = board && (board.start ?? board.stages.length - 1);
+---
+{board && (
+  <section class="results" aria-labelledby="results">
+    <h2 id="results">{t('Results')}</h2>
+    {board.legend && (
+      <Choice as={board.stages.length > 3 ? 'steps' : undefined} legend={t(board.legend)}>
+        {board.stages.map(({ name, small }, i) => (
+          <label>
+            <input type="radio" name="results-stage" value={i} checked={i === start} />
+            <span><b>{name}</b><small>{small}</small></span>
+          </label>
+        ))}
+      </Choice>
+    )}
+    {board.stages.map(({ score, text, left, right }, i) => (
+      <div class="exam" data-exam hidden={i !== start}>
+        <p class="score"><strong>{score}</strong> {text}</p>
+        <div class="body">
+          <div>
+            <h3>{t(left.title)}</h3>
+            <p>{left.text}</p>
+            <table class:list={['matrix', left.size]}>
+              <thead>
+                <tr class="axis"><td></td>{left.columns && <td></td>}<th colspan={left.rows[0].cells.length}>{left.axes[1]} →</th></tr>
+                {left.columns && <tr><td></td><td></td>{left.columns.map((name) => <th scope="col">{name}</th>)}</tr>}
+              </thead>
+              <tbody>
+                {left.rows.map(({ name, cells }, n) => (
+                  <tr>
+                    {n === 0 && <th class="axis" rowspan={left.rows.length}><span>← {left.axes[0]}</span></th>}
+                    {name !== undefined && <th scope="row" class="name">{name}</th>}
+                    {cells.map(({ text, share, kind }) => <td class:list={[kind, { strong: share > 50 }]} style={`--share: ${share}%`}>{text}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <ul class="legend" aria-label={t('Legend')}>
+              {left.legend.map(({ kinds, from, to }) => (
+                <li>
+                  {from}
+                  {kinds.flatMap((kind) => (kind === 'wrong' && kinds.length > 1 ? [...SHADES].reverse() : SHADES).map((share) => <i class={kind} style={`--share: ${share}%`} />))}
+                  {to}
+                </li>
+              ))}
+            </ul>
+            {left.note && <p>{left.note}</p>}
+          </div>
+          <div>
+            <h3>{t(right.title)}</h3>
+            <p>{right.text}</p>
+            <table class="classes">
+              <thead><tr>{right.columns.map((name) => <th scope="col">{name}</th>)}</tr></thead>
+              <tbody>
+                {right.rows.map(([name, ...values]) => (
+                  <tr>
+                    <th scope="row">{Array.isArray(name) ? <>{name[0]} <small>{name[1]}</small></> : name}</th>
+                    {values.map((value) => <td>{value}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {right.note && <p>{right.note}</p>}
+          </div>
+        </div>
+      </div>
+    ))}
+  </section>
+)}
+
+<script>
+  const section = document.querySelector<HTMLElement>('.results');
+  const pick = section?.querySelector('.pick');
+  if (section && pick) {
+    const choose = () => {
+      const chosen = Number(pick.querySelector<HTMLInputElement>(':checked')!.value);
+      section.querySelectorAll<HTMLElement>('[data-exam]').forEach((part, i) => (part.hidden = i !== chosen));
+    };
+    pick.addEventListener('change', choose);
+    choose(); // the browser may remember a choice
+  }
+</script>
+
+<style>
+  .results { padding: var(--space-l) var(--inside); background: var(--ink); color: var(--mist); }
+  .results :focus-visible { outline-color: var(--mist); }
+  h3 { font-size: var(--size-lead); }
+
+  .results > :global(.pick) { margin-top: 1.5rem; }
+  @media (max-width: 34rem) { .results :global(.row span) { padding-inline: 0.15rem; font-size: 0.95rem; } }
+  .score { margin-top: var(--space-m); }
+  .body { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-l) var(--gap); margin-top: var(--space-m); }
+  .body p { max-width: 62ch; margin-top: 0.6rem; }
+
+  table { width: 100%; margin-top: 1rem; font-variant-numeric: tabular-nums; }
+  .matrix { max-width: 46rem; border-spacing: 2px; table-layout: fixed; text-align: center; }
+  .matrix th { padding: 0; font-weight: 700; }
+  .matrix td, .matrix th { font-size: var(--size-small); }
+  /* The first line of a fixed table sets the widths: the title of the rows, then their names. */
+  .axis td:first-child { width: 1.6rem; }
+  .axis td + td { width: 2.6rem; }
+  .matrix:is(.words, .list) .axis td + td { width: 7rem; }
+  .matrix:is(.words, .list) .name { text-align: left; }
+  .matrix .axis, .matrix .axis th { height: 1.8rem; font-weight: 400; }
+  th.axis span { writing-mode: vertical-rl; text-orientation: sideways; transform: rotate(180deg); white-space: nowrap; }
+  .matrix.tall th[scope='col'] { font-size: 0.72rem; }
+  .matrix tbody td, .legend i { --hue: var(--mist); background: color-mix(in oklab, var(--hue) var(--share), var(--night)); }
+  .matrix tbody td { height: 2.9rem; padding: 0; }
+  .matrix.words tbody td { height: 4.5rem; font-size: var(--size-lead); }
+  .matrix.list tbody td { height: 2.2rem; }
+  .legend .right { --hue: var(--sun); }
+  .matrix tbody .right { --hue: var(--sun); font-weight: 700; }
+  .matrix tbody .strong { color: var(--ink); }
+  .matrix tbody .none { color: var(--steel); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; margin: 0.9rem 0 0; padding: 0; list-style: none; font-size: var(--size-small); }
+  .legend li { display: flex; align-items: center; }
+  .legend i { width: 0.9rem; height: 0.9rem; }
+  .legend i:first-of-type { margin-left: 0.5rem; }
+  .legend i:last-of-type { margin-right: 0.5rem; }
+
+  .classes { border-collapse: collapse; }
+  .classes th, .classes td { padding: 0.35rem 0 0.35rem 0.6rem; text-align: right; }
+  .classes td { white-space: nowrap; }
+  .classes tr > :first-child { padding-left: 0; text-align: left; }
+  .classes small { display: block; font-size: var(--size-small); font-weight: 400; }
+
+  @media (max-width: 60rem) { .body { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 34rem) { /* many columns need the whole screen and small numbers */
+    .matrix { width: calc(100% + 1.5rem); max-width: none; margin-inline: -0.75rem; border-spacing: 1px; }
+    .matrix :is(td, th), .matrix.words tbody td { font-size: 0.7rem; letter-spacing: -0.04em; }
+    .axis td:first-child { width: 1.1rem; }
+    .axis td + td { width: 1.7rem; }
+    .matrix:is(.words, .list) .axis td + td { width: 4.2rem; }
+    .legend { font-size: 0.8rem; }
+    .legend i { width: 0.7rem; }
+    .matrix.tall th[scope='col'] { height: 7.5rem; vertical-align: bottom; writing-mode: vertical-rl; text-orientation: sideways; transform: rotate(180deg); text-align: left; line-height: 1.1; }
+    .matrix tbody td { height: 2.2rem; }
+    .matrix.words tbody td { height: 3rem; }
+    .classes :is(th, td) { padding-left: 0.4rem; font-size: 0.8rem; letter-spacing: -0.02em; }
+    .classes small { font-size: 0.7rem; }
+  }
+</style>

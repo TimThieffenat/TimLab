@@ -3,7 +3,7 @@
    or gives back the controls on its right; the game; pause, start again and speed; the choices of the game; those of the AI,
    its training last; its network. */
 .pick { min-width: 0; margin: 0; padding: 0; border: 0; }
-.pick legend { padding: 0 0 0.4rem; }
+.pick legend { padding: 0 0 0.5rem; font: 700 var(--size-body)/1.3 var(--display); }
 .pick label { position: relative; cursor: pointer; }
 .pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .pick span { display: grid; place-items: center; align-content: center; height: 44px; background: var(--night); font-weight: 700; white-space: nowrap; }
@@ -14,7 +14,57 @@
 /* Blocks of one width, that of the longest word. */
 .pick.row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.4rem; width: fit-content; max-width: 100%; }
 .row span { min-width: 3.4rem; padding-inline: 0.75rem; }
-@media (max-width: 34rem) { .row span { min-width: 0; padding-inline: 0.4rem; } }
+@media (max-width: 34rem) { .row span { min-width: 2.75rem; padding-inline: 0.4rem; } }
+/* On a phone, the buttons share the line, and go to the next one rather than shrink. */
+@media (max-width: 34rem) {
+  .run.run, .buttons.buttons, .roles.roles { display: flex; flex-wrap: wrap; }
+  :is(.run, .buttons, .roles) > .button { flex: 1 0 auto; padding-right: 0.75rem; white-space: nowrap; }
+}
+/* The other two ways to choose (Choice.astro). All the values lie on one another, so that the width never changes. */
+.values { display: grid; gap: 0.4rem; width: fit-content; max-width: 100%; }
+.values label { grid-area: 1 / 1; }
+.values label:not(:has(:checked)) { visibility: hidden; }
+.values label[hidden] { display: none; }
+.values span { min-width: 4rem; padding-inline: 0.75rem; }
+.values > button { border: 0; background: var(--night); color: var(--mist); font: 700 var(--size-lead)/1 var(--text); cursor: pointer; touch-action: manipulation; }
+.values > button:hover, .menu:hover:not(.opened, :disabled) label span { background: color-mix(in oklab, var(--steel) 45%, var(--night)); }
+.steps .values { grid-template-columns: 44px minmax(0, auto) 44px; }
+.steps label { grid-area: 1 / 2; }
+.steps :is(input, label) { cursor: default; }
+.steps input:checked + span, .steps label:hover span { background: none; color: var(--mist); }
+.less { grid-area: 1 / 1; }
+.more { grid-area: 1 / 3; }
+.less:has(+ label :checked), label:has(:checked) + .more, label:has(:checked) + label[hidden] + .more { opacity: 0.45; cursor: default; }
+.menu .values { position: relative; }
+.menu span { min-width: 9rem; padding-right: 2.5rem; justify-items: start; }
+.menu:not(.opened) input:checked + span { background: var(--night); color: var(--mist); }
+.menu .open {
+  position: absolute;
+  inset: 0;
+  padding-inline: 0.75rem;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+}
+.menu .open:hover { background: none; }
+.menu .open::after { content: ''; position: absolute; right: 0.9rem; top: 50%; width: 0.5rem; height: 0.5rem; border: solid var(--sun); border-width: 0 2px 2px 0; transform: translateY(-75%) rotate(45deg); }
+.opened .open::before { content: attr(data-chosen); }
+.opened .open::after { transform: translateY(-25%) rotate(225deg); }
+.opened .values { z-index: 3; background: var(--night); }
+.opened label { z-index: 3; visibility: visible !important; transform: translateY(calc(var(--row) * 100%)); }
+.opened .values::after { content: ''; position: absolute; z-index: -1; inset: 0; box-shadow: 0 0.8rem 2rem rgb(0 0 0 / 0.5); }
+.pick:disabled .values > button { cursor: default; }
+/* The settings of a game, side by side as long as there is room. */
+.knobs { display: flex; flex-wrap: wrap; gap: 1rem 1.75rem; align-items: end; }
+@media (max-width: 34rem) {
+  .values { width: 100%; }
+  .steps .values { grid-template-columns: 44px minmax(max-content, 1fr) 44px; }
+  .knobs > .pick { flex: 1 1 8.5rem; }
+  .menu span { min-width: 0; }
+  .steps span { min-width: 0; padding-inline: 0.25rem; }
+  .pick.steps { min-width: min-content; }
+}
 .pick:disabled { opacity: 0.45; }
 .pick input:focus-visible + span { outline: 3px solid var(--mist); outline-offset: 3px; }
 

@@ -30,12 +30,12 @@ const LAYOUTS = {
     second: (n) => [43.4, (28 / many) * (n + 0.5) - 1.8, 0.6],
     answer: (n) => [54.2, 2.8 * (n + 0.5) - 1.2, 2.4],
   }),
-  tall: (few, many) => ({
-    width: 28, depth: 50.4, links: true, across: false,
-    kernel: (n) => [(28 / few) * (n + 0.5) - 3.5, 29.4, 0.24],
-    first: (n) => [(28 / few) * (n + 0.5) - 2.1, 29.4, 0.22],
-    second: (n) => [(28 / many) * (n + 0.5) - 1.8, 38.8, 0.6],
-    answer: (n) => [2.8 * (n + 0.5) - 1.2, 47.9, 2.4],
+  tall: (few, many) => ({ // the page puts a button between the board and the network
+    width: 28, depth: 57.4, links: true, across: false,
+    kernel: (n) => [(28 / few) * (n + 0.5) - 3.5, 36.4, 0.24],
+    first: (n) => [(28 / few) * (n + 0.5) - 2.1, 36.4, 0.22],
+    second: (n) => [(28 / many) * (n + 0.5) - 1.8, 45.8, 0.6],
+    answer: (n) => [2.8 * (n + 0.5) - 1.2, 54.9, 2.4],
   }),
   square: (few, many) => ({
     width: 34.4, depth: 34.4, links: false,

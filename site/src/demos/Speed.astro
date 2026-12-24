@@ -1,11 +1,11 @@
 ---
-// How fast a game runs: the same row of blocks everywhere. pick.js reads it.
+// How fast a game runs: the same setting everywhere. pick.js reads it.
 import { language } from '../language.js';
+import Choice from './Choice.astro';
 
 const { t } = language(Astro);
 const { speeds, start = speeds[0] } = Astro.props;
 ---
-<fieldset class="pick row" data-speed>
-  <legend>{t('Speed')}</legend>
+<Choice as="steps" legend={t('Speed')} data-speed>
   {speeds.map((times) => <label><input type="radio" name="speed" value={times} checked={times === start} /><span>×{times}</span></label>)}
-</fieldset>
+</Choice>

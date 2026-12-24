@@ -21,6 +21,18 @@ test('a flock stays in its sky and flies the same way', () => {
   assert.ok(mean > 0.6, `neighbors agree at ${mean.toFixed(2)}`);
 });
 
+test('the birds follow the pointer from a distance', () => {
+  const wide = { x: 20, z: 10, width: 40, depth: 20 };
+  const flock = new Flock(120, wide, random);
+  const pointer = { x: 32, z: 12 };
+  const away = () => flock.birds.map(({ x, z }) => Math.hypot(x - pointer.x, z - pointer.z)).sort((a, b) => a - b);
+  const before = away()[60];
+  for (let n = 0; n < 900; n++) flock.step(1 / 60, pointer, true);
+  const after = away();
+  assert.ok(after[60] < 8 && after[60] < before, `half of them within ${after[60].toFixed(1)}, ${before.toFixed(1)} before`);
+  assert.ok(after[6] > 1.5, `some at ${after[6].toFixed(1)}`);
+});
+
 test('the birds leave the pointer', () => {
   const flock = new Flock(120, sky, random);
   for (let n = 0; n < 300; n++) flock.step(1 / 60, null);

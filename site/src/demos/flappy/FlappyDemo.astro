@@ -2,6 +2,7 @@
 // A flock of 100 birds, each with its own small network, all in the same sky. The visitor chooses the generation and how
 // many birds fly, always the best ones, or joins the flight. The birds are in src/data/timelines/flappy.json, written by
 // workshop/train_flappy.py.
+import Choice from '../Choice.astro';
 import '../game.css';
 import Speed from '../Speed.astro';
 import { average, timeline } from './networks.js';
@@ -29,21 +30,19 @@ const { t, number } = language(Astro);
       <Speed speeds={[1, 2, 4, 10]} />
     </div>
     <p class="status" data-status role="status"></p>
-    <fieldset class="pick count" data-counts>
-      <legend>{t('Number of birds, the best of their generation')}</legend>
+    <Choice as="steps" legend={t('Number of birds, the best of their generation')} class="count" data-counts>
       {[1, 5, 10, 25, 50, 100].map((count) => (
         <label><input type="radio" name="count" value={count} checked={count === 100} /><span>{count}</span></label>
       ))}
-    </fieldset>
-    <fieldset class="pick" data-generations>
-      <legend>{t('Training, in generations')}</legend>
+    </Choice>
+    <Choice as="steps" legend={t('Training, in generations')} data-generations>
       {timeline.map((stage, i) => (
         <label>
           <input type="radio" name="generation" value={i} checked={i === 0} />
           <span><b>{stage.generation}</b><small>{t('{n} gates', { n: number(average(stage, 100), 1) })}</small></span>
         </label>
       ))}
-    </fieldset>
+    </Choice>
     <p class="hint">{t('Under each generation: the gates these birds pass, on average.')}</p>
   </div>
   <div class="mind">
@@ -58,11 +57,13 @@ const { t, number } = language(Astro);
   import { gameSounds } from '../../sounds.js';
   import { number, t } from '../../translate.js';
   import { runClock } from '../clock.js';
+  import { showMarks } from '../marks.js';
   import { createNetworkView } from '../network.js';
   import { bestAction } from '../neurotrain.js';
   import { watchVisible } from '../scene.js';
   import { createVictory } from '../victory.js';
   import { Flock, STEP_MS } from './game.js';
+  import { marks } from './marks.js';
   import { average, brainOf, likeness, timeline } from './networks.js';
   import { createFlappyView } from './view.js';
 
@@ -99,6 +100,8 @@ const { t, number } = language(Astro);
   let won = false; // this flock has already passed LONG gates
   let paused = !view || matchMedia('(prefers-reduced-motion: reduce)').matches;
   let network: ReturnType<typeof createNetworkView>;
+
+  if (view) showMarks(canvas, () => (view.halo.visible ? network : null), (spot: any) => marks(spot, view.halo.position.toArray(), flock.nextGate()), view.world);
 
   const remember = () => (before = { x: flock.x, y: [...flock.y], speed: [...flock.speed] });
   const flying = () => flock.alive.slice(0, count).filter(Boolean).length;
@@ -294,13 +297,12 @@ const { t, number } = language(Astro);
   .join { grid-area: join; justify-self: end; }
   .figures { grid-area: figures; }
   .screen { grid-area: field; }
-  .flappy .field { height: clamp(22rem, 100vh - 19rem, 46rem); aspect-ratio: auto; cursor: pointer; }
+  .flappy .field { height: clamp(22rem, 100vh - 20.25rem, 46rem); aspect-ratio: auto; cursor: pointer; }
   .field:focus { outline: 0; } /* only there to receive the space bar */
   .below { grid-area: below; display: grid; gap: 1rem; }
   .mind { grid-area: mind; }
   .network { display: block; width: 100%; height: 17rem; margin-block: 0.75rem; }
 
-  .pick:not(.row) { display: grid; grid-template-columns: repeat(6, minmax(0, 7rem)); gap: 0.4rem; }
   .hint { margin-top: -0.5rem; }
 
   @media (max-width: 64rem) {
@@ -308,7 +310,6 @@ const { t, number } = language(Astro);
   }
   @media (max-width: 48rem) {
     .flappy .field { height: 100vw; max-height: 70vh; }
-    .pick:not(.row) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
   /* On a phone held upright, the flock stays in sight while its settings change. */
   @media (max-width: 34rem) and (min-height: 40rem) {
@@ -317,6 +318,6 @@ const { t, number } = language(Astro);
   }
   @media (max-width: 34rem) {
     .flappy { grid-template: 'field' auto 'figures' auto 'join' auto 'below' auto 'mind' auto / minmax(0, 1fr); }
-    .join { justify-self: start; }
+    .join { justify-self: stretch; }
   }
 </style>

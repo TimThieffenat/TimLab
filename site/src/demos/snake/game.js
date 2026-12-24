@@ -1,6 +1,8 @@
 // Snake rules: exact copy of workshop/games/snake.py. Change one and you must change the other.
+// Only here, snake.walls can close some cells, row by row: 0, or WALL where nothing can go (demos/aquarium/room.js).
 
 export const SIZE = 12;
+export const WALL = 1e6;
 const HUNGER = 2; // it starves after this many boards of moves without an apple
 const MOVES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // up, right, down, left
 const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1]]; // the order of snake.py: it decides between two paths as short
@@ -26,6 +28,7 @@ export class Snake {
   placeFood() {
     const free = [];
     const taken = new Set(this.body.map(([x, y]) => y * this.size + x));
+    this.walls?.forEach((wall, cell) => { if (wall) taken.add(cell); });
     for (let y = 0; y < this.size; y++) {
       for (let x = 0; x < this.size; x++) {
         if (!taken.has(y * this.size + x)) free.push([x, y]);
@@ -41,7 +44,7 @@ export class Snake {
 
   isDeadly([x, y]) {
     // The tail moves at the same time as the head, so its cell is free.
-    return x < 0 || y < 0 || x >= this.size || y >= this.size
+    return x < 0 || y < 0 || x >= this.size || y >= this.size || Boolean(this.walls?.[y * this.size + x])
       || this.body.slice(0, -1).some((cell) => same(cell, [x, y]));
   }
 
@@ -72,7 +75,7 @@ export class Snake {
     const { size } = this;
     const sight = this.vision ** 2 || Infinity;
     const [headX, headY] = this.body[0];
-    const leaves = new Int32Array(size * size); // steps before each cell is free
+    const leaves = this.walls ? Int32Array.from(this.walls) : new Int32Array(size * size); // steps before each cell is free
     for (let i = body.length - 1; i >= 0; i--) leaves[body[i]] = body.length - 1 - i;
     const tail = body.at(-1);
     const steps = new Int32Array(size * size);
@@ -107,7 +110,7 @@ export class Snake {
 
   // What the AI sees, 18 numbers from 0 to 1: see observe() in snake.py, and labels.js for their names.
   observe() {
-    const cells = this.size * this.size;
+    const cells = this.size * this.size - (this.walls?.reduce((sum, wall) => sum + (wall > 0), 0) ?? 0);
     const turns = TURNS.map((turn) => this.nextHead((this.direction + turn) % 4));
     const danger = turns.map((cell) => this.isDeadly(cell));
     const found = turns.map((cell, i) => (danger[i] ? [0, 0, 0] : this.explore(cell)));

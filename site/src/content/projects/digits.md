@@ -1,6 +1,7 @@
 ---
 title: Digits
-summary: A tiny convolutional network reads the digit you draw.
+summary: "Draw a digit, and a network of only 713 parameters reads it."
+ai: ["Convolutional neural network (CNN)", "Supervised learning"]
 kind: AI
 order: 10
 demo: digits

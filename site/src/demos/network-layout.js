@@ -46,7 +46,7 @@ export function layerView(sizes, width, height, layer, named) {
   let columns = 1;
   const line = () => down / Math.ceil(count / columns);
   // Another column when the lines are tight and its names fit, or when they could not be read at all.
-  if (named) while (columns < 4 && (line() < 11 || (line() < ROW + 6 && across / (columns + 1) > named + 25))) columns++;
+  if (named) while (columns < 4 && (line() < 9.5 || (line() < ROW + 6 && across / (columns + 1) > named + 25))) columns++;
   else {
     const tile = (n) => Math.min(across / n, down / Math.ceil(count / n) / 1.25); // the value goes under
     for (let n = 2; n <= count; n++) if (tile(n) > tile(columns)) columns = n;

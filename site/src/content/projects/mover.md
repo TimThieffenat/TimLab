@@ -1,6 +1,7 @@
 ---
 title: Mover
-summary: A sliding cube finds by itself how to bring a block to a button.
+summary: "A cube works out by itself how to carry a block to a button."
+ai: ["Two neural networks", "Reinforcement learning (DQN) and evolution strategy"]
 kind: AI
 order: 13
 demo: mover

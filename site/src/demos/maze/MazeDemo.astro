@@ -1,6 +1,7 @@
 ---
-// A cube that learns the way out of a maze by Q-learning, with everything it has learned drawn on the floor. The visitor
+// A snake that learns the way out of a maze by Q-learning, with everything it has learned drawn on the floor. The visitor
 // can also look for the way out, in the dark. The mazes and trainings come from workshop/train_maze.py.
+import Choice from '../Choice.astro';
 import '../game.css';
 import Speed from '../Speed.astro';
 import { Learner } from './learner.js';
@@ -23,7 +24,7 @@ const { lengths } = new Learner(first);
   <button type="button" class="button walk" data-walk>{t('Find it yourself')}</button>
   <div class="stage">
     <div class="screen">
-      <canvas class="field" tabindex="-1" role="img" aria-label={t('A maze seen from above. A cube slides through it, and the squares from where it knows a way out light up in green.')}></canvas>
+      <canvas class="field" tabindex="-1" role="img" aria-label={t('A maze seen from above. A snake slides through it, and the squares from where it knows a way out light up in green.')}></canvas>
       <Victory />
     </div>
     <div class="pedals" data-pedals hidden>
@@ -40,21 +41,20 @@ const { lengths } = new Learner(first);
       <Speed speeds={[1, 5, 20, 100]} start={5} />
     </div>
     <p class="status" data-status role="status"></p>
-    <fieldset class="pick sizes" data-sizes>
+    <fieldset class="pick row" data-sizes>
       <legend>{t('Size of the maze')}</legend>
       {SIZES.map((size) => (
         <label><input type="radio" name="size" value={size} checked={size === first.size} /><span>{size} × {size}</span></label>
       ))}
     </fieldset>
-    <fieldset class="pick" data-stages>
-      <legend>{t('Training, in games')}</legend>
+    <Choice as="steps" legend={t('Training, in games')} data-stages>
       {STAGES.map((game, i) => (
         <label>
           <input type="radio" name="stage" value={game} checked={i === 0} />
           <span><b>{game}</b><small data-length>{t('{n} steps', { n: number(lengths[game - 1]) })}</small></span>
         </label>
       ))}
-    </fieldset>
+    </Choice>
     <div class="mind" data-only-ai>
       <p>{t('What it knows about its square, for each direction:')}</p>
       <dl>
@@ -277,13 +277,13 @@ const { lengths } = new Learner(first);
     grid-template: 'stage figures walk' auto 'stage side side' 1fr / minmax(0, min(44rem, max(22rem, 100vh - 15rem), 50vw)) minmax(0, 1fr) auto; /* the whole maze shows under the title */
     gap: 1rem clamp(1rem, 2.5vw, 2.5rem);
   }
-  .figures { grid-area: figures; }
-  .walk { grid-area: walk; justify-self: end; }
+  .maze .figures { grid-area: figures; column-gap: 1.5rem; }
+  .maze [data-round] { min-width: 0; }
+  .maze [data-steps] { min-width: 3ch; } /* most games of the AI take three digits */
+  .walk { grid-area: walk; justify-self: end; margin-left: -1.25rem; } /* room for the three scores */
   .stage { grid-area: stage; }
   .field:focus { outline: 0; } /* only there to receive the keys */
   .maze .side { grid-area: side; justify-items: stretch; max-width: 40rem; }
-  .pick:not(.row) { display: grid; grid-template-columns: repeat(6, minmax(0, 7rem)); gap: 0.4rem; }
-  .pick.sizes { grid-template-columns: repeat(3, minmax(0, 7rem)); }
   [hidden] { display: none !important; }
 
   .maze .status:empty { display: none; }
@@ -296,15 +296,12 @@ const { lengths } = new Learner(first);
   .best { color: var(--sun); font-weight: 700; }
   .best i { background: var(--sun); }
 
-  @media (max-width: 80rem) {
-    .pick:not(.sizes, .row) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
   @media (max-width: 64rem) {
     .maze { grid-template: 'stage stage' auto 'figures walk' auto 'side side' auto / minmax(0, 1fr) auto; }
     .stage { width: min(100%, max(20rem, 100vh - 14rem)); }
   }
   @media (max-width: 34rem) {
     .maze { grid-template: 'stage' auto 'figures' auto 'walk' auto 'side' auto / minmax(0, 1fr); }
-    .walk { justify-self: start; }
+    .walk { justify-self: stretch; margin-left: 0; }
   }
 </style>

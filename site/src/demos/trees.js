@@ -3,10 +3,10 @@
 //   const grass = new InstancedMesh(tuft(), blades(0.25), count);
 //   breeze.value = seconds;                                          once per frame, moves everything in the wind
 import {
-  BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, ShaderChunk, Vector3,
+  BufferGeometry, Color, ConeGeometry, CustomBlending, CylinderGeometry, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, OneFactor, PlaneGeometry, Quaternion, RepeatWrapping, ShaderChunk, Vector3, ZeroFactor,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { color, drawnTexture, grain, haloTexture, paint } from './scene.js';
+import { color, drawnTexture, haloTexture, paint } from './scene.js';
 
 const gray = (value) => new Color(value, value, value);
 const between = (low, high) => low + Math.random() * (high - low);
@@ -15,6 +15,7 @@ const between = (low, high) => low + Math.random() * (high - low);
 // are lit the same.
 export const breeze = { value: 0 };
 function inTheWind(material, strength) {
+  const light = material.map ? '0.95, 0.9, 1.25' : '0.3, 0.28, 0.4'; // grass has bright tips already
   material.onBeforeCompile = (shader) => {
     shader.uniforms.breeze = breeze;
     shader.vertexShader = `uniform float breeze;\n${shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -22,54 +23,75 @@ function inTheWind(material, strength) {
       transformed.xz += position.y * ${strength.toFixed(3)} * vec2(sin(breeze * 1.6 + root.x * 0.9 + root.z * 0.6), sin(breeze * 1.1 + root.z));`)
       .replace('#include <color_vertex>', '#include <color_vertex>\nif (uv.x > 1.0) vColor.rgb = color.rgb;')}`; // wood is not tinted green
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>',
-      ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));
+      ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'))
+      // Far away the picture is blurred, and thin needles would vanish.
+      .replace('#include <alphatest_fragment>', `#ifdef USE_MAP
+        vec2 dots = fwidth(vMapUv) * 1024.0;
+        diffuseColor.a *= 1.0 + 0.45 * max(0.0, log2(max(dots.x, dots.y)));
+      #endif
+      #include <alphatest_fragment>`)
+      // The sky behind draws a pale edge on top of the leaves.
+      .replace('#include <opaque_fragment>', `outgoingLight += diffuseColor.rgb * vec3(${light}) * pow(max(0.0, dot(normal, vec3(-0.25, 0.8, -0.54))), 3.0);
+      #include <opaque_fragment>`);
   };
-  material.customProgramCacheKey = () => `wind ${strength}`;
+  material.customProgramCacheKey = () => `wind ${strength} ${light}`;
   return material;
 }
 
-// One picture for all: a spray of leaves on the top left, a branch of needles on the top right, and plain below.
+// One picture for all: a spray of leaves on the top left, a branch of needles on the top right, bark on the bottom left,
+// and plain white on the bottom right.
 let picture;
 const LEAVES = [0, 0.5];
 const NEEDLES = [0.5, 0.5];
-const PLAIN = [0.5, 0.25];
-const WOOD = [2, 0.25]; // plain too, past the edge of the picture: how the shader knows it from leaves
+const PLAIN = [0.75, 0.25];
+const BARK = [1.02, 0.02, 0.44]; // one picture further: how the shader knows wood from leaves
 function sprays() {
-  return (picture ??= drawnTexture(1024, (ctx) => {
+  if (picture) return picture;
+  picture = drawnTexture(1024, (ctx) => {
     ctx.scale(2, 2); // drawn as if it were 512 wide
     // Hardly visible, but it keeps the edges of the leaves from turning black.
     ctx.fillStyle = 'rgb(255 255 255 / 0.02)';
     ctx.fillRect(0, 0, 512, 256);
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 262, 512, 250);
-    const tone = () => `hsl(0 0% ${between(62, 100)}%)`;
-    for (let n = 0; n < 95; n++) {
-      const [turn, far] = [Math.random() * 7, 104 * Math.sqrt(Math.random())];
+    const tone = (low, high) => `hsl(0 0% ${between(low, high)}%)`;
+    ctx.lineCap = 'round';
+    // Small leaves that turn away from the middle. The ones below are darker.
+    for (let n = 0; n < 250; n++) {
+      const [turn, far] = [Math.random() * 7, (98 + 14 * Math.sin(n * 7.3)) * Math.random() ** 0.55];
       ctx.save();
       ctx.translate(128 + far * Math.cos(turn), 128 + far * Math.sin(turn));
-      ctx.rotate(turn + between(-0.9, 0.9));
-      ctx.fillStyle = tone();
-      ctx.beginPath();
-      ctx.moveTo(-15, 0);
-      ctx.quadraticCurveTo(0, -12, 19, 0);
-      ctx.quadraticCurveTo(0, 12, -15, 0);
-      ctx.fill();
+      ctx.rotate(turn + between(-1.7, 1.7));
+      const light = 38 + (n / 250) * 45;
+      const long = between(8, 13);
+      for (const side of [-1, 1]) { // each half of a leaf catches the light in its own way
+        ctx.fillStyle = tone(light + side * 7, light + 17 + side * 7);
+        ctx.beginPath();
+        ctx.moveTo(-long, 0);
+        ctx.quadraticCurveTo(0, side * long * 0.75, long, 0);
+        ctx.fill();
+      }
       ctx.restore();
     }
     // The branch starts at the bottom. Twigs leave it on both sides, each with its needles.
-    ctx.lineCap = 'round';
-    for (let share = 0; share < 1; share += 0.052) {
+    ctx.strokeStyle = tone(30, 35);
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(384, 254);
+    ctx.lineTo(384, 40);
+    ctx.stroke();
+    for (let share = 0; share < 1; share += 0.088) {
       for (const side of [-1, 1]) {
-        const long = 104 * (1 - share) ** 0.75 + 12;
-        const turn = -Math.PI / 2 + side * between(0.95, 1.2) * (1 - 0.35 * share); // the way the twig goes
+        const long = (96 * (1 - share) ** 0.7 + 12) * between(0.65, 1.1);
+        const turn = -Math.PI / 2 + side * between(0.8, 1.05) * (1 - 0.35 * share); // the way the twig goes
         const [ahead, across] = [Math.cos(turn), Math.sin(turn)];
-        ctx.lineWidth = 3.4;
-        for (let at = 0; at < long; at += 4.2) {
-          const [x, y] = [384 + ahead * at, 250 - share * 225 + across * at];
-          ctx.strokeStyle = tone();
+        for (let at = 0; at < long; at += 2.6) {
+          const [x, y] = [384 + ahead * at, 250 - share * 222 + across * at];
+          ctx.lineWidth = 1.9;
+          ctx.strokeStyle = tone(42 + (40 * at) / long, 62 + (38 * at) / long);
           for (const way of [-1, 1]) {
-            const needle = turn + way * between(0.5, 0.8);
-            const reach = between(13, 20) * (1 - (0.45 * at) / long);
+            const needle = turn + way * between(0.45, 0.85);
+            const reach = between(8, 12) * (1 - (0.4 * at) / long);
             ctx.beginPath();
             ctx.moveTo(x, y);
             ctx.lineTo(x + reach * Math.cos(needle), y + reach * Math.sin(needle));
@@ -78,46 +100,87 @@ function sprays() {
         }
       }
     }
-  }));
+    // Bark: long plates between dark cracks.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 264, 240, 248);
+    ctx.clip();
+    ctx.fillStyle = tone(60, 60);
+    ctx.fillRect(0, 264, 240, 248);
+    for (let n = 0; n < 420; n++) {
+      const [x, y, long] = [Math.random() * 240, between(250, 512), between(14, 60)];
+      ctx.strokeStyle = n % 3 ? tone(18, 45) : tone(75, 100);
+      ctx.lineWidth = between(1, 4.5);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + between(-7, 7), y + long / 2, x + between(-4, 4), y + long);
+      ctx.stroke();
+    }
+    ctx.restore();
+  });
+  picture.wrapS = RepeatWrapping;
+  return picture;
 }
 
 // Leaves shine on nothing: this material is quicker to draw than paint(). It misses the light of the reflections, hence
 // a white above white.
-const PALE = new Color(1.3, 1.1, 1.2);
-export const foliage = (wind) => inTheWind(new MeshLambertMaterial({ color: PALE, map: sprays(), alphaTest: 0.45, side: DoubleSide, vertexColors: true }), wind);
+const PALE = new Color(1.35, 1.25, 1.2);
+const SOFT = { alphaToCoverage: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: ZeroFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor }; // smooth edges, and a picture that stays opaque
+export const foliage = (wind) => inTheWind(new MeshLambertMaterial({ ...SOFT, color: PALE, map: sprays(), alphaTest: 0.45, side: DoubleSide, vertexColors: true }), wind);
 export const blades = (wind) => inTheWind(new MeshLambertMaterial({ color: PALE, side: DoubleSide, vertexColors: true }), wind);
 
 // A solid of one shade at the bottom and another at the top, with nothing cut out of it.
-function plain(geometry, dark, light, from = PLAIN) {
+function plain(geometry, dark, light) {
   const solid = geometry.index ? geometry.toNonIndexed() : geometry;
   solid.computeBoundingBox();
   const { min, max } = solid.boundingBox;
   const spots = solid.getAttribute('position');
   const colors = [];
-  const cut = [];
   for (let n = 0; n < spots.count; n++) {
     const shade = dark.clone().lerp(light, (spots.getY(n) - min.y) / (max.y - min.y));
     colors.push(shade.r, shade.g, shade.b);
-    cut.push(...from);
   }
-  solid.setAttribute('uv', new Float32BufferAttribute(cut, 2));
+  solid.setAttribute('uv', new Float32BufferAttribute(Array.from({ length: spots.count }, () => PLAIN).flat(), 2));
   return solid.setAttribute('color', new Float32BufferAttribute(colors, 3));
 }
 
-const trunk = (height, width) => plain(
-  new CylinderGeometry(width * 0.55, width, height, 7).translate(0, height / 2, 0), new Color(0.055, 0.031, 0.017), new Color(0.15, 0.086, 0.047), WOOD,
-);
+// A piece of wood from one point to another, wider at its foot when it stands on the ground.
+function wood(from, to, wide, thin, sides = 7) {
+  const way = new Vector3().subVectors(to, from);
+  const long = way.length();
+  const geometry = new CylinderGeometry(thin, wide, long, sides, 3, true).toNonIndexed();
+  const [spots, cut, colors] = [geometry.getAttribute('position'), geometry.getAttribute('uv'), []];
+  for (let n = 0; n < spots.count; n++) {
+    const up = spots.getY(n) / long + 0.5;
+    if (from.y === 0 && up < 0.05) { // roots
+      const turn = Math.atan2(spots.getZ(n), spots.getX(n));
+      const flare = 1.35 + 0.35 * Math.cos(turn * 3);
+      spots.setX(n, spots.getX(n) * flare);
+      spots.setZ(n, spots.getZ(n) * flare);
+    }
+    cut.setXY(n, BARK[0] + BARK[2] * cut.getX(n), BARK[1] + BARK[2] * cut.getY(n));
+    const shade = 0.55 + 0.75 * Math.sin(Math.PI * Math.min(1, up + 0.12)); // darker on the ground and under the leaves
+    colors.push(0.21 * shade, 0.135 * shade, 0.082 * shade);
+  }
+  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  geometry.applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), way.normalize()));
+  return geometry.translate((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2);
+}
 
-// Flat cards, each with a picture of leaves. They are lit as if they were the round thing they cover.
+// Cards with a picture of leaves, lit as if they were the round thing they cover. sag bends one down in its middle.
 function cards(list) {
   const [positions, normals, uvs, colors] = [[], [], [], []];
-  for (const { middle, right, up, normal, from, shades } of list) {
-    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) {
-      positions.push(...middle.clone().addScaledVector(right, a).addScaledVector(up, b));
-      normals.push(...normal);
-      uvs.push(from[0] + 0.25 * (a + 1), from[1] + 0.25 * (b + 1));
-      const shade = shades[b < 0 ? 0 : 1];
-      colors.push(shade, shade, shade);
+  for (const { middle, right, up, normal, from, shades, sag = 0 } of list) {
+    const steps = sag ? [[-1, 0], [0, 1]] : [[-1, 1]];
+    for (const [low, high] of steps) {
+      for (const [a, b] of [[-1, low], [1, low], [1, high], [-1, low], [1, high], [-1, high]]) {
+        const spot = middle.clone().addScaledVector(right, a).addScaledVector(up, b);
+        positions.push(spot.x, spot.y + sag * (1 - b * b), spot.z);
+        normals.push(...normal);
+        uvs.push(from[0] + 0.25 * (a + 1), from[1] + 0.25 * (b + 1));
+        const shade = shades[0] + ((shades[1] - shades[0]) * (b + 1)) / 2;
+        colors.push(shade * (0.94 + 0.12 * shade), shade, shade * (1.08 - 0.16 * shade)); // warmer in the light, colder in the shade
+      }
     }
   }
   const geometry = new BufferGeometry();
@@ -129,81 +192,94 @@ function cards(list) {
 }
 
 // Balls of leaves, given as [radius, x, y, z].
-const SPRAYS = 14; // cards on each ball
-function crown(balls) {
+function crown(balls, count) {
   const low = Math.min(...balls.map(([radius, , y]) => y - radius));
   const high = Math.max(...balls.map(([radius, , y]) => y + radius));
-  const list = balls.flatMap(([radius, x, y, z]) => Array.from({ length: SPRAYS }, (_, n) => {
+  const heart = new Vector3(0, low + 0.4 * (high - low), 0);
+  const list = balls.flatMap(([radius, x, y, z]) => Array.from({ length: count }, (_, n) => {
     // Spread evenly over the ball.
-    const up = 1 - (2 * n + 1) / SPRAYS;
-    const normal = new Vector3(Math.sqrt(1 - up * up) * Math.cos(n * 2.4), up, Math.sqrt(1 - up * up) * Math.sin(n * 2.4));
-    const middle = new Vector3(x, y, z).addScaledVector(normal, radius * between(0.68, 0.88));
-    const facing = normal.clone().add(new Vector3(between(-0.4, 0.4), between(-0.4, 0.4), between(-0.4, 0.4))).normalize();
+    const up = 1 - (2 * n + 1) / count;
+    const out = new Vector3(Math.sqrt(1 - up * up) * Math.cos(n * 2.4), up, Math.sqrt(1 - up * up) * Math.sin(n * 2.4));
+    const middle = new Vector3(x, y, z).addScaledVector(out, radius * between(0.6, 0.95));
+    const facing = out.clone().add(new Vector3(between(-0.6, 0.6), between(-0.6, 0.6), between(-0.6, 0.6))).normalize();
     const right = new Vector3(between(-1, 1), between(-1, 1), between(-1, 1)).cross(facing).normalize();
-    const size = radius * between(0.68, 0.85);
-    const shade = 0.45 + 1.05 * ((middle.y - low) / (high - low)) + between(-0.1, 0.1);
+    const size = radius * between(0.6, 0.85);
+    // Between two balls, or under one, little light comes in.
+    const buried = Math.min(...balls.map(([r, bx, by, bz]) => middle.distanceTo(new Vector3(bx, by, bz)) / r));
+    const shade = (0.3 + 0.95 * ((middle.y - low) / (high - low))) * (0.45 + 0.6 * Math.min(1, buried)) * (0.85 + 0.3 * out.y) + between(-0.07, 0.07);
+    const normal = middle.clone().sub(heart).normalize().lerp(out, 0.6).normalize();
     return { middle, right: right.clone().multiplyScalar(size), up: facing.clone().cross(right).multiplyScalar(size), normal, from: LEAVES, shades: [shade, shade] };
   }));
   return mergeGeometries([
-    ...balls.map(([radius, x, y, z]) => plain(new IcosahedronGeometry(radius * 0.85, 0).translate(x, y, z), gray(0.18), gray(0.5))),
+    ...balls.map(([radius, x, y, z]) => plain(new IcosahedronGeometry(radius * 0.72, 0).translate(x, y, z), gray(0.1), gray(0.38))),
     cards(list),
   ]);
 }
 
 // Trees are about 0.6 tall and stand on y = 0.
-export const oak = () => mergeGeometries([
-  trunk(0.26, 0.03),
-  crown([[0.15, 0, 0.36, 0], [0.11, 0.12, 0.3, 0.05], [0.115, -0.11, 0.31, -0.06], [0.1, -0.02, 0.29, 0.12], [0.1, 0.03, 0.48, 0.01]]),
-]);
-export const bush = () => crown([[0.14, 0, 0.1, 0], [0.1, 0.14, 0.07, 0.04], [0.11, -0.13, 0.08, 0.05]]);
+export function oak() {
+  const fork = new Vector3(0.012, 0.2, 0.006);
+  const balls = [[0.13, 0, 0.42, 0], [0.105, 0.14, 0.33, 0.05], [0.11, -0.135, 0.34, -0.05], [0.095, -0.05, 0.31, 0.13], [0.095, 0.06, 0.32, -0.13], [0.09, 0.07, 0.5, 0.03], [0.075, -0.07, 0.49, 0.02], [0.065, 0.2, 0.4, -0.02]];
+  return mergeGeometries([
+    wood(new Vector3(), fork, 0.027, 0.019, 8),
+    ...balls.slice(0, 5).map(([, x, y, z]) => wood(fork, new Vector3(x * 0.8, y, z * 0.8), 0.014, 0.006, 5)),
+    crown(balls, 15),
+  ]);
+}
+export const bush = () => crown([[0.12, 0, 0.1, 0], [0.09, 0.13, 0.07, 0.04], [0.1, -0.12, 0.08, 0.05], [0.08, 0.03, 0.07, 0.12]], 13);
 
 export function pine() {
   const list = [];
-  const floors = 7;
+  const floors = 15;
   for (let floor = 0; floor < floors; floor++) {
     const share = floor / (floors - 1);
-    const count = Math.round(8 - 4 * share);
-    const long = 0.225 * (1 - share) ** 0.85 + 0.045;
+    const count = Math.round(8 - 3 * share);
+    const long = 0.215 * (1 - share) ** 0.9 + 0.05;
     for (let n = 0; n < count; n++) {
-      const turn = ((n + between(-0.15, 0.15)) / count) * 2 * Math.PI + floor * 1.3;
-      const drop = share === 1 ? -2.5 : 0.42 - 0.75 * share; // the lowest branches hang, the highest ones rise
-      const reach = (long * between(0.88, 1.12)) / 2;
+      const turn = ((n + between(-0.25, 0.25)) / count) * 2 * Math.PI + floor * 1.3;
+      const drop = share === 1 ? -2.5 : 0.5 - 0.8 * share + between(-0.1, 0.1); // the lowest branches hang, the highest ones rise
+      const reach = (long * between(0.78, 1.15)) / 2;
       const across = new Vector3(Math.sin(turn), 0, -Math.cos(turn));
-      // Three cards for each branch: one seen from above, one from the front and one from the side.
-      for (const [fall, right, wide] of [[drop, across, 0.9], [drop + 0.9, across, 0.9], [drop + 0.25, new Vector3(0, 1, 0), 0.55]]) {
+      const foot = 0.13 + 0.45 * share + between(-0.012, 0.012);
+      // Two cards for each branch: one lies flat, the other hangs under it.
+      for (const [fall, right, wide, sag] of [[drop, across, 0.85, 0.16 * reach], [drop + 0.3, across.clone().multiplyScalar(0.45).setY(0.85), 0.6, 0]]) {
         const out = new Vector3(Math.cos(turn), -fall, Math.sin(turn)).normalize();
+        const light = between(0.85, 1.15) * (0.6 + 0.5 * share);
         list.push({
-          middle: new Vector3(0, share === 1 ? 0.52 : 0.17 + 0.44 * share, 0).addScaledVector(out, reach),
+          middle: new Vector3(0, foot, 0).addScaledVector(out, reach),
           right: right.clone().multiplyScalar(reach * wide),
           up: out.clone().multiplyScalar(reach),
-          normal: new Vector3(Math.cos(turn) * 0.7, 0.7, Math.sin(turn) * 0.7),
+          normal: new Vector3(Math.cos(turn) * 0.8, 0.6, Math.sin(turn) * 0.8),
           from: NEEDLES,
-          shades: [0.35 + 0.35 * share, 0.85 + 0.6 * share],
+          shades: [0.16 * light, (sag ? 1.45 : 0.95) * light], // the light stops at the tips
+          sag,
         });
       }
     }
   }
-  return mergeGeometries([trunk(0.2, 0.026), plain(new ConeGeometry(0.085, 0.46, 8).translate(0, 0.38, 0), gray(0.16), gray(0.45)), cards(list)]);
+  return mergeGeometries([wood(new Vector3(), new Vector3(0, 0.56, 0), 0.021, 0.004), plain(new ConeGeometry(0.05, 0.42, 7).translate(0, 0.36, 0), gray(0.05), gray(0.3)), cards(list)]);
 }
 
 // Blades of grass that spread from one spot, 1 tall at most.
-export function tuft(count = 5) {
+export function tuft(count = 9) {
   const [positions, normals, colors] = [[], [], []];
   for (let n = 0; n < count; n++) {
     const turn = ((n + Math.random()) / count) * 2 * Math.PI;
     const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
-    const height = between(0.55, 1);
-    const lean = between(0.15, 0.6) * height;
-    const wide = 0.085;
+    const height = between(0.35, 1);
+    const lean = between(0.2, 0.85) * height;
+    const wide = between(0.03, 0.05);
+    const foot = between(0.02, 0.3);
     // How far the blade is from its foot, how high, and half its width there.
-    const at = (far, y, half, side) => [cos * (0.08 + far) - sin * half * side, y, sin * (0.08 + far) + cos * half * side];
+    const at = (far, y, half, side) => [cos * (foot + far) - sin * half * side, y, sin * (foot + far) + cos * half * side];
     const [a, b] = [at(0, 0, wide, -1), at(0, 0, wide, 1)];
-    const [c, d] = [at(lean * 0.35, height * 0.6, wide * 0.75, -1), at(lean * 0.35, height * 0.6, wide * 0.75, 1)];
+    const [c, d] = [at(lean * 0.3, height * 0.65, wide * 0.8, -1), at(lean * 0.3, height * 0.65, wide * 0.8, 1)];
     const tip = at(lean, height, 0, 0);
     positions.push(...a, ...b, ...d, ...a, ...d, ...c, ...c, ...d, ...tip);
-    for (const shade of [0.4, 0.4, 0.95, 0.4, 0.95, 0.95, 0.95, 0.95, 1.5]) {
-      normals.push(cos * 0.3, 0.95, sin * 0.3);
-      colors.push(shade, shade, shade);
+    const light = between(0.75, 1.2);
+    for (const shade of [0.22, 0.22, 0.8, 0.22, 0.8, 0.8, 0.8, 0.8, 1.7]) {
+      normals.push(cos * 0.45, 0.85, sin * 0.45);
+      colors.push(shade * light * (0.9 + 0.2 * shade), shade * light, shade * light);
     }
   }
   const geometry = new BufferGeometry();
@@ -213,15 +289,25 @@ export function tuft(count = 5) {
   return geometry;
 }
 
-// The ground is darker at the foot of the trees, given as [x, z, size].
-export function feet(spots) {
+// The ground is darker at the foot of the trees, given as [x, z, size], and away from the moon
+// where nothing casts a real shadow.
+export function feet(spots, shadows = true) {
+  const parts = [[0, 0.75, 0.75], [0.3, 1.25, 0.6]].slice(0, shadows ? 2 : 1);
   const shades = new InstancedMesh(
-    new PlaneGeometry(0.75, 0.75).rotateX(-Math.PI / 2),
-    new MeshBasicMaterial({ color: 0x000000, map: haloTexture(), transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-    spots.length,
+    new PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+    new MeshBasicMaterial({ color: 0x000000, map: haloTexture(), transparent: true, opacity: 0.75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    spots.length * parts.length,
   );
-  const place = new Matrix4();
-  spots.forEach(([x, z, size], n) => shades.setMatrixAt(n, place.makeScale(size, 1, size).setPosition(x, 0.006 * size, z)));
+  const place = new Object3D();
+  spots.forEach(([x, z, size], n) => {
+    parts.forEach(([far, long, wide], k) => {
+      place.position.set(x + 0.77 * far * size, 0.006 * size, z + 0.64 * far * size);
+      place.rotation.y = -0.69; // the light comes from the top left
+      place.scale.set(long * size, 1, wide * size);
+      place.updateMatrix();
+      shades.setMatrixAt(parts.length * n + k, place.matrix);
+    });
+  });
   shades.frustumCulled = false;
   return shades;
 }
@@ -235,15 +321,39 @@ export function patches(x, z) {
   return (dice(a, b) * (1 - u) + dice(a + 1, b) * u) * (1 - v) + (dice(a, b + 1) * (1 - u) + dice(a + 1, b + 1) * u) * v;
 }
 
+// Short grass seen from above: thousands of small blades over dark earth. The picture repeats.
+let turf;
+function shortGrass() {
+  if (turf) return turf;
+  turf = drawnTexture(512, (ctx) => {
+    ctx.fillStyle = '#4a4a4a';
+    ctx.fillRect(0, 0, 512, 512);
+    for (let n = 0; n < 9000; n++) {
+      const [x, y, turn, long] = [Math.random() * 512, Math.random() * 512, Math.random() * 7, between(5, 15)];
+      const light = 60 + 195 * (n / 9000) * between(0.6, 1); // the last ones are on top
+      ctx.strokeStyle = `rgb(${light} ${light} ${light})`;
+      ctx.lineWidth = between(0.8, 2);
+      for (const dx of x < 15 ? [0, 512] : x > 497 ? [0, -512] : [0]) for (const dy of y < 15 ? [0, 512] : y > 497 ? [0, -512] : [0]) {
+        ctx.beginPath();
+        ctx.moveTo(x + dx, y + dy);
+        ctx.lineTo(x + dx + long * Math.cos(turn), y + dy + long * Math.sin(turn));
+        ctx.stroke();
+      }
+    }
+  });
+  turf.wrapS = turf.wrapT = RepeatWrapping;
+  return turf;
+}
+
 // A ground of drier and greener patches. size is the width of a patch; repeat brings the same patches back along x.
 export function lawn(width, depth, size, repeat = Infinity) {
   const steps = (length) => Math.min(120, Math.ceil((length / size) * 3));
   const ground = new Mesh(
     new PlaneGeometry(width, depth, steps(width), steps(depth)).rotateX(-Math.PI / 2),
-    paint(0xffffff, { roughness: 1, map: grain(1, 0.45), vertexColors: true, envMapIntensity: 0.6 }),
+    paint(0xffffff, { roughness: 1, map: shortGrass().clone(), vertexColors: true, envMapIntensity: 0.4 }),
   );
-  ground.material.map.repeat.set(width / size, depth / size);
-  const [dry, lush] = [0.08, 0.36].map((share) => color('--night').lerp(color('--green'), share));
+  ground.material.map.repeat.set(width / 1.6, depth / 1.6);
+  const [dry, lush] = [0.2, 0.75].map((share) => color('--night').lerp(color('--green'), share));
   const spots = ground.geometry.getAttribute('position');
   const colors = [];
   for (let n = 0; n < spots.count; n++) {

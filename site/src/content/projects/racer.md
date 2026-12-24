@@ -1,6 +1,7 @@
 ---
 title: Racer
-summary: Deep Q-learning teaches cars to reach the finish as fast as they can.
+summary: "Race against cars that learned to drive on random tracks."
+ai: ["Neural network", "Reinforcement learning (DQN)"]
 kind: Game
 order: 6
 demo: racer

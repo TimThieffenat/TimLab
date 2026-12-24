@@ -14,6 +14,8 @@
 // sensors are lasers from the first player, up to 16: { way: [x, z], at }, at being the spot it found, or nothing.
 // Above the void, the camera follows the first player. In a room, it comes closer to the action. Neither when whole is true.
 // close: true brings it closer still, for small pictures of a room.
+// createBlocksView(canvas, { floating: true }) draws a room that floats on the page, without the city around it.
+// view.world is the scene, for whoever adds something else to it (home/aquarium.js).
 import { AdditiveBlending, BoxGeometry, BufferAttribute, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, Float32BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Points, PointsMaterial, Quaternion, RingGeometry, ShaderMaterial, SphereGeometry, SpotLight, Sprite, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -280,8 +282,8 @@ export function buildLoose(cargo = false) {
   );
 }
 
-export function createBlocksView(canvas) {
-  const stage = createStage(16, 2048, { bloom: 0.35, daylight: 0.75, vignette: 0.3, dusk: 1 });
+export function createBlocksView(canvas, { floating = false } = {}) {
+  const stage = createStage(16, 2048, { bloom: 0.35, daylight: 0.75, vignette: floating ? 0 : 0.3, dusk: 1 });
   if (!stage) return null;
   const { scene, camera, sun, render } = stage;
   Object.assign(camera, { near: 1, far: 200 }).updateProjectionMatrix();
@@ -369,16 +371,33 @@ export function createBlocksView(canvas) {
   scene.add(goalMark);
 
   const engine = neon(mix(mist, bright, 0.35), 1.1);
-  // The deeper, the more mist. Small windows of light on the towers give their size.
-  const tower = panels(paint(mix(night, ink, 0.35), { roughness: 0.9 }), `
-    if (top > 0.5) tint = 1.25 - 0.4 * line(rim - 0.3, 0.05);
-    else {
-      vec2 cell = floor(spot / vec2(0.42, 0.6));
-      vec2 inside = fract(spot / vec2(0.42, 0.6));
-      float busy = step(0.8, dice(vec2(cell.y, order + 5.0))); // floors where most lamps are on
-      float window = step(mix(0.94, 0.45, busy), dice(cell + order)) * step(0.3, inside.x) * step(inside.x, 0.7) * step(0.35, inside.y) * step(inside.y, 0.6);
-      lit = window * (5.0 + 9.0 * dice(cell.yx + order));
-      tint = 1.0 - 0.25 * line(cut(spot, span, vec2(1.6, 2.4)).x, 0.05);
+  // The deeper, the more mist. The windows of the towers give their size. Three kinds of fronts: rows of windows, bands of
+  // glass around each floor, and tall windows between ribs.
+  const tower = panels(paint(mix(night, ink, 0.2), { roughness: 0.75 }), `
+    if (top > 0.5) {
+      vec3 part = cut(spot, span, vec2(1.1));
+      tint = 0.85 + 0.25 * dice(part.yz + order) - 0.45 * line(part.x, 0.04);
+    } else {
+      float kind = floor(3.0 * dice(vec2(order, 3.0)));
+      vec2 size = kind < 0.5 ? vec2(0.36, 0.5) : kind < 1.5 ? vec2(0.62, 0.46) : vec2(0.3, 1.5);
+      size.x = span.x / max(1.0, floor(span.x / size.x + 0.5));
+      vec2 at = vec2(spot.x, span.y - spot.y - 0.35) / size; // floors are counted from the roof
+      vec2 cell = floor(at);
+      vec2 inside = abs(fract(at) - 0.5);
+      vec2 glass = kind < 0.5 ? vec2(0.27, 0.3) : kind < 1.5 ? vec2(0.47, 0.25) : vec2(0.3, 0.45);
+      vec2 soft = fwidth(at);
+      vec2 pane = (1.0 - smoothstep(glass - 0.5 * soft, glass + 0.5 * soft, inside)) * step(0.0, at.y) * step(2.0, span.y);
+      float window = pane.x * pane.y;
+      float busy = step(0.72, dice(vec2(cell.y, order + 5.0))); // floors where most lamps are on
+      float on = step(mix(0.88, 0.3, busy), dice(cell + order));
+      // Lamps are not all the same, and each room is brighter near its ceiling.
+      lit = window * on * (4.0 + 13.0 * pow(dice(cell.yx + order), 2.0)) * (0.75 + 0.5 * fract(1.0 - at.y));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.085, 0.06), window * on * step(0.8, dice(cell + 40.0)));
+      tint = mix(1.0 - 0.35 * step(0.5, abs(kind - 1.0)) * step(0.45, inside.x), 0.5, window * (1.0 - on)); // dark glass, and joints
+      gleam = -0.45 * window;
+      tint *= 1.0 + 0.5 * step(spot.x, 0.1) + 0.5 * step(span.x - spot.x, 0.1); // corners of bare concrete
+      float crowned = step(0.62, dice(vec2(order, 9.0))) * step(3.0, span.y);
+      lit += 16.0 * crowned * line(span.y - spot.y - 0.16, 0.05);
     }`);
   const beacon = neon(mix(bright, mist, 0.4), 1.6);
   const [rays, lanes] = [[], []];
@@ -394,8 +413,8 @@ export function createBlocksView(canvas) {
   const [headlights, taillights] = [mist, bright].map((value) => new PointsMaterial({ map: haloTexture(), color: value, size: 0.95, transparent: true, blending: AdditiveBlending, depthWrite: false }));
   const air = new Group(); // specks of dust, bright in the lamps
   const float = floatingLights(air, 12, 46, mist, 0.07, 0.55);
-  scene.add(air);
-  scene.add(sunset({ high: 0.5, side: -0.2 }));
+  if (floating) scene.background = null;
+  else scene.add(air, sunset({ high: 0.5, side: -0.2 }));
 
   let tops = [];
   // Light left on the ground by whoever slides, and rings that spread where someone lands or reaches the goal.
@@ -522,10 +541,15 @@ export function createBlocksView(canvas) {
       : [(left + right) / 2, (low + high) / 2, (back + near) / 2, right - left, near - back];
     if (closed) {
       buildRoom(room);
-      buildCity(room[0], room[2], room[1], room[3], -2);
+      if (!floating) buildCity(room[0], room[2], room[1], room[3], -2);
       return;
     }
-    // Above the void, each platform gets narrower below, and floats on a light.
+    buildKeels(blocks);
+    buildCity(left, right, back, near, low);
+  }
+
+  // Above the void, each platform gets narrower below, and floats on a light.
+  function buildKeels(blocks) {
     solid(place, keel, blocks.flatMap(([x0, y0, z0, x1, , z1]) => {
       const [wide, deep, x, z] = [x1 - x0, z1 - z0, (x0 + x1) / 2, (z0 + z1) / 2];
       const tall = 0.2 * Math.min(wide, deep);
@@ -536,7 +560,6 @@ export function createBlocksView(canvas) {
       const [wide, deep] = [0.3 * (x1 - x0), 0.3 * (z1 - z0)];
       return new BoxGeometry(wide, 0.05, deep).translate((x0 + x1) / 2, y0 - 0.2 * Math.min(x1 - x0, z1 - z0) - 0.13, (z0 + z1) / 2);
     }), false);
-    buildCity(left, right, back, near, low);
   }
 
   // Towers rise from the mist far below, so that the void looks deep. A room stands on top of the highest one.
@@ -547,11 +570,34 @@ export function createBlocksView(canvas) {
       const z = back - 30 + dice(n, 5) * (near - back + 44);
       return [x, low - 40, z, x + wide, up, z + deep];
     }).filter(([x0, , z0, x1, , z1]) => !closed || x1 < left - 2 || x0 > right + 2 || z1 < back - 2 || z0 > near + 2);
-    solid(place, tower, towers.flatMap(([x0, , z0, x1, up, z1], n) => { // each with something on its roof
-      const [wide, deep, x, z] = [x1 - x0, z1 - z0, x0 + (x1 - x0) * (0.2 + 0.3 * dice(n, 6)), z0 + (z1 - z0) * (0.2 + 0.3 * dice(n, 7))];
-      return [towers[n], [x, up, z, x + 0.35 * wide, up + 0.4 + 0.7 * dice(n, 8), z + 0.3 * deep], [x1 - 0.9, up, z1 - 0.9, x1 - 0.4, up + 0.35, z1 - 0.4], [x + 0.1, up, z1 - 0.7, x + 0.16, up + 1.6 + 1.6 * dice(n, 9), z1 - 0.64]].map((block) => plateBox(block, n));
+    // Each narrows toward its top, and has a parapet, machines and a mast on its roof.
+    const masts = [];
+    solid(place, tower, towers.flatMap(([x0, y0, z0, x1, top, z1], n) => {
+      const [wide, deep] = [x1 - x0, z1 - z0];
+      const blocks = [[x0, y0, z0, x1, top, z1]];
+      const steps = Math.floor(3 * dice(n, 14));
+      let roof = blocks[0];
+      for (let k = 0; k < steps; k++) {
+        const [a, , b, c, up, d] = roof;
+        const [dx, dz] = [wide * (0.08 + 0.1 * dice(n, 15 + k)), deep * (0.08 + 0.1 * dice(n, 17 + k))];
+        roof = [a + dx, up, b + dz, c - dx, up + 1.2 + 2 * dice(n, 19 + k), d - dz];
+        blocks.push(roof);
+      }
+      const [a, , b, c, up, d] = roof;
+      const [w, h] = [c - a, d - b];
+      blocks.push(...blocks.flatMap(([e, , f, g, y, i]) => [ // parapets
+        [e, y, f, g, y + 0.14, f + 0.09], [e, y, i - 0.09, g, y + 0.14, i], [e, y, f, e + 0.09, y + 0.14, i], [g - 0.09, y, f, g, y + 0.14, i],
+      ]));
+      const [x, z] = [a + w * (0.2 + 0.2 * dice(n, 6)), b + h * (0.2 + 0.2 * dice(n, 7))];
+      blocks.push([x, up, z, x + 0.35 * w, up + 0.4 + 0.5 * dice(n, 8), z + 0.3 * h]); // the lift
+      for (let k = 0; k < 3; k++) blocks.push([c - 0.5 - 0.42 * k, up, d - 0.6, c - 0.2 - 0.42 * k, up + 0.22, d - 0.25]); // fans
+      blocks.push([a + 0.3, up + 0.05, d - 0.45, a + 0.3 + 0.35 * w, up + 0.15, d - 0.35]); // a pipe
+      const tall = 1.2 + 1.8 * dice(n, 9);
+      blocks.push([x + 0.1, up, z + 0.32 * h, x + 0.17, up + tall, z + 0.32 * h + 0.07]);
+      masts.push([x + 0.135, up + tall + 0.05, z + 0.32 * h + 0.035]);
+      return blocks.map((block) => plateBox(block, n));
     }), false);
-    solid(place, beacon, towers.map(([x0, , z0, x1, up, z1], n) => new SphereGeometry(0.09, 8, 6).translate(x0 + (x1 - x0) * (0.2 + 0.3 * dice(n, 6)) + 0.13, up + 1.65 + 1.6 * dice(n, 9), z1 - 0.67)), false);
+    solid(place, beacon, masts.map(([x, y, z]) => new SphereGeometry(0.09, 8, 6).translate(x, y, z)), false);
     // Searchlights turn slowly, and lights travel between the towers.
     for (let n = 0; n < 4; n++) {
       const ray = new Mesh(rayShape, rayLight);
@@ -580,7 +626,8 @@ export function createBlocksView(canvas) {
     const ground = plate(new PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2), x1 - x0, 0, z1 - z0);
     solid(place, floor, [ground]).castShadow = false;
     const [l, r, b, f] = [x0 - WALL, x1 + WALL, z0 - WALL, z1 + WALL];
-    solid(place, tower, [plateBox([l + 0.5, -42, b + 0.5, r - 0.5, -0.7, f - 0.5], 7)], false);
+    if (floating) buildKeels([[l, -0.7, b, r, 0, f]]);
+    else solid(place, tower, [plateBox([l + 0.5, -42, b + 0.5, r - 0.5, -0.7, f - 0.5], 7)], false);
     solid(place, slab, [plateBox([l - 0.35, -0.7, b - 0.35, r + 0.35, -0.3, f + 0.35])]);
     solid(place, wall, [[x0, -0.3, b, x1, high, z0], [l, -0.3, z0, x0, high, z1], [x1, -0.3, z0, r, high, z1], [l, -0.3, z1, r, 0.12, f]].map(plateBox));
     const posts = [];
@@ -753,5 +800,5 @@ export function createBlocksView(canvas) {
     render(canvas);
   }
 
-  return { setPlace, draw };
+  return { setPlace, draw, world: scene };
 }

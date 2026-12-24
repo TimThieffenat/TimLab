@@ -1,4 +1,5 @@
-// The top of the TimLab page: a flock over the page itself, which only receives its shadow. It flees the pointer.
+// The Engine Room page: a flock that flies all over the screen, behind the text. The page only receives its shadow.
+// It follows the pointer from a distance, and flees when it comes close.
 import { BufferAttribute, BufferGeometry, DoubleSide, InstancedMesh, MeshLambertMaterial, Object3D } from 'three';
 import { color } from '../../demos/scene.js';
 import { playFlight } from '../../sounds.js';
@@ -7,6 +8,7 @@ import { Flock } from './flock.js';
 
 const TILE = 46; // pixels: the birds keep their size on every screen
 const STEP = 1 / 60;
+const INTEREST = 5; // seconds they keep following a pointer that no longer moves
 
 export const still = 4;
 export const size = 44;
@@ -22,7 +24,7 @@ const triangle = (...points) => {
 export function create({ scene, camera, look }) {
   stand(scene);
   const canvas = document.querySelector('[data-scene="birds"]');
-  const count = canvas.clientWidth > 768 ? 170 : 90;
+  const count = canvas.clientWidth > 768 ? 120 : 40;
   const material = new MeshLambertMaterial({ side: DoubleSide }); // no reflections: they would lay a gray veil over black birds
   const parts = [
     triangle(0.2, 0, 0, -0.18, 0, 0.045, -0.18, 0, -0.045), // body and tail
@@ -40,25 +42,22 @@ export function create({ scene, camera, look }) {
   const middle = size / 2;
   const sky = {};
   let shape = '';
-  // The flock crosses the whole top of the page, and passes behind the text.
   function arrange() {
     const [wide, high] = [canvas.clientWidth / TILE || 30, canvas.clientHeight / TILE || 9];
     shape = `${canvas.clientWidth} ${canvas.clientHeight}`;
     camera.aspect = wide / high;
     camera.updateProjectionMatrix();
     look(middle, middle, wide, 0);
-    Object.assign(sky, { x: middle, z: middle + high * 0.1, width: wide * 0.9, depth: high * 0.76 });
+    Object.assign(sky, { x: middle, z: middle, width: wide * 0.95, depth: high * 0.9 });
   }
   arrange();
   const flock = new Flock(count, sky);
 
   let danger = null;
+  let quiet = 0; // seconds since the pointer moved
   addEventListener('pointermove', ({ clientX, clientY }) => {
-    const box = canvas.getBoundingClientRect();
-    danger = clientY > box.bottom ? null : {
-      x: middle + (clientX - box.x - box.width / 2) / TILE,
-      z: middle + (clientY - box.y - box.height / 2) / TILE,
-    };
+    danger = { x: middle + (clientX - canvas.clientWidth / 2) / TILE, z: middle + (clientY - canvas.clientHeight / 2) / TILE };
+    quiet = 0;
   });
   document.documentElement.addEventListener('pointerleave', () => (danger = null));
 
@@ -68,7 +67,8 @@ export function create({ scene, camera, look }) {
   body.add(wing);
   return (seconds, elapsed) => {
     if (shape !== `${canvas.clientWidth} ${canvas.clientHeight}`) arrange();
-    for (let left = elapsed; left > 0; left -= STEP) flock.step(Math.min(STEP, left), danger);
+    for (let left = elapsed; left > 0; left -= STEP) flock.step(Math.min(STEP, left), danger, quiet < INTEREST);
+    quiet += elapsed;
     let [scare, side] = [0, 0];
     flock.birds.forEach(({ x, y, z, vx, vz, turn, fear }, n) => {
       scare += fear;

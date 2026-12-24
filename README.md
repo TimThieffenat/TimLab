@@ -15,15 +15,17 @@ The AIs were saved at several points of their training, from the first tries to 
 - **Racer**: a top-down racing game on random tracks, against up to ten AIs that sense how far the edges of the road are.
 - **Walker**: pick a body and its legs, and see how an AI learned to walk with them. This one is trained by evolution.
 - **Flappy**: a hundred birds evolve together with a genetic algorithm. Watch the whole flock at six generations, or fly with it.
-- **Maze**: a cube learns the way out with a table and no network. Watch what it knows light up on the floor, or find the exit yourself, in the dark.
+- **Maze**: a snake learns the way out with a table and no network. Watch what it knows light up on the floor, or find the exit yourself, in the dark.
 - **Digits**: draw a digit, and a convolutional network reads it as you go. What its filters see lights up next to your drawing.
 - **Parkour**: a block that slides without friction learns to jump from platform to platform, above the void.
 - **Mover**: a sliding cube carries a block from A to B in closed rooms, jumping with it, and sometimes using another block as a step.
 - **Cat and Mouse**: two sliding blocks, each with its own network, learn to chase and to escape in closed rooms. Watch them, or take the place of either one.
+- **Rocket**: say go, left or right, and climb to orbit between parachutes, planes and satellites. A small convolutional network hears the three words, inside the browser.
+- **Hoot**: think of an animal, and a robot owl finds it with yes or no questions. It is a random forest of 1, 4 or 16 decision trees, all of them on screen.
 
 ## Other projects
 
-- **[NeuroTrain](https://github.com/TimThieffenat/NeuroTrain)**: my deep learning library in Python, on top of NumPy. It trained the AIs of Snake, Pong, Racer, Walker, Flappy, Maze, Digits, Parkour, Mover, and Cat and Mouse. Its page explains the models it contains, with an animation for each.
+- **[NeuroTrain](https://github.com/TimThieffenat/NeuroTrain)**: my deep learning library in Python, on top of NumPy. It trained the AIs of Snake, Pong, Racer, Walker, Flappy, Maze, Digits, Parkour, Mover, Cat and Mouse, Rocket and Hoot. Its page explains the models it contains, with an animation for each.
 - **RiffFinder** and **RiffFinder Bass**: Android apps for guitarists and bass players. The fretboard and some patterns can be played in the browser.
 - **PerfectPitch**: an Android ear-training game, with a round to try.
 

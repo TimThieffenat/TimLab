@@ -207,6 +207,39 @@ python train_chase.py publish 0.npy 1.npy         # keeps the best one, and writ
 
 A training is saved every 25 generations, and the same command goes on from there. `publish` looks for the turning points: the networks are kept whenever the share of rounds won by the cats has moved by 15 points since the last one. It prints how much of each change comes from the cats and how much from the mice, and writes `site/src/data/timelines/chase.json` and `site/src/data/history/chase.json`. `python test_chase.py` checks the rules, and writes the rounds checked by `site/tests/chase.test.js`. After a new training, check the numbers quoted in `site/src/content/projects/chase.md`, `site/src/content/making/chase/` and `site/src/training/measures.js`.
 
+### Rocket
+
+`train_rocket.py` trains a convolutional network of NeuroTrain to hear go, left and right in [Speech Commands](https://arxiv.org/abs/1804.03209) (Google, CC BY 4.0), 2.3 GB of recordings that it downloads into `workshop/data/` the first time.
+
+```
+python train_rocket.py 3      # trained 3 times, to keep the best: about 25 minutes on 4 cores
+```
+
+It writes the network at five points of its training to `site/src/data/rocket/`, the curves to `site/src/data/history/rocket.json`, a few words for the drawings to `site/src/data/rocket-voice.json`, and the sounds checked by `site/tests/rocket.test.js`. `site/src/demos/rocket/ear.js` is an exact copy of `listen()` and `hear()`: a change in one must go into the other. The rules of the game are only in `site/src/demos/rocket/game.js`, since no AI plays it. Browsers only give the microphone to `localhost` and to `https` addresses. After a new training, check the numbers quoted in `site/src/content/projects/rocket.md`, `site/src/content/making/rocket/` and `site/src/training/measures.js`.
+
+### Hoot
+
+`train_hoot.py` trains the random forest that guesses animals, with NeuroTrain.
+
+```
+python train_hoot.py      # 8 forests of 16 trees, to keep the best: about a minute
+python test_hoot.py
+```
+
+The animals, the questions and their answers are in `workshop/games/animals.py`. It writes the animals and the trees to `site/src/data/hoot/`, the curves to `site/src/data/history/hoot.json`, and the games checked by `site/tests/hoot.test.js`. The site plays with the same rules as the workshop, in `site/src/demos/hoot/forest.js`: a change in one must go into the other. After a new training, check the numbers quoted in `site/src/content/projects/hoot.md`, `site/src/content/making/hoot/`, their French versions, and `site/src/demos/hoot/HootDemo.astro`.
+
+### Results
+
+The part "Results" of each page comes from `site/src/training/results.js` (what is in the tables) and `Results.astro` (how they look). Every number and every sentence is computed from the data when the site is built, so a new training needs no change there. Most games already have their scores in the files that their training writes.
+
+`results.py` measures what is missing: every answer of Digits, Rocket and Hoot, the duels of Pong, and the times of Racer on 100 new tracks. Run it after a new training of one of them.
+
+```
+python results.py             # or: python results.py digits
+```
+
+It writes `site/src/data/results/`. `site/tests/results.test.js` fails if these files do not match the AIs on the website.
+
 ### Add a game
 
 Create `workshop/games/<game>.py`, modeled on `snake.py`. `train.py` is the same for every game. The file needs:

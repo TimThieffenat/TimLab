@@ -8,7 +8,7 @@ const { mountains } = await import('../src/demos/sky.js');
 test('the mountains are the same at both ends, so that copies meet, and always the same', () => {
   const build = () => mountains({ period: 60, copies: 2, near: 42, far: 60, height: 12, seed: 2 }).geometry;
   const land = build();
-  const [places, normals, colors] = ['position', 'normal', 'color'].map((name) => land.getAttribute(name));
+  const [places, normals, colors, cover] = ['position', 'normal', 'color', 'cover'].map((name) => land.getAttribute(name));
   const wide = 251; // points from one end to the other
   let top = 0;
   for (let n = 0; n < places.count; n++) top = Math.max(top, places.getY(n));
@@ -17,7 +17,7 @@ test('the mountains are the same at both ends, so that copies meet, and always t
   for (let start = 0; start < places.count; start += wide) {
     const end = start + wide - 1;
     assert.ok(Math.abs(places.getX(end) - places.getX(start) - 60) < 1e-4);
-    for (const [list, axes] of [[places, [1, 2]], [normals, [0, 1, 2]], [colors, [0, 1, 2]]]) {
+    for (const [list, axes] of [[places, [1, 2]], [normals, [0, 1, 2]], [colors, [0, 1, 2]], [cover, [0, 1]]]) {
       for (const axis of axes) assert.equal(list.getComponent(end, axis), list.getComponent(start, axis));
     }
   }

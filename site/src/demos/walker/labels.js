@@ -6,7 +6,7 @@ import { t } from '../../translate.js';
 export const MODES = { endless: 'Endless', '100m': '100 meters', '500m': '500 meters' };
 export const RACES = { '100m': 100, '500m': 500 }; // meters
 export const CHOICES = [
-  { name: 'body', legend: 'Body', options: { person: 'Person', animal: 'Animal', ball: 'Ball', worm: 'Worm' } },
+  { name: 'body', legend: 'Body', options: { person: 'Person', animal: 'Animal', ball: 'Cube', worm: 'Worm' } },
   { name: 'legs', legend: 'Leg shape', options: { human: 'Human', bird: 'Bird', short: 'Short', spider: 'Spider' } },
   { name: 'count', legend: 'Number of legs', options: { 2: '2', 4: '4', 6: '6', 8: '8' } },
 ];

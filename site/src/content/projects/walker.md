@@ -1,6 +1,7 @@
 ---
 title: Walker
-summary: An evolution strategy teaches the body you build to walk without falling.
+summary: "Choose a body and its legs, and watch it walk without falling, or race."
+ai: ["Neural network", "Evolution strategy"]
 kind: AI
 order: 7
 demo: walker

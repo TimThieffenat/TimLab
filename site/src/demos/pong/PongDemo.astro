@@ -1,6 +1,7 @@
 ---
 import '../game.css';
 import { language } from '../../language.js';
+import Choice from '../Choice.astro';
 import Speed from '../Speed.astro';
 import Victory from '../Victory.astro';
 
@@ -30,24 +31,22 @@ const easy = Math.floor((opponents.length - 1) / 2);
     <p data-help>{t('First to 5 points')}. <span class="keys">{t('Move with the mouse, or the up and down keys.')}</span><span class="touch">{t('Slide your finger to move.')}</span></p>
     {opponents.length > 0 && (
       <div data-stand-in hidden>
-        <fieldset class="pick" data-left-ai>
-          <legend>{t('Training, in games')}</legend>
+        <Choice as="steps" legend={t('Training, in games')} data-left-ai>
           {opponents.map(({ games, score }, i) => (
             <label title={t('Wins {n}% of its games against the others', { n: Math.round(score) })}><input type="radio" name="left" value={i} checked={i === opponents.length - 1} /><span>{games}</span></label>
           ))}
-        </fieldset>
+        </Choice>
         <canvas class="network" role="img" aria-label={t('The neural network of the left AI, lighting up as it plays')}></canvas>
       </div>
     )}
   </div>
   {opponents.length > 0 && (
     <div class="mind right">
-      <fieldset class="pick" data-opponent>
-        <legend>{t('Training, in games')}</legend>
+      <Choice as="steps" legend={t('Training, in games')} data-opponent>
         {opponents.map(({ games, score }, i) => (
           <label title={t('Wins {n}% of its games against the others', { n: Math.round(score) })}><input type="radio" name="right" value={i} checked={i === easy} /><span>{games}</span></label>
         ))}
-      </fieldset>
+      </Choice>
       <canvas class="network" role="img" aria-label={t('The neural network of the right AI, lighting up as it plays')}></canvas>
       <p set:html={t('What the AI sees comes in on the left, and the move it picks lights up on the right. <span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.')} />
     </div>
@@ -60,11 +59,13 @@ const easy = Math.floor((opponents.length - 1) / 2);
   import { t } from '../../translate.js';
   import { runClock } from '../clock.js';
   import { holdDirections } from '../keys.js';
+  import { showMarks } from '../marks.js';
   import { createNetworkView } from '../network.js';
   import { bestAction } from '../neurotrain.js';
   import { watchVisible } from '../scene.js';
   import { createVictory } from '../victory.js';
   import { PADDLE, Pong, SIZE } from './game.js';
+  import { marks } from './marks.js';
   import { createPongView } from './view.js';
 
   const STEP_MS = 65; // slower than in training, to give people time to react
@@ -91,6 +92,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
   let game = new Pong();
   let before = positions();
   let playing = false;
+  let shown = { ...before }; // what is drawn, between the two
   let film = 0; // ms left of the goal being shown
   let rally = 0; // hits since the serve
   let longest = 0; // rally of the game
@@ -135,6 +137,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
   const view = createPongView(canvas);
   if (!view) status.textContent = t('This game needs 3D graphics, which this browser has turned off.');
   button.disabled = !view;
+  [leftNetwork, network].forEach((one, player) => showMarks(canvas, () => one, (spot: any) => marks(spot, player, shown)));
   const visible = watchVisible([canvas]);
   const sounds = gameSounds(root);
   const victory = createVictory(root);
@@ -200,10 +203,16 @@ const easy = Math.floor((opponents.length - 1) / 2);
     const jumped = before.points !== points;
     const t = game.done ? 1 : progress;
     const between = (a: number, b: number, share: number) => a + (b - a) * share;
-    view.draw({
+    shown = {
+      ...before,
       x: between(before.x, game.x, jumped ? 1 : t),
       y: between(before.y, game.y, jumped ? 1 : t),
       tops: game.paddles.map((top: number, player: number) => between(before.tops[player], top, t)),
+    };
+    view.draw({
+      x: shown.x,
+      y: shown.y,
+      tops: shown.tops,
       jumped: jumped || drawnPoints !== points,
       elapsed,
       film: film / GOAL_MS,
@@ -281,7 +290,6 @@ const easy = Math.floor((opponents.length - 1) / 2);
   .status { flex-basis: 100%; margin-top: 0.4rem; }
   .mind.left { grid-area: mind-l; }
   .mind.right { grid-area: mind-r; }
-  .pick:not(.row) { display: grid; grid-template-columns: repeat(5, minmax(0, 5.5rem)); gap: 0.4rem; }
   .network { display: block; width: 100%; height: 20rem; margin-block: 1rem; }
   /* A visitor plays: the field takes all the height it can, and the only network goes next to it. */
   @media (min-width: 72.01rem) {

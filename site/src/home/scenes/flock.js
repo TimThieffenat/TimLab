@@ -1,9 +1,11 @@
 // How a flock flies. Nobody leads it: each bird looks at its neighbors and follows three rules (Craig Reynolds, 1987):
-// keep some distance, go the same way, stay with the others. Here it also stays in its sky, and flees the pointer.
+// keep some distance, go the same way, stay with the others. Here it also stays in its sky, follows the pointer from a
+// distance, and flees it when it comes close.
 // The sky is seen from above: x to the right, z down, y toward the viewer. Speeds are in tiles per second.
 const SIGHT = 1.5;
 const ROOM = 0.8; // the distance they keep
 const FEAR = 2.6;
+const AROUND = 5; // how far from the pointer they circle when they follow it
 const [SLOW, FAST, SCARED] = [2, 3.4, 6];
 const HEIGHT = [1, 2.6];
 
@@ -22,13 +24,18 @@ export class Flock {
     }));
   }
 
-  // danger is what they flee, { x, z }, or null.
-  step(seconds, danger) {
+  // danger is what they flee, { x, z }, or null. They also follow it when following is true.
+  step(seconds, danger, following = false) {
     const { birds, sky } = this;
     this.time += seconds;
-    // The place they all like moves around the sky.
-    const goalX = sky.x + sky.width * 0.36 * Math.sin(this.time * 0.43);
-    const goalZ = sky.z + sky.depth * 0.26 * Math.sin(this.time * 0.71 + 1);
+    // The place they all like moves around the sky, or around the pointer.
+    let goalX = sky.x + sky.width * 0.36 * Math.sin(this.time * 0.43);
+    let goalZ = sky.z + sky.depth * 0.26 * Math.sin(this.time * 0.71 + 1);
+    if (danger && following) {
+      const within = (value, middle, size) => Math.max(middle - size * 0.4, Math.min(middle + size * 0.4, value));
+      goalX = within(danger.x + AROUND * Math.sin(this.time * 0.6), sky.x, sky.width);
+      goalZ = within(danger.z + AROUND * Math.cos(this.time * 0.6), sky.z, sky.depth);
+    }
     // Everybody looks first, then everybody moves.
     const pushes = birds.map((bird) => {
       let [seen, x, y, z, vx, vz, awayX, awayY, awayZ] = [0, 0, 0, 0, 0, 0, 0, 0, 0];

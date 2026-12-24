@@ -172,6 +172,15 @@ const recipes = {
   caught() {
     if (free('caught', 0.3)) chirp({ high: 3400, times: 2, gain: 0.2 });
   },
+  // Hoot has something to say.
+  hoot() {
+    if (!free('hoot', 0.6)) return;
+    for (const [after, length] of [[0, 0.16], [0.24, 0.42]]) {
+      const source = new OscillatorNode(ctx, { frequency: 330 });
+      source.frequency.setValueCurveAtTime([300, 345, 335, 290], ctx.currentTime + after, length);
+      voice(source, { gain: 0.14, length, after, attack: 0.05 });
+    }
+  },
   // Flappy: the visitor chirps once at each flap, higher than the flock. birds: how many of the flock still fly.
   flap() {
     const loud = free('flap', 0.05);
@@ -180,6 +189,15 @@ const recipes = {
   chirps(birds) {
     const loud = birds && free('chirps', (0.6 + 1.2 * Math.random()) / (1 + Math.sqrt(birds)));
     if (loud) chirp({ gain: 0.07 * loud, side: 1.4 * Math.random() - 0.7 });
+  },
+  // Rocket: the engines on the pad, then a short push of gas on the other side of where it goes.
+  launch() {
+    if (!free('launch', 1)) return;
+    puff([90, 420], { type: 'lowpass', gain: 0.24, length: 2.6, attack: 0.25 });
+    thud([70, 38], { gain: 0.2, length: 1.4, attack: 0.1 });
+  },
+  thrust(side) {
+    if (free('thrust', 0.1)) puff([1400, 500], { gain: 0.09, length: 0.28, side: side * -0.6, attack: 0.02 });
   },
   bump(birds) {
     if (free('bump', 0.06)) thud([240, 90], { gain: Math.min(0.25, 0.08 * Math.sqrt(birds)), length: 0.08 });

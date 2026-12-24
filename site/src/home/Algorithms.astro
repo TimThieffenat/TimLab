@@ -1,6 +1,7 @@
 ---
 // The NeuroTrain page: every kind of model in the library, each with a small animation.
 // To add one: a scene in scenes/, its name in scenes.js and Scene.astro, and an entry here.
+import Choice from '../demos/Choice.astro';
 import '../demos/controls.css';
 import GuitarString from './GuitarString.astro';
 import Motion from './Motion.astro';
@@ -153,18 +154,16 @@ const slug = (title) => title.toLowerCase().replaceAll(' ', '-');
   <div class="band">
     <Scene name="learning" label="A small neural network learns to tell two groups of points apart: the ground rises under one group and falls under the other." />
     <form class="choices" autocomplete="off">
-      <fieldset class="pick row">
-        <legend>{t('Shape to learn')}</legend>
+      <Choice as="menu" legend={t('Shape to learn')}>
         {Object.keys(SHAPES).map((shape, n) => (
           <label><input type="radio" name="shape" value={shape} checked={!n} /><span>{t(shape)}</span></label>
         ))}
-      </fieldset>
-      <fieldset class="pick row">
-        <legend>{t('Neurons per layer')}</legend>
+      </Choice>
+      <Choice as="steps" legend={t('Neurons per layer')}>
         {[2, 4, 8, 16].map((count) => (
           <label><input type="radio" name="neurons" value={count} checked={count === 8} /><span>{count}</span></label>
         ))}
-      </fieldset>
+      </Choice>
       <fieldset class="pick row">
         <legend>{t('Hidden layers')}</legend>
         {[1, 2, 3].map((count) => (
@@ -199,6 +198,7 @@ const slug = (title) => title.toLowerCase().replaceAll(' ', '-');
     </div>
   </section>
 ))}
+<div class="birds"><Scene name="birds" label="A flock of birds flies all over the page. It follows the pointer from a distance, and flees when it comes close." /></div>
 <Motion />
 
 <script>
@@ -249,6 +249,13 @@ const slug = (title) => title.toLowerCase().replaceAll(' ', '-');
 </script>
 
 <style>
+  /* The flock flies over the whole screen, behind the text and the drawings, and lets every click through. */
+  .birds { position: fixed; z-index: -1; inset: 0; pointer-events: none; }
+  .birds > :global(figure canvas:not([hidden])) { height: 100vh; aspect-ratio: auto; background: none; }
+  @media (prefers-reduced-motion: reduce) { .birds { display: none; } } /* it would stay still behind the text */
+  /* The page around each letter stays clear when a bird passes behind it. */
+  :global(main:has(.birds)) { text-shadow: 0 0 0.12em var(--sky), 0 0 0.12em var(--sky), 0 0 0.25em var(--sky), 0 0 0.25em var(--sky), 0 0 0.5em var(--sky); }
+  .band, :global(main:has(.birds) :is(.next, .button)) { text-shadow: none; }
   section { margin-bottom: var(--space-xl); }
   p { max-width: 58ch; margin-top: var(--space-s); }
   section:first-of-type { margin-top: var(--space-l); }
@@ -292,5 +299,10 @@ const slug = (title) => title.toLowerCase().replaceAll(' ', '-');
   @media (min-width: 80rem) {
     .list { gap: 0; }
     article + article { margin-top: -2.5rem; }
+  }
+  /* A row too long for a phone goes on under itself. */
+  @media (max-width: 34rem) {
+    .pick.row { display: flex; flex-wrap: wrap; width: auto; }
+    .pick.row label { flex: 1 0 auto; }
   }
 </style>

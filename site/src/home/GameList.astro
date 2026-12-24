@@ -13,8 +13,15 @@ const { t, url } = language(Astro);
         <div class="cube">
           <Title>{data.title}</Title>
           <span>{t(data.summary)}</span>
+          {data.ai && <span class="ai">{t(data.ai[0])}<br />{t(data.ai[1])}</span>}
         </div>
       </a>
     </li>
   ))}
 </ul>
+
+<style>
+  /* What the AI is, then how it learns: the same two lines on every game. */
+  .ai { color: var(--sun); font-size: var(--size-small); line-height: 1.35; }
+  a:is(:hover, :focus-visible) .ai { color: inherit; } /* the tile turns green */
+</style>

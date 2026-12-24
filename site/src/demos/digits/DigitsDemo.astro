@@ -1,7 +1,9 @@
 ---
 // The visitor draws a digit and a convolutional network reads it at every move of the pen, with all it computes on the
 // way drawn beside it. The networks come from workshop/train_digits.py.
+import Choice from '../Choice.astro';
 import '../game.css';
+import '../hoot/bubble.css';
 import { stages } from './stages.js';
 import { language } from '../../language.js';
 
@@ -11,25 +13,30 @@ const size = stages.at(-1)!.model.layers.flatMap(({ weight, bias }: any) => [wei
 ---
 <section class="game digits" aria-labelledby="digits-title">
   <h2 id="digits-title" class="hidden">{t('Draw a digit')}</h2>
-  <p class="score" role="status"><span data-says>{t('It reads a')}</span> <strong data-answer>?</strong> <span data-sure></span></p>
+  <div class="reply">
+    <canvas class="hoot" aria-hidden="true"></canvas>
+    <p class="bubble" role="status"><span data-says>{t('Draw me a digit!')}</span> <strong data-answer></strong> <span data-sure></span></p>
+  </div>
   <div class="stage">
     <canvas class="field" role="img" aria-label={t('A board of 28 by 28 squares that holds the drawing. Beside it, the whole network: four pictures show what the first filters find in it, five smaller ones what the next filters find in those, and lines lead from there to the ten digits.')}></canvas>
     <div class="pad" data-pad></div>
   </div>
-  <div class="side">
+  <div class="under">
     <button type="button" class="button" data-clear>{t('Clear')}</button>
+    <p class="help" data-help set:html={t('Draw<span class="keys">, or press a key from 0 to 9</span><span class="touch"> with your finger</span>. This is the whole network, all {n} numbers of it: <span class="push">green</span> speaks for an answer, <span class="hold">white</span> against.', { n: size })} />
+  </div>
+  <div class="side">
     <ol class="votes" aria-label={t('How sure it is of each digit')}>
       {Array.from({ length: 10 }, (_, digit) => <li data-vote><i></i><span>{digit}</span></li>)}
     </ol>
-    <fieldset class="pick" data-stages>
-      <legend>{t('Training, in digits')}</legend>
+    <Choice as="steps" legend={t('Training, in digits')} data-stages>
       {stages.map(({ seen, score }, i) => (
         <label>
           <input type="radio" name="digits-stage" value={i} checked={i === stages.length - 1} />
           <span><b>{number(seen)}</b><small>{t('{n}% right', { n: number(score, 1) })}</small></span>
         </label>
       ))}
-    </fieldset>
+    </Choice>
     <fieldset class="pick back" data-back>
       <legend>{t('Follow the answer back to')}</legend>
       {[['off', 'Off'], ['second', 'Layer 2'], ['first', 'Layer 1'], ['pixels', 'Pixels']].map(([value, name]) => (
@@ -38,12 +45,12 @@ const size = stages.at(-1)!.model.layers.flatMap(({ weight, bias }: any) => [wei
     </fieldset>
     <label class="least"><span>{t('Hide below')} <b data-least>{t('{n}%', { n: 20 })}</b></span><input type="range" min="0" max="95" step="5" value="20" data-floor /></label>
   </div>
-  <p class="help" data-help set:html={t('Draw<span class="keys">, or press a key from 0 to 9</span><span class="touch"> with your finger</span>. This is the whole network, all {n} numbers of it: <span class="push">green</span> speaks for an answer, <span class="hold">white</span> against. Follow the answer back to see where it comes from.', { n: size })} />
 </section>
 
 <script>
   import { gameSounds } from '../../sounds.js';
   import { t } from '../../translate.js';
+  import { createPortrait } from '../hoot/portrait.js';
   import { watchVisible } from '../scene.js';
   import { createReader, shares } from './cnn.js';
   import { createWriter, ink, placing, prepared } from './pen.js';
@@ -63,6 +70,7 @@ const size = stages.at(-1)!.model.layers.flatMap(({ weight, bias }: any) => [wei
   const votes = [...root.querySelectorAll<HTMLElement>('[data-vote]')].map((row) => ({ row, bar: row.querySelector('i')! }));
   const floor = find<HTMLInputElement>('[data-floor]');
   const view = createDigitsView(canvas, stages.at(-1)!.model);
+  const hoot = createPortrait(find<HTMLCanvasElement>('.hoot'), { head: true });
   const visible = watchVisible([canvas]);
   const sounds = gameSounds(root);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -74,10 +82,18 @@ const size = stages.at(-1)!.model.layers.flatMap(({ weight, bias }: any) => [wei
   let once = false; // a key was pressed: it writes this digit and stops
   let drawing: number | null = null; // the pointer that draws
   let told = -1;
+  let quiet = 0; // the timer that closes the beak of Hoot
 
   let level = root.querySelector<HTMLInputElement>('[name=digits-back]:checked')?.value ?? 'off'; // how far back the answer is followed
 
   const write = (element: Element, text: string) => { if (element.textContent !== text) element.textContent = text; };
+
+  function act(mood: string) {
+    if (!hoot || (mood !== 'talk' && hoot.mood === mood)) return;
+    clearTimeout(quiet);
+    hoot.mood = mood;
+    if (mood === 'talk') quiet = window.setTimeout(() => (hoot.mood = 'idle'), 1200);
+  }
 
   function look() {
     const picture = prepared(strokes);
@@ -89,15 +105,19 @@ const size = stages.at(-1)!.model.layers.flatMap(({ weight, bias }: any) => [wei
     const heat = level === 'off' || empty ? new Float64Array(picture.length) : project(trace(stages[stage].model, picture, layers, best, level), placing(strokes));
     view?.warm(heat.map((value) => (value * 100 >= Number(floor.value) ? value : 0)));
     says.parentElement!.ariaLive = writer && !once ? 'off' : 'polite'; // screen readers leave alone what the page writes by itself
-    write(says, empty ? t('Waiting for ink') : parts[best] > 0.6 ? t('It reads a') : t('It hesitates, maybe a'));
-    write(answer, empty ? '?' : String(best));
+    const certain = parts[best] > 0.6;
+    write(says, empty ? t('Draw me a digit!') : best === 8 ? (certain ? t('It’s an') : t('Maybe an')) : certain ? t('It’s a') : t('Maybe a'));
+    write(answer, empty ? '' : String(best));
     write(sure, empty ? '' : t('{n}% sure', { n: Math.floor(parts[best] * 100) }));
     votes.forEach(({ row, bar }, digit) => {
       bar.style.transform = `scaleY(${empty ? 0 : parts[digit]})`;
       row.classList.toggle('best', !empty && digit === best);
     });
-    if (!empty && told !== best && parts[best] > 0.6) sounds.light(told = best);
     if (empty) told = -1;
+    if (empty || !certain) return act(empty ? 'idle' : 'think');
+    if (told !== best) sounds.light(told = best);
+    else if (hoot?.mood !== 'think') return;
+    act('talk');
   }
 
   function clear() {
@@ -169,6 +189,9 @@ const size = stages.at(-1)!.model.layers.flatMap(({ weight, bias }: any) => [wei
       view.draw(0);
       const { left, top, right, bottom } = view.place();
       Object.assign(pad.style, { left: `${left * 100}%`, top: `${top * 100}%`, width: `${(right - left) * 100}%`, height: `${(bottom - top) * 100}%` });
+      const button = find('[data-clear]'); // as wide as the board, right under it
+      Object.assign(button.style, { marginLeft: pad.style.left, width: pad.style.width });
+      button.style.setProperty('--board-bottom', `${bottom * canvas.clientHeight}px`);
     };
     new ResizeObserver(settle).observe(canvas);
 
@@ -194,27 +217,30 @@ const size = stages.at(-1)!.model.layers.flatMap(({ weight, bias }: any) => [wei
 
 <style>
   .digits {
-    grid-template: 'stage score' auto 'stage side' 1fr 'help side' auto / minmax(0, calc(2 * (100vh - 14rem))) minmax(18rem, 22rem); /* all of it shows under the title */
+    grid-template: 'stage reply' auto 'stage side' auto 'under side' 1fr / minmax(0, calc(2 * (100vh - 14rem))) minmax(18rem, 22rem); /* all of it shows under the title */
     gap: 1rem clamp(1rem, 2.5vw, 2.5rem);
   }
-  .help { grid-area: help; max-width: 62ch; }
+  .under { grid-area: under; display: flex; gap: 1.1rem; align-items: start; margin-top: -0.6rem; } /* the canvas already leaves room under the board */
+  .under .button { flex: none; width: 50%; min-height: 3.5rem; font-size: 1.2rem; text-align: center; }
+  .help { max-width: 62ch; }
   .stage { grid-area: stage; position: relative; }
   .digits .field { aspect-ratio: 2; }
   .pad { position: absolute; cursor: crosshair; touch-action: none; }
   .digits .side { grid-area: side; justify-items: stretch; gap: 1rem; max-width: none; }
-  .side .button { justify-self: start; }
-  .score { grid-area: score; display: flex; flex-wrap: wrap; gap: 0 0.6rem; align-items: baseline; min-height: 4rem; }
-  .score strong { min-width: 1ch; }
+  .reply { grid-area: reply; display: flex; gap: 1rem; align-items: center; min-height: 6.5rem; } /* the same height whatever Hoot says */
+  .hoot { flex: none; width: 6.25rem; aspect-ratio: 1; }
+  .bubble { flex: 1; align-self: stretch; align-content: center; font-size: 1.35rem; }
+  .bubble strong { color: var(--sun); font-size: 2.5rem; line-height: 1; }
+  .bubble [data-sure] { display: block; font: 1rem var(--text); }
 
   .votes { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 0.4rem; margin: 0; padding: 0; list-style: none; text-align: center; font-weight: 700; }
-  .votes i { display: block; height: 4rem; margin-bottom: 0.2rem; background: var(--steel); transform-origin: bottom; }
-  .votes li { background: linear-gradient(var(--night), var(--night)) top / 100% 4rem no-repeat; }
+  .votes i { display: block; height: 2.5rem; margin-bottom: 0.2rem; background: var(--steel); transform-origin: bottom; }
+  .votes li { background: linear-gradient(var(--night), var(--night)) top / 100% 2.5rem no-repeat; }
   .best { color: var(--sun); }
   .best i { background: var(--sun); }
 
-  .pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
 
-  .back { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .back { display: grid; gap: 0.4rem; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .least { display: flex; gap: 1rem; align-items: center; }
   .least span { white-space: nowrap; }
   .least b { display: inline-block; min-width: 3ch; }
@@ -222,11 +248,18 @@ const size = stages.at(-1)!.model.layers.flatMap(({ weight, bias }: any) => [wei
   .least:has(:disabled) { opacity: 0.5; }
 
   @media (max-width: 72rem) { /* the answer stays in sight above the board */
-    .digits { grid-template: 'score' auto 'stage' auto 'side' auto 'help' auto / minmax(0, 1fr); }
+    .digits { grid-template: 'reply' auto 'stage' auto 'under' auto 'side' auto / minmax(0, 1fr); }
     .digits .side { max-width: 40rem; }
   }
-  @media (max-width: 26rem) { .pick { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 26rem) {
+    .hoot { width: 5rem; }
+    .bubble { padding-inline: 0.75rem; font-size: 1.2rem; }
+    .back { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
   @media (max-width: 40rem) {
-    .digits .field { aspect-ratio: 28 / 51; }
+    .digits .field { aspect-ratio: 28 / 58; }
+    .under { display: contents; }
+    .under .button { grid-area: stage; position: relative; align-self: start; aspect-ratio: 28 / 6; max-height: 5rem; margin-top: calc(var(--board-bottom, 50%) + 0.5rem); } /* over the canvas, between the board and the network */
+    .help { grid-area: under; }
   }
 </style>

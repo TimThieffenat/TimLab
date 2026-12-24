@@ -4,8 +4,8 @@
 //   stage.look(5, 5, 11, 0.4);                           look at (5, 5), 11 tiles wide, tilted by 0.4 radians
 //   stage.render(canvas);                                once per frame, any canvas sized with CSS
 // Set stage.scene.background to null to let the page show through.
-// createStage(10, 512, { bloom: 0.6, daylight: 0.4 }) dims the lamps and makes neon() spill light around it. It needs a
-// background, and costs more to draw. It also shades corners and whatever touches something else, and softens the
+// createStage(10, 512, { bloom: 0.6, daylight: 0.4 }) dims the lamps and makes neon() spill light around it. It
+// costs more to draw. It also shades corners and whatever touches something else, and softens the
 // brightest colors. vignette: 0.3 also darkens its corners. dusk: 1 is the light just after sunset: dark, violet in the shade,
 // rose where the sun was, and soft shafts that come down from the top left. mist: 0.5 lays a thin mist on the ground, half
 // opaque where it is thick: stage.mist.set(x, z, seconds) opens it around a point, and makes it drift.
@@ -283,7 +283,9 @@ const FINISH = {
     uniform mat4 eye; // and from there to the world
     varying vec2 spot;
     void main() {
-      vec3 light = max(texture2D(tDiffuse, spot).rgb, 0.0);
+      vec4 drawn = texture2D(tDiffuse, spot);
+      float solid = clamp(drawn.a, 0.0, 1.0); // less than 1 where the page shows through
+      vec3 light = max(drawn.rgb, 0.0) / max(solid, 0.001);
       float peak = max(light.r, max(light.g, light.b));
       light *= mix(1.0, texture2D(corners, spot).r, depth * (1.0 - smoothstep(0.6, 1.2, peak))); // lamps have no shade
       peak = max(light.r, max(light.g, light.b));
@@ -311,6 +313,7 @@ const FINISH = {
       gl_FragColor = sRGBTransferOETF(vec4(light, 1.0));
       gl_FragColor.rgb *= 1.0 - vignette * smoothstep(0.35, 0.75, distance(spot, vec2(0.5)));
       gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 128.0;
+      gl_FragColor = vec4(gl_FragColor.rgb * solid, solid);
     }`,
 };
 
@@ -407,9 +410,10 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
   scene.background = color('--ink');
   scene.environmentIntensity = 0.45 * daylight;
   const [violet, rose] = ['--dusk', '--ember'].map(color);
-  const sky = new HemisphereLight(new Color(1, 1, 1).lerp(violet, 0.55 * dusk), color('--night').lerp(violet, 0.3 * dusk), 0.8 * daylight * (1 + 0.25 * dusk));
+  const sky = new HemisphereLight(new Color(1, 1, 1).lerp(violet, 0.6 * dusk), color('--night').lerp(violet, 0.35 * dusk), 0.8 * daylight * (1 - 0.1 * dusk));
   scene.add(sky);
-  const sun = new DirectionalLight(new Color(1, 1, 1).lerp(rose, 0.75 * dusk), 2.4 * daylight * (1 - 0.45 * dusk));
+  // At dusk it is the moon: pale, and strong enough for one side of everything to stand out from the other.
+  const sun = new DirectionalLight(new Color(1, 1, 1).lerp(violet, 0.3 * dusk).lerp(rose, 0.2 * dusk), 2.4 * daylight * (1 + 0.25 * dusk));
   sun.position.set(size * 0.5 - 6, 12, size * 0.5 - 5);
   sun.target.position.set(size / 2, 0, size / 2);
   sun.castShadow = true;
@@ -589,7 +593,7 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
   }
 
   look(...view);
-  return { scene, camera, sun, sky, mist: finish?.uniforms.open.value, look, render, dispose };
+  return { scene, camera, sun, sky, mist: finish?.uniforms.open.value, shafts: finish?.uniforms.shafts.value, look, render, dispose };
 }
 
 // Skips the drawing of canvases that are off screen.

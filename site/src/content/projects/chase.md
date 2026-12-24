@@ -1,6 +1,7 @@
 ---
 title: Cat and Mouse
-summary: A cat and a mouse learn to chase and to escape, one against the other.
+summary: "A cat and a mouse, trained one against the other, chase and escape in a closed room."
+ai: ["Two neural networks", "Evolution strategy"]
 kind: AI
 order: 14
 demo: chase

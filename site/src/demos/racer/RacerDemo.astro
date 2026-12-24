@@ -1,6 +1,6 @@
 ---
 import '../game.css';
-import { networkIcon, sightIcon } from '../icons.js';
+import { networkIcon } from '../icons.js';
 import { language } from '../../language.js';
 import Victory from '../Victory.astro';
 
@@ -57,14 +57,10 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
         </details>
       </div>
       <button type="button" class="button" data-more aria-expanded="false">{t('More settings')}</button>
-      <label class="extra">
-        <span>{t('What AIs see')}</span>
-        <select data-sight title={t('Show it around your car')}>
-          <button type="button"><selectedcontent></selectedcontent></button>
-          <option value="0"><Fragment set:html={sightIcon(0)} /> {t('Off')}</option>
-          {[8, 12, 20, 32].map((rays) => <option value={rays}><Fragment set:html={sightIcon(rays)} /> {t('{n} lines', { n: rays })}</option>)}
-        </select>
-      </label>
+      <div class="extra">
+        <span aria-hidden="true">{t('What AIs see')}</span>
+        <button type="button" class="button" data-sight aria-pressed="false" aria-label={t('What AIs see')}>{t('Lines off')}</button>
+      </div>
       {trained.length > 0 && <label class="extra"><span>{t('Network of')}</span> <select data-watched><button type="button"><selectedcontent></selectedcontent></button></select></label>}
     </div>
     <div class="notes">
@@ -105,13 +101,15 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   import { number, t } from '../../translate.js';
   import { runClock } from '../clock.js';
   import { holdDirections } from '../keys.js';
+  import { showMarks } from '../marks.js';
   import { createNetworkView } from '../network.js';
   import { bestAction } from '../neurotrain.js';
   import { watchVisible } from '../scene.js';
   import { createVictory } from '../victory.js';
   import { botAction } from './bots.js';
-  import { oval, Racer, STEP_MS } from './game.js';
+  import { Racer, STEP_MS } from './game.js';
   import { labels } from './labels.js';
+  import { marks } from './marks.js';
   import { createRacerView } from './view.js';
 
   const root = document.querySelector<HTMLElement>('.racer')!;
@@ -121,9 +119,14 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   const status = find('[data-status]');
   const seconds = (steps: number) => number((steps * STEP_MS) / 1000, 1);
 
-  const sight = find<HTMLSelectElement>('[data-sight]');
-  const newGame = (track?: Racer['track'], rays = Number(sight.value) || 20) => new Racer(Math.random, track, true, rays);
-  sight.addEventListener('change', () => (game.oval = oval(Number(sight.value) || 20)));
+  const RAYS = 20; // the lines around the visitor's own car
+  const sight = find<HTMLButtonElement>('[data-sight]');
+  const seeing = () => sight.getAttribute('aria-pressed') === 'true';
+  const newGame = (track?: Racer['track'], rays = RAYS) => new Racer(Math.random, track, true, rays);
+  sight.addEventListener('click', () => {
+    sight.setAttribute('aria-pressed', String(!seeing()));
+    sight.textContent = t(seeing() ? 'Lines on' : 'Lines off');
+  });
   let game = newGame();
   let before = position(game);
   let playing = false;
@@ -359,6 +362,13 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     if (watching && !racing) start.textContent = t('Race again');
   }
 
+  if (view) {
+    showMarks(canvas, () => network, (spot: any) => {
+      const rival = rivals[spied()];
+      const car = view.cars()[spied() + 1];
+      return rival && marks(spot, rival.game.oval, { x: car.position.x, y: car.position.z, angle: -car.rotation.y });
+    });
+  }
   const spied = () => rivals.findIndex(({ index }) => watched && index === Number(watched.value));
 
   function follow() {
@@ -417,7 +427,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     // The visitor's car, and the AI whose network is showing.
     const other = spied() + 1; // 0 when there is none
     const followed = watching ? other : 0;
-    const seen = Number(sight.value) ? [...new Set([followed, other])] : [];
+    const seen = seeing() ? [...new Set([followed, other])] : [];
     const close = !calm && (followed ? racing && !rivals[followed - 1].game.done : playing);
     view.draw({ seen, followed, before, game, action, rivals, progress: racing ? progress : 1, close, elapsed });
   }
@@ -433,8 +443,8 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   .notes p { margin: 0; }
   .watching :is(.pedals, .keys, .touch) { display: none; }
   .menus { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.4rem; align-items: end; margin-top: 1rem; }
-  .menus > :is(div, label) > span { display: block; margin-bottom: 0.4rem; line-height: 1.4; }
-  summary, select { width: 100%; }
+  .menus > :is(div, label) > span { display: block; margin-bottom: 0.4rem; font: 700 var(--size-body)/1.3 var(--display); }
+  summary, select, .extra .button { width: 100%; }
   [data-more] { display: none; }
   fieldset {
     position: absolute;
@@ -481,11 +491,11 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     .network, .network ~ p { order: 7; }
     .notes { order: 8; margin-top: 0; }
     .field { scroll-margin-top: 0.5rem; }
-    .buttons { display: grid; grid-template-columns: 1fr 1fr; }
-    .buttons :global(button), [data-more] { min-width: 0; padding: 0 0 0 1.55rem; font-size: 0.9rem; white-space: nowrap; }
+    [data-more] { padding-inline: 1.65rem 0.5rem; white-space: nowrap; }
+    .menus :is(select, summary) { padding-left: 0.5rem; }
     .status:empty { display: none; }
     .driving :is([data-new], [data-watch]) { display: none; }
-    .menus { grid-auto-flow: row; grid-template-columns: 1fr 1fr; margin-top: 0; }
+    .menus { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr) auto; margin-top: 0; }
     .menus [data-more] { display: block; }
     .menus:not(.open) .extra { display: none; }
     summary { gap: 0.3rem; }

@@ -1,6 +1,7 @@
 ---
 title: Flappy
-summary: A genetic algorithm evolves 100 birds to fly as far as they can.
+summary: "A population of 100 birds learns to fly through the gates, generation after generation."
+ai: ["One neural network per bird", "Genetic algorithm"]
 kind: AI
 order: 8
 demo: flappy

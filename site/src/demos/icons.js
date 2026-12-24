@@ -11,11 +11,3 @@ export function networkIcon(hidden) {
   return svg(columns.length * 11 - 5, `<path stroke-width=".5" opacity=".6" d="${lines.map(([a, b, c, d]) => `M${a} ${b}L${c} ${d}`).join('')}"/>${
     dots.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.7" fill="currentColor" stroke="none"/>`).join('')}`);
 }
-
-// Lines of sight around a car. None: a closed eye.
-export function sightIcon(count) {
-  if (!count) return svg(26, '<path d="M3 8q10 9 20 0M7 11l-2 3M13 12.500v3.500M19 11l2 3"/>');
-  const ends = Array.from({ length: count }, (_, n) => [13 + 12 * Math.cos((n / count) * 2 * Math.PI), 10 + 9 * Math.sin((n / count) * 2 * Math.PI)]);
-  return svg(26, `<path stroke-width=".8" d="${ends.map(([x, y]) => `M13 10L${x.toFixed(1)} ${y.toFixed(1)}`).join('')}"/>`);
-}
-

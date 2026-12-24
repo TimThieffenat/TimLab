@@ -1,6 +1,7 @@
 ---
 title: Pong
-summary: Deep Q-learning teaches an AI to win every point, by playing against itself.
+summary: "An AI that learned Pong by playing against itself. Take the other paddle."
+ai: ["Neural network", "Reinforcement learning (DQN)"]
 kind: Game
 order: 5
 demo: pong

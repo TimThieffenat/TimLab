@@ -8,7 +8,7 @@ Le tableau a quatre nombres par case, un pour chaque direction. Le labyrinthe de
 
 Seule la sortie donne une récompense, donc le premier nombre qui grandit est celui juste avant elle. À la partie suivante, la case d’avant apprend de sa voisine, et ainsi de suite. La bonne nouvelle remonte le labyrinthe, d’environ une case par partie, jusqu’au départ.
 
-Tous les autres pas coûtent un tout petit peu. Cela suffit pour que le cube se lasse des cases qui ne mènent nulle part, et essaie les autres.
+Tous les autres pas coûtent un tout petit peu. Cela suffit pour que le serpent se lasse des cases qui ne mènent nulle part, et essaie les autres.
 
 ## Vous, dans le noir
 

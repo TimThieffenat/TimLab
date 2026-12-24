@@ -2,9 +2,11 @@
 export default {
   'Draw a digit': 'Dessinez un chiffre',
   Clear: 'Effacer',
-  'It reads a': 'Il lit un',
-  'It hesitates, maybe a': 'Il hésite, peut-être un',
-  'Waiting for ink': 'En attente d’encre',
+  'It’s a': 'C’est un',
+  'It’s an': 'C’est un',
+  'Maybe a': 'Peut-être un',
+  'Maybe an': 'Peut-être un',
+  'Draw me a digit!': 'Dessinez-moi un chiffre\u00a0!',
   '{n}% sure': 'sûr à {n}\u00a0%',
   '{n}% right': '{n}\u00a0% justes',
   'A board of 28 by 28 squares that holds the drawing. Beside it, the whole network: four pictures show what the first filters find in it, five smaller ones what the next filters find in those, and lines lead from there to the ten digits.': 'Un tableau de 28 cases sur 28 qui porte le dessin. À côté, le réseau entier\u00a0: quatre images montrent ce que les premiers filtres y trouvent, cinq plus petites ce que les filtres suivants trouvent dans celles-ci, et des lignes mènent de là aux dix chiffres.',
@@ -15,7 +17,7 @@ export default {
   Pixels: 'Pixels',
   'Hide below': 'Cacher sous',
   'This page needs 3D graphics, which this browser has turned off.': 'Cette page a besoin de la 3D, qui est désactivée dans ce navigateur.',
-  'Draw<span class="keys">, or press a key from 0 to 9</span><span class="touch"> with your finger</span>. This is the whole network, all {n} numbers of it: <span class="push">green</span> speaks for an answer, <span class="hold">white</span> against. Follow the answer back to see where it comes from.': 'Dessinez<span class="keys">, ou appuyez sur une touche de 0 à 9</span><span class="touch"> avec le doigt</span>. Voici le réseau entier, avec ses {n} nombres\u00a0: le <span class="push">vert</span> parle pour une réponse, le <span class="hold">blanc</span> contre. Remontez la réponse pour voir d’où elle vient.',
+  'Draw<span class="keys">, or press a key from 0 to 9</span><span class="touch"> with your finger</span>. This is the whole network, all {n} numbers of it: <span class="push">green</span> speaks for an answer, <span class="hold">white</span> against.': 'Dessinez<span class="keys">, ou appuyez sur une touche de 0 à 9</span><span class="touch"> avec le doigt</span>. Voici le réseau entier, avec ses {n} nombres\u00a0: le <span class="push">vert</span> parle pour une réponse, le <span class="hold">blanc</span> contre.',
   // The AI
   'A convolutional neural network, made for pictures. Small filters slide over the drawing and light up where they find their pattern. A last layer weighs what they found, and gives a score to each digit.': 'Un réseau de neurones convolutif, fait pour les images. De petits filtres glissent sur le dessin et s’allument là où ils trouvent leur motif. Une dernière couche pèse ce qu’ils ont trouvé, et donne un score à chaque chiffre.',
   'From examples with their answers: 55,000 digits written by hand and 2,000 that I added, each shown about 35 times. After each group of 50, it compares its answers with the right ones and corrects itself a little. This is called supervised learning.': 'À partir d’exemples avec leurs réponses\u00a0: 55\u00a0000 chiffres écrits à la main et 2\u00a0000 que j’ai ajoutés, montrés chacun environ 35 fois. Après chaque groupe de 50, elle compare ses réponses aux bonnes et se corrige un peu. C’est ce qu’on appelle l’apprentissage supervisé.',

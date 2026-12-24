@@ -1,16 +1,17 @@
-// Draws Flappy in 3D, seen from the side: a flock of small crested birds above a forest, at dusk. The rules are in
+// Draws Flappy in 3D, seen from the side: a flock of small robot owls above a forest, at dusk. The rules are in
 // game.js: nothing here changes them.
 //   const view = createFlappyView(canvas, 101);        room for 101 birds, or null without 3D support
 //   view.setFlock(shades);                             a new flight; one shade per bird, from 0 (steel) to 1 (green)
 //   view.draw({ before, flock, progress, elapsed, leader, you });
 //   view.birdAt(event, flock);                         the bird under the pointer, or -1
 import {
-  AdditiveBlending, BufferGeometry, CircleGeometry, ConeGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Euler, ExtrudeGeometry, Float32BufferAttribute, Fog, Group,
-  InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Object3D, Quaternion, Shape, SphereGeometry, Vector3,
+  AdditiveBlending, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Euler, ExtrudeGeometry, Float32BufferAttribute, Fog, Group,
+  InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, Object3D, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector2, Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { color, createStage, drawnTexture, glow, metal, neon, paint, worn } from '../scene.js';
+import { color, createStage, glow, metal, neon, paint, worn } from '../scene.js';
+import { moon } from '../moon.js';
 import { mountains, stars, sunset } from '../sky.js';
 import { blades, breeze, bush, feet, foliage, lawn, oak, pine, tuft } from '../trees.js';
 import { GATE, HEIGHT, MAX_FALL } from './game.js';
@@ -30,15 +31,6 @@ const mix = (a, b, share) => a + (b - a) * share;
 // Spreads birds evenly, without a pattern: always the same place for the same bird.
 const scatter = (n, turn) => (n * turn) % 1;
 
-// A round body and a head, blended into one skin: how far a point is from it, negative inside.
-function depth(x, y, z) {
-  const body = (Math.hypot((x + 0.03) / 1.32, (y + 0.03) / 0.98, z / 0.96) - 0.235) * 0.98;
-  const head = Math.hypot(x - 0.2, y - 0.13, z) - 0.185;
-  const rump = Math.hypot((x + 0.3) / 1.9, y - 0.03, z / 1.1) - 0.09;
-  const blend = (a, b, soft) => { const h = Math.max(0, soft - Math.abs(a - b)) / soft; return Math.min(a, b) - h * h * soft * 0.25; };
-  return blend(blend(body, head, 0.09), rump, 0.16);
-}
-
 // Paints a piece: tone(x, y, z) is how light each point is. It multiplies the color of the bird.
 function toned(geometry, tone) {
   const at = geometry.getAttribute('position');
@@ -46,78 +38,118 @@ function toned(geometry, tone) {
   return geometry.setAttribute('color', new Float32BufferAttribute(tones.flatMap((v) => [v, v, v]), 3));
 }
 
-const smooth = (from, to, v) => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
-const [PALE, BACK, CAP] = [1.7, 0.6, 0.1];
+const LEAN = 0.9; // how far its body leans forward to fly
+const SCALE = 0.72; // Hoot stands about 1 tall
+const SHOULDER = [0.13 * SCALE, 0.115 * SCALE, 0.215 * SCALE];
+const [PLATE, DARK] = [0.55, 0.22]; // how light its feathers are, next to its shell
 
-// One feather that starts at the origin and goes out along z.
-function feather(long, wide, thick = 0.012) {
-  const outline = new Shape();
-  outline.moveTo(-wide * 0.3, 0);
-  outline.quadraticCurveTo(-wide * 0.62, long * 0.7, -wide * 0.12, long);
-  outline.quadraticCurveTo(wide * 0.5, long * 0.92, wide * 0.42, long * 0.4);
-  outline.lineTo(wide * 0.3, 0);
-  return new ExtrudeGeometry(outline, { depth: thick, bevelEnabled: false, curveSegments: 3 }).rotateX(Math.PI / 2);
+// A flat feather that hangs from its top.
+function feather(wide, long, thick, bevelEnabled = true) {
+  const shape = new Shape();
+  shape.moveTo(-wide * 0.42, 0);
+  shape.lineTo(wide * 0.42, 0);
+  shape.bezierCurveTo(wide * 0.62, -long * 0.6, wide * 0.3, -long * 0.9, 0, -long);
+  shape.bezierCurveTo(-wide * 0.3, -long * 0.9, -wide * 0.62, -long * 0.6, -wide * 0.42, 0);
+  return new ExtrudeGeometry(shape, { depth: thick, bevelEnabled, bevelSize: thick * 0.5, bevelThickness: thick * 0.5, bevelSegments: 1, curveSegments: bevelEnabled ? 4 : 3 });
 }
 
-// Pieces of a bird that flies toward x. Each one is drawn once for the whole flock.
-export function pieces() {
-  const skin = new SphereGeometry(1, 26, 18);
-  const at = skin.getAttribute('position');
-  const ray = new Vector3();
-  for (let n = 0; n < at.count; n++) { // each point slides out from the middle until it meets the skin
-    ray.fromBufferAttribute(at, n).normalize();
-    let [inside, outside] = [0, 1];
-    for (let tries = 0; tries < 18; tries++) {
-      const half = (inside + outside) / 2;
-      if (depth(0.06 + ray.x * half, 0.03 + ray.y * half, ray.z * half) < 0) inside = half;
-      else outside = half;
+const join = (list) => mergeGeometries(list.map((geometry) => {
+  const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+  return flat.deleteAttribute('uv');
+}));
+
+// Pieces of Hoot, the robot owl of demos/hoot/owl.js, in flight toward x: the same shapes, but far fewer triangles, as each
+// one is drawn once for the whole flock. gaze is how far the head turns to its right, in radians.
+export function pieces(gaze = 0) {
+  // Made like Hoot, looking along z, then turned.
+  const ahead = (list) => join(list).rotateY(Math.PI / 2).scale(SCALE, SCALE, SCALE);
+  const outline = [[0, 0.1], [0.13, 0.105], [0.215, 0.17], [0.262, 0.28], [0.27, 0.38], [0.25, 0.5], [0.205, 0.6], [0.13, 0.655], [0, 0.66]];
+  const widthAt = (y) => {
+    const n = outline.findIndex(([, high]) => high > y);
+    const [[a, low], [b, high]] = [outline[n - 1], outline[n]];
+    return mix(a, b, (y - low) / (high - low));
+  };
+  const lean = (geometry) => geometry.translate(0, -0.38, 0).rotateX(LEAN);
+  const turned = (geometry) => geometry.rotateY(-gaze).translate(0, 0.29, 0.29);
+  const both = (make) => [1, -1].flatMap(make);
+  const even = (geometry, tone) => toned(geometry, () => tone);
+
+  // The breast: rows of small feathers, one over the other, and a lit one in the middle, like a heart.
+  const breast = [];
+  let heart;
+  for (let row = 0; row < 5; row++) {
+    const y = 0.27 + row * 0.066;
+    const count = [5, 6, 7, 6, 5][row];
+    for (let n = 0; n < count; n++) {
+      const aside = (n - (count - 1) / 2) * 0.285;
+      const wide = widthAt(y);
+      const out = wide + 0.016;
+      const one = lean(feather(0.086, 0.11, 0.014, false).rotateX(Math.atan((wide - widthAt(y - 0.1)) / 0.1) - 0.09).rotateY(aside).translate(Math.sin(aside) * out, y, Math.cos(aside) * out));
+      if (row === 2 && n === (count - 1) / 2) heart = one;
+      else breast.push(even(one, (row + n) % 2 ? PLATE : 1));
     }
-    at.setXYZ(n, 0.06 + ray.x * inside, 0.03 + ray.y * inside, ray.z * inside);
   }
-  skin.computeVertexNormals();
-  // A pale chest, a dark cap down to the eyes, and a back in between.
-  toned(skin, (x, y, z) => {
-    const back = mix(PALE, BACK, smooth(-0.06, 0.03, y - 0.1 * smooth(0.1, 0.3, x) + 0.12 * smooth(0, -0.35, x)));
-    return mix(back, CAP, smooth(0.172, 0.19, y + 0.12 * (x - 0.2)) * smooth(-0.02, 0.06, x));
-  });
-  // A forked tail, and a small crest.
-  const tail = [[-0.2, 0.34], [-0.07, 0.27], [0.07, 0.27], [0.2, 0.34]].map(([turn, long], n) => toned(
-    feather(long, 0.1).rotateY(-Math.PI / 2 + turn).rotateZ(-0.12).translate(-0.36, 0.05 - 0.004 * (n % 2), 0),
-    (x) => mix(BACK, CAP, smooth(-0.5, -0.66, x)),
-  ));
-  const crest = [[0.5, 0.19], [0.28, 0.21], [0.05, 0.18]].map(([rise, long], n) => toned(
-    feather(long, 0.09, 0.02).translate(0, 0.01, 0).rotateY(-Math.PI / 2).rotateX(Math.PI / 2).rotateZ(-rise).translate(0.2 - 0.05 * n, 0.285 - 0.012 * n, 0), () => CAP,
-  ));
-  const body = mergeGeometries([skin.toNonIndexed(), ...tail, ...crest]);
+  const tail = [-0.28, 0.28, 0].map((aside) => even(lean(feather(0.13, aside ? 0.3 : 0.34, 0.014).rotateX(0.12).rotateZ(aside * 0.9).translate(aside * 0.16, 0.2, -0.1)), aside ? PLATE : DARK));
 
-  // A wing starts at the shoulder and goes out along z: long feathers fanned out, under two rows of short ones.
-  const row = (count, long, wide, lift, spread, out, tone) => Array.from({ length: count }, (_, n) => {
-    const share = n / (count - 1);
-    return toned(
-      feather(mix(long * 0.62, long, smooth(0, 1, share)), wide).rotateY(mix(-1.5, -spread, share)).translate(mix(0.02, 0.1, share), lift + 0.003 * n, mix(0.02, out, share)),
-      tone,
-    );
-  });
-  const wing = mergeGeometries([
-    ...row(8, 0.46, 0.13, 0, 0.3, 0.3, (x, y, z) => mix(BACK, CAP, smooth(0.34, 0.56, Math.hypot(x - 0.06, z * 0.8)))),
-    ...row(6, 0.27, 0.13, 0.022, 0.35, 0.28, () => 1.25),
-    ...row(5, 0.14, 0.12, 0.042, 0.45, 0.24, () => BACK),
+  // The head: tufts, a brow that comes down to the beak, and a dish around each eye.
+  const eye = (side, geometry) => turned(geometry.rotateY(side * 0.24).translate(side * 0.108, 0.012, 0.163));
+  const disc = (radius, back, long) => new CylinderGeometry(radius, back, long, 20).rotateX(Math.PI / 2);
+  const face = both((side) => [
+    even(eye(side, disc(0.128, 0.1, 0.035)), PLATE),
+    even(turned(feather(0.065, 0.29, 0.016).translate(0, 0, -0.012).rotateX(0.45).rotateZ(side * (Math.PI / 2 + 0.36)).translate(side * 0.004, 0.083, 0.225)), PLATE),
+    even(turned(new ConeGeometry(0.056, 0.2, 5).scale(1, 1, 0.5).rotateX(-0.12).rotateZ(-side * 0.42).translate(side * 0.185, 0.2, 0.005)), 1),
+  ]);
+  const body = ahead([
+    even(lean(new LatheGeometry(outline.map(([x, y]) => new Vector2(x, y)), 24)), 1),
+    even(turned(new SphereGeometry(0.225, 20, 14).scale(1.12, 0.85, 0.92)), 1),
+    ...breast, ...tail, ...face,
   ]);
 
-  const sides = (geometry, x, y, z) => [1, -1].map((side) => geometry.clone().rotateY(side * 0.5).translate(x, y, side * z));
-  const eyes = mergeGeometries([
-    ...sides(new SphereGeometry(0.054, 12, 8).scale(1, 1, 0.5), 0.27, 0.15, 0.142),
+  // A wing starts at the shoulder and goes out along z: long feathers fanned out under a round plate.
+  const wing = join([
+    ...[[0.2, 0.6, -0.1, DARK], [0.2, 0.55, -0.42, DARK], [0.2, 0.47, -0.76, PLATE], [0.19, 0.38, -1.1, PLATE], [0.19, 0.38, -0.2, 1], [0.18, 0.3, -0.7, 1]].map(([wide, long, turn, tone], n) => even(
+      feather(wide, long, 0.014).rotateX(-Math.PI / 2).rotateY(turn).translate(-0.02 * (n % 4), n < 4 ? -0.006 * n : 0.026, 0), tone,
+    )),
+    even(new SphereGeometry(0.082, 14, 10).scale(1.35, 0.7, 1), 1),
+  ]).scale(SCALE, SCALE, SCALE);
+
+  const dark = ahead([
+    lean(new CylinderGeometry(0.15, 0.17, 0.09, 20).translate(0, 0.665, 0)),
+    ...both((side) => [
+      eye(side, disc(0.094, 0.094, 0.05)),
+      // Its feet are folded under the tail.
+      ...[-0.4, 0, 0.4].map((aside) => lean(new ConeGeometry(0.022, 0.13, 6).rotateX(Math.PI - 0.5).rotateY(aside).translate(side * 0.105 + aside * 0.05, 0.1, 0.05))),
+    ]),
+    turned(new ConeGeometry(0.04, 0.14, 4).rotateY(Math.PI / 4).rotateX(Math.PI - 0.32).translate(0, -0.045, 0.25)),
   ]);
-  const dark = mergeGeometries([
-    ...sides(new SphereGeometry(0.045, 12, 8).scale(1, 1, 0.5), 0.28, 0.15, 0.158),
+  const eyes = ahead([
+    heart,
+    ...both((side) => [eye(side, new TorusGeometry(0.069, 0.016, 5, 20).translate(0, 0, 0.032)), eye(side, new SphereGeometry(0.02, 8, 6).translate(side * -0.01, 0, 0.032))]),
   ]);
-  const sparkle = mergeGeometries(sides(new SphereGeometry(0.014, 6, 4), 0.295, 0.168, 0.176));
-  // Two halves, the upper one longer.
-  const beak = mergeGeometries([
-    new ConeGeometry(0.052, 0.19, 8).rotateZ(-Math.PI / 2 - 0.12).scale(1, 0.75, 1).translate(0.44, 0.118, 0),
-    new ConeGeometry(0.042, 0.13, 8).rotateZ(-Math.PI / 2 + 0.1).scale(1, 0.6, 1).translate(0.41, 0.086, 0),
-  ]);
-  return { body, wing, dark, eyes, sparkle, beak };
+  return { body, wing, dark, eyes };
+}
+
+const COATS = {
+  shell: (shade) => metal(shade, { metalness: 0.45, roughness: 0.38, vertexColors: true }),
+  dark: () => paint(color('--ink').multiplyScalar(0.4), { roughness: 0.25 }),
+  eyes: () => new MeshBasicMaterial({ color: color('--sun').multiplyScalar(1.6) }),
+};
+
+// One bird for another scene, facing +x, about 1 long. flap(angle) lifts both wings, in radians.
+export function buildBird(shade) {
+  const { wing, ...rest } = pieces();
+  const bird = new Group();
+  const coat = COATS.shell(shade);
+  for (const [name, shape] of Object.entries(rest)) bird.add(new Mesh(shape, name === 'body' ? coat : COATS[name]()));
+  const wings = [1, -1].map((side) => {
+    const mesh = new Mesh(wing, coat);
+    mesh.position.set(SHOULDER[0], SHOULDER[1], side * SHOULDER[2]);
+    mesh.scale.z = side;
+    return mesh;
+  });
+  bird.add(...wings);
+  bird.traverse((mesh) => { mesh.castShadow = mesh.receiveShadow = true; });
+  return { bird, flap: (angle) => wings.forEach((mesh, n) => { mesh.rotation.x = n ? angle : -angle; }) };
 }
 
 // The forest below. Everything comes back every REPEAT, so it never ends.
@@ -155,7 +187,7 @@ function buildForest() {
   many(pine(), foliage(0.03), 5, -5, -8, 3, 0.4);
   many(oak(), foliage(0.03), 7, -7, -30, 5, 0.45);
   many(bush(), foliage(0.05), 9, -3.2, -6, 2.6, 0.3);
-  many(tuft(), blades(0.12), 260, 4, -5, 0.3, 0.05);
+  many(tuft(), blades(0.12), 700, 4, -13, 0.34, 0.05);
   group.add(feet(trees));
   return group;
 }
@@ -181,30 +213,10 @@ export function createFlappyView(canvas, most) {
     [mountains({ period: RANGE, copies: 3, near: 36, far: 48, height: 6, seed: 3 }), 0.8],
     [mountains({ period: RANGE, copies: 3, near: 42, far: 62, height: 14, seed: 4 }), 0.9],
   ];
-  const face = drawnTexture(256, (ctx) => { // its dark seas, and an edge that turns away from us
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, 256, 256);
-    ctx.filter = 'blur(7px)';
-    ctx.fillStyle = 'rgb(70 66 100 / 0.3)';
-    for (const [x, y, wide, high] of [[92, 84, 34, 28], [146, 74, 26, 20], [172, 104, 24, 26], [70, 130, 26, 38], [104, 142, 20, 16], [186, 142, 15, 19], [120, 196, 22, 11]]) {
-      ctx.beginPath();
-      ctx.ellipse(x, y, wide, high, 0.4, 0, 2 * Math.PI);
-      ctx.fill();
-    }
-    ctx.filter = 'none';
-    const edge = ctx.createRadialGradient(128, 128, 70, 128, 128, 128);
-    edge.addColorStop(0, 'rgb(90 80 140 / 0)');
-    edge.addColorStop(1, 'rgb(90 80 140 / 0.4)');
-    ctx.fillStyle = edge;
-    ctx.fillRect(0, 0, 256, 256);
-  });
-  const moon = new Mesh(new CircleGeometry(1.5, 64), new MeshBasicMaterial({ color: color('--mist'), map: face, fog: false }));
-  moon.position.set(SIZE / 2 + 9, 8, SIZE / 2 - 50);
-  const shine = glow(color('--mist'), 13, 0.3);
-  shine.material.fog = false;
-  shine.position.copy(moon.position).z -= 0.5;
+  const pale = moon(2.3);
+  pale.position.set(SIZE / 2 + 9, 8.8, SIZE / 2 - 50);
   world.add(forest, ...ridges.map(([mesh]) => mesh));
-  scene.add(sunset({ high: 0.14, side: -0.25 }), world, moon, shine, stars(220, 80, 14, 60).translateX(SIZE / 2).translateY(2));
+  scene.add(sunset({ high: 0.14, side: -0.25 }), world, pale, stars(220, 80, 14, 60).translateX(SIZE / 2).translateY(2));
 
   const crowd = (geometry, material, count, shadow = true) => {
     const mesh = new InstancedMesh(geometry, material, count);
@@ -226,19 +238,19 @@ export function createFlappyView(canvas, most) {
   const ends = crowd(new RoundedBoxGeometry(2 * GATE, 0.42, DEEP, 4, 0.08).translate(0, -0.21, 0), worn(metal(color('--steel'), { metalness: 0.45, roughness: 0.4 }), 2.5), 2 * GATES);
   const lights = crowd(new RoundedBoxGeometry(2 * GATE + 0.03, 0.05, DEEP + 0.03, 2, 0.02).translate(0, -0.12, 0), neon(color('--sun'), 1.5), 2 * GATES, false);
 
-  const shape = pieces();
-  const skin = { metalness: 0.1, roughness: 0.55, vertexColors: true };
-  const bodies = crowd(shape.body, metal(0xffffff, skin), most);
-  const wings = crowd(shape.wing, metal(0xffffff, skin), 2 * most);
-  const darks = crowd(shape.dark, paint(color('--ink').multiplyScalar(0.4), { roughness: 0.15 }), most, false);
-  const beaks = crowd(shape.beak, paint(color('--mist'), { roughness: 0.5 }), most, false);
-  const eyes = crowd(shape.eyes, paint(color('--mist'), { emissive: color('--mist'), emissiveIntensity: 0.35, roughness: 0.3 }), most, false);
-  const sparkles = crowd(shape.sparkle, neon(color('--apple'), 1), most, false);
-  const [steel, green, white] = ['--steel', '--sun', '--apple'].map(color);
+  const shape = pieces(0.5); // looking at us as they fly
+  const bodies = crowd(shape.body, COATS.shell(0xffffff), most);
+  const wings = crowd(shape.wing, COATS.shell(0xffffff), 2 * most);
+  const darks = crowd(shape.dark, COATS.dark(), most, false);
+  const eyes = crowd(shape.eyes, COATS.eyes(), most, false);
+  const [green, white] = ['--sun', '--apple'].map(color);
+  const steel = color('--mist').lerp(color('--steel'), 0.45);
+  const [open, out] = [1, 0.14].map((v) => new Color(v, v, v)); // its eyes go out when it falls
   const yourCoat = white.clone().multiplyScalar(0.62); // its chest is lighter than that, and must not glare
   const mint = green.clone().lerp(white, 0.2); // pale, or the birds get lost in the forest
   for (let n = 0; n < most; n++) { // colors must exist before the first picture
     bodies.setColorAt(n, steel);
+    eyes.setColorAt(n, open);
     wings.setColorAt(2 * n, steel);
     wings.setColorAt(2 * n + 1, steel);
   }
@@ -290,11 +302,12 @@ export function createFlappyView(canvas, most) {
   const beat = new Quaternion();
 
   function drawBird(n, x, y, z, tilt, wing, awake) {
-    matrix.compose(spot.set(x, y, z), turn.setFromEuler(whole.set(0, -0.4, tilt)), one);
-    for (const part of [bodies, darks, beaks]) part.setMatrixAt(n, matrix);
-    for (const part of [eyes, sparkles]) part.setMatrixAt(n, awake ? matrix : none); // only a dark line stays when they are shut
+    matrix.compose(spot.set(x, y, z), turn.setFromEuler(whole.set(0, -0.6, tilt)), one);
+    for (const part of [bodies, darks]) part.setMatrixAt(n, matrix);
+    eyes.setMatrixAt(n, matrix);
+    eyes.setColorAt(n, awake ? open : out);
     for (const side of [0, 1]) {
-      wingMatrix.compose(shoulder.set(0, 0.08, side ? -0.17 : 0.17), beat.setFromEuler(whole.set(side ? wing : -wing, 0, 0)), one);
+      wingMatrix.compose(shoulder.set(SHOULDER[0], SHOULDER[1], side ? -SHOULDER[2] : SHOULDER[2]), beat.setFromEuler(whole.set(side ? wing : -wing, 0, 0)), one);
       if (side) wingMatrix.scale(shoulder.set(1, 1, -1));
       wings.setMatrixAt(2 * n + side, wingMatrix.premultiply(matrix));
     }
@@ -326,7 +339,7 @@ export function createFlappyView(canvas, most) {
 
     for (let n = 0; n < most; n++) {
       if (n >= flock.y.length) {
-        for (const part of [bodies, darks, beaks, eyes, sparkles]) part.setMatrixAt(n, none);
+        for (const part of [bodies, darks, eyes]) part.setMatrixAt(n, none);
         wings.setMatrixAt(2 * n, none);
         wings.setMatrixAt(2 * n + 1, none);
         continue;
@@ -350,7 +363,8 @@ export function createFlappyView(canvas, most) {
       }
       drawBird(n, fall.x, fall.y, z, fall.turn, 0.9, false);
     }
-    for (const part of [columns, ends, lights, bodies, wings, darks, beaks, eyes, sparkles]) part.instanceMatrix.needsUpdate = true;
+    for (const part of [columns, ends, lights, bodies, wings, darks, eyes]) part.instanceMatrix.needsUpdate = true;
+    eyes.instanceColor.needsUpdate = true;
 
     if (leader !== followed) path = [];
     followed = leader;

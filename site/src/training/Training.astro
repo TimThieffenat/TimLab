@@ -40,13 +40,20 @@ const shown = history && measures[project] ? measures[project]({ history, stages
     <div class="body">
       <div class="chart">
         <p class="reading" data-reading></p>
+        {shown.map(({ name, names, noise }, i) => (
+          <ul data-legend hidden={i > 0} aria-label={t('Legend')}>
+            {names.map((line, n) => <li><i class={`line-${stepOf(n, names.length)}`} />{line} <b data-value></b></li>)}
+            {!names.length && <li><i />{noise.length ? t('Average around each point') : name}</li>}
+            {noise.length > 0 && <li><i class="noise" />{t('Each measurement')}</li>}
+            <li><i class="moment">1</i>{t('A moment explained in the text')}</li>
+          </ul>
+        ))}
         <svg tabindex="0" role="img" aria-label={t('Training curve. Its numbers are in the table below.')}></svg>
       </div>
-      {shown.map(({ name, names, text, moments }, i) => (
+      {shown.map(({ name, text, moments }, i) => (
         <div class="note" data-story hidden={i > 0}>
           <h3>{name}</h3>
           <p>{text}</p>
-          {names.length > 0 && <ul>{names.map((line, n) => <li><i class={`line-${stepOf(n, names.length)}`} />{line} <b data-value></b></li>)}</ul>}
           <ol>
             {moments.map((moment) => <li><strong>{moment.title}</strong><p>{moment.text}</p></li>)}
           </ol>
@@ -93,11 +100,11 @@ const shown = history && measures[project] ? measures[project]({ history, stages
       const where = points ? t('{name}: {n}', { name: current.xName, n: number(points[0][0]) }) : '';
       reading.textContent = current.names.length ? where : [where, ...values].filter(Boolean).join(', ');
       // With several lines, each value goes next to the name of its line.
-      section.querySelectorAll('.note:not([hidden]) [data-value]').forEach((slot, i) => (slot.textContent = values[i] ?? ''));
+      section.querySelectorAll('[data-legend]:not([hidden]) [data-value]').forEach((slot, i) => (slot.textContent = values[i] ?? ''));
     });
     const choose = (index: number) => {
       current = shown[index];
-      for (const kind of ['story', 'table']) {
+      for (const kind of ['legend', 'story', 'table']) {
         section.querySelectorAll<HTMLElement>(`[data-${kind}]`).forEach((part, i) => (part.hidden = i !== index));
       }
       show(current);
@@ -126,6 +133,7 @@ const shown = history && measures[project] ? measures[project]({ history, stages
   .reading { min-height: 1.6em; text-align: right; font-weight: 700; }
   svg { display: block; width: 100%; height: clamp(19rem, 34vw, 30rem); touch-action: pan-y; }
   svg :global(text) { fill: var(--sky); font: 1rem var(--text); font-variant-numeric: tabular-nums; }
+  svg :global(.axis) { fill: var(--mist); font-weight: 700; }
   svg :global(.grid) { stroke: color-mix(in oklab, var(--steel) 30%, var(--ink)); }
   svg :global(path) { fill: none; stroke: var(--sun); stroke-linejoin: round; stroke-linecap: round; }
   svg :global(.noise) { stroke-width: 1; opacity: 0.35; }
@@ -136,9 +144,12 @@ const shown = history && measures[project] ? measures[project]({ history, stages
   svg :global(.line-1) { stroke: var(--step-1); }
   svg :global(.line-2) { stroke: var(--step-2); }
   svg :global(.line-3) { stroke: var(--step-3); }
-  ul { display: grid; gap: 0.2rem; margin: 1rem 0 0; padding: 0; list-style: none; font-weight: 700; }
+  ul { display: flex; flex-wrap: wrap; gap: 0.2rem 1.5rem; margin: 0 0 0.75rem; padding: 0; list-style: none; font-size: var(--size-small); }
+  ul[hidden] { display: none; }
   b { color: var(--sky); font-variant-numeric: tabular-nums; }
-  i { display: inline-block; width: 1.5rem; height: 3px; margin-right: 0.5rem; vertical-align: middle; }
+  i { display: inline-block; width: 1.5rem; height: 3px; margin-right: 0.5rem; vertical-align: middle; background: var(--sun); }
+  i.noise { height: 1px; opacity: 0.6; }
+  i.moment { width: 20px; height: 20px; border-radius: 50%; background: var(--mist); color: var(--ink); font-size: 0.8rem; font-style: normal; font-weight: 700; line-height: 20px; text-align: center; }
   i.line-0 { background: var(--step-0); }
   i.line-1 { background: var(--step-1); }
   i.line-2 { background: var(--step-2); }

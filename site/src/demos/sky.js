@@ -3,6 +3,7 @@
 //   scene.add(mountains({ period: 60, copies: 3, near: 38, far: 56, height: 12, seed: 1 }));   the same shapes come back every `period`
 //   scene.add(stars(160, 90, 24, 60));                                                       160 of them, over 90 x 24, 60 away
 import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, InstancedMesh, MathUtils, Matrix4, Mesh, Points, PointsMaterial, ShaderMaterial, SphereGeometry, BackSide } from 'three';
+import { openness, rocky } from './rocks.js';
 import { color, driftTexture, haloTexture, paint } from './scene.js';
 
 const { lerp, smoothstep, smootherstep } = MathUtils;
@@ -11,13 +12,13 @@ const AGES = 40; // steps of the erosion
 const WAYS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
 
 // Always the same mountains, so that nobody gets an ugly range.
-const dice = (a, b) => {
+export const dice = (a, b) => {
   const value = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
   return value - Math.floor(value);
 };
 
 // Smooth random heights between 0 and 1, the same again after `around` steps along x.
-function noise(x, z, around) {
+export function noise(x, z, around) {
   const [a, b] = [Math.floor(x), Math.floor(z)];
   const [u, v] = [smootherstep(x - a, 0, 1), smootherstep(z - b, 0, 1)];
   const [left, right] = [a % around, (a + 1) % around];
@@ -131,16 +132,19 @@ export function mountains({ period, copies, near, far, height, seed = 0 }) {
   const rock = night.clone().lerp(steel, 0.16);
   const shade = new Color();
   const colors = new Float32Array(points.length);
+  const cover = new Float32Array(2 * wide * rows);
+  const open = openness(ground, columns, rows, true, 0.12);
   for (let n = 0; n < wide * rows; n++) {
     const at = from(n);
-    const [flat, high, grain] = [normals.getY(n), (ground[at] / top) * height, dice(at, 3) - 0.5];
-    shade.copy(grass).lerp(rock, smoothstep(high + grain, 2, 5));
-    shade.lerp(snow, 0.9 * smoothstep(high + 1.5 * grain, 5, 7.5) * smoothstep(flat, 0.36, 0.54)); // it slides off the cliffs
-    shade.multiplyScalar(lerp(1.3, 0.25, smoothstep(normals.getX(n), -0.5, 0.5))); // light comes from the left
-    shade.toArray(colors, 3 * n);
+    const [high, grain] = [(ground[at] / top) * height, dice(at, 3) - 0.5];
+    shade.copy(grass).lerp(rock, smoothstep(high + grain, 2, 5)).toArray(colors, 3 * n);
+    const uneven = noise((x[at] / columns) * 4 * cells, z[at] * 0.09 + 50, 4 * cells) - 0.5;
+    cover.set([(high - 6.3) / 3.5 + 0.7 * uneven + 0.8 * (1 - open[at]), open[at]], 2 * n); // snow starts lower in the hollows
   }
   land.setAttribute('color', new BufferAttribute(colors, 3));
-  const range = new InstancedMesh(land, paint(0xffffff, { vertexColors: true, roughness: 1, envMapIntensity: 0.4 }), copies);
+  land.setAttribute('cover', new BufferAttribute(cover, 2));
+  const material = rocky(paint(0xffffff, { vertexColors: true, roughness: 1, envMapIntensity: 0.4 }), { top: snow.multiplyScalar(0.85), tile: period / Math.round(period / 6), side: 1, above: 0, depth: 1.4 });
+  const range = new InstancedMesh(land, material, copies);
   for (let n = 0; n < copies; n++) range.setMatrixAt(n, new Matrix4().makeTranslation((n - copies / 2) * period, 0, 0));
   range.frustumCulled = false;
   return range;

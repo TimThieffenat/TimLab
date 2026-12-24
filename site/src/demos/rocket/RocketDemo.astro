@@ -1,0 +1,409 @@
+---
+// A rocket that obeys the voice: go, left, right. A small convolutional network hears the three words in the browser; it
+// comes from workshop/train_rocket.py. The keyboard and the buttons of a phone do the same without a microphone.
+import Choice from '../Choice.astro';
+import '../game.css';
+import { language } from '../../language.js';
+import Victory from '../Victory.astro';
+import { stages } from './stages.js';
+
+const { t, number } = language(Astro);
+---
+<section class="game rocket" aria-labelledby="rocket-title">
+  <div class="play">
+    <div class="screen">
+      <canvas class="field" tabindex="-1" role="img" aria-label={t('A rocket on its launch pad, then in the sky: it climbs by itself, and moves between five lanes to avoid what comes down.')}></canvas>
+      <Victory />
+    </div>
+    <div class="pedals">
+      <button type="button" data-say="left">{t('Left')}</button>
+      <button type="button" data-say="go">{t('Launch')}</button>
+      <button type="button" data-say="right">{t('Right')}</button>
+    </div>
+  </div>
+  <div class="booth">
+    <div class="camera">
+      <canvas class="cabin" role="img" aria-label={t('The pilot, filmed in the cabin: Hoot, a robot owl in the helmet of an astronaut. He is the one you talk to.')}></canvas>
+      <dl class="dials">
+        <div><dt>{t('Speed')}</dt><dd><strong data-speed>0</strong> km/h</dd></div>
+        <div><dt>{t('Altitude')}</dt><dd><strong data-altitude>0</strong> km</dd></div>
+      </dl>
+    </div>
+    <button type="button" class="button" data-mic aria-pressed="false">{t('Turn on the microphone')}</button>
+    <div class="check" data-check hidden>
+      <label>{t('Microphone')} <select data-device></select></label>
+      <p>{t('Loudness')} <i><b data-level></b></i></p>
+      <p data-last>{t('Last word heard: none yet.')}</p>
+    </div>
+  </div>
+  <div class="side">
+    <h2 class="hidden" id="rocket-title">Rocket</h2>
+    <p class="status" data-status role="status">{t('Turn on the microphone, then tell Hoot “go” to launch.')}</p>
+    <div class="hearing">
+      <fieldset class="pick row" data-views>
+        <legend>{t('What it hears')}</legend>
+        <label><input type="radio" name="rocket-view" value="live" checked autocomplete="off" /><span>{t('Live')}</span></label>
+        <label><input type="radio" name="rocket-view" value="last" disabled autocomplete="off" /><span>{t('Last order')}</span></label>
+      </fieldset>
+      <canvas data-hearing tabindex="0" role="application" aria-label={t('The network that listens, at work: the last second of sound, its three layers of filters, and how sure it is of each word.')}></canvas>
+      <ul class="legend">
+        <li><i class="loud"></i>{t('Sound, from quiet to loud')}</li>
+        <li><i class="found"></i>{t('What made it answer, or what a filter found')}</li>
+        <li><i class="for"></i>{t('Pushes toward')}</li>
+        <li><i class="against"></i>{t('Pushes away')}</li>
+        <li><i class="enough"></i>{t('80%, enough to obey')}</li>
+        <li>{t('Each filter has the same axes as the sound.')}</li>
+      </ul>
+      <p data-explain role="status"></p>
+      <p data-example>{t('Three recorded voices pass by while the microphone is off.')}</p>
+    </div>
+    <Choice as="steps" legend={t('Sounds it has learned from')} data-stages>
+      {stages.map(({ seen, live }, i) => (
+        <label>
+          <input type="radio" name="rocket-stage" value={i} checked={i === stages.length - 1} />
+          <span><b>{number(seen)}</b><small>{t('{n}% right', { n: number(live.right) })}</small></span>
+        </label>
+      ))}
+    </Choice>
+    <p class="help">{t('Your voice stays in this page: nothing is recorded or sent.')} <span class="keys">{t('No microphone? Press the space bar to launch, then the left and right arrows.')}</span></p>
+  </div>
+</section>
+
+<script>
+  import voices from '../../data/rocket-voice.json';
+  import { gameSounds } from '../../sounds.js';
+  import { number, t } from '../../translate.js';
+  import { runClock } from '../clock.js';
+  import { color, watchVisible } from '../scene.js';
+  import { createVictory } from '../victory.js';
+  import { createCockpit } from './cockpit.js';
+  import { createEar } from './ear.js';
+  import { altitude, Rocket, SPACE, STEP_MS } from './game.js';
+  import { createHearing } from './hearing.js';
+  import { openMic } from './mic.js';
+  import { stages } from './stages.js';
+  import { createRocketView } from './view.js';
+
+  const root = document.querySelector<HTMLElement>('.rocket')!;
+  const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+  const canvas = find<HTMLCanvasElement>('.field');
+  const button = find<HTMLButtonElement>('[data-mic]');
+  const status = find('[data-status]');
+  const view = createRocketView(canvas);
+  const cabin = find<HTMLCanvasElement>('.cabin');
+  const cockpit = createCockpit(cabin);
+  const visible = watchVisible([canvas, find<HTMLCanvasElement>('[data-hearing]')]);
+  const sounds = gameSounds(root);
+  const victory = createVictory(root);
+
+  let stage = Number(root.querySelector<HTMLInputElement>('[name=rocket-stage]:checked')?.value ?? stages.length - 1); // the browser may remember a choice
+  let game = new Rocket();
+  let before = { x: 0, height: 0 };
+  let ear: ReturnType<typeof createEar> | null = null;
+  let mic: Awaited<ReturnType<typeof openMic>> | null = null;
+  let asking = false; // the browser is asking the visitor
+  let level = 0; // how loud the sound is now
+  let soundAt = 0; // when the microphone last gave any sound at all
+  let best = { share: 0, at: 0 }; // the last word it thought of
+  let endedAt = 0;
+  let record = 0; // in game height
+  try { record = Number(localStorage.getItem('rocket-record')); } catch { /* a browser that keeps nothing: the record lasts as long as the page */ }
+  let zone = '';
+  let talked = 0; // until when Hoot answers the last order
+
+  const write = (element: Element, text: string) => { if (element.textContent !== text) element.textContent = text; };
+  const waiting = () => write(status, mic ? t('Hoot is listening. Say “go” to launch.') : t('Turn on the microphone, then tell Hoot “go” to launch.'));
+
+  function restart() {
+    game = new Rocket();
+    before = { x: 0, height: 0 };
+    zone = '';
+    victory.hide();
+    view?.reset();
+    waiting();
+  }
+
+  // An order, from the voice, a key or a button.
+  function say(word: string) {
+    if (!view) return;
+    if (game.done && (word !== 'go' || performance.now() - endedAt < 900)) return; // not with the word or the key that came too late
+    talked = performance.now() + 700;
+    if (game.done) restart();
+    const launched = game.launched;
+    const lane = game.lane;
+    game.say(word);
+    if (game.launched && !launched) {
+      write(status, t('Lift-off! Now say “left” or “right”.'));
+      sounds.launch();
+    } else if (game.lane !== lane) sounds.thrust(Math.sign(game.lane - lane));
+  }
+
+  const NEWS: Record<string, string> = { plane: 'Planes ahead.', space: 'The air ends here. The sky is black.', satellite: 'Satellites ahead. Orbit is close.' };
+  const WRECKS: Record<string, string> = { parachute: 'You hit a parachute!', plane: 'You hit a plane!', satellite: 'You hit a satellite!' };
+  const high = (height = game.height) => { const km = altitude(height); return number(km, km < 10 ? 1 : 0); };
+
+  // The end of a flight, won or lost. The button, the space bar and the word “go” all start the next one.
+  function showEnd(title: string) {
+    const better = game.height > record;
+    if (better) {
+      record = game.height;
+      try { localStorage.setItem('rocket-record', String(record)); } catch { /* same */ }
+    }
+    victory.show({
+      title,
+      facts: [[t('Altitude'), `${high()} km`], [t('Record'), `${high(record)} km`]],
+      note: `${better ? `${t('New record!')} ` : ''}${t('Say “go” to try again.')}`,
+      button: t('Play again'),
+      next: () => {
+        say('go');
+        canvas.focus({ preventScroll: true });
+      },
+    });
+  }
+
+  function step() {
+    before = { x: game.x, height: game.height };
+    if (game.done) return;
+    game.step();
+    if (game.hit) {
+      endedAt = performance.now();
+      sounds.crash();
+      write(status, t(WRECKS[game.hit.kind]));
+    } else if (game.won) {
+      sounds.won();
+      endedAt = performance.now();
+      showEnd(t('You are in orbit!'));
+    } else {
+      const next = game.obstacles.find(({ height }) => height > game.height)?.kind ?? '';
+      const now = next === 'satellite' && game.height < SPACE ? zone : next;
+      const news = zone === 'plane' && game.height > SPACE ? 'space' : now;
+      if (news !== zone) {
+        if (zone && NEWS[news]) write(status, t(NEWS[news]));
+        zone = news;
+      }
+    }
+  }
+
+  // The network at work, on what the microphone hears or, while it is off, on three recorded voices.
+  const explain = find('[data-explain]');
+  const hearing = createHearing(find('[data-hearing]'), stages[stage].model, (text: string) => write(explain, text));
+  const last = find<HTMLInputElement>('[data-views] [value=last]');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const example = createEar(stages[stage].model, 48000);
+  let moment = 0; // of the recorded voices
+  let wait = 0; // ms before the next one
+  function keep(picture: Float64Array) {
+    hearing.heard(picture);
+    last.disabled = false;
+  }
+  function playExample(elapsed: number) {
+    wait -= elapsed;
+    while (wait <= 0) {
+      wait += 30;
+      example.look(voices[moment], () => {
+        keep(example.picture);
+        wait = 1300; // time to see it
+      });
+      moment = (moment + 1) % voices.length;
+    }
+  }
+  if (still) { // nothing moves by itself: the first word, once
+    while (last.disabled) playExample(30);
+    last.click();
+  }
+  function forgetOrders() {
+    hearing.forget();
+    last.disabled = true;
+    find<HTMLInputElement>('[data-views] [value=live]').click();
+  }
+  find('[data-views]').addEventListener('change', () => hearing.keep(last.checked));
+
+  function drawEar(elapsed: number) {
+    if (ear) hearing.show(ear.picture);
+    else if (!still && !last.checked) {
+      playExample(Math.min(elapsed, 100));
+      hearing.show(example.picture);
+    }
+    hearing.draw(elapsed);
+    if (mic) {
+      find('[data-level]').style.transform = `scaleX(${Math.max(0, Math.min(1, 1 + Math.log10(level + 1e-9) / 4))})`; // full at 1, empty at 0.0001
+      if (!game.launched && performance.now() - soundAt > 2000) write(status, t('No sound comes from this microphone. Choose another one in the list, or check that it is not muted.'));
+    }
+  }
+
+  function closeMic() {
+    mic?.close();
+    mic = ear = null;
+    find('[data-check]').hidden = true;
+    find('[data-example]').hidden = false;
+    button.setAttribute('aria-pressed', 'false');
+    write(button, t('Turn on the microphone'));
+  }
+
+  // Every bit of sound: to the network, and to what tells the visitor that the microphone works.
+  function listenTo(samples: Float32Array) {
+    if (!ear) return;
+    const now = performance.now();
+    const loud = Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length);
+    level = Math.max(loud, level * 0.98);
+    if (loud > 1e-5) {
+      if (now - soundAt > 2000 && !game.launched) waiting();
+      soundAt = now;
+    }
+    ear.feed(samples, (word: string) => {
+      keep(ear!.picture);
+      say(word);
+    });
+    const share = Math.max(...ear.shares.slice(0, 3));
+    if (share > 0.4 && (share > best.share || now - best.at > 1000)) {
+      best = { share, at: now };
+      write(find('[data-last]'), t('Last word heard: {word}, {n}% sure. It takes 80% to obey.', { word: ['go', 'left', 'right'][ear.shares.indexOf(share)], n: number(Math.floor(share * 100)) }));
+    }
+  }
+
+  const REFUSED: Record<string, string> = {
+    NotAllowedError: 'The microphone is blocked. Allow it in the browser, or play with the keys.',
+    NotFoundError: 'No microphone found. You can play with the keys.',
+  };
+  async function listenWith(device?: string) {
+    asking = true;
+    write(status, t('Your browser asks if this page may use the microphone.'));
+    try {
+      const opened = await openMic(listenTo, closeMic, device);
+      closeMic(); // the one before
+      mic = opened;
+      level = 0;
+      soundAt = performance.now();
+      best = { share: 0, at: 0 };
+      forgetOrders();
+      find('[data-example]').hidden = true;
+      ear = createEar(stages[stage].model, mic.rate);
+      button.setAttribute('aria-pressed', 'true');
+      write(button, t('Turn off the microphone'));
+      write(find('[data-last]'), t('Last word heard: none yet.'));
+      find('[data-check]').hidden = false;
+      if (!game.launched) waiting();
+      else write(status, t('Hoot is listening.'));
+      const known = (await navigator.mediaDevices.enumerateDevices()).filter(({ kind }) => kind === 'audioinput');
+      find('[data-device]').replaceChildren(...known.map(({ label, deviceId }) => new Option(label, deviceId, false, deviceId === opened.device)));
+    } catch (error) {
+      console.warn('Microphone:', error);
+      write(status, t(REFUSED[(error as Error).name] ?? 'The microphone does not start. Another program may be using it: close it, or choose another microphone.'));
+    }
+    asking = false;
+  }
+
+  button.addEventListener('click', async () => {
+    if (asking) return;
+    if (mic) {
+      closeMic();
+      if (!game.launched) waiting();
+      return;
+    }
+    await listenWith();
+    canvas.focus({ preventScroll: true }); // or the space bar would press this button again
+  });
+  find('[data-device]').addEventListener('change', async (event) => {
+    if (!asking) await listenWith((event.target as HTMLSelectElement).value);
+    canvas.focus({ preventScroll: true });
+  });
+  // Nobody wants a page that listens from another tab.
+  document.addEventListener('visibilitychange', () => { if (document.hidden && mic) { closeMic(); if (!game.launched) waiting(); } });
+  addEventListener('pagehide', closeMic);
+
+  const KEYS: Record<string, string> = { Space: 'go', ArrowUp: 'go', KeyW: 'go', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
+  addEventListener('keydown', (event) => {
+    const word = KEYS[event.code];
+    if (!word || !view || !visible.has(canvas) || event.ctrlKey || event.metaKey || event.altKey || (event.target as Element).closest('select, input, a, button')) return;
+    event.preventDefault();
+    if (!event.repeat) say(word);
+  });
+  for (const pedal of root.querySelectorAll<HTMLElement>('[data-say]')) pedal.addEventListener('click', () => say(pedal.dataset.say!));
+
+  find('[data-stages]').addEventListener('change', (event) => {
+    stage = Number((event.target as HTMLInputElement).value);
+    ear?.setModel(stages[stage].model);
+    example.setModel(stages[stage].model);
+    hearing.setModel(stages[stage].model);
+    canvas.focus({ preventScroll: true });
+  });
+
+  if (!view) {
+    for (const control of root.querySelectorAll<HTMLButtonElement>('button, input')) control.disabled = true;
+    write(status, t('This game needs 3D graphics, which this browser has turned off.'));
+  } else {
+    runClock({
+      stepMs: STEP_MS,
+      isPlaying: () => visible.has(canvas) && !victory.open,
+      step,
+      draw(progress: number, elapsed: number) {
+        if (visible.size) drawEar(elapsed); // on a phone, the network is seen without the game
+        if (!visible.has(canvas)) return;
+        if (game.hit && !victory.open && performance.now() - endedAt > 900) showEnd(t(WRECKS[game.hit.kind])); // once the explosion is seen
+        view.draw({ before, game, progress, elapsed });
+        write(find('[data-altitude]'), high());
+        write(find('[data-speed]'), number(Math.round(game.velocity / 20) * 20));
+        cockpit?.draw(elapsed, {
+          mood: game.hit ? 'sad' : game.won ? 'happy' : performance.now() < talked ? 'talk' : 'idle',
+          look: [0.5 * Math.max(-1, Math.min(1, game.lane - game.x)), 0],
+          listens: Boolean(mic),
+          shake: Number(game.launched && !game.done),
+          dark: Math.min(1, game.height / SPACE),
+        });
+      },
+    });
+  }
+</script>
+
+<style>
+  .rocket { grid-template: auto 1fr / auto minmax(18rem, 1fr); }
+  .play { grid-row: 1 / 3; }
+  .rocket .field { width: auto; max-width: 100%; height: clamp(24rem, 100vh - 13rem, 50rem); aspect-ratio: 4 / 5; } /* as wide as the five lanes */
+  .field:focus { outline: 0; } /* only there to receive the keys */
+  .dials { display: grid; grid-template-columns: 1fr 1fr; margin: 0; padding: 0.4rem 0.8rem 0.5rem; background: var(--night); }
+  .dials dt { font-size: 1rem; }
+  .dials dd { margin: 0; line-height: 1.2; white-space: nowrap; }
+  .dials strong { color: var(--sun); font: 800 var(--size-part)/1.1 var(--display); font-variant-numeric: tabular-nums; }
+  .cabin { display: block; width: 100%; height: clamp(9rem, 26vh, 15rem); }
+  .rocket .side { justify-items: stretch; }
+  .booth .button { width: 100%; margin-top: 0.4rem; }
+  .check { display: grid; gap: 0.35rem; margin-top: 0.75rem; }
+  .check p { margin: 0; }
+  .check select { width: 100%; }
+  .check i { display: block; height: 0.6rem; background: var(--night); }
+  .check b { display: block; height: 100%; background: var(--sun); transform: scaleX(0); transform-origin: left; }
+  .check[hidden] { display: none; }
+  .rocket .status { min-height: 3em; }
+
+  .rocket .side { max-width: none; }
+  .hearing { display: grid; gap: 0.75rem; }
+  .hearing canvas { display: block; width: 100%; height: 460px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1.25rem; margin: 0; padding: 0; list-style: none; font-size: 0.95rem; }
+  .legend li { display: flex; gap: 0.5rem; align-items: center; }
+  .legend i { flex: none; width: 1.5rem; height: 0.8rem; }
+  .loud { background: linear-gradient(90deg, var(--night), var(--mist)); }
+  .found { background: linear-gradient(90deg, var(--green), var(--sun)); }
+  .legend :is(.for, .against) { height: 3px; background: var(--sun); }
+  .legend .against { background: var(--mist); }
+  .legend .enough { width: 2px; height: 1rem; background: var(--apple); }
+  .hearing p { margin: 0; max-width: 46rem; }
+  [data-explain] { min-height: 4.6em; }
+
+
+  @media (min-width: 88rem) { /* the network in sight while one plays */
+    .booth { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 0 1.25rem; align-content: start; }
+    .camera { grid-row: 1 / 3; }
+    .booth { grid-template-rows: auto 1fr; }
+    .booth .button { margin-top: 0; }
+    .rocket .status { min-height: 1.6em; }
+  }
+
+  @media (max-width: 60rem) {
+    .rocket { grid-template: none / minmax(0, 1fr); }
+    .play { grid-row: auto; }
+    .cabin { height: max(20vh, 9rem); }
+    .booth { order: -1; }
+    .play { justify-self: center; }
+    .rocket .field { height: min(110vw, 52vh); }
+  }
+</style>

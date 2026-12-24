@@ -1,0 +1,26 @@
+---
+// One setting of a game, with as little on the page as it needs. The options in the slot are radio buttons either way:
+// as="steps": values that follow each other (speed, size, training), one at a time between − and +;
+// as="menu": a list of names, closed on the chosen one;
+// nothing: two or three options, all visible.
+import { language } from '../language.js';
+
+const { t } = language(Astro);
+const { as, legend, class: name, ...rest } = Astro.props;
+---
+<fieldset class:list={['pick', as ?? 'row', name]} {...rest}>
+  <legend>{legend}</legend>
+  {as === 'steps' ? (
+    <div class="values">
+      <button type="button" class="less" aria-label={`${legend}: ${t('previous')}`}>−</button>
+      <slot />
+      <button type="button" class="more" aria-label={`${legend}: ${t('next')}`}>+</button>
+    </div>
+  ) : as === 'menu' ? (
+    <div class="values">
+      <slot />
+      <button type="button" class="open" aria-expanded="false" aria-label={`${legend}: ${t('show the list')}`}></button>
+    </div>
+  ) : <slot />}
+</fieldset>
+<script>import './choice.js';</script>

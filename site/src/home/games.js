@@ -1,5 +1,5 @@
 // The games of the home page. They use the rules and the views of demos/, and play by themselves:
-// Snake, Walker, Flappy, Maze, Digits, Parkour, Mover and Cat and Mouse with their trained AIs, Pong and Racer with simple drivers.
+// Snake, Walker, Flappy, Maze, Digits, Parkour, Mover, Cat and Mouse and Hoot with their trained AIs, Pong, Racer and Rocket with simple drivers.
 // Each one takes its canvas and returns { stepMs, step(), draw(progress, elapsed) }, or null without 3D support.
 import snakeAI from '../data/snake/00200.json';
 import parkourAI from '../data/timelines/parkour.json';
@@ -30,11 +30,16 @@ import { createPongView } from '../demos/pong/view.js';
 import { botAction } from '../demos/racer/bots.js';
 import { Racer, STEP_MS } from '../demos/racer/game.js';
 import { createRacerView } from '../demos/racer/view.js';
+import { play as guess, questions, read, trees, truth } from '../demos/hoot/forest.js';
+import { createHootView } from '../demos/hoot/view.js';
+import { Rocket, STEP_MS as ROCKET_MS } from '../demos/rocket/game.js';
+import { createRocketView } from '../demos/rocket/view.js';
 import { color } from '../demos/scene.js';
 import { Snake } from '../demos/snake/game.js';
 import { createSnakeView } from '../demos/snake/view.js';
 import { STEP_MS as WALKER_MS, Walker } from '../demos/walker/game.js';
 import { createWalkerView } from '../demos/walker/view.js';
+import { aquarium } from './aquarium.js';
 
 const REST = 8; // steps between the end of a game and the next one
 const mix = (a, b, share) => a + (b - a) * share;
@@ -301,5 +306,63 @@ function chase(canvas) {
   };
 }
 
+// Nobody speaks here: the rocket is told where the way is free.
+function rocket(canvas) {
+  const view = createRocketView(canvas);
+  if (!view) return null;
+  let game, before, wait;
+  const restart = () => {
+    game = new Rocket();
+    [before, wait] = [{ x: 0, height: 0 }, 0];
+    view.reset();
+  };
+  restart();
+  return {
+    stepMs: ROCKET_MS,
+    step() {
+      before = { x: game.x, height: game.height };
+      if (game.done) return ++wait > REST * 8 && restart();
+      if (!game.launched && ++wait > REST * 4) [game.launched, wait] = [true, 0];
+      const word = game.x === game.lane && game.advice;
+      if (word) game.say(word);
+      game.step();
+    },
+    draw: (progress, elapsed) => view.draw({ before, game, progress, elapsed }),
+  };
+}
+
 export { snakeAI }; // also plays at the top of the home page (scenes/pixels.js)
-export const games = { snake, pong, racer, walker, flappy, maze, digits, parkour, mover, chase };
+// Hoot plays with four trees, against someone who thinks of one animal after another and never makes a mistake.
+function hoot(canvas) {
+  const TREES = 4;
+  const view = createHootView(canvas, trees, () => null);
+  if (!view) return null;
+  view.setCount(TREES);
+  let game, step, animal = 0;
+  const show = () => {
+    const asked = game.asked.slice(0, step);
+    view.show(read(TREES, game.known.map((answer, question) => (asked.includes(question) ? answer : undefined))), step);
+  };
+  const restart = () => {
+    animal = (animal + 37) % 132;
+    game = guess(TREES, questions.map((_, question) => truth(animal, question)));
+    step = 0;
+    show();
+  };
+  restart();
+  step = 6; // the first picture already has fallen leaves
+  show();
+  return {
+    stepMs: 1300,
+    step() {
+      if (++step > game.asked.length + 3) restart();
+      else if (step <= game.asked.length) show();
+    },
+    draw(progress, elapsed) {
+      const over = step >= game.asked.length;
+      view.draw(elapsed, over ? 'happy' : progress < 0.6 ? 'think' : 'idle', over ? [0, 0] : [0.6, 0.12]);
+    },
+  };
+}
+
+export const games = { aquarium, snake, pong, racer, walker, flappy, maze, digits, parkour, mover, chase, rocket, hoot };

@@ -1,6 +1,7 @@
 ---
 // One big course. The visitor picks a course and a point of the training, then watches the cube jump. The networks are in
 // src/data/timelines/parkour.json.
+import Choice from '../Choice.astro';
 import '../controls.css';
 import timeline from '../../data/timelines/parkour.json';
 import { CHECKPOINTS, TRACKS } from './labels.js';
@@ -26,27 +27,24 @@ const { t, number } = language(Astro);
       <button type="button" class="button" data-whole aria-pressed="false">{t('Whole course')}</button>
       <button type="button" class="button" data-sensors aria-pressed="false">{t('Sensors')}</button>
     </div>
-    <fieldset class="pick row again">
-      <legend>{t('Course')}</legend>
+    <Choice as="menu" legend={t('Course')} class="again">
       {Object.entries(TRACKS).map(([value, label], i) => (
         <label><input type="radio" name="course" value={value} checked={i === 1} /><span>{t(label)}</span></label>
       ))}
-    </fieldset>
-    <fieldset class="pick row again">
-      <legend>{t('Checkpoint')}</legend>
+    </Choice>
+    <Choice as="steps" legend={t('Checkpoint')} class="again">
       {Object.entries(CHECKPOINTS).map(([value, label], i) => (
         <label><input type="radio" name="every" value={value} checked={i === 0} /><span>{t(label)}</span></label>
       ))}
-    </fieldset>
-    <fieldset class="pick row again stages">
-      <legend>{t('Training, in generations')}</legend>
+    </Choice>
+    <Choice as="steps" legend={t('Training, in generations')} class="again stages">
       {timeline.map(({ generations, finished }, i) => (
         <label>
           <input type="radio" name="stage" value={i} checked={i === timeline.length - 1} />
           <span><b>{number(generations)}</b><small data-finished>{t('{n}% finished', { n: number(finished[0]) })}</small></span>
         </label>
       ))}
-    </fieldset>
+    </Choice>
   </div>
 
   <div class="mind">
@@ -61,8 +59,10 @@ const { t, number } = language(Astro);
   import { gameSounds } from '../../sounds.js';
   import { number, t } from '../../translate.js';
   import { STEP_MS } from '../blocks/physics.js';
+  import { marks } from '../blocks/marks.js';
   import { createBlocksView } from '../blocks/view.js';
   import { runClock } from '../clock.js';
+  import { showMarks } from '../marks.js';
   import { createNetworkView } from '../network.js';
   import { predict } from '../neurotrain.js';
   import { createVictory } from '../victory.js';
@@ -93,6 +93,8 @@ const { t, number } = language(Astro);
   let rest = 0;
   let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let visible = false;
+  let at = [0, 0, 0]; // where the block is drawn
+  showMarks(field, () => network, (spot: any) => game.course[game.target] && marks(spot, { at, from: before, way: game.way, target: game.course[game.target] }));
 
   function tell() {
     find('[data-reached]').textContent = String(game.farthest);
@@ -159,8 +161,9 @@ const { t, number } = language(Astro);
     draw(progress, elapsed) {
       if (!visible) return;
       const [x, y, z, vx, , vz] = game.slider.map((value, i) => before[i] + (value - before[i]) * (game.done || rest ? 1 : progress));
+      at = [x, y, z];
       view?.draw({
-        players: [{ kind: 'runner', at: [x, y, z], way: [vx, vz] }],
+        players: [{ kind: 'runner', at, way: [vx, vz] }],
         goal: game.course[game.target]?.slice(0, 3),
         elapsed,
         whole: on(whole),
@@ -188,7 +191,6 @@ const { t, number } = language(Astro);
   .reading { text-align: center; }
 
   .choices { grid-area: choices; display: flex; flex-wrap: wrap; align-content: start; align-items: start; gap: 1rem clamp(1.5rem, 3vw, 3rem); }
-  .stages span { min-width: 5.5rem; }
   .run { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: 0.4rem; }
   .parkour .button { min-width: 6.75rem; min-height: 44px; text-align: left; background: var(--night); }
 
@@ -205,11 +207,5 @@ const { t, number } = language(Astro);
   }
   @media (max-width: 34rem) {
     .parkour .pick, .run { flex: 1 0 100%; }
-    .parkour .pick { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .pick span { line-height: 1.15; text-align: center; white-space: normal; }
-    .parkour .stages { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .stages span { min-width: 0; padding: 0; }
-    .run { display: grid; grid-template-columns: 1fr 1fr; }
-    .run .button { padding-inline: 1.65rem 0.3rem; font-size: 0.95rem; white-space: nowrap; }
   }
 </style>

@@ -5,6 +5,7 @@
 //                              // leave action out when the outputs all act at once
 //   view.setModel(model);      // another point in the training: the weights that change light up
 //                              // a network of another size simply takes its place
+//   view.focus();              // the input or the output that is pointed at or looked at, or null: marks.js shows it in the game
 //
 // A click on a layer or on a neuron goes closer: a layer shows the weights and the value of each of its neurons, a neuron
 // shows what it hears, what it makes of it, and who listens. network-layout.js says where everything goes.
@@ -453,14 +454,14 @@ export function createNetworkView(canvas, model, labels) {
         : where ? layer === where.layer && namesOf(layer) && x > px && x < px + layout.cell[0] - size
           : layer === 0 ? x < px : layer === lastLayer() && !layout.above && x > px;
       const [dx, dy] = [named ? 0 : Math.abs(x - px), Math.abs(y - py)];
-      const reach = Math.max(size / 2 + 3, 9);
+      const reach = Math.max(size / 2 + 3, pointerType === 'touch' ? 22 : 9);
       if (dx <= reach && dy <= reach && dx + dy < nearest) {
         nearest = dx + dy;
         best = { layer, neuron };
       }
     }));
     // A finger is too large for the small neurons of a layer: it opens the layer, where they are bigger.
-    if (best && pointerType !== 'mouse' && !where && layout.gaps[best.layer] < 30) return { go: { layer: best.layer } };
+    if (best && pointerType === 'touch' && !where && layout.gaps[best.layer] < 30) return { go: { layer: best.layer } };
     if (best && where && where.neuron === undefined && best.layer !== where.layer) return { go: { layer: best.layer } };
     if (best && best.layer === where?.layer && best.neuron === where.neuron) return { go: { layer: best.layer } };
     return best;
@@ -480,7 +481,9 @@ export function createNetworkView(canvas, model, labels) {
   canvas.addEventListener('mousedown', (event) => event.preventDefault()); // the keyboard stays with the game
   canvas.addEventListener('click', (event) => {
     const hit = under(event);
-    if (hit) go('go' in hit ? hit.go : hit);
+    if (!hit) return;
+    go('go' in hit ? hit.go : hit);
+    canvas.dispatchEvent(new Event('look', { bubbles: true })); // the game may have to come back in sight: see marks.js
   });
   canvas.addEventListener('pointermove', (event) => {
     if (event.pointerType !== 'mouse') return;
@@ -528,6 +531,13 @@ export function createNetworkView(canvas, model, labels) {
   });
 
   return {
+    canvas,
+    focus() {
+      const spot = pointed?.neuron !== undefined ? pointed : where;
+      if (!values || spot?.neuron === undefined || !namesOf(spot.layer)) return null;
+      const { layer, neuron: index } = spot;
+      return { output: layer > 0, index, name: namesOf(layer)[index], value: values[layer][index], seen: input };
+    },
     draw(newInput, action) {
       input = newInput.map(Number);
       chosen = action;

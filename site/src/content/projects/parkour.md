@@ -1,6 +1,7 @@
 ---
 title: Parkour
-summary: A sliding cube learns to jump from platform to platform, above the void.
+summary: "A cube jumps from platform to platform to reach every checkpoint, above the void."
+ai: ["Neural network", "Imitation learning, then evolution strategy"]
 kind: AI
 order: 11
 demo: parkour

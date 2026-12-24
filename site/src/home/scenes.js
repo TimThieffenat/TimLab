@@ -29,6 +29,8 @@ import { backward, elsewhere, night, numbers } from './scenes/story/maze.js';
 import { edges, holes, ice } from './scenes/story/parkour.js';
 import { angles, selfplay } from './scenes/story/pong.js';
 import { across, helped } from './scenes/story/mover.js';
+import { falling, open, quorum } from './scenes/story/hoot.js';
+import { hearing, spoken } from './scenes/story/rocket.js';
 import { drawn, rays, rivals } from './scenes/story/racer.js';
 import { reach, sight, trapped, values } from './scenes/story/snake.js';
 import { feels, rods } from './scenes/story/walker.js';
@@ -41,7 +43,7 @@ import * as tubes from './scenes/tubes.js';
 const scenes = {
   axis, bass, beacons, birds, boosting, convolution, density, dropout, ear, forest, glasses, guitar,
   landscape, learning, means, memory, neighbors, normalization, pixels, steps, tree, tubes,
-  across, angles, backward, centered, drawn, edges, elsewhere, evolution, feels, filters, gates, gaze, helped, holes, ice, misreads, night, numbers, rays, reach, rivals, rods, seesaw, selfplay, shelter, sight, step, strategy, trapped, values, // under the games
+  across, angles, backward, centered, drawn, edges, elsewhere, evolution, falling, feels, filters, gates, gaze, hearing, helped, holes, ice, misreads, night, numbers, open, quorum, rays, reach, rivals, rods, seesaw, selfplay, shelter, sight, spoken, step, strategy, trapped, values, // under the games
 };
 
 // Both return a function that draws the next image, `elapsed` ms after the last one. Null without 3D support.

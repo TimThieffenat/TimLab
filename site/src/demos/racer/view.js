@@ -1,13 +1,14 @@
 // Draws Racer in 3D. The rules are in game.js: nothing here changes them.
 import { t } from '../../translate.js';
 import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DodecahedronGeometry, DoubleSide,
+  AdditiveBlending, BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide,
   ExtrudeGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, NormalBlending,
   Object3D, PlaneGeometry, Shape, ShapeGeometry, SpotLight, Sprite, SpriteMaterial, Vector2,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { color, createSparks, createStage, drawnTexture, floatingLights, glow, grain, haloTexture, metal, neon, paint } from '../scene.js';
+import { stone, stones } from '../rocks.js';
 import { blades, breeze, bush, feet, foliage, lawn, oak, patches, pine, tuft } from '../trees.js';
 import { oval, ROAD, SIZE } from './game.js';
 
@@ -513,12 +514,12 @@ export function createRacerView(canvas) {
     crop(pine(), foliage(0.05), trees.filter(isPine));
     crop(oak(), foliage(0.04), trees.filter((tree) => !isPine(tree)));
     crop(bush(), foliage(0.05), scatter(1, 0.4, 0.5), { shadow: false });
-    crop(new DodecahedronGeometry(0.09), paint(0xffffff, { flatShading: true, roughness: 0.9 }), scatter(1, 0.4, 0.9), { height: 0.05, shade: () => color('--night').lerp(color('--steel'), 0.3 + Math.random() * 0.4) });
+    crop(stones(), stone(), scatter(1, 0.14, 0.26), { shade: () => color('--night').lerp(color('--steel'), 0.3 + Math.random() * 0.4) });
     // Grass grows in patches, like the greener spots of the ground. Bushes and grass cast no shadow: too small to miss it.
     const thick = ([x, z]) => patches((x - SIZE / 2) / 2.2, (z - SIZE / 2) / 2.2) > Math.random() * 0.8;
     const fresh = color('--night').lerp(color('--green'), 0.75);
     crop(tuft(), blades(0.25), scatter(44, 0.09, 0.09).filter((spot) => spot[0] > left - 3 && spot[0] < right + 3 && spot[1] > top - 3 && spot[1] < bottom + 3 && thick(spot)), { shadow: false, shade: () => to.clone().lerp(fresh, Math.random()) });
-    scenery.add(feet(trees));
+    scenery.add(feet(trees, false));
     clearMarks();
   }
 

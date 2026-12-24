@@ -1,10 +1,10 @@
 // Under Maze: the table of the AI, how the light travels back from the exit, the walk in the dark, and the same table in
 // another maze. With the real mazes and the real trainings.
 import { BoxGeometry, Color } from 'three';
-import { BODY, buildBodies } from '../../../demos/blocks/view.js';
-import { MOVES } from '../../../demos/maze/game.js';
+import { LENGTH, MOVES } from '../../../demos/maze/game.js';
 import { Learner } from '../../../demos/maze/learner.js';
 import { mazesOf } from '../../../demos/maze/mazes.js';
+import { buildWalker } from '../../../demos/maze/walker.js';
 import { color } from '../../../demos/scene.js';
 import { copies, high, low } from '../field.js';
 import { ease, mix } from '../parts.js';
@@ -47,16 +47,17 @@ const wallsOf = (maze) => Array.from({ length: SQUARES }, (_, square) => square)
   const [x, z] = cell(square);
   return [x < SIDE - 1 && !isOpen(maze, square, 1) && { x: x + 0.5, z, turned: true }, z < SIDE - 1 && !isOpen(maze, square, 2) && { x, z: z + 0.5 }].filter(Boolean);
 });
-// The one of the game, on a square: put(x, z, share of its size). It turns to where it goes.
-function robot(scene) {
-  const { runner } = buildBodies();
-  let [wasX, wasZ] = [0, 0];
-  scene.add(runner);
-  return (x, z, share) => {
-    if (Math.abs(x - wasX) + Math.abs(z - wasZ) > 0.001) runner.rotation.y = Math.atan2(wasZ - z, x - wasX);
-    [wasX, wasZ] = [x, z];
-    runner.position.set(at(x), 0.15, at(z));
-    runner.scale.setScalar(Math.max(0.001, share) * (1.1 / BODY));
+// The snake of the game: put(way, t, share of its size, knock, move). t is where its head is
+// on the way, in squares. knock goes from 0 to 1 when it tries a move that a wall stops.
+function snake(scene) {
+  const { walker, crawl } = buildWalker();
+  scene.add(walker);
+  walker.position.set(at(0), 0.15, at(0));
+  return (way, t, share, knock = 0, move) => {
+    const last = Math.min(Math.ceil(t), way.length - 1);
+    crawl(way.slice(Math.max(0, last - LENGTH - 1), last + 1).reverse().map(cell), last - t, { knock, move, first: way[1] === 1 ? 1 : 2, now: 1000 * t + 1000 });
+    walker.scale.setScalar(Math.max(0.001, share) * UNIT);
+    walker.visible = share > 0.01;
   };
 }
 const bars = (scene, count) => copies(scene, new BoxGeometry(1, 1, 1), count, { roughness: 0.6 });
@@ -149,7 +150,7 @@ export const night = {
     way.forEach((square, n) => seen.push(spots.map((spot, i) => Math.max(seen[n - 1]?.[i] ?? 0, near(spot, cell(square))))));
     const ground = floor(scene);
     const walls = bars(scene, places.length);
-    const walker = robot(scene);
+    const walker = snake(scene);
     const RUN = way.length / 2.2;
     return (seconds) => {
       const t = seconds % (RUN + 3);
@@ -159,7 +160,7 @@ export const night = {
       const lit = (n) => open * Math.max(near(spots[n], here), 0.35 * seen[Math.floor(step)][n]);
       for (let square = 0; square < SQUARES; square++) lay(ground, square, 0.15, square === SQUARES - 1 ? sun : shade.copy(ink).lerp(gray, 0.75 * lit(square)));
       places.forEach((place, n) => raise(walls, n, place, 1.1 * Math.min(1, 3 * lit(SQUARES + n)), shade.copy(ink).lerp(white, 0.7 * lit(SQUARES + n))));
-      walker(...here, open);
+      walker(way, step, open);
       for (const mesh of [ground, walls]) mesh.done();
     };
   },
@@ -178,7 +179,7 @@ export const elsewhere = {
       const [dx, dz] = MOVES[best(table, lost.at(-1))];
       lost.push(lost.at(-1) + dx + dz * SIDE);
     }
-    const knock = MOVES[best(table, lost.at(-1))];
+    const knock = best(table, lost.at(-1));
     const ground = floor(scene);
     for (let square = 0; square < SQUARES; square++) {
       const value = worth(table, square);
@@ -187,7 +188,7 @@ export const elsewhere = {
     ground.done();
     const [first, second] = [wallsOf(home), wallsOf(other)];
     const walls = bars(scene, first.length + second.length);
-    const walker = robot(scene);
+    const walker = snake(scene);
     const PACE = 5; // squares per second
     const change = way.length / PACE + 1;
     const leave = change + 1.2;
@@ -198,12 +199,10 @@ export const elsewhere = {
       const swap = ease(t, change, change + 0.8) - ease(t, whole - 0.6, whole);
       first.forEach((place, n) => raise(walls, n, place, 1.1 * (1 - swap), gray));
       second.forEach((place, n) => raise(walls, first.length + n, place, 1.1 * swap, white));
-      let [x, z] = t < change ? along(way, t * PACE) : along(lost, share(t - leave) * PACE);
-      const push = t > stuck ? 0.22 * Math.abs(Math.sin((t - stuck) * 5)) : 0;
-      x += knock[0] * push;
-      z += knock[1] * push;
+      const push = t > stuck ? Math.abs(Math.sin((t - stuck) * 5)) : 0;
       const shown = 1 - ease(t, change, change + 0.3) + ease(t, change + 0.8, leave) - ease(t, whole - 0.6, whole - 0.1);
-      walker(x, z, shown);
+      const [path, step] = t < change + 0.3 ? [way, t * PACE] : [lost, share(t - leave) * PACE];
+      walker(path, Math.min(step, path.length - 1), shown, push, knock);
       walls.done();
     };
   },

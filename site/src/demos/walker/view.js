@@ -6,6 +6,7 @@ import {
   MeshBasicMaterial, MeshPhysicalMaterial, Object3D, PlaneGeometry, RingGeometry, SphereGeometry, TorusGeometry, Vector2,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { BODY, buildBodies } from '../blocks/view.js';
 import { color, createStage, drawnTexture, glow, grain, haloTexture, metal, neon, paint } from '../scene.js';
 import { mountains, stars, sunset } from '../sky.js';
 import { blades, breeze, bush, feet, foliage, lawn, oak, pine, tuft } from '../trees.js';
@@ -72,37 +73,19 @@ function buildBody(body, hips) {
   const group = new Group();
   const shell = varnish(color('--mist').lerp(color('--steel'), 0.35));
   const dark = metal(color('--night').multiplyScalar(0.7), { roughness: 0.45 });
-  const glass = metal(color('--ink').multiplyScalar(0.5), { metalness: 0.9, roughness: 0.12 });
   const light = neon(color('--sun'), 2);
   const eyes = [];
   const wagging = [];
   const rings = [];
-  // A face on a ball, turned a little toward us.
-  const addFace = (head, radius) => {
-    const visor = solid(new SphereGeometry(radius * 0.95, 40, 28), glass, radius * 0.2, radius * 0.04);
-    visor.scale.set(0.95, 0.72, 0.88);
-    head.add(visor);
-    for (const side of [1, -1]) {
-      const eye = new Mesh(new SphereGeometry(radius * 0.17, 20, 16), light);
-      eye.position.set(radius * 1.07, radius * 0.08, side * radius * 0.31);
-      eye.scale.set(0.35, 1.25, 0.8);
-      head.add(eye);
-      eyes.push(eye);
-    }
-    head.rotation.y = -0.9;
-  };
-  const addHead = (x, y, radius) => {
-    const head = new Group();
+  // The head of every walker is the cube of the block games, turned a little toward us. y is its underside.
+  const addBolt = (x, y, side, turn = -0.95) => {
+    const head = buildBodies().runner;
+    head.free.visible = false; // no hands
     head.position.set(x, y, 0);
-    const skull = solid(new SphereGeometry(radius, 40, 28), shell);
-    skull.scale.set(1.04, 0.96, 1);
-    head.add(skull);
-    addFace(head, radius);
-    for (const side of [1, -1]) head.add(solid(new CylinderGeometry(radius * 0.3, radius * 0.36, radius * 0.24, 24).rotateX(Math.PI / 2), dark, -radius * 0.1, 0, side * radius * 0.98));
-    const stem = solid(new CylinderGeometry(0.007, 0.009, radius * 0.7, 8), dark, -radius * 0.25, radius * 1.2);
-    head.add(stem, solid(new SphereGeometry(radius * 0.13, 16, 12), light, -radius * 0.25, radius * 1.6));
+    head.scale.setScalar(side / BODY);
+    head.rotation.y = turn;
+    eyes.push(head.look);
     group.add(head);
-    return head;
   };
 
   if (body === 'person') {
@@ -113,7 +96,7 @@ function buildBody(body, hips) {
       solid(new CylinderGeometry(0.045, 0.055, 0.14, 16), dark, 0, 0.62),
       solid(new RoundedBoxGeometry(0.02, 0.035, 0.16, 3, 0.01), light, 0.165, 0.46),
     );
-    addHead(0.01, 0.82, 0.185);
+    addBolt(0.01, 0.66, 0.36);
     group.add(solid(new RoundedBoxGeometry(0.1, 0.24, 0.2, 4, 0.04), dark, -0.17, 0.42));
   } else if (body === 'animal') {
     const trunk = solid(new CapsuleGeometry(0.21, 0.8, 10, 32).rotateZ(Math.PI / 2), shell, 0, 0.18);
@@ -127,12 +110,7 @@ function buildBody(body, hips) {
     wagging.push(tail);
     for (const x of [-0.3, 0.32]) group.add(solid(new TorusGeometry(0.205, 0.018, 10, 48).rotateY(Math.PI / 2), dark, x, 0.18));
     group.add(trunk, neck, tail);
-    const head = addHead(0.8, 0.57, 0.185);
-    for (const side of [1, -1]) {
-      const ear = solid(new CapsuleGeometry(0.035, 0.12, 4, 12), shell, -0.06, 0.18, side * 0.11);
-      ear.rotation.set(side * 0.35, 0, 0.35);
-      head.add(ear);
-    }
+    addBolt(0.8, 0.42, 0.36);
   } else if (body === 'worm') {
     // Rings from the tail to the neck, where they rise toward the head.
     const count = 19;
@@ -148,18 +126,10 @@ function buildBody(body, hips) {
       ring.add(gap);
       rings.push(ring);
     }
-    const head = new Group();
-    head.position.set(1.2, 0.3, 0);
-    head.add(solid(new SphereGeometry(0.19, 40, 28), shell));
-    addFace(head, 0.19);
-    group.add(...rings, head);
+    group.add(...rings);
+    addBolt(1.24, 0.14, 0.38);
   } else {
-    const ball = new Group();
-    ball.position.y = 0.34;
-    ball.add(solid(new SphereGeometry(0.38, 56, 40), shell));
-    addFace(ball, 0.38);
-    const belt = solid(new TorusGeometry(0.375, 0.02, 10, 72).rotateX(Math.PI / 2), dark, 0, 0.17);
-    group.add(ball, belt);
+    addBolt(0, 0.07, 0.64, -0.6); // the cube has no other body
   }
   for (const [x, y] of hips) group.add(solid(new CylinderGeometry(0.07, 0.07, 0.36, 28).rotateX(Math.PI / 2), dark, x, y));
   return { group, eyes, wagging, rings };
@@ -455,7 +425,7 @@ export function createWalkerView(canvas) {
     });
     // It blinks now and then, and shuts its eyes when it falls.
     const open = game.fallen ? 0.15 : clock % 3400 < 130 ? 0.1 : 1;
-    for (const part of walker.eyes) part.scale.y = 1.25 * open;
+    for (const part of walker.eyes) part.scale.y = open;
     for (const part of walker.wagging) part.rotation.x = game.fallen ? 0 : 0.5 * Math.sin(clock / 130);
 
     // A wave runs along the worm, too small to leave the hips.
@@ -485,5 +455,5 @@ export function createWalkerView(canvas) {
     render(canvas);
   }
 
-  return { setWalker, draw };
+  return { setWalker, draw, world, body: () => walker };
 }

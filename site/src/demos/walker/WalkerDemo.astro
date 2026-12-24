@@ -6,6 +6,7 @@ import { MEASURED } from './game.js';
 import { CHOICES, MODES, RACES, fileOf } from './labels.js';
 import over500 from '../../data/walker/500m.json';
 import { language } from '../../language.js';
+import Choice from '../Choice.astro';
 import Victory from '../Victory.astro';
 
 const { t, number } = language(Astro);
@@ -53,22 +54,20 @@ const rankings = Object.keys(MODES).map((mode) => {
       ))}
     </fieldset>
     {CHOICES.map(({ name, legend, options }) => (
-      <fieldset class="pick row shape">
-        <legend>{t(legend)}</legend>
+      <Choice as={name === 'count' ? 'steps' : 'menu'} legend={t(legend)} class="shape">
         {Object.entries(options).map(([value, label], i) => (
           <label hidden={value === '8'}><input type="radio" name={name} value={value} checked={i === 0} /><span>{t(label)}</span></label>
         ))}
-      </fieldset>
+      </Choice>
     ))}
-    <fieldset class="pick row stages">
-      <legend>{t('Training, in generations')}</legend>
+    <Choice as="steps" legend={t('Training, in generations')} class="stages">
       {first.map(({ generations, distance }, i) => (
         <label>
           <input type="radio" name="stage" value={i} checked={i === first.length - 1} />
           <span><b>{generations}</b><small>{number(Math.max(0, distance / MEASURED), 2)} m/s</small></span>
         </label>
       ))}
-    </fieldset>
+    </Choice>
   </div>
 
   <div class="side">
@@ -101,12 +100,14 @@ const rankings = Object.keys(MODES).map((mode) => {
   import { gameSounds } from '../../sounds.js';
   import { number, t } from '../../translate.js';
   import { runClock } from '../clock.js';
+  import { showMarks } from '../marks.js';
   import { createNetworkView } from '../network.js';
   import { predict } from '../neurotrain.js';
   import { createVictory } from '../victory.js';
   import over500 from '../../data/walker/500m.json';
   import { MEASURED, STEP_MS, Walker } from './game.js';
   import { CHOICES, RACES, fileOf, labels } from './labels.js';
+  import { marks } from './marks.js';
   import { createWalkerView } from './view.js';
 
   type Snapshot = { generations: number; distance: number; time?: number | null; model: any };
@@ -120,6 +121,7 @@ const rankings = Object.keys(MODES).map((mode) => {
   const field = find<HTMLCanvasElement>('.field');
   const view = createWalkerView(field);
   field.hidden = !view;
+  if (view) showMarks(field, () => network, (spot: any) => marks(spot, view.body()), view.world);
   find<HTMLElement>('.no3d').hidden = Boolean(view);
 
   const sounds = gameSounds(section);
@@ -134,6 +136,7 @@ const rankings = Object.keys(MODES).map((mode) => {
   let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let visible = false;
   let wanted = '';
+  let shown: ReturnType<typeof shape>; // the shape whose networks are loaded: the one picked may still be on its way
 
   const model = () => timeline[Number(picked('stage'))].model;
   const remember = () => (before = { x: [...game.x], y: [...game.y] });
@@ -147,8 +150,8 @@ const rankings = Object.keys(MODES).map((mode) => {
   }
 
   function restart() {
-    const body = picked('body');
-    game = new Walker({ body, legs: picked('legs'), count: Number(picked('count')), race: RACES[picked('mode')] });
+    const { mode, body, legs, count } = shown;
+    game = new Walker({ body, legs, count: Number(count), race: RACES[mode] });
     rest = 0;
     victory.hide();
     airborne = Array(game.count).fill(0);
@@ -226,6 +229,7 @@ const rankings = Object.keys(MODES).map((mode) => {
     const loaded = await files[file]();
     if (wanted !== file) return; // another one was chosen meanwhile
     timeline = loaded;
+    shown = shape();
     const count = Number(picked('count'));
     if (count === drawnCount) network!.setModel(model());
     else {
@@ -295,10 +299,9 @@ const rankings = Object.keys(MODES).map((mode) => {
   .network { display: block; flex: 1 0 20rem; width: 100%; min-height: 20rem; margin-bottom: 0.75rem; }
   .reading { text-align: center; }
 
-  .choices { grid-area: choices; display: flex; flex-wrap: wrap; align-content: space-between; align-items: start; gap: 1rem clamp(1.5rem, 3vw, 3rem); }
+  .choices { grid-area: choices; display: flex; flex-wrap: wrap; align-content: start; align-items: end; gap: 1.5rem 1.75rem; }
   .pick input:disabled { cursor: default; }
   .pick input:disabled + span { opacity: 0.4; }
-  .stages span { min-width: 5.5rem; }
 
   .run { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: 0.4rem; }
   .walker .button { min-width: 6.75rem; min-height: 44px; text-align: left; background: var(--night); }
@@ -340,14 +343,11 @@ const rankings = Object.keys(MODES).map((mode) => {
     .track { position: sticky; z-index: 1; top: 0; }
   }
   @media (max-width: 34rem) {
-    .walker .pick, .run { flex: 1 0 100%; }
-    .run .button { flex: 1; min-width: 0; }
-    .walker .stages { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .stages span { min-width: 0; }
-    .shape span { padding-inline: 0.15rem; font-size: 0.95rem; }
+    .walker .pick { flex: 1 1 8.5rem; }
+    .walker .mode, .run { flex: 1 0 100%; }
+    .mode span { font-size: 0.95rem; }
     .walker .mode { grid-auto-columns: minmax(0, 1fr); }
     .mode span { padding: 0; }
-    .run .button { padding-inline: 1.65rem 0.3rem; font-size: 0.95rem; text-align: left; white-space: nowrap; }
     .best li::before { width: 1.9rem; }
     .best button { gap: 0.6rem; font-size: var(--size-small); }
     .best b { min-width: 5rem; font-size: inherit; }

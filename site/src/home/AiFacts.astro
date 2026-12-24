@@ -1,6 +1,6 @@
 ---
 // What the AI of each game is, for someone who knows nothing about AI: the same three questions on every page.
-// Digits has no rewards: it learns from examples with their answers.
+// Digits, Rocket and Hoot have no rewards: they learn from examples with their answers.
 // The answers come from the training code, workshop/train*.py and workshop/games/: check them there after any change.
 import { language } from '../language.js';
 
@@ -69,6 +69,16 @@ const facts = {
     aims: 'For the cat, touch the mouse. For the mouse, last 20 seconds.',
     rewarded: 'for the cat, a catch, and more if it is quick; without one, a little for coming close. For the mouse, every second it lasts, and a prize if it gets away.',
     penalized: 'no points are taken away: what one side wins, the other one misses.',
+  },
+  hoot: {
+    is: 'A random forest: up to 16 decision trees that vote. Each tree is a chain of yes or no questions that ends with a few possible animals. There is no neural network here.',
+    learns: 'From examples with their answers: 7,920 made-up players, 60 for each animal, who are sometimes wrong or not sure. At each fork, a tree tries its questions and keeps the one that separates the animals best. This is called supervised learning.',
+    aims: 'Give as many votes as possible to the right animal, even when some answers are wrong.',
+  },
+  rocket: {
+    is: 'A convolutional neural network, made for pictures. The page draws the last second of sound as a picture, small filters slide over it and light up where they find their pattern, and a last layer gives a score to each word.',
+    learns: 'From examples with their answers: 600,000 short sounds, each one made of a real voice and a real noise mixed at random. After each group of 50, it compares its answers with the right ones and corrects itself a little. This is called supervised learning.',
+    aims: 'Give the word that was said a share as close to 100% as it can, and answer “anything else” to all other sounds.',
   },
   digits: {
     is: 'A convolutional neural network, made for pictures. Small filters slide over the drawing and light up where they find their pattern. A last layer weighs what they found, and gives a score to each digit.',

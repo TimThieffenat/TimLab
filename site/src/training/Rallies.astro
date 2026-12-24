@@ -41,6 +41,7 @@ const times = (n: number) => t(n === 1 ? '1 return' : '{n} returns', { n });
 ---
 <h3>{t('The same serve, at four stages')}</h3>
 <p>{t('The AI plays both sides. Each line is the path of the ball until someone misses, on a typical serve out of {n}.', { n: SERVES })}</p>
+<p>{t('Seen from above. Green line: the ball. White bars: the paddles, where they are at the end. White dot: where the ball gets past.')}</p>
 <ul>
   {stages.map(({ games, hits, path, paddles, average }) => (
     <li>

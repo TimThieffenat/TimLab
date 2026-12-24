@@ -4,6 +4,7 @@
 import { language } from '../../language.js';
 import Victory from '../Victory.astro';
 import '../game.css';
+import Choice from '../Choice.astro';
 import Speed from '../Speed.astro';
 import { ROOMS } from './game.js';
 import { timeline } from './networks.js';
@@ -38,14 +39,14 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
       <Speed speeds={[1, 2, 4]} />
     </div>
     <p class="status" data-status role="status"></p>
-    <fieldset class="pick rooms">
-      <legend>{t('Room')}</legend>
-      {ROOMS.map(({ name }, i) => <label><input type="radio" name="room" value={i} checked={name === 'ledge'} /><span>{names[name as keyof typeof names]}</span></label>)}
-    </fieldset>
-    <fieldset class="pick stages">
-      <legend>{t('Training, in rooms')}</legend>
-      {timeline.map(({ rooms }, i) => <label><input type="radio" name="stage" value={i} checked={i === timeline.length - 1} /><span>{number(rooms)}</span></label>)}
-    </fieldset>
+    <div class="knobs">
+      <Choice as="menu" legend={t('Room')}>
+        {ROOMS.map(({ name }, i) => <label><input type="radio" name="room" value={i} checked={name === 'ledge'} /><span>{names[name as keyof typeof names]}</span></label>)}
+      </Choice>
+      <Choice as="steps" legend={t('Training, in rooms')} class="stages">
+        {timeline.map(({ rooms }, i) => <label><input type="radio" name="stage" value={i} checked={i === timeline.length - 1} /><span>{number(rooms)}</span></label>)}
+      </Choice>
+    </div>
     <canvas class="network" role="img" aria-label={t('The neural network of the cube, lighting up as it works')}></canvas>
     <p>{t('The second network moves the cube to get it done.')} <Fragment set:html={t('What it sees comes in on the left, and what it does lights up on the right. <span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.')} /></p>
   </div>
@@ -55,7 +56,9 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
   import { pickOf } from '../pick.js';
   import { number, t } from '../../translate.js';
   import { runClock } from '../clock.js';
+  import { choiceMarks, marks } from '../blocks/marks.js';
   import { createBlocksView } from '../blocks/view.js';
+  import { showMarks } from '../marks.js';
   import { createNetworkView } from '../network.js';
   import { predict } from '../neurotrain.js';
   import { watchVisible } from '../scene.js';
@@ -96,6 +99,13 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
     const [x, y, z, vx, , vz] = game.slider;
     return { at: [x, y, z], way: [vx, vz], holds: game.held >= 0, held: game.held, crates: game.world.falling.map((_, block) => game.where(block)) };
   };
+  let errand: number[]; // the last one
+  let at = [0, 0, 0]; // where the block is drawn
+  showMarks(canvas, () => network, (spot: any) => {
+    const [, , x, y, z] = errand;
+    return marks(spot, { at, from: before.at, way: game.way, target: [x, y, z], landings: 46, extra: () => [{ line: [at, [x, y, z]], dot: true }] });
+  });
+  showMarks(canvas, () => head, (spot: any) => choiceMarks(spot, { at, errand, button: game.button, cargo: now.crates[0], gray: now.crates[1] }));
   const tell = () => {
     find('[data-delivered]').textContent = String(score[0]);
     find('[data-missed]').textContent = String(score[1]);
@@ -118,7 +128,8 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
     const thought = game.think(timeline[chosen('stage')].head);
     drawMap(map, game, thought);
     head.draw(thought.view);
-    const [kind, block] = game.errand;
+    errand = game.errand;
+    const [kind, block] = errand;
     find('[data-errand]').textContent = t({
       [TAKE]: block ? 'Take the gray block.' : 'Take the green block.',
       [CLIMB]: 'Climb on a block.',
@@ -136,7 +147,7 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
   // Another kind of room or another network: the count starts again.
   function change() {
     score = [0, 0];
-    status.textContent = t('Each click on a room draws a new one. In rooms like this, it presses the button {n}% of the time.', { n: timeline[chosen('stage')].won[chosen('room')] });
+    status.textContent = t('Start again draws a new room of the same kind. In rooms like this, it presses the button {n}% of the time.', { n: timeline[chosen('stage')].won[chosen('room')] });
     redraw();
   }
 
@@ -197,8 +208,9 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
       draw(progress, elapsed) {
         if (!visible.has(canvas)) return;
         const share = wait > 0 ? 1 : progress;
+        at = between(before.at, now.at, share);
         view.draw({
-          players: [{ kind: 'runner', at: between(before.at, now.at, share), way: now.way, holds: now.holds, block: now.holds ? between(before.crates[now.held], now.crates[now.held], share) : undefined }],
+          players: [{ kind: 'runner', at, way: now.way, holds: now.holds, block: now.holds ? between(before.crates[now.held], now.crates[now.held], share) : undefined }],
           crates: now.crates.map((at, block) => ({ at: between(before.crates[block], at, share), cargo: block === 0 })),
           goal: game.button,
           pressed: game.won,
@@ -215,7 +227,6 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
   .mover .field { aspect-ratio: 1.05; }
   .mover .side { justify-items: stretch; max-width: 40rem; }
   .thinking { display: grid; gap: 1.5rem; margin-top: 1.5rem; }
-  .pick:not(.row) { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0.4rem; }
   .mind { display: grid; grid-template-columns: 11rem 1fr; gap: 1.5rem; align-items: center; }
   .mind b { display: block; margin-bottom: 0.4rem; }
   .map { width: 100%; aspect-ratio: 1; }

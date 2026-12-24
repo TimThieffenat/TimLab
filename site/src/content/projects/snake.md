@@ -1,6 +1,7 @@
 ---
 title: Snake
-summary: An evolution strategy teaches an AI to fill the whole board without dying.
+summary: "An AI learns to fill the whole board without dying."
+ai: ["Neural network", "Evolution strategy"]
 kind: AI
 order: 1
 demo: snake

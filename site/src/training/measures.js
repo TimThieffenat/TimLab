@@ -2,7 +2,7 @@
 // The numbers come from src/data/history/<project>.json, written by workshop/train.py: one row every few games,
 // { games, loss, score, decisions }, each value being the mean since the row before.
 // A project with several networks has a folder instead, and gets { <file name>: rows }.
-// Digits is written by workshop/train_digits.py: { seen, score, loss }, seen being the digits it has learned from.
+// Digits is written by workshop/train_digits.py: { seen, score, loss }, seen being the digits it has learned from. Rocket, by train_rocket.py, with sounds.
 // Walker is written by workshop/train_walker.py: for each walker and each goal, { reward: one per generation, distance: [generation, meters] }.
 
 const STEP_SECONDS = 0.05;
@@ -198,7 +198,7 @@ export const measures = {
     {
       name: 'Steps to the exit',
       lines: mazes(history, 'steps'),
-      text: 'How many steps the cube needs to get out, on average over the three mazes of each size. Bumping into a wall counts as a step too.',
+      text: 'How many steps the snake needs to get out, on average over the three mazes of each size. Bumping into a wall counts as a step too.',
       moments: [
         { at: 5, line: 2, title: 'Lost', text: 'The table is almost empty, so it tries everything. In the large mazes, it takes about a thousand steps to stumble on the exit.' },
         { at: 40, line: 0, title: 'The small mazes are solved', text: 'After about 40 games, it gets out of the 8 by 8 mazes in 30 steps or so. The shortest way takes 28.7 on average.' },
@@ -210,7 +210,7 @@ export const measures = {
       name: 'Known squares',
       unit: '%',
       lines: mazes(history, 'known'),
-      text: 'The share of the squares from where the cube knows a way to the exit. There is no loss here, because there is no network: it fills in a table, square by square.',
+      text: 'The share of the squares from where the snake knows a way to the exit. There is no loss here, because there is no network: it fills in a table, square by square.',
       moments: [
         { at: 20, line: 1, title: 'From the exit backward', text: 'Each game teaches it about one more square on the way, always closer to the start.' },
         { at: 60, line: 0, title: 'It stops exploring', text: 'Once it has a good way, it keeps taking it, and learns almost nothing new.' },
@@ -312,6 +312,64 @@ export const measures = {
       },
     ];
   },
+  hoot: ({ history }) => {
+    const lines = (value) => ['No wrong answer', '1 wrong in 20', '1 wrong in 10'].map((name, n) => ({ name, points: history.map((row) => [row.trees, row[value][n]]) }));
+    return [
+      {
+        name: 'Animals found',
+        xName: 'Trees',
+        unit: '%',
+        raw: true,
+        lines: lines('right'),
+        text: 'How often the forest finds the right animal, by the number of trees that vote. Each point comes from 1,056 new made-up players, who also answer “not sure” 1 time in 20.',
+        moments: [
+          { at: 1, line: 1, title: 'Alone, one slip is enough', text: 'One tree finds 75% of the animals when every answer is right, but only 51% when 1 in 20 is wrong.' },
+          { at: 4, line: 1, title: 'Four already help a lot', text: 'They reach 71%. A mistake that fools one tree often leaves the others on the right side.' },
+          { at: 11, line: 1, title: 'More would hardly help', text: 'From 11 trees on, the curve stays around 80%. Sixteen are enough.' },
+        ],
+      },
+      {
+        name: 'Questions asked',
+        xName: 'Trees',
+        raw: true,
+        lines: lines('asked'),
+        text: 'How many questions it asks before its guess. It never asks more than 25.',
+        moments: [
+          { at: 1, line: 1, title: 'Quick, but too sure', text: 'A tree on its own is done after about 10 questions, right or wrong.' },
+          { at: 16, line: 1, title: 'The price of a vote', text: 'Sixteen trees ask about 23 questions. They need more to agree, and that is why they are wrong less often.' },
+        ],
+      },
+    ];
+  },
+  rocket: ({ history }) => [
+    {
+      name: 'Right answers',
+      xName: 'Sounds heard',
+      unit: '%',
+      points: history.map(({ seen, score }) => [seen, score]),
+      raw: true,
+      text: 'How often it gives the right answer, out of go, left, right and anything else, for 4,000 sounds made with voices it never learns from.',
+      moments: [
+        { at: 0, title: 'One answer for everything', text: 'Before training, it is right 36% of the time, barely better than guessing one of four answers.' },
+        { at: 10000, title: 'Eight out of ten', text: 'After 10,000 sounds, half a minute of training, it already knows the three words when they are clear.' },
+        { at: 300000, title: 'The noise is what remains', text: '93%. The easy sounds are learned, and each point now takes hundreds of thousands of new ones.' },
+        { at: 550000, title: '94.4%', text: 'The corrections have become tiny, and the curve is flat: this is about all that 5,244 numbers can learn.' },
+      ],
+    },
+    {
+      name: 'Loss',
+      xName: 'Sounds heard',
+      digits: 2,
+      points: history.map(({ seen, loss }) => [seen, loss]),
+      raw: true,
+      text: 'The loss measures how far its answers are from the right ones. Being sure and wrong costs a lot, being right but unsure costs a little. Training only ever tries to bring this number down.',
+      moments: [
+        { at: 0, title: 'No idea', text: 'Giving each of the four answers the same chance would cost 1.39. Before training, it does exactly that.' },
+        { at: 200000, title: 'Up and down again', text: 'Every sound is new, made up on the spot, so some corrections go the wrong way for a while.' },
+        { at: 600000, title: 'Slower and slower', text: 'It now works on being surer of answers that are already right.' },
+      ],
+    },
+  ],
 };
 
 // Mean of each point and its neighbors, so that the trend shows through the noise.
