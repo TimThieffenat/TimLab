@@ -168,11 +168,14 @@ It writes the network at six points of its training to `site/src/data/digits/`, 
 python train_parkour.py 0      # one training; another number gives another one, to keep the best
 ```
 
-`train_parkour_far.py` goes on from there, for checkpoints every 2, 3 or 5 platforms, or only the finish: a bigger network copies the first one, then evolution takes over.
+`train_parkour_far.py` goes on from there, for checkpoints every 2, 3 or 5 platforms, or only the finish: a bigger network copies the first one, then evolution takes over. `average` takes the mean of the networks that evolution kept, and `relearn` teaches the spirals again, since evolution forgets them.
 
 ```
 python train_parkour_far.py teach block-24-00640      # block-seed-generation: a network kept by train_parkour.py
-python train_parkour_far.py evolve far-taught
+python train_parkour_far.py evolve all-taught
+python train_parkour_far.py average all
+python train_parkour_far.py relearn mean-all
+python train_parkour_far.py evolve relearned climb
 ```
 
 Every 20 generations, the network goes to `workshop/history/parkour/`. `publish()` in `train_parkour.py` writes the curve to `site/src/data/history/parkour.json`, then `publish()` in `train_parkour_far.py` writes the chosen stages to `site/src/data/timelines/parkour.json`. The page checks its rules against Python with `site/tests/blocks.test.js` and `site/tests/parkour.test.js`.
@@ -190,6 +193,18 @@ python train_solver.py legs.npz 0                # the head, by trial and error;
 ```
 
 The networks go to `workshop/history/mover/`. `publish()` in `train_solver.py` writes the rooms, both networks, the curve and the games checked by `site/tests/mover.test.js`. After a change to the rooms, `python test_mover_rooms.py` checks that each one can still be solved. `python test_blocks.py` checks the hands of the blocks.
+
+### Cat and Mouse
+
+`games/chase.py` holds the rules and the four rooms (`games/chase_rooms.json`), with the same physics as Parkour. `site/src/demos/chase/game.js` is an exact copy: a change in one must go into the other. The networks start from the legs of Mover, in one row of a `.npy` file:
+
+```
+python train_chase.py train legs.npy 0 0.npy      # one training, with its seed: about an hour and a half on 4 cores
+python train_chase.py train legs.npy 1 1.npy
+python train_chase.py publish 0.npy 1.npy         # keeps the best one, and writes it for the website
+```
+
+A training is saved every 25 generations, and the same command goes on from there. `publish` looks for the turning points: the networks are kept whenever the share of rounds won by the cats has moved by 15 points since the last one. It prints how much of each change comes from the cats and how much from the mice, and writes `site/src/data/timelines/chase.json` and `site/src/data/history/chase.json`. `python test_chase.py` checks the rules, and writes the rounds checked by `site/tests/chase.test.js`. After a new training, check the numbers quoted in `site/src/content/projects/chase.md`, `site/src/content/making/chase/` and `site/src/training/measures.js`.
 
 ### Add a game
 

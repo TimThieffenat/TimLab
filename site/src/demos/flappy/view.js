@@ -10,8 +10,8 @@ import {
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { color, createStage, drawnTexture, glow, metal, neon, paint, worn } from '../scene.js';
-import { mountains, stars } from '../sky.js';
+import { color, createStage, glow, metal, neon, paint, worn } from '../scene.js';
+import { mountains, stars, sunset } from '../sky.js';
 import { blades, breeze, bush, feet, foliage, lawn, oak, pine, tuft } from '../trees.js';
 import { GATE, HEIGHT, MAX_FALL } from './game.js';
 
@@ -161,24 +161,14 @@ function buildForest() {
 }
 
 export function createFlappyView(canvas, most) {
-  const stage = createStage(SIZE, 2048, { bloom: 0.35, daylight: 0.85, vignette: 0.35 });
+  const stage = createStage(SIZE, 2048, { bloom: 0.35, daylight: 0.6, vignette: 0.35, dusk: 1 });
   if (!stage) return null;
   const { scene, camera, sun, sky, look, render } = stage;
   const night = color('--night');
-  const horizon = color('--green').lerp(color('--steel'), 0.5).lerp(night, 0.45);
-  scene.background = drawnTexture(256, (ctx) => {
-    const sky = ctx.createLinearGradient(0, 0, 0, 256);
-    sky.addColorStop(0, `#${color('--ink').getHexString()}`);
-    sky.addColorStop(0.72, `#${horizon.getHexString()}`);
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, 256, 256);
-  });
-  scene.background.colorSpace = 'srgb';
-  scene.fog = new Fog(horizon, 24, 130);
-  sun.color.lerp(color('--mist'), 0.5);
-  sun.intensity *= 1.3;
+  const horizon = color('--dusk').lerp(color('--ink'), 0.72);
+  scene.fog = new Fog(horizon, 30, 170);
   sky.intensity *= 0.6;
-  const front = new DirectionalLight(color('--mist'), 1.1); // or the side we see would stay dark
+  const front = new DirectionalLight(color('--mist').lerp(color('--dusk'), 0.55), 0.4); // or the side we see would stay dark
   front.position.set(SIZE / 2 - 3, 5, SIZE + 8);
   front.target.position.set(SIZE / 2, 0, SIZE / 2);
   scene.add(front, front.target);
@@ -193,11 +183,11 @@ export function createFlappyView(canvas, most) {
   ];
   const moon = new Mesh(new CircleGeometry(1.5, 64), new MeshBasicMaterial({ color: color('--mist'), fog: false }));
   moon.position.set(SIZE / 2 + 9, 8, SIZE / 2 - 50);
-  const shine = glow(color('--mist'), 11, 0.28);
+  const shine = glow(color('--mist'), 13, 0.3);
   shine.material.fog = false;
   shine.position.copy(moon.position).z -= 0.5;
   world.add(forest, ...ridges.map(([mesh]) => mesh));
-  scene.add(world, moon, shine, stars(220, 80, 14, 60).translateX(SIZE / 2).translateY(2));
+  scene.add(sunset({ high: 0.14, side: -0.25 }), world, moon, shine, stars(220, 80, 14, 60).translateX(SIZE / 2).translateY(2));
 
   const crowd = (geometry, material, count, shadow = true) => {
     const mesh = new InstancedMesh(geometry, material, count);

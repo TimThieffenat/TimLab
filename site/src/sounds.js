@@ -164,6 +164,14 @@ const recipes = {
     const loud = free('light', 0.09);
     if (loud) note(scale(count), { gain: 0.18 * loud, length: 0.9 });
   },
+  // Cat and Mouse: the landing of each one, low for the cat, light for the mouse, then the catch.
+  paw(player, side = 0) {
+    const loud = free(`paw ${player}`, 0.09);
+    if (loud) thud(player ? [420, 210] : [150, 70], { gain: (player ? 0.07 : 0.14) * loud, length: player ? 0.04 : 0.08, side: side * 0.6 });
+  },
+  caught() {
+    if (free('caught', 0.3)) chirp({ high: 3400, times: 2, gain: 0.2 });
+  },
   // Flappy: the visitor chirps once at each flap, higher than the flock. birds: how many of the flock still fly.
   flap() {
     const loud = free('flap', 0.05);

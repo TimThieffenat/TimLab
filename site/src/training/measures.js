@@ -237,6 +237,34 @@ export const measures = {
       ],
     },
   ],
+  chase: ({ history }) => [
+    {
+      name: 'Who wins',
+      xName: 'Generations',
+      unit: '%',
+      raw: true,
+      points: history.map(({ generation, now }) => [generation, now]),
+      text: 'The share of rounds won by the cats against the mice of the same generation, over 1,800 rounds. The two sides learn at the same time, so a flat curve does not mean that nobody learns.',
+      moments: [
+        { at: 0, title: 'Already a chase', text: 'Both start with what they learned in Parkour and Mover. The cat has a clear target, so it wins two rounds out of three.' },
+        { at: 95, title: 'The balance has tipped', text: 'The cats have lost 12 points, although they play better. The mice have learned faster.' },
+        { at: 300, title: 'Nearly even', text: 'The cats win 45% of the rounds. Since generation 150, each side has kept pace with the other.' },
+      ],
+    },
+    {
+      name: 'Against the old opponents',
+      xName: 'Generations',
+      unit: '%',
+      raw: true,
+      lines: [['The cats', 'cat'], ['The mice', 'mouse']].map(([name, side]) => ({ name, points: history.map((row) => [row.generation, row[side].reduce((sum, share) => sum + share, 0) / row[side].length]) })),
+      text: 'Here the opponents do not change: networks kept every 50 generations, from the first to the last. If a side rises here, it really plays better.',
+      moments: [
+        { at: 0, line: 1, title: 'Easy prey', text: 'The first mice escape from these cats once in seven rounds.' },
+        { at: 95, line: 1, title: 'They keep an eye on the cat', text: 'The mice now escape every other round. The cats have improved too, but less.' },
+        { at: 300, line: 0, title: 'Evenly matched', text: 'Little has changed since generation 150. The cats win 59% of these rounds, the mice 56%.' },
+      ],
+    },
+  ],
   digits: ({ history }) => {
     // Nearly everything happens in the first fortieth of the training.
     const [early, late] = [history.filter(({ seen }) => seen <= 50_000), history.filter(({ seen }) => seen >= 50_000)];

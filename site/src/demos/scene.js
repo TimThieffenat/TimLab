@@ -6,7 +6,8 @@
 // Set stage.scene.background to null to let the page show through.
 // createStage(10, 512, { bloom: 0.6, daylight: 0.4 }) dims the lamps and makes neon() spill light around it. It needs a
 // background, and costs more to draw. It also shades corners and whatever touches something else, and softens the
-// brightest colors. vignette: 0.3 also darkens its corners.
+// brightest colors. vignette: 0.3 also darkens its corners. dusk: 1 is the light just after sunset: dark, violet in the shade,
+// rose where the sun was, and soft shafts that come down from the top left.
 //
 // Scenes are drawn in 3D by a single renderer, then copied to the canvas of each one:
 // browsers limit how many 3D canvases a page can have.
@@ -239,19 +240,27 @@ const BLEND = {
 // Last touch on the picture: the shade of the corners, colors above white that fade to white like on film, darker
 // edges, and a noise too fine to see that hides the steps of dark gradients.
 const FINISH = {
-  uniforms: { tDiffuse: { value: null }, corners: { value: null }, depth: { value: 1 }, vignette: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, corners: { value: null }, depth: { value: 1 }, vignette: { value: 0 }, shafts: { value: new Color(0) } },
   vertexShader,
   fragmentShader: `
     uniform sampler2D tDiffuse;
     uniform sampler2D corners;
     uniform float depth;
     uniform float vignette;
+    uniform vec3 shafts;
     varying vec2 spot;
     void main() {
       vec3 light = max(texture2D(tDiffuse, spot).rgb, 0.0);
       float peak = max(light.r, max(light.g, light.b));
       light *= mix(1.0, texture2D(corners, spot).r, depth * (1.0 - smoothstep(0.6, 1.2, peak))); // lamps have no shade
       peak = max(light.r, max(light.g, light.b));
+      if (shafts.b > 0.0) {
+        vec2 way = spot - vec2(-0.12, 1.3);
+        float turn = atan(way.x, -way.y);
+        float shaft = 0.5 + 0.22 * sin(turn * 17.0 + 0.6) + 0.17 * sin(turn * 31.0 + 2.0) + 0.11 * sin(turn * 53.0);
+        light += shafts * smoothstep(1.5, 0.25, length(way)) * (0.08 + 1.1 * shaft * shaft);
+        light *= mix(vec3(0.5, 0.48, 0.64), vec3(1.0), smoothstep(0.05, 0.8, peak)); // the night hides what no lamp lights
+      }
       if (peak > 0.7) {
         float soft = 1.0 - 0.09 / (peak - 0.4);
         light = mix(vec3(soft), light * soft / peak, 1.0 / (0.12 * (peak - soft) + 1.0));
@@ -339,7 +348,7 @@ async function drawReflections() {
 
 // A square field of `size` tiles, x to the right and z down, lit from the top left. All colors come from the
 // variables of global.css. null without 3D support.
-export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vignette = 0 } = {}) {
+export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vignette = 0, dusk = 0 } = {}) {
   try {
     renderer ??= new WebGLRenderer({ antialias: true, alpha: true });
   } catch {
@@ -351,9 +360,10 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
   const scene = new Scene();
   scene.background = color('--ink');
   scene.environmentIntensity = 0.45 * daylight;
-  const sky = new HemisphereLight(0xffffff, color('--night'), 0.8 * daylight);
+  const [violet, rose] = ['--dusk', '--ember'].map(color);
+  const sky = new HemisphereLight(new Color(1, 1, 1).lerp(violet, 0.55 * dusk), color('--night').lerp(violet, 0.3 * dusk), 0.8 * daylight * (1 + 0.25 * dusk));
   scene.add(sky);
-  const sun = new DirectionalLight(0xffffff, 2.4 * daylight);
+  const sun = new DirectionalLight(new Color(1, 1, 1).lerp(rose, 0.75 * dusk), 2.4 * daylight * (1 - 0.45 * dusk));
   sun.position.set(size * 0.5 - 6, 12, size * 0.5 - 5);
   sun.target.position.set(size / 2, 0, size / 2);
   sun.castShadow = true;
@@ -425,6 +435,7 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
     finish.needsSwap = false; // or every other picture would get the shade of the one before
     finish.uniforms.corners.value = corners.targets[1].texture;
     finish.uniforms.vignette.value = vignette;
+    finish.uniforms.shafts.value = violet.lerp(rose, 0.3).multiplyScalar(0.09 * dusk);
     composer.addPass(finish);
     for (const material of [corners.look, corners.blend, spill.materialHighPassFilter, ...spill.separableBlurMaterials, spill.compositeMaterial, spill.blendMaterial]) {
       touches.add(new Mesh(new PlaneGeometry().deleteAttribute('normal'), material));

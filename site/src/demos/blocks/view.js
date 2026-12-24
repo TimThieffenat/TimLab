@@ -13,10 +13,11 @@
 // goal is the spot to reach, [x, y, z], or nothing. With pressed, true or false, it is a button that a block pushes down.
 // sensors are lasers from the first player, up to 16: { way: [x, z], at }, at being the spot it found, or nothing.
 // Above the void, the camera follows the first player. In a room, it comes closer to the action. Neither when whole is true.
-import { AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, Float32BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Points, PointsMaterial, Quaternion, RingGeometry, ShaderMaterial, SphereGeometry, SpotLight, Sprite, Vector3 } from 'three';
+import { AdditiveBlending, BoxGeometry, BufferAttribute, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, Float32BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Points, PointsMaterial, Quaternion, RingGeometry, ShaderMaterial, SphereGeometry, SpotLight, Sprite, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { color, createStage, drawnTexture, floatingLights, glow, haloTexture, metal, neon, paint, worn } from '../scene.js';
+import { sunset } from '../sky.js';
 
 export const BODY = 0.6; // side of a player
 export const CRATE = 0.8; // side of a block to carry
@@ -279,12 +280,12 @@ export function buildLoose(cargo = false) {
 }
 
 export function createBlocksView(canvas) {
-  const stage = createStage(16, 2048, { bloom: 0.35, daylight: 0.95, vignette: 0.3 });
+  const stage = createStage(16, 2048, { bloom: 0.35, daylight: 0.75, vignette: 0.3, dusk: 1 });
   if (!stage) return null;
   const { scene, camera, sun, render } = stage;
   Object.assign(camera, { near: 1, far: 200 }).updateProjectionMatrix();
   const [ink, night, green, steel, bright, mist] = ['--ink', '--night', '--green', '--steel', '--sun', '--mist'].map(color);
-  scene.fog = new Fog(ink, 1e3, 2e3);
+  scene.fog = new Fog(mix(color('--dusk'), ink, 0.8), 1e3, 2e3);
   stage.sky.intensity *= 0.5;
   scene.environmentIntensity *= 0.75;
   sun.intensity *= 0.42;
@@ -306,7 +307,7 @@ export function createBlocksView(canvas) {
     ctx.fillStyle = spread;
     ctx.fillRect(0, 0, 256, 256);
   });
-  const key = new SpotLight(mix(mist, new Color(1, 1, 1), 0.5), 1, 0, 0.5, 0.35, 0); // as strong at any distance
+  const key = new SpotLight(mix(mist, color('--ember'), 0.55), 1, 0, 0.5, 0.35, 0); // as strong at any distance
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
   key.shadow.radius = 4;
@@ -368,7 +369,6 @@ export function createBlocksView(canvas) {
 
   const engine = neon(mix(mist, bright, 0.35), 1.1);
   // The deeper, the more mist. Small windows of light on the towers give their size.
-  const haze = mix(mix(night, steel, 0.22), green, 0.12);
   const tower = panels(paint(mix(night, ink, 0.35), { roughness: 0.9 }), `
     if (top > 0.5) tint = 1.25 - 0.4 * line(rim - 0.3, 0.05);
     else {
@@ -394,16 +394,7 @@ export function createBlocksView(canvas) {
   const air = new Group(); // specks of dust, bright in the lamps
   const float = floatingLights(air, 12, 46, mist, 0.07, 0.55);
   scene.add(air);
-  const dome = new Mesh(new SphereGeometry(1, 32, 24), new ShaderMaterial({
-    side: BackSide, depthWrite: false, depthTest: false, fog: false,
-    uniforms: { dark: { value: ink }, light: { value: haze } },
-    vertexShader: 'varying vec3 way; void main() { way = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); }',
-    fragmentShader: `uniform vec3 dark; uniform vec3 light; varying vec3 way;
-      void main() { gl_FragColor = vec4(mix(dark * 0.55, light, smoothstep(-0.15, -1.0, normalize(way).y)), 1.0); }`,
-  }));
-  dome.frustumCulled = false;
-  dome.renderOrder = -1;
-  scene.add(dome);
+  scene.add(sunset({ high: 0.5, side: -0.2 }));
 
   let tops = [];
   // Light left on the ground by whoever slides, and rings that spread where someone lands or reaches the goal.

@@ -1,7 +1,8 @@
-// What lies behind the trees: mountains with snow on their tops, and stars.
+// What lies behind the games: the sky of a late sunset, mountains with snow on their tops, and stars.
+//   scene.add(sunset({ high: 0.13, side: -0.3 }));   the violet ends at that height; the sun has set on that side, in radians
 //   scene.add(mountains({ period: 60, copies: 3, near: 38, far: 56, height: 12, seed: 1 }));   the same shapes come back every `period`
 //   scene.add(stars(160, 90, 24, 60));                                                       160 of them, over 90 x 24, 60 away
-import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, InstancedMesh, MathUtils, Matrix4, Points, PointsMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, InstancedMesh, MathUtils, Matrix4, Mesh, Points, PointsMaterial, ShaderMaterial, SphereGeometry, BackSide } from 'three';
 import { color, haloTexture, paint } from './scene.js';
 
 const { lerp, smoothstep, smootherstep } = MathUtils;
@@ -143,6 +144,49 @@ export function mountains({ period, copies, near, far, height, seed = 0 }) {
   for (let n = 0; n < copies; n++) range.setMatrixAt(n, new Matrix4().makeTranslation((n - copies / 2) * period, 0, 0));
   range.frustumCulled = false;
   return range;
+}
+
+// Drawn after everything solid, only where nothing hides it. It never fades with the distance.
+export function sunset({ high, side = 0 }) {
+  const dome = new Mesh(new SphereGeometry(1, 32, 24), new ShaderMaterial({
+    side: BackSide, depthWrite: false, fog: false,
+    uniforms: {
+      ink: { value: color('--ink') }, violet: { value: color('--dusk') }, rose: { value: color('--ember') },
+      high: { value: high }, side: { value: side }, now: { value: 0 },
+    },
+    vertexShader: `varying vec3 way;
+      void main() { way = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position.z = gl_Position.w * 0.99999; }`,
+    fragmentShader: `uniform vec3 ink; uniform vec3 violet; uniform vec3 rose; uniform float high; uniform float side; uniform float now;
+      varying vec3 way;
+      float dice(vec2 at) { return fract(sin(dot(at, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 at) {
+        vec2 cell = floor(at);
+        vec2 in1 = fract(at);
+        in1 *= in1 * (3.0 - 2.0 * in1);
+        return mix(mix(dice(cell), dice(cell + vec2(1.0, 0.0)), in1.x), mix(dice(cell + vec2(0.0, 1.0)), dice(cell + 1.0), in1.x), in1.y);
+      }
+      void main() {
+        vec3 to = normalize(way);
+        float up = to.y / high; // 0 on the horizon, 1 where the night starts
+        float turn = atan(to.x, -to.z) - side;
+        float near = exp(-turn * turn / 0.3); // to where the sun has set
+        vec3 deep = mix(ink, violet, 0.12);
+        vec3 light = mix(mix(violet, rose, 0.3 + 0.35 * near) * (0.16 + 0.36 * near), violet * 0.24, smoothstep(0.0, 0.8, up));
+        light = mix(light, deep, smoothstep(0.3, 1.25, up));
+        light = mix(light, deep * 0.6, smoothstep(0.1, -1.5, up)); // the void below
+        light += rose * near * 0.2 * exp(-up * up * 3.5);
+        // Long thin clouds, lit from below by what is left of the sun.
+        vec2 at = vec2(turn * 5.0 + now, up * 5.5);
+        float cloud = 0.5 * noise(at + 3.0) + 0.3 * noise(at * vec2(2.3, 2.1) + 11.0) + 0.2 * noise(at * vec2(5.1, 4.3));
+        cloud = smoothstep(0.44, 0.66, cloud) * smoothstep(-0.05, 0.2, up) * smoothstep(1.5, 0.7, up);
+        light = mix(light, mix(violet * 0.2, rose * 0.45, exp(-up * 1.1) * (0.4 + 0.6 * near)), 0.75 * cloud);
+        gl_FragColor = vec4(light, 1.0);
+      }`,
+  }));
+  dome.onBeforeRender = () => { dome.material.uniforms.now.value = performance.now() / 60000; };
+  dome.frustumCulled = false;
+  dome.renderOrder = 1;
+  return dome;
 }
 
 export function stars(count, wide, high, away) {

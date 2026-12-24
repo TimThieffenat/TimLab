@@ -7,7 +7,7 @@ import {
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { color, createStage, drawnTexture, glow, grain, haloTexture, metal, neon, paint } from '../scene.js';
-import { mountains, stars } from '../sky.js';
+import { mountains, stars, sunset } from '../sky.js';
 import { blades, breeze, bush, feet, foliage, lawn, oak, pine, tuft } from '../trees.js';
 
 const FIELD = 6; // meters seen across a square view
@@ -258,31 +258,21 @@ function buildScenery() {
 
 // null without 3D support.
 export function createWalkerView(canvas) {
-  const stage = createStage(FIELD, 2048, { bloom: 0.35, daylight: 0.75, vignette: 0.4 });
+  const stage = createStage(FIELD, 2048, { bloom: 0.35, daylight: 0.5, vignette: 0.4, dusk: 1 });
   if (!stage) return null;
   const { scene, sun, sky, look, render } = stage;
   const night = color('--night');
-  const horizon = color('--green').lerp(color('--steel'), 0.5).lerp(night, 0.5);
-  scene.background = drawnTexture(256, (ctx) => {
-    const sky = ctx.createLinearGradient(0, 0, 0, 256);
-    const css = (value) => `#${value.getHexString()}`;
-    sky.addColorStop(0, css(color('--ink').multiplyScalar(0.8)));
-    sky.addColorStop(0.36, css(horizon));
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, 256, 256);
-  });
-  scene.background.colorSpace = 'srgb';
-  scene.fog = new Fog(horizon, 10, 85);
-  sun.color.lerp(color('--mist'), 0.5);
+  const horizon = color('--dusk').lerp(color('--ink'), 0.72);
+  scene.fog = new Fog(horizon, 14, 120);
   sun.intensity *= 1.3;
   sky.intensity *= 0.55;
-  // The moon behind the trees draws the edge of whatever stands on the track.
-  const rim = new DirectionalLight(color('--mist'), 0.9);
+  // What is left of the sun behind the trees draws the edge of whatever stands on the track.
+  const rim = new DirectionalLight(color('--ember'), 1.1);
   rim.position.set(FIELD / 2 - 4, 5, -6);
   rim.target.position.set(FIELD / 2, 0, FIELD / 2);
   scene.add(rim, rim.target);
   // A soft lamp behind the camera, or the side we see would stay dark.
-  const front = new DirectionalLight(color('--mist'), 0.65);
+  const front = new DirectionalLight(color('--mist').lerp(color('--dusk'), 0.4), 0.45);
   front.position.set(FIELD, 4, 14);
   front.target.position.set(FIELD / 2, 0, FIELD / 2);
   scene.add(front, front.target);
@@ -293,6 +283,7 @@ export function createWalkerView(canvas) {
   world.add(scenery);
   scene.add(
     world,
+    sunset({ high: 0.16, side: 0 }),
     // Far away, they hardly move: they stay around the camera.
     mountains({ period: 60, copies: 2, near: 42, far: 60, height: 12, seed: 2 }).translateX(FIELD / 2).translateY(-EYE),
     stars(200, 70, 20, 62).translateX(FIELD / 2).translateY(4),

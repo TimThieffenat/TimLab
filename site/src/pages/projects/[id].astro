@@ -1,6 +1,7 @@
 ---
 import { getCollection, getEntry, render } from 'astro:content';
 import AppPieces from '../../apps/AppPieces.astro';
+import ChaseDemo from '../../demos/chase/ChaseDemo.astro';
 import DigitsDemo from '../../demos/digits/DigitsDemo.astro';
 import FlappyDemo from '../../demos/flappy/FlappyDemo.astro';
 import MazeDemo from '../../demos/maze/MazeDemo.astro';
@@ -28,7 +29,7 @@ export async function getStaticPaths() {
 }
 
 const apps = ['rifffinder', 'rifffinder-bass', 'perfectpitch'];
-const demos = { snake: SnakeDemo, pong: PongDemo, racer: RacerDemo, walker: WalkerDemo, flappy: FlappyDemo, maze: MazeDemo, digits: DigitsDemo, parkour: ParkourDemo, mover: MoverDemo };
+const demos = { snake: SnakeDemo, pong: PongDemo, racer: RacerDemo, walker: WalkerDemo, flappy: FlappyDemo, maze: MazeDemo, digits: DigitsDemo, parkour: ParkourDemo, mover: MoverDemo, chase: ChaseDemo };
 
 const { t, url, lang } = language(Astro);
 const { project, group, next, previous } = Astro.props;
@@ -57,8 +58,8 @@ const { Content, headings } = await render(text);
             {[
               [t('Previous: {title}', { title: previous.data.title }), path(previous.id), 'M19 12H5m6-6-6 6 6 6'],
               [t('Next: {title}', { title: next.data.title }), path(next.id), 'M5 12h14m-6-6 6 6-6 6'],
-              [t('Back to Sandbox'), '/sandbox/', 'm6 6 12 12M18 6 6 18'],
-            ].map(([name, to, drawing]) => <a href={url(to)} aria-label={name} title={name}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={drawing} /></svg></a>)}
+              [t('Back to Sandbox'), '/sandbox/', 'm6 6 12 12M18 6 6 18', t('Sandbox')],
+            ].map(([name, to, drawing, word]) => <a class="button" href={url(to)} aria-label={name} title={name}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={drawing} /></svg>{word && <span>{word}</span>}</a>)}
           </nav>
         )}
       </div>

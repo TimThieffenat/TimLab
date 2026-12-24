@@ -1,10 +1,14 @@
 // The games of the home page. They use the rules and the views of demos/, and play by themselves:
-// Snake, Walker, Flappy, Maze, Digits, Parkour and Mover with their trained AIs, Pong and Racer with simple drivers.
+// Snake, Walker, Flappy, Maze, Digits, Parkour, Mover and Cat and Mouse with their trained AIs, Pong and Racer with simple drivers.
 // Each one takes its canvas and returns { stepMs, step(), draw(progress, elapsed) }, or null without 3D support.
 import snakeAI from '../data/snake/00200.json';
 import parkourAI from '../data/timelines/parkour.json';
-import { STEP_MS as PARKOUR_MS } from '../demos/blocks/physics.js';
+import { aim, STEP_MS as PARKOUR_MS } from '../demos/blocks/physics.js';
 import { createBlocksView } from '../demos/blocks/view.js';
+import { Chase, STEP_MS as CHASE_MS } from '../demos/chase/game.js';
+import { brainOf as chaserOf, stages } from '../demos/chase/networks.js';
+import { drawing, placeOf, snapshot } from '../demos/chase/players.js';
+import rooms from '../demos/chase/rooms.json';
 import walkerAI from '../data/timelines/walker/person-human-2.json';
 import digitsAI from '../data/digits/2000000.json';
 import { createReader } from '../demos/digits/cnn.js';
@@ -269,5 +273,33 @@ function mover(canvas) {
   };
 }
 
+function chase(canvas) {
+  const view = createBlocksView(canvas);
+  if (!view) return null;
+  const brains = [0, 1].map((side) => chaserOf(side, stages.length - 1, 0));
+  const places = Object.values(rooms);
+  let game, before, after, wait, round = 0;
+  const restart = () => {
+    const room = places[round++ % places.length];
+    game = new Chase(room);
+    [before, wait] = [after = snapshot(game), 0];
+    view.setPlace(placeOf(room));
+  };
+  restart();
+  return {
+    stepMs: CHASE_MS,
+    step() {
+      before = after;
+      if (game.done) return ++wait > REST * 5 && restart();
+      game.step(brains.map((brain, side) => {
+        const { seen, dx, dz } = game.observe(side);
+        return aim(predict(brain, seen), dx, dz);
+      }));
+      after = snapshot(game);
+    },
+    draw: (progress, elapsed) => view.draw({ ...drawing(before, after, progress), elapsed }),
+  };
+}
+
 export { snakeAI }; // also plays at the top of the home page (scenes/pixels.js)
-export const games = { snake, pong, racer, walker, flappy, maze, digits, parkour, mover };
+export const games = { snake, pong, racer, walker, flappy, maze, digits, parkour, mover, chase };

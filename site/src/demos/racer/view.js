@@ -3,7 +3,7 @@ import { t } from '../../translate.js';
 import {
   AdditiveBlending, BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DodecahedronGeometry, DoubleSide,
   ExtrudeGeometry, Float32BufferAttribute, Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, NormalBlending,
-  Object3D, PlaneGeometry, Shape, ShapeGeometry, SpotLight, Sprite, SpriteMaterial, Vector2,
+  Object3D, PlaneGeometry, Shape, ShaderMaterial, ShapeGeometry, SpotLight, Sprite, SpriteMaterial, Vector2,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { color, createSparks, createStage, drawnTexture, floatingLights, glow, grain, haloTexture, metal, neon, paint } from '../scene.js';
@@ -291,14 +291,13 @@ function buildFinish() {
 
 // null without 3D support.
 export function createRacerView(canvas) {
-  const stage = createStage(SIZE, 2048, { bloom: 0.45, daylight: 0.72, vignette: 0.4 });
+  const stage = createStage(SIZE, 2048, { bloom: 0.45, daylight: 0.72, vignette: 0.4, dusk: 1.3 });
   if (!stage) return null;
   const { scene, sun, sky, look, render } = stage;
   // Late in the day: a low sun, and long shadows.
-  sun.color.set(0xfff1de);
-  sun.intensity *= 1.5;
+  sun.intensity *= 2;
   sun.position.set(SIZE / 2 - 9, 10, SIZE / 2 - 6);
-  sky.intensity *= 0.6;
+  sky.intensity *= 0.8;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const ground = lawn(60, 60, 2.2);
@@ -308,6 +307,33 @@ export function createRacerView(canvas) {
   const whole = { x: SIZE / 2, z: SIZE / 2, width: SIZE + 1 }; // what the camera shows of the track from far away
   const float = floatingLights(scene, SIZE, 60, color('--sun'), 0.16, 0.8);
   const tar = grain(1.6, 0.5);
+
+  // Mist that drifts just above the ground: a few thin sheets, one over the other. It opens around the car that is followed.
+  const mist = new ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { tone: { value: color('--dusk').lerp(color('--mist'), 0.35).multiplyScalar(0.62) }, now: { value: 0 }, car: { value: new Vector2() } },
+    vertexShader: `varying vec3 at;
+      void main() { at = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0); }`,
+    fragmentShader: `uniform vec3 tone; uniform float now; uniform vec2 car; varying vec3 at;
+      float dice(vec2 cell) { return fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 spot) {
+        vec2 cell = floor(spot);
+        vec2 in1 = fract(spot);
+        in1 *= in1 * (3.0 - 2.0 * in1);
+        return mix(mix(dice(cell), dice(cell + vec2(1.0, 0.0)), in1.x), mix(dice(cell + vec2(0.0, 1.0)), dice(cell + 1.0), in1.x), in1.y);
+      }
+      void main() {
+        vec2 spot = at.xz * 0.55 + vec2(now * 0.05 + at.y * 3.0, now * 0.02) + 40.0;
+        float thick = 0.55 * noise(spot) + 0.3 * noise(spot * 2.3 + now * 0.04) + 0.15 * noise(spot * 5.1);
+        gl_FragColor = vec4(tone, 0.2 * smoothstep(0.38, 0.8, thick) * (0.25 + 0.75 * smoothstep(0.3, 1.5, distance(at.xz, car))));
+      }`,
+  });
+  for (const height of [0.07, 0.17, 0.28]) {
+    const sheet = new Mesh(new PlaneGeometry(60, 60).rotateX(-Math.PI / 2), mist);
+    sheet.position.set(SIZE / 2, height, SIZE / 2);
+    sheet.renderOrder = 1; // over the marks on the ground
+    scene.add(sheet);
+  }
 
   const mine = buildCar(color('--sun'));
   scene.add(mine.car);
@@ -597,6 +623,8 @@ export function createRacerView(canvas) {
     }
     for (const { update } of sparks) update(elapsed);
     breeze.value = calm ? 0 : performance.now() / 1000;
+    mist.uniforms.now.value = breeze.value;
+    mist.uniforms.car.value.set(x, z);
     float();
     look(eye.x, eye.z, eye.width, TILT);
     render(canvas);

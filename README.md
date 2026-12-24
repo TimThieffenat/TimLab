@@ -19,10 +19,11 @@ The AIs were saved at several points of their training, from the first tries to 
 - **Digits**: draw a digit, and a convolutional network reads it as you go. What its filters see lights up next to your drawing.
 - **Parkour**: a block that slides without friction learns to jump from platform to platform, above the void.
 - **Mover**: a sliding cube carries a block from A to B in closed rooms, jumping with it, and sometimes using another block as a step.
+- **Cat and Mouse**: two sliding blocks, each with its own network, learn to chase and to escape in closed rooms. Watch them, or take the place of either one.
 
 ## Other projects
 
-- **[NeuroTrain](https://github.com/TimThieffenat/NeuroTrain)**: my deep learning library in Python, on top of NumPy. It trained the AIs of Snake, Pong, Racer, Walker, Flappy, Maze, Digits, Parkour and Mover. Its page explains the models it contains, with an animation for each.
+- **[NeuroTrain](https://github.com/TimThieffenat/NeuroTrain)**: my deep learning library in Python, on top of NumPy. It trained the AIs of Snake, Pong, Racer, Walker, Flappy, Maze, Digits, Parkour, Mover, and Cat and Mouse. Its page explains the models it contains, with an animation for each.
 - **RiffFinder** and **RiffFinder Bass**: Android apps for guitarists and bass players. The fretboard and some patterns can be played in the browser.
 - **PerfectPitch**: an Android ear-training game, with a round to try.
 

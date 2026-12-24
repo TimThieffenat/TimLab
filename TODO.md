@@ -33,6 +33,7 @@
 - [x] Digits: a convolutional network trained from zero with NeuroTrain reads what the visitor draws, with its filters lit live
 - [x] Parkour: a sliding block that jumps over the void, trained with the evolution strategy of NeuroTrain
 - [x] Mover: six closed rooms where the AI carries a block from A to B, starting from what it learned in Parkour
+- [x] Cat and Mouse: two sliding blocks trained against each other, starting from what Mover learned, with a model saved whenever the balance tips
 - [x] The whole site in French too, under `/fr/`
 - [x] About: a few words on who I am, and my CV
 - [x] Racer and Walker: same trees and grass, light enough to stay smooth

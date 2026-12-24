@@ -2,12 +2,16 @@
 
     python train_parkour_far.py teach block-24-00640     # imitates a kept network of train_parkour.py: 4 minutes
     python train_parkour_far.py evolve all-taught        # goes on from there by evolution: about 8 seconds per generation
+    python train_parkour_far.py average all              # the average of the kept networks beats each of them
+    python train_parkour_far.py relearn mean-all         # learns the spirals again, without losing the rest: 2 minutes
+    python train_parkour_far.py evolve relearned climb   # goes on, with smaller steps
 
 The old network is lost when its checkpoint is 2 platforms away: it only sees what is straight ahead. The new one sees where
 it could land in 16 directions, leaves out the platforms where it has already been, and is twice as big. It learns in two
 steps, both with NeuroTrain. First, the new one plays, sees only the far checkpoint, and at each decision copies what the old
 one would do if every platform had its checkpoint. Then evolution goes on, as in train_parkour.py, with a checkpoint every 1,
-2, 3 or 5 platforms, or only the finish.
+2, 3 or 5 platforms, or only the finish. On some spirals, evolution taught it to stand still rather than walk away from the
+finish: relearn() copies the old network there, and itself everywhere else.
 """
 
 import json
@@ -24,7 +28,7 @@ from Core.optimizer import Adam, cosine_decay
 from Evolution import EvolutionStrategy
 from Export.model_io import model_to_dict
 from games.blocks import DECISIONS_PER_SECOND, LANDINGS, MIRROR, OUTPUTS, SEEN, SIGNS, advance, aim, landings, look
-from games.parkour import blocks, lost, make, touched
+from games.parkour import blocks, lay, lost, make, touched
 from train_parkour import FALL, KEPT, NETWORKS, UNUSED, think
 from train_parkour import HIDDEN as OLD
 
@@ -40,12 +44,28 @@ EVERY = (1, 2, 3, 5, LONGEST)  # the last one: only the finish
 AWAY = -1000.0
 
 
-def draw(levels, rng):
-    """Random courses of 10 to 20 platforms. The shorter ones end with rows that nothing reaches: lengths tells how many count."""
+def spiral(level, rng, count):
+    """A random course that keeps turning the same way, up or down: with only the finish, it has to walk away from it."""
+    turn, rise = rng.uniform(0.15, 0.35) * rng.choice((-1, 1)), rng.uniform(0.3, 0.6) * rng.choice((-1, 1))
+    while True:
+        course = lay([(turn + 0.05 * a, 1 + 0.8 * level * b, 1.6 - 0.6 * level * c, rise) for a, b, c in rng.random((count, 3))])
+        apart = np.abs(course[:, None] - course)
+        near = (np.maximum(apart[..., 0], apart[..., 2]) < 3.5) & (apart[..., 1] < 2)
+        if not np.triu(near, 3).any():  # otherwise it could skip a whole turn
+            return course
+        turn *= 0.9
+
+
+def draw(levels, rng, spirals=0):
+    """Random courses of 10 to 20 platforms. The shorter ones end with rows that nothing reaches: lengths tells how many count.
+    spirals: the share of spirals."""
     lengths = rng.integers(10, LONGEST + 1, len(levels))
     courses = np.full((len(levels), LONGEST + 1, 4), AWAY)
     for course, level, length in zip(courses, levels, lengths):
         while True:
+            if rng.random() < spirals:
+                drawn = spiral(level, rng, length)
+                break
             drawn = make(level, rng, length)
             if np.hypot(drawn[-1, 0], drawn[-1, 2]) > 8:  # otherwise it could jump from the start to the finish
                 break
@@ -224,6 +244,17 @@ def flat(one, two):
     return whole(np.r_[one.weight.data.ravel(), one.bias.data.ravel(), two.weight.data.ravel(), bias])[0]
 
 
+def copy(one, two, adam, views, wanted, rng, batches):
+    for _ in range(batches):
+        batch = rng.integers(len(views), size=2048)
+        x, y = views[batch].astype(float), wanted[batch].astype(float)
+        out = two(tanh(one(Tensor(x)))) + two(tanh(one(Tensor(x[:, MIRRORED] * SIGNED)))) * TURNED
+        loss = mse_loss(Tensor(y), tanh(out))
+        adam.zero_grad()
+        loss.backward()
+        adam.step()
+
+
 def teach(old, seed=3, rounds=120, many=240, batches=150, kept=900_000):
     rng = np.random.default_rng(seed)
     np.random.seed(seed)
@@ -243,22 +274,52 @@ def teach(old, seed=3, rounds=120, many=240, batches=150, kept=900_000):
             views[place], wanted[place] = seen[:steps], best[:steps]
             at, full = (at + steps) % kept, min(kept, full + steps)
         adam.lr = cosine_decay(turn, rounds, 0.003, 0.0001)
-        for _ in range(batches):
-            batch = rng.integers(full, size=2048)
-            x, y = views[batch].astype(float), wanted[batch].astype(float)
-            out = two(tanh(one(Tensor(x)))) + two(tanh(one(Tensor(x[:, MIRRORED] * SIGNED)))) * TURNED
-            loss = mse_loss(Tensor(y), tanh(out))
-            adam.zero_grad()
-            loss.backward()
-            adam.step()
-    np.savez(KEPT / f"all-taught.npz", weights=flat(one, two))
+        copy(one, two, adam, views[:full], wanted[:full], rng, batches)
+    np.savez(KEPT / "all-taught.npz", weights=flat(one, two))
+
+
+def relearn(begin, seed=5, rounds=60, many=240, batches=150, kept=600_000, share=0.3):
+    """Copies the old network on spirals with only the finish, and itself on the other courses. share: the share of spirals."""
+    rng = np.random.default_rng(seed)
+    np.random.seed(seed)
+    old, start = (np.load(KEPT / f"{name}.npz")["weights"] for name in ("block-24-00640", begin))
+    first, second = start[:(INPUTS + 1) * HIDDEN].reshape(HIDDEN, INPUTS + 1), start[(INPUTS + 1) * HIDDEN:].reshape(OUTPUTS, HIDDEN + 1)
+    one, two = half().layers
+    genes, cut = genome(start), (INPUTS + 1) * PAIRS
+    one.weight.data[:], one.bias.data[...] = genes[:cut - PAIRS].reshape(INPUTS, PAIRS), genes[cut - PAIRS:cut]
+    two.weight.data[:], two.bias.data[...] = genes[cut:-OUTPUTS].reshape(PAIRS, OUTPUTS), genes[-OUTPUTS:] / 2  # see flat()
+    adam = Adam([one.weight, one.bias, two.weight, two.bias])
+    views, wanted, at, full = np.zeros((kept, INPUTS), np.float32), np.zeros((kept, OUTPUTS), np.float32), 0, 0
+    begun = time.time()
+    for turn in range(rounds + 1):
+        if turn % 15 == 0:
+            tell("relearn", turn, flat(one, two), begun)
+        for spirals in (1, 0):
+            count = int(many * (share if spirals else 1 - share))
+            courses = draw(rng.uniform(0.4, 1, count), rng, spirals)
+            every = np.full(count, LONGEST) if spirals else np.resize(EVERY, count)
+            for seen, best, steps in zip(*lessons(flat(one, two), old, *courses, every, 0.2 * spirals, int(rng.integers(1 << 30)))):
+                place, seen = (at + np.arange(steps)) % kept, seen[:steps]
+                itself = np.tanh(np.tanh(seen @ first[:, :-1].T + first[:, -1]) @ second[:, :-1].T + second[:, -1])
+                views[place], wanted[place] = seen, best[:steps] if spirals else itself
+                at, full = (at + steps) % kept, min(kept, full + steps)
+        adam.lr = cosine_decay(turn, rounds, 0.001, 0.00005)
+        copy(one, two, adam, views[:full], wanted[:full], rng, batches)
+    np.savez(KEPT / "relearned.npz", weights=flat(one, two))
+
+
+def average(name, after=0):
+    """The mean of the weights that evolve() kept, from this generation on."""
+    nets = [np.load(path)["weights"] for path in sorted(KEPT.glob(f"{name}-[0-9]*.npz")) if int(path.stem[-5:]) >= int(after)]
+    np.savez(KEPT / f"mean-{name}.npz", weights=np.mean(nets, 0))
+    tell(f"mean-{name}", len(nets), np.mean(nets, 0), time.time())
 
 
 # Second step: evolution
 
 
-def evolve(begin, name="all", seed=21, generations=3000, pairs=80, spread=0.025, rate=0.01, many=60):
-    """Saves itself every 20 generations: the same command goes on from there."""
+def evolve(begin, name="all", seed=21, generations=3000, pairs=80, spread=0.025, rate=0.01, many=60, spirals=0.25):
+    """Saves itself every 20 generations: the same command goes on from there. The last stage used rate=0.005 and many=120."""
     kept = sorted(KEPT.glob(f"{name}-[0-9]*.npz"))
     first = int(kept[-1].stem[-5:]) if kept else 0
     rng = np.random.default_rng(seed + first)
@@ -273,7 +334,7 @@ def evolve(begin, name="all", seed=21, generations=3000, pairs=80, spread=0.025,
             tell(name, generation, net, begun)
             np.savez(KEPT / f"{name}-{generation:05}.npz", weights=net)
         evolution.optimizer.lr = cosine_decay(generation, generations, rate, rate / 8)
-        rewards = trials(whole(evolution.genomes), *draw(rng.uniform(0.6, 1, many), rng), every, LIMIT)[0]
+        rewards = trials(whole(evolution.genomes), *draw(rng.uniform(0.6, 1, many), rng, spirals), every, LIMIT)[0]
         evolution.step(rewards.mean(1))
 
 
@@ -313,4 +374,4 @@ def publish(old, far, generations):
 
 
 if __name__ == "__main__":
-    {"teach": teach, "evolve": evolve}[sys.argv[1]](*sys.argv[2:])
+    {"teach": teach, "evolve": evolve, "average": average, "relearn": relearn}[sys.argv[1]](*sys.argv[2:])

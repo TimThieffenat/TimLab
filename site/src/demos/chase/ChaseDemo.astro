@@ -1,0 +1,328 @@
+---
+// A cat and a mouse, two sliding blocks with their own networks, chase each other in a closed room. The visitor chooses the room, the
+// cat, the mouse and their training, or takes the place of one of them. The networks are in src/data/timelines/chase.json, written
+// by workshop/train_chase.py.
+import { language } from '../../language.js';
+import Victory from '../Victory.astro';
+import '../game.css';
+import { speedIcon } from '../icons.js';
+import { lines, stages } from './networks.js';
+import rooms from './rooms.json';
+
+const { t } = language(Astro);
+const animals = [{ id: 'cat', name: 'Cat' }, { id: 'mouse', name: 'Mouse' }];
+---
+<section class="game chase" aria-labelledby="chase-title">
+  <h2 id="chase-title">{t('Catch or escape')}</h2>
+  <p class="figures">
+    <span class="accent">{t('Cat')} <b data-score="0">0</b></span>
+    <span>{t('Mouse')} <b data-score="1">0</b></span>
+    <span>{t('Time left')} <b data-time>20</b></span>
+  </p>
+  <div class="roles">
+    <button type="button" class="button" data-role="0">{t('Play the cat')}</button>
+    <button type="button" class="button" data-role="1">{t('Play the mouse')}</button>
+  </div>
+  <div class="screen">
+    <canvas class="field" tabindex="-1" role="img" aria-label={t('A cat and a mouse, two sliding blocks with ears, chase each other in a closed square room with platforms and loose blocks.')}></canvas>
+    <Victory />
+  </div>
+  <div class="hands">
+    <button type="button" class="button" data-hold="jump">{t('Jump')}</button>
+    <button type="button" class="button" data-hold="carry">{t('Hold a block')}</button>
+  </div>
+  <div class="choices">
+    <p class="status" data-status role="status"></p>
+    <fieldset class="pick rooms">
+      <legend>{t('Room')}</legend>
+      {Object.keys(rooms).map((name, i) => (
+        <label><input type="radio" name="room" value={name} checked={i === 0} /><span>{t(name)}</span></label>
+      ))}
+    </fieldset>
+    <div class="buttons">
+      <button type="button" class="button" data-pause>{t('Pause')}</button>
+      <button type="button" class="button" data-again>{t('New round')}</button>
+      <label class="speed">
+        {t('Speed')}
+        <select data-speed>
+          <button type="button"><selectedcontent></selectedcontent></button>
+          {[1, 2, 4, 10].map((times, i) => <option value={times}><Fragment set:html={speedIcon(i + 1)} /> ×{times}</option>)}
+        </select>
+      </label>
+    </div>
+  </div>
+  <div class="minds">
+    {animals.map(({ id, name }, side) => (
+      <div class:list={['mind', id]}>
+        <h3>{t(name)}</h3>
+        <fieldset class="pick">
+          <legend>{t('Which one')}</legend>
+          {Array.from({ length: lines }, (_, i) => (
+            <label><input type="radio" name={`${id}-line`} value={i} checked={i === 0} /><span>{`${t(name)} ${i + 1}`}</span></label>
+          ))}
+        </fieldset>
+        <fieldset class="pick">
+          <legend>{t('Generation')}</legend>
+          {stages.map((stage: number, i: number) => (
+            <label><input type="radio" name={`${id}-stage`} value={i} checked={i === stages.length - 1} /><span>{stage}</span></label>
+          ))}
+        </fieldset>
+        <canvas class="network" data-network={side} role="img" aria-label={t(`The neural network of the ${id}, lighting up as it runs`)}></canvas>
+      </div>
+    ))}
+  </div>
+  <p class="legend"><Fragment set:html={t('Each network has 81 inputs, 64 neurons and seven outputs: push ahead, push to the right, jump, hold a loose block, and move it around the body. Ahead is toward its target: the mouse for the cat, a shelter for the mouse. <span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.')} /></p>
+</section>
+
+<script>
+  import { gameSounds } from '../../sounds.js';
+  import { number, t } from '../../translate.js';
+  import { aim } from '../blocks/physics.js';
+  import { createBlocksView } from '../blocks/view.js';
+  import { runClock } from '../clock.js';
+  import { holdDirections } from '../keys.js';
+  import { createNetworkView } from '../network.js';
+  import { predict } from '../neurotrain.js';
+  import { watchVisible } from '../scene.js';
+  import { createVictory } from '../victory.js';
+  import { Chase, ROUND, SIDE, STEP_MS } from './game.js';
+  import { brainOf, catches, INPUTS, OUTPUTS } from './networks.js';
+  import { drawing, placeOf, snapshot } from './players.js';
+  import rooms from './rooms.json';
+
+  const MATCH = 3; // rounds to win
+  const REST = 2200; // ms between two rounds
+  const READY = 1200; // ms for the visitor to find their animal
+  const BUTTONS: Record<string, string> = { Space: 'jump', ShiftLeft: 'carry', ShiftRight: 'carry' };
+
+  const touch = matchMedia('(pointer: coarse)').matches;
+  const root = document.querySelector<HTMLElement>('.chase')!;
+  const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+  const canvas = find<HTMLCanvasElement>('.field');
+  const pause = find<HTMLButtonElement>('[data-pause]');
+  const speed = find<HTMLSelectElement>('[data-speed]');
+  const status = find('[data-status]');
+  const roles = [...root.querySelectorAll<HTMLButtonElement>('[data-role]')];
+  const view = createBlocksView(canvas);
+  const visible = watchVisible([canvas]);
+  const sounds = gameSounds(root);
+  const victory = createVictory(root);
+  const chosen = (name: string) => find<HTMLInputElement>(`[name=${name}]:checked`).value; // the browser may remember a choice
+  const picked = (side: number) => ['stage', 'line'].map((what) => Number(chosen(`${side ? 'mouse' : 'cat'}-${what}`))) as [number, number];
+
+  const brains = [0, 1].map((side) => brainOf(side, ...picked(side)));
+  const networks = brains.map((brain, side) => createNetworkView(find<HTMLCanvasElement>(`[data-network="${side}"]`), brain, { inputs: INPUTS, outputs: OUTPUTS }));
+  const score = [0, 0];
+  let fastest = 0; // s, the quickest catch of the match
+  let you = -1; // the animal of the visitor, or -1
+  let game: Chase;
+  let before: ReturnType<typeof snapshot>;
+  let after: ReturnType<typeof snapshot>;
+  let wait = 0; // ms before the round starts, or before the next one
+  let drag: number[] | null = null; // the way a finger or the mouse pushes, from where it went down
+  let paused = !view || matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const active = () => visible.has(canvas) && !paused && !victory.open;
+  const held = holdDirections(root, () => you >= 0 && active());
+  addEventListener('keydown', (event) => {
+    const button = BUTTONS[event.code];
+    if (!button || you < 0 || !active()) return;
+    event.preventDefault(); // the space bar would scroll the page, or press a button
+    held.add(button);
+  });
+  addEventListener('keyup', (event) => held.delete(BUTTONS[event.code]));
+
+  function tell() {
+    [0, 1].forEach((side) => (find(`[data-score="${side}"]`).textContent = String(score[side])));
+    find('[data-time]').textContent = String(Math.ceil(((ROUND - game.clock) * STEP_MS) / 1000));
+  }
+
+  // What an AI sees and does, drawn on its network.
+  function think(side: number) {
+    const { seen, dx, dz } = game.observe(side);
+    networks[side].draw(seen);
+    return aim(predict(brains[side], seen), dx, dz);
+  }
+
+  function restart() {
+    victory.hide();
+    if (Math.max(...score) === MATCH) newMatch();
+    const room = rooms[chosen('room') as keyof typeof rooms];
+    view?.setPlace(placeOf(room));
+    game = new Chase(room);
+    before = after = snapshot(game);
+    wait = you < 0 ? 0 : READY;
+    drag = null;
+    think(0);
+    think(1);
+    status.textContent = you < 0 ? t('This cat catches this mouse in {n}% of their rounds.', { n: catches(picked(0), picked(1)) })
+      : `${t(you ? 'You are the white mouse. Run away!' : 'You are the green cat. Catch the mouse!')} ${t(touch ? 'Slide a finger on the room to push.' : 'Arrow keys to push, space to jump, Shift held down to carry a block.')}`;
+    tell();
+  }
+
+  function newMatch() {
+    score.fill(0);
+    fastest = 0;
+  }
+
+  // Other animals, another room or another player.
+  function change() {
+    newMatch();
+    restart();
+  }
+
+  function visitor() {
+    const keys = [Number(held.has('right')) - Number(held.has('left')), Number(held.has('down')) - Number(held.has('up'))];
+    const [x, z] = drag ?? keys;
+    return [x, z, held.has('jump') ? 1 : -1, held.has('carry') ? 1 : -1, 0, 0, 0];
+  }
+
+  // After a round: another one, or the end of the match.
+  function next() {
+    const winner = score.indexOf(MATCH);
+    if (winner < 0) return restart();
+    victory.show({
+      title: t(you < 0 ? ['The cat wins', 'The mouse wins'][winner] : winner === you ? 'You win!' : 'The AI wins'),
+      facts: [[t('Cat'), String(score[0])], [t('Mouse'), String(score[1])], ...(fastest ? [[t('Fastest catch'), `${number(fastest, 1)} s`]] : [])],
+      button: t('Play again'),
+      next: restart,
+      auto: you < 0,
+    });
+  }
+
+  function step() {
+    if (wait > 0) {
+      wait -= STEP_MS / Number(speed.value); // rests as long at any speed
+      if (wait <= 0 && game.done) next();
+      return;
+    }
+    game.step([0, 1].map((side) => (side === you ? visitor() : think(side))));
+    [before, after] = [after, snapshot(game)];
+    after.sliders.forEach((s, side) => {
+      const old = before.sliders[side];
+      if (s[6] && !old[6]) sounds.paw(side, (2 * s[0]) / SIDE - 1); // it lands
+    });
+    if (game.done) {
+      score[game.caught ? 0 : 1]++;
+      wait = REST;
+      if (game.caught) sounds.caught();
+      sounds[you < 0 || (you === 0) === game.caught ? 'won' : 'lost']();
+      const seconds = (game.clock * STEP_MS) / 1000;
+      if (game.caught) fastest = Math.min(fastest || seconds, seconds);
+      status.textContent = game.caught
+        ? t(you === 0 ? 'You caught it after {n} seconds.' : 'Caught after {n} seconds.', { n: number(seconds, 1) })
+        : t(you === 1 ? 'You got away: 20 seconds without being caught.' : 'The mouse got away: 20 seconds without being caught.');
+    }
+    tell();
+  }
+
+  function setPaused(value: boolean) {
+    paused = value;
+    pause.textContent = paused ? t('Play') : t('Pause');
+    if (paused) held.clear();
+  }
+
+  function play(side: number) {
+    you = side;
+    roles.forEach((button, n) => (button.textContent = t(n === you ? 'Only watch' : n ? 'Play the mouse' : 'Play the cat')));
+    canvas.style.touchAction = you < 0 ? '' : 'none'; // a finger on the field scrolls the page the rest of the time
+    speed.disabled = you >= 0;
+    root.classList.toggle('playing', you >= 0);
+    if (you >= 0) {
+      speed.value = '1';
+      setPaused(false);
+      canvas.focus({ preventScroll: true });
+      canvas.scrollIntoView({ block: 'nearest' });
+    }
+    change();
+  }
+
+  for (const [side, button] of roles.entries()) button.addEventListener('click', () => play(you === side ? -1 : side));
+  let from = [0, 0];
+  canvas.addEventListener('pointerdown', (event) => {
+    if (you < 0) return;
+    canvas.setPointerCapture(event.pointerId);
+    [from, drag] = [[event.clientX, event.clientY], [0, 0]];
+  });
+  canvas.addEventListener('pointermove', (event) => {
+    if (drag) drag = [(event.clientX - from[0]) / 50, (event.clientY - from[1]) / 50]; // the rules cap it at 1
+  });
+  for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, () => (drag = null));
+  pause.addEventListener('click', () => setPaused(!paused));
+  find('[data-again]').addEventListener('click', restart);
+  root.addEventListener('change', ({ target: input }) => {
+    const { name } = input as HTMLInputElement;
+    const side = ['cat', 'mouse'].indexOf(name?.split('-')[0]);
+    if (side >= 0) {
+      brains[side] = brainOf(side, ...picked(side));
+      networks[side].setModel(brains[side]);
+    }
+    if (side >= 0 || name === 'room') change();
+  });
+
+  if (!view) {
+    status.textContent = t('This game needs 3D graphics, which this browser has turned off.');
+    for (const control of root.querySelectorAll<HTMLButtonElement>('button, select, input')) control.disabled = true;
+  }
+  setPaused(paused);
+  restart();
+  if (view) {
+    runClock({
+      stepMs: STEP_MS,
+      isPlaying: active,
+      step,
+      draw(progress, elapsed) {
+        if (visible.has(canvas)) view.draw({ ...drawing(before, after, wait > 0 ? 1 : progress), elapsed });
+      },
+      speed: () => Number(speed.value),
+    });
+  }
+</script>
+
+<style>
+  .chase {
+    grid-template: 'title figures roles' auto 'field field field' auto 'hands hands hands' auto 'choices choices choices' auto 'minds minds minds' auto 'legend legend legend' auto / minmax(0, 1fr) auto auto;
+    gap: 1.25rem clamp(1.5rem, 3vw, 3rem);
+  }
+  h2 { grid-area: title; align-self: center; }
+  .figures { grid-area: figures; }
+  .roles { grid-area: roles; display: flex; gap: 0.4rem; }
+  .chase .screen { grid-area: field; }
+  .chase .field { display: block; width: 100%; height: clamp(22rem, 100vh - 19rem, 46rem); aspect-ratio: auto; }
+  .field:focus { outline: 0; } /* only there to receive the keys */
+  .hands { grid-area: hands; display: none; gap: 0.4rem; }
+  .hands .button { flex: 1; min-height: 3.5rem; user-select: none; }
+  @media (pointer: coarse) { .playing .hands { display: flex; } }
+  .choices { grid-area: choices; display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: end; justify-content: space-between; }
+  .chase .status { flex-basis: 100%; }
+
+  .minds { grid-area: minds; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem clamp(1.5rem, 4vw, 4rem); }
+  .mind { display: grid; gap: 1rem; align-content: start; min-width: 0; }
+  .legend { grid-area: legend; max-width: 80ch; }
+  h3 { font-size: var(--size-lead); }
+  .cat h3 { color: var(--sun); }
+  .rooms { display: grid; grid-template-columns: repeat(4, minmax(6rem, 8rem)); gap: 0.4rem; }
+  .mind .pick { display: grid; grid-template-columns: repeat(5, minmax(0, 7rem)); gap: 0.4rem; }
+  .network { display: block; width: 100%; height: 58rem; } /* 81 inputs, one per line */
+
+  @media (min-width: 64.01rem) { /* on the line of the title, to stay in sight with the chase */
+    .chase .figures { flex-wrap: nowrap; white-space: nowrap; }
+    .figures span { display: flex; align-items: center; gap: 0.6rem; }
+    .chase .figures b { min-width: 2ch; font-size: var(--size-section); }
+  }
+  @media (max-width: 64rem) {
+    .chase { grid-template: 'title' auto 'figures' auto 'field' auto 'hands' auto 'roles' auto 'choices' auto 'minds' auto 'legend' auto / minmax(0, 1fr); }
+  }
+  @media (max-width: 48rem) {
+    .chase .field { height: 80vw; max-height: 70vh; }
+    .minds { grid-template-columns: minmax(0, 1fr); }
+    .rooms { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  }
+  /* On a phone held upright, the chase stays in sight while its settings change. */
+  @media (max-width: 34rem) and (min-height: 40rem) {
+    .chase { display: flex; flex-direction: column; }
+    .chase .screen { position: sticky; z-index: 1; top: 0; flex: none; }
+    .chase .field { height: 80vw; }
+    .roles { flex-wrap: wrap; }
+  }
+</style>

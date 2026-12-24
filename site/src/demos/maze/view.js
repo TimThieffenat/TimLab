@@ -1,4 +1,4 @@
-// Draws the maze in 3D, seen from above and slightly tilted. The rules are in game.js: nothing here changes them.
+// Draws the maze in 3D, seen from straight above. The rules are in game.js: nothing here changes them.
 //   const view = createMazeView(canvas);               null without 3D support
 //   view.setMaze(maze);                                a new maze
 //   view.draw({ maze, from, move, progress, elapsed, learner });
@@ -15,8 +15,7 @@ const SIDE = 12; // of the board, whatever the number of squares
 const MOST = 16; // squares on a side
 const WALLS = 2 * MOST * (MOST + 1);
 const REACH = 2.6; // how far the walker sees in the dark, in squares
-const TILT = 0.34;
-const BACK = 0.32; // the walker leans back: from above, its face would not show
+const BACK = 0.6; // the walker leans back: from above, its face would not show
 
 const mix = (a, b, share) => a + (b - a) * share;
 const clamp = (value) => Math.max(0, Math.min(1, value));
@@ -173,7 +172,7 @@ export function createMazeView(canvas) {
 
     beacon.material.opacity = 0.35 + (calm ? 0 : 0.12 * Math.sin(clock / 500));
     sparks.update(elapsed);
-    look(SIDE / 2, SIDE / 2 + 0.1, 14.1 * Math.max(1, canvas.clientWidth / canvas.clientHeight || 1), TILT);
+    look(SIDE / 2, SIDE / 2, 13 * Math.max(1, canvas.clientWidth / canvas.clientHeight || 1), 0);
     render(canvas);
   }
 
