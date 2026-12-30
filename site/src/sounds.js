@@ -199,6 +199,22 @@ const recipes = {
   thrust(side) {
     if (free('thrust', 0.1)) puff([1400, 500], { gain: 0.09, length: 0.28, side: side * -0.6, attack: 0.02 });
   },
+  // Bullseye: a short dry shot, then the target that rings, higher in the middle, or a low note for one to spare. Targets click as they rise.
+  shot() {
+    puff([2600, 240], { type: 'lowpass', gain: 0.24, length: 0.16 });
+    thud([190, 48], { gain: 0.24, length: 0.12 });
+  },
+  ring(middle) {
+    note(middle ? 76 : 64, { gain: 0.24, length: 0.7, after: 0.03 });
+    if (middle) note(83, { gain: 0.16, length: 0.8, after: 0.1 });
+  },
+  wrong: () => run([43, 38]),
+  rise() {
+    if (free('rise', 0.08)) puff([500, 1500], { gain: 0.08, length: 0.09 });
+  },
+  leap() {
+    if (free('leap', 0.1)) puff([350, 900], { gain: 0.05, length: 0.12 });
+  },
   bump(birds) {
     if (free('bump', 0.06)) thud([240, 90], { gain: Math.min(0.25, 0.08 * Math.sqrt(birds)), length: 0.08 });
   },

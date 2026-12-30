@@ -177,7 +177,7 @@ export function sunset({ high, side = 0 }) {
         light = mix(light, deep * 0.6, smoothstep(0.1, -0.7, up)); // the void below
         light += rose * near * 0.2 * exp(-up * up * (up < 0.0 ? 14.0 : 3.5));
         // Long thin clouds, lit from below by what is left of the sun.
-        float cloud = texture2D(drift, vec2(turn * 5.0 + now, up * 5.5) / 8.0).r;
+        float cloud = textureLod(drift, vec2(turn * 5.093 + now, up * 5.5) / 8.0, 0.0).r; // four times around the sky, or a seam shows
         cloud = smoothstep(0.44, 0.66, cloud) * smoothstep(-0.05, 0.2, up) * smoothstep(1.5, 0.7, up);
         light = mix(light, mix(violet * 0.2, rose * 0.45, exp(-up * 1.1) * (0.4 + 0.6 * near)), 0.75 * cloud);
         gl_FragColor = vec4(light, 1.0);

@@ -1,6 +1,7 @@
 ---
 import { getCollection, getEntry, render } from 'astro:content';
 import AppPieces from '../../apps/AppPieces.astro';
+import BullseyeDemo from '../../demos/bullseye/BullseyeDemo.astro';
 import ChaseDemo from '../../demos/chase/ChaseDemo.astro';
 import DigitsDemo from '../../demos/digits/DigitsDemo.astro';
 import FlappyDemo from '../../demos/flappy/FlappyDemo.astro';
@@ -33,7 +34,7 @@ export async function getStaticPaths() {
 }
 
 const apps = ['rifffinder', 'rifffinder-bass', 'perfectpitch', 'minemaster'];
-const demos = { snake: SnakeDemo, pong: PongDemo, racer: RacerDemo, walker: WalkerDemo, flappy: FlappyDemo, maze: MazeDemo, digits: DigitsDemo, parkour: ParkourDemo, mover: MoverDemo, chase: ChaseDemo, rocket: RocketDemo, hoot: HootDemo, highway: HighwayDemo };
+const demos = { snake: SnakeDemo, pong: PongDemo, racer: RacerDemo, walker: WalkerDemo, flappy: FlappyDemo, maze: MazeDemo, digits: DigitsDemo, parkour: ParkourDemo, mover: MoverDemo, chase: ChaseDemo, rocket: RocketDemo, hoot: HootDemo, highway: HighwayDemo, bullseye: BullseyeDemo };
 
 const { t, url, lang } = language(Astro);
 const { project, group, next, previous } = Astro.props;

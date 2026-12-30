@@ -1,0 +1,456 @@
+---
+// Bullseye: a course to run in first person, with red targets to hit and green ones to spare. The rules are in game.js.
+import Choice from '../Choice.astro';
+import More from '../More.astro';
+import '../game.css';
+import './report.css';
+import { language } from '../../language.js';
+import Victory from '../Victory.astro';
+import stages from '../../data/bullseye/stages.json';
+
+const { t, number, lang } = language(Astro);
+const courses = { forest: 'Forest', rooftops: 'Rooftops', warehouse: 'Warehouse', canyon: 'Canyon', tower: 'Tower', random: 'Random course' };
+const speeds = [0.4, 0.6, 0.8, 1, 1.3, 1.7, 2.2];
+const letters = lang === 'fr' ? 'Z, Q, S, D' : 'W, A, S, D'; // the same places on both keyboards
+---
+<section class="game bullseye" aria-labelledby="bullseye-title">
+  <h2 class="hidden" id="bullseye-title">Bullseye</h2>
+  <div class="play">
+    <div class="screen insight">
+      <canvas class="field" tabindex="-1" role="img" aria-label={t('A course at nightfall, seen through the eyes of whoever runs it, with a carbine in hand. Red and green targets rise along the way.')}></canvas>
+      <canvas class="hud" aria-hidden="true"></canvas>
+      <button type="button" class="begin" data-start><b>{t('Play')}</b><small class="keys">{t('The mouse aims. Escape gives it back.')}</small></button>
+      <div class="thumbs">
+        <div class="stick" data-stick role="img" aria-label={t('Slide here to run')}><i></i></div>
+        <div class="two">
+          <button type="button" data-hold="jump">{t('Jump')}</button>
+          <button type="button" data-fire>{t('Fire')}</button>
+        </div>
+      </div>
+      <Victory><div class="inside" data-inside></div></Victory>
+    </div>
+    <div class="head">
+      <div class="figures">
+        <span>{t('Record, s')} <b data-record>–</b></span>
+        <span>{t('Last run, s')} <b data-last>–</b></span>
+      </div>
+      <button type="button" class="button" data-who>{t('Let the AI play')}</button>
+      <button type="button" class="button" data-full>{t('Full screen')}</button>
+    </div>
+    <p class="status" role="status"></p>
+    <div class="under" data-under><div data-report></div></div>
+    <div class="setup">
+      <div class="group">
+        <h3>{t('The game')}</h3>
+        <div class="buttons">
+          <button type="button" class="button" data-pause hidden>{t('Pause')}</button>
+          <button type="button" class="button" data-again>{t('Start again')}</button>
+          <button type="button" class="button" data-other hidden>{t('Another course')}</button>
+          <button type="button" class="button extra" data-ghost aria-pressed="true">{t('Ghost of my record')}</button>
+        </div>
+        <div class="knobs">
+          <Choice as="menu" legend={t('Course')} class="first" data-courses>
+            {Object.entries(courses).map(([value, label], n) => <label><input type="radio" name="bullseye-course" value={value} checked={!n} /><span>{t(label)}</span></label>)}
+          </Choice>
+          <Choice as="steps" legend={t('Speed of the mouse')} data-mouse>
+            {speeds.map((value) => <label><input type="radio" name="bullseye-mouse" value={value} checked={value === 1} /><span>{number(value, 1)}</span></label>)}
+          </Choice>
+        </div>
+      </div>
+      <div class="group" data-ai hidden>
+        <h3>{t('The AI')}</h3>
+        <Choice as="steps" legend={t('Training, in rounds of lessons')} data-stages>
+          {stages.map(({ generation, total }, i) => (
+            <label>
+              <input type="radio" name="bullseye-stage" value={generation} checked={i === stages.length - 1} />
+              <span><b>{number(generation)}</b><small>{t('{n} s on average', { n: number(total, 1) })}</small></span>
+            </label>
+          ))}
+        </Choice>
+      </div>
+      <div class="group rules extra">
+        <h3>{t('The rules')}</h3>
+        <ul>
+          <li><i class="red"></i>{t('Hit the red ones. Missed: 3 seconds more. Off center: up to 1 second more.')}</li>
+          <li><i class="green"></i>{t('Spare the green ones. Hit: 3 seconds more.')}</li>
+          <li>{t('On the line at the top: a red dot is a red target hit, a cross one missed, a green plus a green one hit, a white dot one that stands now. The gray arrow is your record: the line between you is green when you are ahead.')}</li>
+          <li class="keys">{t('{keys} to run, Space to jump, click to fire, R to start again. Without a mouse, the arrows aim and Enter fires.', { keys: letters })}</li>
+          <li class="touch">{t('Left thumb to run. Right thumb to aim: slide on the picture. Tap to fire.')}</li>
+        </ul>
+      </div>
+      <More />
+    </div>
+    <div class="mind" data-ai hidden>
+      <canvas class="brain" role="img" aria-label={t('The two networks at work: the picture that the AI sees, the filters of the CNN, the targets it finds, then the memory of the GRU and its six decisions.')}></canvas>
+      <p data-explain></p>
+      <ul class="legend">
+        <li><i class="found"></i>{t('Red target found by the CNN')}</li>
+        <li><i class="spared"></i>{t('Green target found by the CNN')}</li>
+        <li><i class="for"></i>{t('Above zero')}</li>
+        <li><i class="against"></i>{t('Below zero')}</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { gameSounds } from '../../sounds.js';
+  import { number, t } from '../../translate.js';
+  import { runClock } from '../clock.js';
+  import { holdDirections } from '../keys.js';
+  import { turnOff, write } from '../page.js';
+  import { watchVisible } from '../scene.js';
+  import { createVictory } from '../victory.js';
+  import { createBrain } from './brain.js';
+  import { COURSES, lay, randomCourse } from './courses.js';
+  import { act, createDriver, HOLD } from './driver.js';
+  import { Bullseye, BULL, STEP_MS } from './game.js';
+  import { best, follow, gap, placeAt, save } from './ghost.js';
+  import { createHud } from './hud.js';
+  import { costs, createReport } from './report.js';
+  import { createBullseyeView } from './view.js';
+
+  const root = document.querySelector<HTMLElement>('.bullseye')!;
+  const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+  const canvas = find<HTMLCanvasElement>('.field');
+  const screen = find('.screen');
+  const start = find<HTMLButtonElement>('[data-start]');
+  const status = find('.status');
+  const view = createBullseyeView(canvas);
+  const mind = find<HTMLCanvasElement>('.brain');
+  const visible = watchVisible([canvas, mind]);
+  const brain = createBrain(mind, (text: string) => write(find('[data-explain]'), text));
+  const hud = createHud(find<HTMLCanvasElement>('.hud'));
+  const paper = find('[data-report]');
+  const report = createReport(paper);
+  const sounds = gameSounds(root);
+  const victory = createVictory(root);
+  const phone = matchMedia('(pointer: coarse)').matches;
+
+  let name = root.querySelector<HTMLInputElement>('[name=bullseye-course]:checked')?.value ?? 'forest'; // the browser may remember a choice
+  let seed = 0; // of the random course
+  let course: ReturnType<typeof lay>;
+  let game: Bullseye;
+  let places: number[][] = []; // of this run
+  let record: { total: number; places: number[][]; lost?: number[][] } | undefined;
+  let playing = false;
+  let locked = false; // the mouse belongs to the game
+  let shown = 0; // how far between two steps the last picture was
+  let pressed = 0; // steps during which a press of jump still counts
+  let done = 0; // ms since the finish
+  let ghosts = true;
+  let mouse = 1;
+  let ai = false; // it plays instead of the visitor
+  let model: { eye: object; gates: number[][][]; out: number[][] };
+  let driver: ReturnType<typeof createDriver>;
+  let thought: ReturnType<typeof driver.drive>;
+  try { mouse = Number(localStorage.getItem('bullseye-mouse')) || 1; } catch { /* the usual speed */ }
+  for (const input of root.querySelectorAll<HTMLInputElement>('[name=bullseye-mouse]')) input.checked = Number(input.value) === mouse;
+
+  const key = () => (name === 'random' ? `random ${seed}` : name);
+  const seconds = (value: number) => number(value, 2);
+
+  function restart() {
+    game = new Bullseye(course);
+    places = [];
+    record = best(key());
+    done = 0;
+    victory.hide();
+    report.hide();
+    view!.reset(game);
+    driver?.forget();
+    brain.forget();
+    write(find('[data-record]'), record ? seconds(record.total) : '–');
+  }
+
+  function setCourse() {
+    if (name === 'random') seed = 1 + Math.floor(Math.random() * 999999);
+    course = name === 'random' ? randomCourse(seed) : lay(COURSES[name as keyof typeof COURSES]);
+    view!.setCourse(course, name === 'random' ? Object.keys(COURSES)[seed % 5] : name);
+    find('[data-other]').hidden = name !== 'random';
+    restart();
+  }
+
+  function play(on: boolean) {
+    playing = on;
+    start.hidden = on || ai;
+    root.classList.toggle('running', on);
+    write(start.querySelector('b')!, t(game.begun && !game.done ? 'Resume' : 'Play'));
+    write(find('[data-pause]'), t(on ? 'Pause' : 'Resume'));
+    write(status, on ? (ai ? t('The AI is playing.') : '') : game.begun ? t('Paused.') : '');
+    if (!on) {
+      held.clear();
+      if (document.pointerLockElement === canvas) document.exitPointerLock();
+      return;
+    }
+    if (game.done) restart();
+    if (ai) return;
+    canvas.focus({ preventScroll: true });
+    if (phone) canvas.scrollIntoView({ block: 'nearest' });
+    else Promise.resolve(canvas.requestPointerLock()).catch(() => {}); // refused: the mouse aims while its button is down
+  }
+
+  // The AI and its networks are only loaded when somebody asks for them.
+  const files = import.meta.glob<Record<string, never>>('../../data/bullseye/*.json', { import: 'default' });
+  const load = (file: string) => files[`../../data/bullseye/${file}.json`]();
+  async function train() {
+    const stage = root.querySelector<HTMLInputElement>('[name=bullseye-stage]:checked')!.value;
+    model = { eye: await load('eye'), ...(await load(stage.padStart(4, '0'))) } as typeof model;
+    driver = createDriver(model);
+  }
+  const who = find<HTMLButtonElement>('[data-who]');
+  who.addEventListener('click', async () => {
+    who.disabled = true;
+    play(false);
+    if (!ai) await train();
+    ai = !ai;
+    who.disabled = false;
+    write(who, t(ai ? 'Take over' : 'Let the AI play'));
+    for (const part of root.querySelectorAll<HTMLElement>('[data-ai], [data-pause]')) part.hidden = !ai;
+    root.classList.toggle('watching', ai);
+    restart();
+    play(ai);
+  });
+  find('[data-pause]').addEventListener('click', () => play(!playing));
+  find('[data-stages]').addEventListener('change', async () => {
+    play(false);
+    await train();
+    restart();
+    play(true);
+  });
+
+  document.addEventListener('pointerlockchange', () => {
+    const now = document.pointerLockElement === canvas;
+    if (locked && !now && playing && !game.done) play(false);
+    locked = now;
+  });
+  start.addEventListener('click', () => play(true));
+  find('[data-again]').addEventListener('click', () => { restart(); play(true); });
+  find('[data-other]').addEventListener('click', () => { setCourse(); play(ai); });
+  find('[data-courses]').addEventListener('change', (event) => {
+    name = (event.target as HTMLInputElement).value;
+    play(false);
+    setCourse();
+    play(ai);
+  });
+  find('[data-mouse]').addEventListener('change', (event) => {
+    mouse = Number((event.target as HTMLInputElement).value);
+    try { localStorage.setItem('bullseye-mouse', String(mouse)); } catch { /* until the page closes */ }
+  });
+  const ghostButton = find('[data-ghost]');
+  ghostButton.addEventListener('click', () => ghostButton.setAttribute('aria-pressed', String(ghosts = !ghosts)));
+  const full = find('[data-full]');
+  full.hidden = !document.fullscreenEnabled;
+  full.addEventListener('click', () => screen.requestFullscreen());
+  document.addEventListener('visibilitychange', () => { if (document.hidden && playing) play(false); });
+
+  // ---- Aiming and firing ----
+  const TOP = 1.45; // almost straight up
+  function look(across: number, down: number) {
+    if (!playing || game.done || ai) return;
+    game.yaw -= across;
+    game.pitch = Math.max(-TOP, Math.min(TOP, game.pitch - down));
+  }
+  function fire() {
+    if (!playing || game.done || ai) return;
+    const hit = game.shoot(shown);
+    if (hit) shot(hit);
+  }
+  function shot(hit: NonNullable<ReturnType<Bullseye['shoot']>>) {
+    view!.fire(hit);
+    hud.hit(hit);
+    sounds.shot();
+    if (hit.target?.red) sounds.ring(hit.off <= BULL ? 1 : 0);
+    else if (hit.target) sounds.wrong();
+  }
+  const RADIANS = 0.0021; // for each dot of the mouse
+  canvas.addEventListener('pointermove', (event) => {
+    if (event.pointerType === 'touch') return;
+    if (locked || event.buttons) look(event.movementX * RADIANS * mouse, event.movementY * RADIANS * mouse);
+  });
+  canvas.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse' && !event.button) fire();
+  });
+  // A finger that slides aims, one that taps fires.
+  const fingers = new Map<number, { x: number; y: number; far: number }>();
+  canvas.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'touch' || !playing || ai) return;
+    event.preventDefault();
+    canvas.setPointerCapture(event.pointerId);
+    fingers.set(event.pointerId, { x: event.clientX, y: event.clientY, far: 0 });
+  });
+  canvas.addEventListener('pointermove', (event) => {
+    const finger = fingers.get(event.pointerId);
+    if (!finger) return;
+    const [dx, dy] = [event.clientX - finger.x, event.clientY - finger.y];
+    look(dx * 0.0062 * mouse, dy * 0.0062 * mouse);
+    Object.assign(finger, { x: event.clientX, y: event.clientY, far: finger.far + Math.abs(dx) + Math.abs(dy) });
+  });
+  canvas.addEventListener('pointerup', (event) => {
+    if ((fingers.get(event.pointerId)?.far ?? 99) < 10) fire();
+    fingers.delete(event.pointerId);
+  });
+  canvas.addEventListener('pointercancel', (event) => fingers.delete(event.pointerId));
+  find('[data-fire]').addEventListener('pointerdown', (event) => { event.preventDefault(); fire(); });
+
+  // The left thumb: as far from the middle of the stick as it slides, as fast it runs.
+  const stick = find('[data-stick]');
+  const knob = stick.querySelector('i')!;
+  const run = { ahead: 0, aside: 0 };
+  function slide(event: PointerEvent) {
+    const { left, top, width, height } = stick.getBoundingClientRect();
+    const [x, y] = [(event.clientX - left) / (width / 2) - 1, (event.clientY - top) / (height / 2) - 1];
+    const far = Math.max(0.6, Math.hypot(x, y));
+    Object.assign(run, { ahead: -y / far, aside: x / far });
+    knob.style.translate = `${run.aside * 60}% ${-run.ahead * 60}%`;
+  }
+  stick.addEventListener('pointerdown', (event) => { event.preventDefault(); stick.setPointerCapture(event.pointerId); slide(event); });
+  stick.addEventListener('pointermove', (event) => stick.hasPointerCapture(event.pointerId) && slide(event));
+  for (const type of ['pointerup', 'pointercancel'] as const) {
+    stick.addEventListener(type, () => {
+      Object.assign(run, { ahead: 0, aside: 0 });
+      knob.style.translate = '';
+    });
+  }
+
+  // ---- Keys ----
+  const KEYS = { KeyW: 'ahead', KeyS: 'back', KeyA: 'left', KeyD: 'right', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'turn-left', ArrowRight: 'turn-right', Space: 'jump' }; // letters by their place: Z Q S D in French
+  const held = holdDirections(root, () => playing && !game.done && !ai, (pushed: string) => { if (pushed === 'jump') pressed = 5; }, KEYS);
+  find('[data-hold=jump]').addEventListener('pointerdown', () => (pressed = 5));
+  const on = (one: string) => Number(held.has(one));
+  addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || !visible.has(canvas) || ai) return;
+    if (event.code === 'KeyR' && (playing || game?.done)) {
+      restart();
+      play(true);
+    } else if (event.code === 'Enter' && playing) {
+      event.preventDefault();
+      fire();
+    }
+  });
+
+  // ---- The game ----
+  function step() {
+    // With the mouse, the arrows run too. Without it, they aim.
+    const [ahead, aside] = [on('ahead') - on('back') + run.ahead, on('right') - on('left') + run.aside];
+    const arrows = [on('up') - on('down'), on('turn-right') - on('turn-left')];
+    if (!locked) look(arrows[1] * 0.045, -arrows[0] * 0.03);
+    const { vy, air, falls } = game;
+    const risen = game.targets.filter(({ up }) => up >= 0).length;
+    if (ai) {
+      if (game.steps % HOLD === 0) brain.show((thought = driver.drive(game)), model);
+      act(game, thought.action, shot);
+    } else game.step({ ahead: ahead + (locked ? arrows[0] : 0), aside: aside + (locked ? arrows[1] : 0), jump: pressed > 0 || held.has('jump') });
+    pressed = game.vy > 0 ? 0 : Math.max(0, pressed - 1);
+    if (!game.begun) return;
+    follow(game, places);
+    if (game.falls > falls) sounds.lost();
+    else if (vy <= 0 && game.vy > 0) sounds.leap();
+    else if (air > 4 && !game.air) sounds.knock();
+    else if (!game.air && Math.hypot(game.vx, game.vz) > 3 && game.steps % 13 === 0) sounds.foot(game.steps % 26 ? 1 : 0);
+    if (game.targets.filter(({ up }) => up >= 0).length > risen) sounds.rise();
+    if (game.done) finish();
+  }
+
+  function finish() {
+    const before = record?.total;
+    const better = !ai && (before === undefined || game.total < before);
+    if (better) save(key(), game.total, places, costs(game));
+    write(find('[data-last]'), seconds(game.total));
+    sounds.won();
+    if (document.pointerLockElement === canvas) document.exitPointerLock();
+    setTimeout(() => {
+      if (!game.done) return;
+      const reds = game.targets.filter(({ red }) => red).length;
+      const roomy = screen.clientWidth > 1080 && screen.clientHeight > 480; // the report fits over the picture, or it goes under it
+      find(roomy ? '[data-inside]' : '[data-under]').append(paper);
+      victory.show({
+        title: t(better && before !== undefined ? 'New record!' : roomy ? 'Finish' : '{n} seconds', { n: seconds(game.total) }),
+        facts: roomy ? [] : [[t('Run'), `${seconds(game.time)} s`], [t('Penalties'), `+${seconds(game.total - game.time)} s`], [t('Red targets hit'), `${game.hits.length}/${reds}`], [t('Green targets hit'), String(game.wrong)]],
+        auto: ai,
+        button: t(ai ? 'Start again' : 'Play again'),
+        next: () => { if (ai && name === 'random') setCourse(); else restart(); play(true); },
+      });
+      if (better) write(find('[data-record]'), seconds(game.total));
+      report.show(game, places, record);
+    }, 500);
+  }
+
+  function draw(progress: number, elapsed: number) {
+    if (ai && visible.has(mind)) brain.draw();
+    if (!visible.has(canvas)) return;
+    shown = game.done || !playing ? 1 : progress;
+    const rival = ghosts ? record?.places : undefined;
+    const other = rival && game.begun ? placeAt(rival, game.steps - 1 + shown) : null;
+    view!.draw({ game, progress: shown, elapsed, ghost: game.done ? null : other, soft: ai });
+    hud.draw({ game, progress: shown, elapsed: playing ? elapsed : 0, ghost: rival && game.begun ? gap(rival, game, STEP_MS / 1000) : null, rival: other?.s ?? null });
+  }
+
+  if (view) {
+    setCourse();
+    runClock({ stepMs: STEP_MS, isPlaying: () => playing && !game.done, step, draw });
+  } else turnOff(root, status);
+</script>
+
+<style>
+  .bullseye { grid-template-columns: minmax(0, 1fr); }
+  .play { display: grid; gap: 1rem; min-width: 0; }
+  .play p { margin: 0; }
+  .bullseye .field { height: clamp(20rem, 100vh - 15rem, 54rem); aspect-ratio: auto; touch-action: none; cursor: crosshair; }
+  .field:focus { outline: 0; } /* only there to receive the keys */
+  .hud { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .screen:fullscreen .field { height: 100%; }
+  .begin {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    display: grid;
+    gap: 0.35rem;
+    width: fit-content;
+    height: fit-content;
+    padding: 1.1rem 2rem;
+    border: 0;
+    background: var(--sun);
+    color: var(--ink);
+    font: 1.05rem var(--text);
+    cursor: pointer;
+  }
+  .begin b { font: 800 var(--size-section)/1 var(--display); }
+  .begin:hover { background: var(--mist); }
+  .bullseye [hidden] { display: none; }
+  .bullseye .figures b { font-size: var(--size-part); font-variant-numeric: tabular-nums; }
+  .inside, .under { container-type: inline-size; }
+  .inside:has(.report) { margin-top: var(--space-s); }
+  .under:not(:has(.report:not([hidden]))) { display: none; }
+  .bullseye .insight { position: relative; } /* on a phone, the report is read right under it */
+  .bullseye .screen:has(.victory.open) .hud { display: none; }
+  .status:empty { display: none; }
+  .rules ul { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; max-width: 60ch; }
+  .rules i { display: inline-block; width: 0.95rem; height: 0.95rem; margin-right: 0.6rem; vertical-align: -0.1rem; }
+  .rules .red { border-radius: 50%; background: var(--red); }
+  .rules .green { background: var(--sun); }
+  .bullseye [aria-pressed='false'] { opacity: 0.6; }
+  .thumbs { display: none; }
+  .mind { display: grid; gap: 1rem; }
+  .mind canvas { display: block; width: 100%; height: 900px; touch-action: pan-y; }
+  .mind p { min-height: 1.6em; }
+  .legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1.25rem; margin: 0; padding: 0; list-style: none; }
+  .legend li { display: flex; gap: 0.5rem; align-items: center; }
+  .legend i { width: 1.4rem; height: 0.9rem; border: 2px solid var(--sun); }
+  .legend .found { border-color: var(--red); border-radius: 50%; width: 0.9rem; }
+  .legend .spared { border-radius: 50%; width: 0.9rem; }
+  .legend .for { background: var(--sun); }
+  .legend .against { border-color: var(--mist); background: var(--mist); }
+  @media (pointer: coarse) {
+    .thumbs { display: flex; justify-content: space-between; gap: 1rem; margin-top: 0.6rem; }
+    .bullseye:not(.running) .thumbs { opacity: 0.45; }
+    .watching .thumbs { display: none; }
+    .stick { flex: none; width: 8.5rem; height: 8.5rem; display: grid; place-items: center; border-radius: 50%; background: var(--night); touch-action: none; }
+    .stick i { width: 3.6rem; height: 3.6rem; border-radius: 50%; background: var(--steel); }
+    .two { flex: 1; display: grid; gap: 0.6rem; max-width: 14rem; }
+    .two button { border: 0; background: var(--night); color: var(--mist); font: 700 1.1rem var(--text); touch-action: none; user-select: none; -webkit-user-select: none; }
+    .two button:active { background: var(--sun); color: var(--ink); }
+    .bullseye .field { height: min(125vw, 58vh); }
+    .screen:fullscreen { display: grid; grid-template-rows: 1fr auto; background: var(--ink); }
+  }
+</style>

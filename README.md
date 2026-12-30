@@ -23,6 +23,7 @@ The AIs were saved at several points of their training, from the first tries to 
 - **Rocket**: say go, left or right, and climb to orbit between parachutes, planes and satellites. A small network with a memory, a GRU, hears the three words, inside the browser.
 - **Hoot**: think of an animal, and a robot owl finds it with yes or no questions. It is a random forest of 1, 4 or 16 decision trees, all of them on screen, or an XGBoost.
 - **Highway**: a car that drives flat out, passes everyone, jumps and flies a little, for as long as it can. A convolutional network finds the others in the picture of its camera, and a GRU, a network with a memory, drives.
+- **Bullseye**: a first-person shooting course against the clock. Run, jump, hit the red targets near the middle and spare the green ones, on five courses or on random ones, with the ghost of your best run.
 
 ## Other projects
 

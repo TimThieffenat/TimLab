@@ -2,6 +2,7 @@
 // \u00a0 is the space that never ends a line: before : ; ! ? % and inside « ».
 // The long pages have their own files in french/. The texts and stories of the projects are in content/french/.
 import apps from './french/apps.js';
+import bullseye from './french/bullseye.js';
 import digits from './french/digits.js';
 import games from './french/games.js';
 import highway from './french/highway.js';
@@ -12,6 +13,7 @@ import training from './french/training.js';
 
 export default {
   ...apps,
+  ...bullseye,
   ...digits,
   ...games,
   ...rocket,

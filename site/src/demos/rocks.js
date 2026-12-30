@@ -54,7 +54,9 @@ function crackedTexture() {
 
 // `tile` is the width of the pattern. `depth`: of the cracks. `side`: 1 paints the light that comes from the left, for what is too far
 // to get enough of it. `above`: 1 when it is seen from above, 0 from the front. Meshes may move and grow, but must not turn (their instances can).
-export function rocky(material, { top, tile, depth = 1, side = 0, above = 1 }) {
+// `around`: for a ground that is seen from inside, with cliffs that face every way; the closer to 1, the more their layers differ in color.
+export function rocky(material, { top, tile, depth = 1, side = 0, above = 1, around = false }) {
+  const look = (spot, times) => (around ? `textureGrad(cracks, ${spot}, alongX * ${times.toFixed(1)}, alongY * ${times.toFixed(1)})` : `texture2D(cracks, ${spot})`);
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { cracks: { value: crackedTexture() }, top: { value: top }, rock: { value: new Vector4(1 / tile, depth, side, 0.1 + 0.6 * above) } });
     shader.vertexShader = `attribute vec3 cover;\nvarying vec3 vCover;\nvarying vec3 rockPlace;\nvarying vec3 rockWay;\n${shader.vertexShader
@@ -69,26 +71,43 @@ export function rocky(material, { top, tile, depth = 1, side = 0, above = 1 }) {
     shader.fragmentShader = `uniform sampler2D cracks;\nuniform vec3 top;\nuniform vec4 rock;\nvarying vec3 vCover;\nvarying vec3 rockPlace;\nvarying vec3 rockWay;\n${shader.fragmentShader
       .replace('#include <normal_fragment_maps>', `
       // Seen from the front or from above, this never stretches the pattern.
-      vec2 rockSpot = vec2(rockPlace.x, rockPlace.y - rock.w * rockPlace.z) * rock.x;
-      vec3 broad = texture2D(cracks, rockSpot).xyz;
-      vec3 fine = texture2D(cracks, rockSpot * 3.0 + 0.37).xyz;
-      float bed = texture2D(cracks, vec2(rockSpot.x, rockPlace.y * rock.x * 4.0 + 0.2 * broad.z)).z; // layers of rock, one on another
-      float patches = texture2D(cracks, rockSpot * 0.2 + 0.6).z; // wide ones, or it looks the same everywhere
+      vec3 way = normalize(rockWay);
+      vec3 place = rockPlace;
+      ${around ? `// Cliffs to the east and to the west take the pattern along z.
+      vec3 stepX = dFdx(place), stepY = dFdy(place);
+      bool turned = abs(way.x) > abs(way.z) + 0.5 * texture2D(cracks, 0.7 * rock.x * place.xz).z - 0.15 && way.y < 0.85;
+      if (turned) { way = way.zyx; place = place.zyx; stepX = stepX.zyx; stepY = stepY.zyx; }
+      vec2 alongX = vec2(stepX.x, stepX.y - rock.w * stepX.z) * rock.x, alongY = vec2(stepY.x, stepY.y - rock.w * stepY.z) * rock.x;` : ''}
+      vec2 rockSpot = vec2(place.x, place.y - rock.w * place.z) * rock.x;
+      vec3 broad = ${look('rockSpot', 1)}.xyz;
+      vec3 fine = ${look('rockSpot * 3.0 + 0.37', 3)}.xyz;
+      float bed = ${look('vec2(rockSpot.x, place.y * rock.x * 4.0 + 0.2 * broad.z)', 4)}.z; // layers of rock, one on another
+      float patches = ${look('rockSpot * 0.2 + 0.6', 0.2)}.z; // wide ones, or it looks the same everywhere
       float bump = 0.6 * broad.z + 0.4 * fine.z;
       vec2 lean = ((broad.xy - 0.5) * 1.1 + (fine.xy - 0.5) * 0.9) * rock.y;
-      vec3 way = normalize(rockWay);
+      ${around ? `// Seen from close by, it still has grains and small cracks.
+      if (vViewPosition.z < 14.0) {
+        float close = 1.0 - smoothstep(8.0, 14.0, vViewPosition.z);
+        vec3 grit = ${look('rockSpot * 11.0 + 0.7 * broad.xy', 11)}.xyz;
+        lean += close * (grit.xy - 0.5) * 0.8 * rock.y;
+        bump += close * 0.55 * (grit.z - 0.4);
+      }` : ''}
       vec3 rise = vec3(lean.x, lean.y, -rock.w * lean.y);
       vec3 rough = normalize(way - rise + dot(rise, way) * way);
       float hold = min(vCover.x + 0.5 * (0.42 - bump) + 0.35 * (0.4 - patches), 4.0 * (way.y - 0.44) + 2.5 * (1.09 - vCover.y) + 0.5 * (0.42 - bump));
       float soft = max(0.13, fwidth(hold));
       float laid = smoothstep(-soft, soft, hold);
       way = normalize(mix(rough, way, 0.55 * laid)); // it fills the cracks
+${around ? '      if (turned) way = way.zyx;' : ''}
       normal = normalize((viewMatrix * vec4(way, 0.0)).xyz);
       diffuseColor.rgb = mix(diffuseColor.rgb * (0.3 + 0.6 * bump + 0.6 * bed + 0.5 * patches), top * (0.88 + 0.3 * fine.z), laid);
+      ${around ? `// Wide layers, darker or paler, that follow one another up the cliffs.
+      float layer = textureGrad(cracks, vec2(rockSpot.x * 0.06, place.y * rock.x * 0.9 + 0.12 * broad.z), alongX * 0.9, alongY * 0.9).z;
+      diffuseColor.rgb *= mix((0.45 + 1.1 * layer) * mix(vec3(1.0), mix(vec3(1.2, 0.97, 0.78), vec3(0.86, 0.98, 1.12), smoothstep(0.3, 0.62, layer + 0.3 * (patches - 0.4))), ${(+around).toFixed(2)}), vec3(1.0) + 0.35 * (patches - 0.4) * mix(vec3(0.6), vec3(1.0, 0.2, -0.6), ${(+around).toFixed(2)}), max(laid, smoothstep(0.7, 0.9, way.y))); // not on flat ground` : ''}
       diffuseColor.rgb *= vCover.y * vCover.z * mix(1.0, mix(1.35, 0.17, smoothstep(-0.55, 0.45, way.x)), rock.z);
       roughnessFactor = mix(roughnessFactor, 0.8, laid);`)}`;
   };
-  material.customProgramCacheKey = () => 'rocky';
+  material.customProgramCacheKey = () => `rocky ${around}`;
   return material;
 }
 
@@ -111,8 +130,9 @@ export function openness(ground, columns, rows, round, strength) {
 }
 
 // How much light each point of a ground gets, once and for all: less where the land around hides the sky, and in the soft shadow
-// of what stands to the left. Shadows get softer further away. high turns the ground into points; low is how high the light is.
-export function daylight(ground, columns, rows, round, { high = 1, low = 0 }) {
+// of what stands to the left. Shadows get softer further away. high turns the ground into points; low is how high the light is,
+// and slant how many rows it crosses for each column.
+export function daylight(ground, columns, rows, round, { high = 1, low = 0, slant = 0.25 }) {
   const light = new Float32Array(ground.length);
   const at = (column, row) => high * ground[MathUtils.clamp(row, 0, rows - 1) * columns + (round ? (column + columns) % columns : MathUtils.clamp(column, 0, columns - 1))];
   for (let n = 0; n < light.length; n++) {
@@ -126,7 +146,7 @@ export function daylight(ground, columns, rows, round, { high = 1, low = 0 }) {
       hidden += (rise * rise) / (1 + rise * rise) / 8;
     }
     let over = -1;
-    if (low) for (let far = 2; far < 60; far += 1 + (far >> 3)) over = Math.max(over, (at(column - far, row + (far >> 2)) - here) / far - low);
+    if (low) for (let far = 2; far < 60; far += 1 + (far >> 3)) over = Math.max(over, (at(column - far, row + Math.trunc(far * slant)) - here) / far - low);
     light[n] = (1.15 - 0.9 * hidden) * (1 - 0.6 * MathUtils.smoothstep(over, -0.12, 0.22));
   }
   return light;

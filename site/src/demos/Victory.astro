@@ -1,5 +1,6 @@
 ---
 // The screen of a win, the same for every game. It goes next to the canvas, in a <div class="screen">. victory.js fills it.
+// What a game puts between its tags comes under the figures.
 import './victory.css';
 ---
 <div class="victory" data-victory>
@@ -8,6 +9,7 @@ import './victory.css';
     <div role="status">
       <p class="title" data-title></p>
       <dl data-facts></dl>
+      <slot />
       <p class="note" data-note></p>
     </div>
     <button type="button" class="button"><span data-next></span></button>

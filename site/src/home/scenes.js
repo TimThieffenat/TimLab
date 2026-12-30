@@ -64,7 +64,8 @@ function openScene(canvas) {
 // The page answers between the steps.
 async function prepare({ dataset }) {
   let since = performance.now();
-  for (const _ of scenes[dataset.scene]?.prepare?.() ?? []) {
+  for (const waiting of scenes[dataset.scene]?.prepare?.() ?? []) {
+    await waiting; // a file to load
     if (performance.now() - since < 10) continue;
     await new Promise((resolve) => setTimeout(resolve));
     since = performance.now();

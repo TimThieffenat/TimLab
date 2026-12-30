@@ -1,0 +1,67 @@
+/* The report after the finish, drawn by report.js. Three columns when there is room, then two, then one on a phone. */
+.report { display: grid; grid-template-columns: minmax(15rem, 1fr) 15.5rem minmax(16rem, 1.4fr); gap: var(--space-m) var(--space-l); align-items: start; color: var(--mist); font-size: 1rem; }
+.report[hidden] { display: none; }
+.report table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.report :is(th, td) { padding: 0.2rem 0; text-align: left; font-weight: 400; }
+.report td { padding-left: 0.75rem; text-align: right; font-weight: 700; white-space: nowrap; }
+.report .count { color: var(--steel); }
+.report .none { color: var(--steel); }
+.report tr:last-child > * { border-top: 2px solid var(--steel); padding-top: 0.4rem; font: 800 var(--size-lead)/1.3 var(--display); }
+.report tr:last-child td { color: var(--sun); }
+.report .words { margin-top: 0.4rem; }
+.report figure { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; margin: 0; }
+.report figcaption { min-height: 1.6rem; font: 700 var(--size-small)/1.6rem var(--display); }
+.report figcaption.reading { font: 700 1rem/1.6rem var(--text); font-variant-numeric: tabular-nums; }
+.report :is(.shot, .mark).read { stroke: var(--mist); stroke-width: 3; }
+.report .shot.read { fill: var(--ink); }
+.report .axis { font-size: 0.95rem; }
+.report figure > svg { display: block; width: 100%; overflow: visible; }
+.report .aim { max-width: 15.5rem; }
+.report .aim > svg { max-width: 13rem; margin: 0.4rem auto 0; }
+.report .way > svg { height: 9.5rem; }
+.report .way.raced > svg { height: 14.5rem; }
+.report .way:not(.raced) :is(li.late, li.early) { display: none; }
+.report .late { fill: var(--steel); }
+.report .early { fill: var(--sun); }
+.report .zero { stroke: var(--mist); }
+.report figure > svg:focus-visible { outline-offset: 0; }
+.report .across { text-align: right; }
+.report text { fill: var(--mist); font: 0.95rem var(--text); }
+.report .aim text { font-size: 16px; }
+.report .legend { display: flex; flex-wrap: wrap; gap: 0 0.9rem; margin: 0.2rem 0 0; padding: 0; list-style: none; font-size: 0.95rem; }
+.report .legend li:not([hidden]) { display: flex; gap: 0.3rem; align-items: center; }
+.report .legend svg { flex: none; width: 1.1rem; }
+
+.report .ring { fill: color-mix(in oklab, var(--red) var(--full), var(--night)); stroke: var(--red); stroke-width: 1.5; --full: 10%; }
+.report .ring:nth-child(2) { --full: 22%; }
+.report .ring:nth-child(3) { --full: 36%; }
+.report .ring:nth-child(4) { --full: 100%; }
+.report :is(.ruler, .average) { fill: none; stroke: var(--mist); stroke-width: 1.5; }
+.report .average { stroke-dasharray: 4 3; }
+.report .shot { fill: var(--mist); stroke: var(--ink); stroke-width: 1.5; }
+.report .grid { stroke: color-mix(in oklab, var(--steel) 35%, var(--night)); }
+.report .stem { stroke: var(--red); stroke-width: 2; }
+.report .stem.wrong { stroke: var(--sun); }
+.report .mark { fill: var(--red); }
+.report .mark.missed { fill: none; stroke: var(--red); stroke-width: 3; }
+.report .mark.wrong { fill: var(--sun); }
+.report .mark.spared { fill: var(--night); stroke: var(--sun); stroke-width: 2; }
+@container (max-width: 58rem) {
+  .report { grid-template-columns: minmax(0, 1fr) 15.5rem; }
+  .report .way { grid-column: 1 / -1; }
+}
+@container (max-width: 34rem) {
+  .report { grid-template-columns: minmax(0, 1fr); }
+  .report td { padding-left: 0.4rem; }
+  .report .aim { max-width: none; }
+  .report .way .legend { display: grid; grid-template-columns: repeat(2, max-content); gap: 0 0.5rem; }
+  .report .way .legend li { gap: 0.15rem; }
+}
+/* The shots land one after the other, then the course is read from its start. */
+@media (prefers-reduced-motion: no-preference) {
+  .report :is(.aim > svg .shot, .way > svg :is(.mark, .stem)) { animation: report-in 0.25s calc(1.2s + var(--n) * 70ms) both; }
+  @keyframes report-in { from { opacity: 0; } }
+}
+/* Over the picture, as low as it can be: some of the game stays in sight. */
+.victory:has(.report) .title { font-size: var(--size-part); }
+.victory:has(.report) .sheet .button.button { position: absolute; bottom: var(--space-m); left: var(--inside); } /* in the empty corner under the table */

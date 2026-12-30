@@ -20,8 +20,9 @@ export function crossings(a, b) {
 }
 
 export class Search {
-  constructor() {
-    this.hidden = [between(0.85, 1.45), between(0.15, 0.65)];
+  // hides() tells whether a beacon would be out of sight there.
+  constructor(hides = () => true) {
+    for (let tried = 0; tried < 200; tried++) if (hides((this.hidden = [between(0.85, 1.45), between(0.3, 0.75)]))) break;
     // Never in line: the third circle could not choose.
     this.stops = [[0.14, between(0.6, 0.85)], [between(0.55, 0.75), between(0.8, 0.92)], [between(0.4, 0.6), between(0.12, 0.3)]];
     this.position = this.stops[0];

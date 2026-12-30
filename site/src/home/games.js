@@ -1,10 +1,14 @@
 // The games of the home page. They use the rules and the views of demos/, and play by themselves:
-// Snake, Walker, Flappy, Maze, Digits, Parkour, Mover, Cat and Mouse and Hoot with their trained AIs, Pong, Racer, Rocket and Highway with simple drivers.
+// Snake, Walker, Flappy, Maze, Digits, Parkour, Mover, Cat and Mouse and Hoot with their trained AIs, Pong, Racer, Rocket, Highway and Bullseye with simple players.
 // Each one takes its canvas and returns { stepMs, step(), draw(progress, elapsed) }, or null without 3D support.
 import snakeAI from '../data/snake/00200.json';
 import parkourAI from '../data/timelines/parkour.json';
 import { aim, STEP_MS as PARKOUR_MS } from '../demos/blocks/physics.js';
 import { createBlocksView } from '../demos/blocks/view.js';
+import { createBot } from '../demos/bullseye/bot.js';
+import { COURSES as RANGES, lay } from '../demos/bullseye/courses.js';
+import { Bullseye, STEP_MS as BULLSEYE_MS } from '../demos/bullseye/game.js';
+import { createBullseyeView } from '../demos/bullseye/view.js';
 import { Chase, STEP_MS as CHASE_MS } from '../demos/chase/game.js';
 import { brainOf as chaserOf, stages } from '../demos/chase/networks.js';
 import { drawing, placeOf, snapshot } from '../demos/chase/players.js';
@@ -405,4 +409,29 @@ function highway(canvas) {
   };
 }
 
-export const games = { aquarium, snake, pong, racer, walker, flappy, maze, digits, parkour, mover, chase, rocket, hoot, highway };
+function bullseye(canvas) {
+  const view = createBullseyeView(canvas);
+  if (!view) return null;
+  const course = lay(RANGES.rooftops);
+  view.setCourse(course, 'rooftops');
+  let game, bot, wait;
+  const restart = () => {
+    [game, wait] = [new Bullseye(course), 0];
+    bot = createBot(game, { calm: 7, quick: 0.07 });
+    view.reset(game);
+  };
+  restart();
+  return {
+    stepMs: BULLSEYE_MS,
+    step() {
+      if (game.done) return ++wait > REST * 5 && restart();
+      const input = bot();
+      const hit = input.fire && game.shoot();
+      if (hit) view.fire(hit);
+      game.step(input);
+    },
+    draw: (progress, elapsed) => view.draw({ game, progress: game.done ? 1 : progress, elapsed, soft: true }),
+  };
+}
+
+export const games = { aquarium, snake, pong, racer, walker, flappy, maze, digits, parkour, mover, chase, rocket, hoot, highway, bullseye };

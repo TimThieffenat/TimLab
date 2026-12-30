@@ -10,6 +10,7 @@
   --sun: #32d96b; /* the green of a screen, on dark: whatever is alive or chosen */
   --green: #0c8f41; /* the strings, and grass and leaves in the 3D drawings */
   /* Only inside the 3D drawings */
+  --red: #ff3b3b; /* a red lamp, a red target */
   --steel: #90979a;
   --apple: #ffffff;
   --dusk: #6c58b4; /* the light of the first hour of the night */
