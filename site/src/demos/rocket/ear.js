@@ -9,7 +9,7 @@ import { predict } from '../neurotrain.js';
 
 export const ANSWERS = ['go', 'left', 'right', 'other'];
 const RATE = 16000;
-export const PITCHES = 32;
+export const PITCHES = 16;
 export const KEPT = 100; // moments in ear.steps: 3 seconds
 const [FRAME, HOP, FFT] = [640, 480, 1024];
 export const STEP = HOP / RATE; // seconds between two moments

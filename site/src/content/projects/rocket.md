@@ -16,9 +16,9 @@ Hoot is at the controls, and three words fly this rocket. Go lights the engines,
 
 ## One moment at a time
 
-The network never receives a whole word. Every 30 milliseconds, the page measures how strong 32 pitches are, compared with the usual volume, and gives it these 32 numbers. It never hears them again. All it keeps of the past is a memory of 64 numbers between -1 and 1.
+The network never receives a whole word. Every 30 milliseconds, the page measures how strong 16 pitches are, compared with the usual volume, and gives it these 16 numbers. It never hears them again. All it keeps of the past is a memory of 32 numbers between -1 and 1.
 
-Two gates look after this memory. One chooses how much of it to use to imagine what comes next, the other how much of it to replace. So when the t of left clicks, at the very end, the network can still remember how the word began. Such a network is called a GRU, for gated recurrent unit, and this one has about 18,900 numbers to learn.
+Two gates look after this memory. One chooses how much of it to use to imagine what comes next, the other how much of it to replace. So when the t of left clicks, at the very end, the network can still remember how the word began. Such a network is called a GRU, for gated recurrent unit, and this one has about 4,800 numbers to learn.
 
 It was trained from zero with [NeuroTrain](../../engine-room/), on the recordings of [Speech Commands](https://arxiv.org/abs/1804.03209) (Google, CC BY 4.0), where 2,618 people each say a few short words.
 
@@ -26,4 +26,4 @@ It was trained from zero with [NeuroTrain](../../engine-room/), on the recording
 
 There is a fourth answer: anything else. Another word, a cough, an engine, the beginning of a word that is not over yet. Without it, the rocket would jump at every noise.
 
-The network answers 33 times per second. It has to be more than 60% sure twice in a row before the rocket moves, and then its memory is erased, or a single left would count several times. On people it has never heard, who speak without pausing, 91 orders out of 100 are obeyed, 7 are missed and 1 is taken for another one. Of the other words, one in fifteen still moves the rocket.
+The network answers 33 times per second. It has to be more than 60% sure twice in a row before the rocket moves, and then its memory is erased, or a single left would count several times. On people it has never heard, who speak without pausing, 93 orders out of 100 are obeyed, 6 are missed and 1 is taken for another one. Of the other words, one in thirteen still moves the rocket.

@@ -22,13 +22,8 @@ export const spoken = {
     tray(stage);
     const cols = 74;
     const step = voice.length / cols;
-    const ground = createGround(stage.scene, { x: middle, z: middle, cols, rows: PITCHES / 2, tile: 0.42, rise: 7 });
-    const value = (n) => {
-      const pitch = PITCHES - 2 - 2 * Math.floor(n / cols);
-      const moment = voice[Math.floor((n % cols) * step)];
-      return loud(Math.max(moment[pitch], moment[pitch + 1]));
-    };
-    const values = Array.from({ length: (cols * PITCHES) / 2 }, (_, n) => value(n));
+    const ground = createGround(stage.scene, { x: middle, z: middle, cols, rows: PITCHES, tile: 0.42, rise: 7 });
+    const values = Array.from({ length: cols * PITCHES }, (_, n) => loud(voice[Math.floor((n % cols) * step)][PITCHES - 1 - Math.floor(n / cols)]));
     return (seconds) => {
       const t = seconds % 9;
       const open = 1 - ease(t, 8.2, 8.9);
@@ -38,12 +33,13 @@ export const spoken = {
   },
 };
 
+const PAST = 32; // moments: about a second
 // The last second of sound, which the network hears one column at a time, and its four answers. The one it gives turns green.
 export const hearing = {
   size, light, still: 2.2,
   create(stage) {
     tray(stage);
-    const ground = createGround(stage.scene, { x: middle - 6, z: middle, cols: PITCHES, rows: PITCHES, tile: 0.5, rise: 5 });
+    const ground = createGround(stage.scene, { x: middle - 6, z: middle, cols: PAST, rows: 2 * PITCHES, tile: 0.5, rise: 5 });
     const bars = copies(stage.scene, new BoxGeometry(1, 1, 1), ANSWERS.length);
     const ear = createEar(stages.at(-1).model, 16000);
     let at = 0;
@@ -54,9 +50,9 @@ export const hearing = {
     });
     return (_, elapsed) => {
       next(elapsed > 1 ? 0.2 : elapsed);
-      const heard = ear.steps.slice(-PITCHES);
+      const heard = ear.steps.slice(-PAST);
       const most = Math.max(2.5, ...heard.flatMap(({ sound }) => sound));
-      const value = (n) => Math.max(0, (heard[(n % PITCHES) - PITCHES + heard.length]?.sound[PITCHES - 1 - Math.floor(n / PITCHES)] ?? 0) / most);
+      const value = (n) => Math.max(0, (heard[(n % PAST) - PAST + heard.length]?.sound[PITCHES - 1 - Math.floor(n / PAST / 2)] ?? 0) / most);
       ground.draw(value, (n) => relief(value(n)));
       ANSWERS.forEach((_, n) => {
         given[n] = Math.max(0, given[n] - elapsed / 0.9);

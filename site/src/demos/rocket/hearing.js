@@ -1,4 +1,4 @@
-// The network of the rocket at work. On one side, moment after moment: the sound, its memory of 64 cells, and how much of it
+// The network of the rocket at work. On one side, moment after moment: the sound, its memory of 32 cells, and how much of it
 // the gate keeps. On the other side, one moment from the inside: the memory just before, what the two gates let through, what
 // is written, the memory now, and the four answers.
 //   const hearing = createHearing(canvas, model, (text) => ...);       the text explains what is on screen
@@ -16,6 +16,7 @@ const HOLD_MS = 1300; // an order stays on screen
 const EASE_MS = 90;
 const SHADES = 48;
 const SPAN = Math.round(2 / STEP); // steps on screen: two seconds
+const ACROSS = 8; // cells of a grid, side by side
 const HEAD = 46; // above a drawing: its name, and a line about it
 const NAMES = ['go', 'left', 'right', 'Anything else'];
 const GRIDS = {
@@ -57,6 +58,7 @@ export function createHearing(canvas, model, explain) {
   const same = (a, b) => Boolean(a && b) && a.kind === b.kind && a.n === b.n;
   const looked = () => chosen ?? pointed;
   const cells = () => model.layers[0].hidden_size;
+  const down = (grid) => (grid / ACROSS) * Math.ceil(cells() / ACROSS); // the height of a grid, from its width
   let groups; // of cells, one per answer
   let order; // the cells are drawn in this order, so that those of one answer are together
   let placeOf;
@@ -98,18 +100,18 @@ export function createHearing(canvas, model, explain) {
     const room = aside ? full - names - long - 48 : width; // for the moment
     const x = aside ? names + long + 48 : 0;
     const grid = Math.min(aside ? 150 : 170, (room - 56) / 2);
-    const sound = { x: names, y: HEAD, w: long, h: aside ? 6 * SIDE : 5 * SIDE };
-    const memory = { x: names, y: sound.y + sound.h + HEAD + 14, w: long, h: (aside ? 4 : 3) * cells() };
+    const sound = { x: names, y: HEAD, w: long, h: (aside ? 12 : 10) * SIDE };
+    const memory = { x: names, y: sound.y + sound.h + HEAD + 14, w: long, h: (aside ? 8 : 6) * cells() };
     const keeps = { x: names, y: memory.y + memory.h + 34, w: long, h: 56 };
     const top = aside ? 0 : keeps.y + keeps.h + 48;
     const [left, right] = [x + (room - 2 * grid - 56) / 2, x + (room + 56) / 2];
-    const row = grid + HEAD + 22;
+    const row = down(grid) + HEAD + 22;
     const grids = {
       before: { x: left, y: top + HEAD }, reset: { x: right, y: top + HEAD },
       kept: { x: left, y: top + HEAD + row }, written: { x: right, y: top + HEAD + row },
       state: { x: x + (room - grid) / 2, y: top + HEAD + 2 * row },
     };
-    const answers = grids.state.y + grid + 40;
+    const answers = grids.state.y + down(grid) + 40;
     const height = Math.max(keeps.y + keeps.h + 30, answers + 66);
     canvas.style.height = `${height}px`;
     Object.assign(canvas, { width: full * dense, height: height * dense });
@@ -119,7 +121,7 @@ export function createHearing(canvas, model, explain) {
     boxes = [
       ...Array.from({ length: SIDE }, (_, n) => ({ kind: 'pitch', n, x: 0, y: sound.y + sound.h - (n + 1) * tall, w: names + long, h: tall, past: true })),
       ...Array.from({ length: cells() }, (_, n) => ({ kind: 'cell', n: order[n], x: names, y: memory.y + n * thin, w: long, h: thin, past: true })),
-      ...Object.values(grids).flatMap(({ x: from, y }) => Array.from({ length: cells() }, (_, n) => ({ kind: 'cell', n: order[n], x: from + (n % 8) * (grid / 8), y: y + Math.floor(n / 8) * (grid / 8), w: grid / 8, h: grid / 8 }))),
+      ...Object.values(grids).flatMap(({ x: from, y }) => Array.from({ length: cells() }, (_, n) => ({ kind: 'cell', n: order[n], x: from + (n % ACROSS) * (grid / ACROSS), y: y + Math.floor(n / ACROSS) * (grid / ACROSS), w: grid / ACROSS, h: grid / ACROSS }))),
       ...layout.votes.map((box, n) => ({ kind: 'answer', n, ...box })),
     ];
   }
@@ -243,6 +245,7 @@ export function createHearing(canvas, model, explain) {
   function drawPaths() {
     const { grids, grid, votes: bars } = layout;
     const middle = ({ x }) => x + grid / 2;
+    const high = down(grid);
     const arrow = (points) => {
       ctx.beginPath();
       points.forEach(([x, y]) => ctx.lineTo(x, y));
@@ -258,18 +261,18 @@ export function createHearing(canvas, model, explain) {
       ctx.fill();
     };
     const { before, kept: gate, reset, written: fresh, state } = grids;
-    const down = (from, to) => arrow([[middle(from) + grid * 0.32, from.y + grid + 4], [middle(from) + grid * 0.32, to.y - 4]]);
-    down(before, gate);
-    down(reset, fresh);
+    const pass = (from, to) => arrow([[middle(from) + grid * 0.32, from.y + high + 4], [middle(from) + grid * 0.32, to.y - 4]]);
+    pass(before, gate);
+    pass(reset, fresh);
     const gap = before.x + grid;
     ctx.beginPath();
-    ctx.moveTo(gap + 6, before.y + grid / 2);
-    ctx.lineTo(reset.x - 6, before.y + grid / 2);
+    ctx.moveTo(gap + 6, before.y + high / 2);
+    ctx.lineTo(reset.x - 6, before.y + high / 2);
     ctx.stroke();
     for (const [from, side] of [[gate, -1], [fresh, 1]]) {
       const x = middle(state) + side * grid * 0.4;
-      const turn = from.y + grid + 11;
-      arrow([[middle(from), from.y + grid + 4], [middle(from), turn], [x, turn], [x, state.y - 46]]);
+      const turn = from.y + high + 11;
+      arrow([[middle(from), from.y + high + 4], [middle(from), turn], [x, turn], [x, state.y - 46]]);
     }
 
     const spot = looked();
@@ -278,7 +281,7 @@ export function createHearing(canvas, model, explain) {
       .filter(([to, n, share]) => (spot?.kind === 'cell' ? n === spot.n : spot?.kind === 'answer' ? to === spot.n && Math.abs(share) > 0.1 : Math.abs(share) > 0.6))
       .sort((a, b) => Math.abs(a[2]) - Math.abs(b[2]));
     for (const [to, n, share] of links) {
-      const [ax, ay] = [state.x + ((placeOf[n] % 8) + 0.5) * (grid / 8), state.y + grid + 2];
+      const [ax, ay] = [state.x + ((placeOf[n] % ACROSS) + 0.5) * (grid / ACROSS), state.y + high + 2];
       const [bx, by] = [bars[to].x + bars[to].w / 2, bars[to].y];
       ctx.beginPath();
       ctx.moveTo(ax, ay);
@@ -294,17 +297,17 @@ export function createHearing(canvas, model, explain) {
     const { step } = inside;
     const values = { before: step.old, kept: step.kept, reset: step.reset, written: inside.written, state: step.state };
     const spot = looked();
-    const tile = grid / 8;
+    const tile = grid / ACROSS;
     for (const [name, { x, y }] of Object.entries(grids)) {
       const [title, note] = GRIDS[name];
       head(x, y, name === 'state' && inside.ago ? t('Memory {n} s ago', { n: number(inside.ago * STEP, 2) }) : t(title), t(note), name === 'state' ? undefined : grid + 40);
       ctx.fillStyle = ink;
-      ctx.fillRect(x, y, grid, grid);
+      ctx.fillRect(x, y, grid, down(grid));
       order.forEach((cell, n) => {
         ctx.fillStyle = either(values[name][cell]);
-        ctx.fillRect(x + (n % 8) * tile + 1, y + Math.floor(n / 8) * tile + 1, tile - 2, tile - 2);
+        ctx.fillRect(x + (n % ACROSS) * tile + 1, y + Math.floor(n / ACROSS) * tile + 1, tile - 2, tile - 2);
       });
-      if (spot?.kind === 'cell') frame(x + (placeOf[spot.n] % 8) * tile + 1, y + Math.floor(placeOf[spot.n] / 8) * tile + 1, tile - 2, tile - 2);
+      if (spot?.kind === 'cell') frame(x + (placeOf[spot.n] % ACROSS) * tile + 1, y + Math.floor(placeOf[spot.n] / ACROSS) * tile + 1, tile - 2, tile - 2);
     }
   }
 

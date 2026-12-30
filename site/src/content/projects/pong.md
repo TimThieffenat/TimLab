@@ -22,6 +22,6 @@ Where the ball hits your paddle decides where it goes: the middle sends it back 
 
 Its network lights up live while you play, from what it sees to the move it picks.
 
-You choose how long it trained. At 0 games it knows nothing yet. It learns most of its game in the first 150, so the later stages are close to each other.
+You choose how long it trained. At 0 games it knows nothing yet. It learns most of its game in the first 200, so the later stages are close to each other.
 
 You can also let the AI play for you, and watch two stages of the training face each other.

@@ -1,51 +1,61 @@
 // The room at the top of the Sandbox page, where the characters of the games live together (demos/aquarium/room.js). The
 // room, the robot, the cat and the mouse are drawn by demos/blocks/view.js, and the others by their own games.
-import { BackSide, Group, Mesh, Path, Shape, ShapeGeometry } from 'three';
+import { Group, Vector3 } from 'three';
+import { calm } from '../calm.js';
 import brains from '../data/aquarium.json';
-import racerAI from '../data/racer/09.json';
 import snakeAI from '../data/timelines/snake/0-64.json';
-import { BLOCKS, CELL, Room, TICK_MS, TRACK } from '../demos/aquarium/room.js';
+import { onRoad, TILE } from '../demos/aquarium/road.js';
+import { BLOCKS, CELL, Room, TICK_MS } from '../demos/aquarium/room.js';
 import { BODY, CRATE, createBlocksView } from '../demos/blocks/view.js';
 import { SIDE } from '../demos/aquarium/game.js';
 import { brainOf, stages } from '../demos/chase/networks.js';
+import { latest } from '../demos/highway/stages.js';
+import { createVapor } from '../demos/highway/vapor.js';
 import { createOwl } from '../demos/hoot/owl.js';
 import { legs } from '../demos/mover/networks.js';
-import { ROAD } from '../demos/racer/game.js';
 import { buildCar } from '../demos/racer/view.js';
-import { color, neon, paint, worn } from '../demos/scene.js';
+import { color, createSparks } from '../demos/scene.js';
 import { along, buildApple, buildBody, buildHead, buildSkin } from '../demos/snake/view.js';
 
 const mix = (a, b, share) => a.map((value, n) => value + (b[n] - value) * share);
-const turnTo = (from, to, share) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * share;
 const facing = (x, z) => -Math.atan2(z, x); // of a drawing that looks toward +x
 
-// A flat band that goes around the rectangle of the track, as wide as the road plus an edge.
-function band(edge, high) {
-  const half = ROAD + edge;
-  const outline = (shape, by, corner) => { // by: how far from the middle of the road
-    const [x0, y0, x1, y1] = [0.5 - by, 0.5 - by, TRACK.wide - 0.5 + by, TRACK.deep - 0.5 + by];
-    shape.moveTo(x0 + corner, y0).lineTo(x1 - corner, y0).absarc(x1 - corner, y0 + corner, corner, -Math.PI / 2, 0)
-      .lineTo(x1, y1 - corner).absarc(x1 - corner, y1 - corner, corner, 0, Math.PI / 2)
-      .lineTo(x0 + corner, y1).absarc(x0 + corner, y1 - corner, corner, Math.PI / 2, Math.PI)
-      .lineTo(x0, y0 + corner).absarc(x0 + corner, y0 + corner, corner, Math.PI, 1.5 * Math.PI);
-    return shape;
+// Zoom, its thrusters and its crashes, as in demos/highway/view.js but seen from above.
+const JETS = { under: [0, -1, 0], back: [-1, 0, 0], front: [1, 0, 0], left: [0, 0, -1], right: [0, 0, 1] };
+function buildZoom({ world, camera, sun }) {
+  const { car, front, brakes, jets } = buildCar(color('--sun'));
+  car.scale.setScalar(2.8 * TILE);
+  const flats = new Group(); // its shadow and its light stay on the ground
+  flats.scale.copy(car.scale);
+  flats.add(...car.children.filter(({ geometry }) => geometry?.type === 'PlaneGeometry'));
+  car.rotation.order = 'YXZ';
+  world.add(car, flats);
+  const vapor = createVapor(world, sun);
+  const sparks = createSparks(world, 40);
+  const spots = Object.entries(jets).flatMap(([name, places]) => places.map((place) => ({ name, place, at: new Vector3(), way: new Vector3() })));
+  const lamps = new Vector3();
+  let wreck = 0; // ms since the crash
+  return ({ car: { crashed, car: now }, action, before }, share, elapsed) => {
+    const [x, y, s, aside] = ['x', 'y', 's', 'aside'].map((key) => before.car[key] + (now[key] - before.car[key]) * share);
+    const [ax, az, hx, hz] = onRoad(x, s);
+    if (crashed && !wreck) sparks.burst({ x: ax, z: az }, color('--ember').lerp(color('--mist'), 0.5).multiplyScalar(3), [hx, hz], 0.4, 900);
+    wreck = crashed ? wreck + elapsed : 0;
+    const age = calm ? 0 : Math.min(1, wreck / 900);
+    car.position.set(ax, 0.012 + y * TILE + 3 * age * (1 - age), az);
+    car.rotation.set(aside * (y > 0.01 ? 0.12 : 0.04) + 2 * Math.PI * age, facing(hx, hz) - Math.atan2(aside, now.ahead), y > 0.01 ? Math.max(-0.25, Math.min(0.25, now.up * 0.09)) : 0);
+    flats.position.set(ax, 0.012, az);
+    flats.rotation.y = car.rotation.y;
+    for (const wheel of front) wheel.rotation.y = -0.3 * action[0];
+    const works = now.fuel > 0 && !crashed;
+    for (const lamp of brakes) lamp.visible = !crashed && (action[1] < 0 || (works && action[6] > 0.1));
+    const power = { under: y > 0.01 ? action[3] : 0, back: action[4], front: action[6], left: action[5], right: -action[5] };
+    car.updateMatrixWorld();
+    for (const { name, place, at, way } of spots) {
+      if (works) vapor.blow(car.localToWorld(at.set(...place)), way.set(...JETS[name]).transformDirection(car.matrixWorld), Math.max(0, power[name]), elapsed);
+    }
+    vapor.update(elapsed, camera, 0, car.localToWorld(lamps.set(-0.21, 0.1, 0)));
+    sparks.update(elapsed);
   };
-  const shape = outline(new Shape(), half, 0.5 + half);
-  shape.holes.push(outline(new Path(), -half, 0.5 - half));
-  return new ShapeGeometry(shape, 16).rotateX(Math.PI / 2).scale(TRACK.tile, 1, TRACK.tile).translate(TRACK.x, high, TRACK.z);
-}
-
-function buildTrack(world) {
-  const [ink, night, sun] = ['--ink', '--night', '--sun'].map(color);
-  const lay = (shape, material) => {
-    const sheet = new Mesh(shape, material);
-    sheet.receiveShadow = true;
-    world.add(sheet);
-  };
-  const line = neon(sun, 0.7);
-  line.side = BackSide; // a flat shape laid down shows its back
-  lay(band(0.035, 0.006), line);
-  lay(band(0, 0.012), worn(paint(ink.clone().lerp(night, 0.5), { roughness: 0.85, side: BackSide }), 3));
 }
 
 function buildSnake(world) {
@@ -76,20 +86,18 @@ export function aquarium(canvas) {
   const view = createBlocksView(canvas, { floating: true });
   if (!view) return null;
   const last = stages.length - 1;
-  const room = new Room({ owl: brains.bird, cat: brainOf(0, last, 0), mouse: brainOf(1, last, 0), legs, car: racerAI.model, snake: snakeAI.at(-1).model });
+  const room = new Room({ owl: brains.bird, cat: brainOf(0, last, 0), mouse: brainOf(1, last, 0), legs, car: latest.model, snake: snakeAI.at(-1).model });
   view.setPlace({ blocks: BLOCKS, room: [0, 0, SIDE, SIDE, 3] });
   const { world } = view;
-  buildTrack(world);
   const moveSnake = buildSnake(world);
 
-  const { car, front, brakes } = buildCar(color('--sun'));
-  car.scale.multiplyScalar(TRACK.tile);
+  const moveZoom = buildZoom(view);
   const owl = createOwl();
   owl.group.scale.setScalar(1.1);
-  world.add(car, owl.group);
+  world.add(owl.group);
   let [now, wings] = [0, 1];
 
-  for (let n = 0; n < 300; n++) room.tick(); // nobody stands still in the first picture
+  for (let n = 0; n < 100; n++) room.tick(); // nobody stands still in the first picture
 
   const player = (kind, before, after, share) => ({ kind, at: mix(before, after, share).slice(0, 3), way: [after[3], after[5]], holds: after[7] >= 0 });
   function draw(progress, elapsed) {
@@ -110,12 +118,7 @@ export function aquarium(canvas) {
       crates: crates.map((at, n) => ({ at, cargo: n === 0 })), whole: true, elapsed,
     });
 
-    const [x, z] = mix([before.car.x, before.car.y], [room.car.x, room.car.y], share('car'));
-    car.position.set(TRACK.x + x * TRACK.tile, 0.012, TRACK.z + z * TRACK.tile);
-    const [from, to] = [before.car.heading, room.car.heading].map(([hx, hz]) => facing(hx, hz));
-    car.rotation.y = turnTo(from, to, share('car'));
-    for (const wheel of front) wheel.rotation.y = -0.45 * room.car.wheel;
-    for (const lamp of brakes) lamp.visible = Boolean(room.braking);
+    moveZoom(room, share('car'), elapsed);
 
     const flying = mix(before.owl, room.owl, share('owl'));
     owl.group.position.set(flying[0], flying[1] - 0.5, flying[2]);

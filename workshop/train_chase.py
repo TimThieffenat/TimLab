@@ -1,7 +1,7 @@
 """Teaches cats and mice against each other, with the evolution strategy of NeuroTrain, starting from an earlier network.
 
     python train_chase.py train weights.npy 0 0.npy    # one training: the weights it starts from, its seed, its file
-    python train_chase.py publish 0.npy 1.npy          # compares trainings, and writes the best one for the website
+    python train_chase.py publish 0.npy 1.npy          # compares trainings, one per size, and writes them for the website
 
 weights.npy holds what the sliding block learned on the courses, then with loose blocks. Every cat and every mouse starts
 from it, already able to go to a checkpoint and to jump. Then three cats and three mice learn together, each one against
@@ -13,6 +13,7 @@ import json
 import pickle
 import sys
 import time
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -20,10 +21,10 @@ from numba import njit, prange
 
 from brain import ROOT, Linear, NeuralNetwork  # finds NeuroTrain, so it comes before the next one
 from Evolution import EvolutionStrategy
-from games.chase import FLIPPED, HANDS, INPUTS, MIRRORED, OUTPUTS, ROOMS, ROUND, SIDE, SIGHT, TURNED, play, random_room, room, start
+from games.chase import (
+    FLIPPED, HANDS, INPUTS, MIRRORED, OUTPUTS, ROOMS, ROUND, SHAPES, SIDE, SIGHT, TURNED, layers, play, random_room, room, start,
+)  # fmt: skip
 
-HIDDEN = 64
-PAIRS = HIDDEN // 2
 LINES = 3  # cats, and as many mice
 COPIES = 128  # networks tried at each generation
 OPPONENTS = 16  # rounds that rate a copy, each against another opponent
@@ -38,29 +39,48 @@ SITE = ROOT.parent / "site"
 BOXES = np.array([room(name) for name in ROOMS])
 
 
-def half():
-    """What evolves: half of the hidden neurons. The other half is their mirror image, as in train_parkour.py."""
-    return NeuralNetwork([Linear(INPUTS, PAIRS), Linear(PAIRS, OUTPUTS)])
+def half(shape):
+    """What evolves: half of the neurons of each hidden layer. The other half is their mirror image, as in train_parkour.py."""
+    sizes = [size for size in shape if size]
+    return NeuralNetwork([Linear(entries, size // 2) for entries, size in zip([INPUTS, *sizes], sizes)] + [Linear(sizes[-1] // 2, OUTPUTS)])
 
 
-def whole(genomes):
-    genomes = np.atleast_2d(genomes)
-    first = genomes[:, : (INPUTS + 1) * PAIRS].reshape(-1, INPUTS + 1, PAIRS).transpose(0, 2, 1)
-    second = genomes[:, (INPUTS + 1) * PAIRS :].reshape(-1, PAIRS + 1, OUTPUTS).transpose(0, 2, 1).copy()
-    second[:, TURNED < 0, -1] = 0  # no favorite side
-    other = first[:, :, np.r_[MIRRORED, INPUTS]] * np.r_[FLIPPED, 1]
-    turned = second[:, :, :-1] * TURNED[:, None]
-    end = np.concatenate([second[:, :, :-1], turned, second[:, :, -1:]], 2)
-    return np.concatenate([part.reshape(len(genomes), -1) for part in (first, other, end)], 1)
+def whole(genomes, shape):
+    genomes, at, parts, entries = np.atleast_2d(genomes), 0, [], INPUTS
+    for size in [size for size in shape if size]:
+        part = genomes[:, at : at + (entries + 1) * size // 2].reshape(-1, entries + 1, size // 2).transpose(0, 2, 1)
+        at += (entries + 1) * size // 2
+        # A mirror flips what is seen. In the next layer, it swaps the two halves.
+        mirror = part[:, :, np.r_[MIRRORED, INPUTS]] * np.r_[FLIPPED, 1] if len(parts) == 0 else part[:, :, np.r_[entries // 2 : entries, : entries // 2, entries]]
+        parts += [part, mirror]
+        entries = size
+    end = genomes[:, at:].reshape(-1, entries // 2 + 1, OUTPUTS).transpose(0, 2, 1).copy()
+    end[:, TURNED < 0, -1] = 0  # no favorite side
+    parts.append(np.concatenate([end[:, :, :-1], end[:, :, :-1] * TURNED[:, None], end[:, :, -1:]], 2))
+    return np.concatenate([part.reshape(len(genomes), -1) for part in parts], 1)
 
 
-def genome_of(net):
+def shape_of(net):
+    """The hidden layers of a network of Mover, which has three inputs less."""
+    return next(shape for shape in SHAPES if len(net) == (SIGHT + 2) * shape[0] + (shape[0] + 1) * shape[1] + ((shape[1] or shape[0]) + 1) * OUTPUTS)
+
+
+def genome_of(net, mouse=False):
     """What to evolve, from a network of Mover that does not see the other one yet: these inputs start without effect.
-    Mover has one input more, the order to drop a block, which nobody gives here."""
-    first = np.delete(net[: (SIGHT + 2) * PAIRS].reshape(PAIRS, SIGHT + 2), HANDS, 1)
-    first = np.concatenate([first[:, :SIGHT], np.zeros((PAIRS, INPUTS - SIGHT)), first[:, SIGHT:]], 1)
-    end = net[(SIGHT + 2) * HIDDEN :].reshape(OUTPUTS, HIDDEN + 1)
-    return np.concatenate([first.T.ravel(), end[:, np.r_[:PAIRS, HIDDEN]].T.ravel()])
+    Mover has one input more, the order to drop a block, which nobody gives here. A mouse has no target: it starts as if there was
+    one a few meters ahead, so it runs straight away from the cat, and what it sees there instead starts without effect too."""
+    size, second = shape_of(net)
+    first = np.delete(net[: (SIGHT + 2) * size // 2].reshape(size // 2, SIGHT + 2), HANDS, 1)
+    first = np.concatenate([first[:, :SIGHT], np.zeros((size // 2, INPUTS - SIGHT)), first[:, SIGHT:]], 1)
+    if mouse:
+        first[:, -1] += first[:, 5] + first[:, 9]
+        first[:, [5, 6, 9, 10]] = 0
+    parts, at = [first], (SIGHT + 2) * size
+    if second:
+        parts.append(net[at : at + (size + 1) * second // 2].reshape(second // 2, size + 1))
+        at, size = at + (size + 1) * second, second
+    parts.append(net[at:].reshape(OUTPUTS, size + 1)[:, np.r_[: size // 2, size]])
+    return np.concatenate([part.T.ravel() for part in parts])
 
 
 @njit
@@ -69,7 +89,7 @@ def one(rooms, seed, cat, mouse):
     np.random.seed(seed)
     fixed = seed % (2 * len(rooms))
     boxes = rooms[fixed].copy() if fixed < len(rooms) else random_room()
-    return play(boxes, start(boxes), cat, mouse, HIDDEN)
+    return play(boxes, start(boxes), cat, mouse)
 
 
 @njit(parallel=True)
@@ -80,11 +100,11 @@ def rate(rooms, player, copies, others, seeds):
     for i in prange(len(copies) * many):
         n, k = i // many, i % many
         if player == 0:
-            when, closest = one(rooms, seeds[k], copies[n], others[k])
+            when, closest, _ = one(rooms, seeds[k], copies[n], others[k])
             # A catch, better when it is fast. Otherwise, having come close is worth a little.
             grades[n, k] = 2 - when / ROUND if when else 0.3 * (1 - closest / SIDE)
         else:
-            when, closest = one(rooms, seeds[k], others[k], copies[n])
+            when, closest, _ = one(rooms, seeds[k], others[k], copies[n])
             grades[n, k] = when / ROUND if when else 1.5
     return grades
 
@@ -100,14 +120,24 @@ def duels(rooms, cats, mice, rounds, first):
     return won / rounds
 
 
+@njit(parallel=True)
+def carrying(rooms, cats, mice, rounds, first):
+    """The share of the time that the mice hold a block."""
+    held = np.zeros(rounds)
+    for k in prange(rounds):
+        held[k] = one(rooms, first + k, cats[k % len(cats)], mice[k // len(cats) % len(mice)])[2]
+    return held.mean()
+
+
 def train(origin, seed, save, generations=GENERATIONS):
     """Returns the whole networks kept along the way: [side][generation / KEEP][line].
     Every 25 generations, everything goes to the file `save`, and the same command goes on from there."""
-    rng = np.random.default_rng(seed)
-    league = [[EvolutionStrategy(half, COPIES // 2, SPREAD, RATE, DECAY, 100 * seed + 10 * side + n) for n in range(LINES)] for side in range(2)]
-    for learner in league[0] + league[1]:
-        learner.center.data = genome_of(origin)
-        learner._draw()
+    rng, shape = np.random.default_rng(seed), shape_of(origin)
+    league = [[EvolutionStrategy(partial(half, shape), COPIES // 2, SPREAD, RATE, DECAY, 100 * seed + 10 * side + n) for n in range(LINES)] for side in range(2)]
+    for side in range(2):
+        for learner in league[side]:
+            learner.center.data = genome_of(origin, side == 1)
+            learner._draw()
     kept, first, begun = [[], []], 0, time.time()
     if save.exists():
         rng, league, kept, first = pickle.loads(save.read_bytes())
@@ -116,7 +146,7 @@ def train(origin, seed, save, generations=GENERATIONS):
             draft = save.with_suffix(".new")
             draft.write_bytes(pickle.dumps((rng, league, kept, generation)))
             draft.replace(save)
-        today = [np.concatenate([whole(learner.center.data) for learner in side]) for side in league]
+        today = [np.concatenate([whole(learner.center.data, shape) for learner in side]) for side in league]
         if generation % KEEP == 0:
             for side in range(2):
                 kept[side].append(today[side])
@@ -134,7 +164,7 @@ def train(origin, seed, save, generations=GENERATIONS):
                 others = np.array([kept[1 - side][w][p] if o else today[1 - side][p] for p, o, w in zip(picks, old, when)])
                 seeds = rng.integers(1_000_000_000, size=OPPONENTS)
                 seeds = seeds - seeds % (2 * len(ROOMS)) + np.arange(OPPONENTS) % (2 * len(ROOMS))  # each room as often
-                grades.append(rate(BOXES, side, whole(learner.genomes), others, seeds))
+                grades.append(rate(BOXES, side, whole(learner.genomes, shape), others, seeds))
         # Smaller and smaller steps, to end on a fine adjustment.
         progress = generation / generations
         for learner, grade in zip(league[0] + league[1], grades):
@@ -144,13 +174,18 @@ def train(origin, seed, save, generations=GENERATIONS):
 
 
 def best(trainings):
-    """The training whose last cats and mice do best against those of all the trainings."""
-    cats, mice = (np.concatenate([kept[side][-1] for kept in trainings]) for side in range(2))
-    won = duels(BOXES, cats, mice, 200, 7_000_000)
-    notes = [(won[k : k + LINES].mean(), 1 - won[:, k : k + LINES].mean()) for k in range(0, len(cats), LINES)]
+    """The number of the training whose last cats and mice do best against those of all the trainings."""
+    # Pair by pair: they may not have the same number of neurons.
+    won = np.array([[duels(BOXES, ours[0][-1], theirs[1][-1], 600, 7_000_000).mean() for theirs in trainings] for ours in trainings])
+    print("Cats of each training against the mice of each one, in %:\n", (100 * won).round())
+    notes = list(zip(won.mean(1), 1 - won.mean(0)))
     for n, (cat, mouse) in enumerate(notes):
-        print(f"Training {n}: its cats win {100 * cat:.0f}% of the rounds, its mice {100 * mouse:.0f}%")
-    return trainings[max(range(len(notes)), key=lambda n: sum(notes[n]))]
+        print(f"Training {n}, {size_of(trainings[n])}: its cats win {100 * cat:.0f}% of the rounds, its mice {100 * mouse:.0f}%")
+    return max(range(len(notes)), key=lambda n: sum(notes[n]))
+
+
+def size_of(training):
+    return "x".join(str(size) for size in layers(training[0][0][0]) if size)
 
 
 def turning_points(shares):
@@ -165,29 +200,43 @@ def turning_points(shares):
 
 
 def publish(trainings):
-    """Writes what the website shows, with the weights rounded, and prints what each side did at each turning point."""
-    cats, mice = np.round(best(trainings), 3)
+    """Writes what the website shows, with the weights rounded, and prints what each side did at each turning point.
+    The trainings have networks of different sizes: the best one plays first, the others can be chosen."""
+    trainings = [np.round(training, 3) for training in trainings]
+    names, chosen = [size_of(training) for training in trainings], best(trainings)
+    shares = [[round(100 * duels(BOXES, *side, 200, 9_000_000).mean(), 1) for side in zip(*training)] for training in trainings]
+    stages = [turning_points([share / 100 for share in training]) for training in shares]
+    cats, mice = trainings[chosen]
     pantheon = [np.concatenate(side[::PANTHEON]) for side in (cats, mice)]
     history = []
-    for n in range(len(cats)):
-        now = duels(BOXES, cats[n], mice[n], 200, 9_000_000).mean()
+    for n, now in enumerate(shares[chosen]):
         cat = duels(BOXES, cats[n], pantheon[1], 24, 9_000_000).mean(1)
         mouse = 1 - duels(BOXES, pantheon[0], mice[n], 24, 9_000_000).mean(0)
-        history.append({"generation": n * KEEP, "now": round(100 * now, 1), "cat": np.round(100 * cat, 1).tolist(), "mouse": np.round(100 * mouse, 1).tolist()})
-    points = turning_points([row["now"] / 100 for row in history])
-    for n in points:
+        history.append({"generation": n * KEEP, "now": now, "cat": np.round(100 * cat, 1).tolist(), "mouse": np.round(100 * mouse, 1).tolist(), "carried": round(100 * carrying(BOXES, cats[n], mice[n], 900, 9_000_000), 1),
+                        "sizes": {name: share[n] for name, share in zip(names, shares)}})
+    # The same measures in the older versions of the game, which do not change anymore.
+    for row, older in zip(history, json.loads((SITE / "src" / "data" / "history" / "chase-before.json").read_text(encoding="utf-8"))):
+        row["before"] = older
+    for n in stages[chosen]:
         history[n]["turn"] = True
     write(SITE / "src" / "data" / "history" / "chase.json", history)
-    catches = duels(BOXES, np.concatenate(cats[points]), np.concatenate(mice[points]), 200, 8_000_000)
-    write(SITE / "src" / "data" / "timelines" / "chase.json", {
-        "stages": [n * KEEP for n in points], "lines": LINES, "catches": np.round(100 * catches).astype(int).tolist(),
-        "cat": cats[points].tolist(), "mouse": mice[points].tolist(),
-    })  # fmt: skip
-    for a, b in zip([None, *points], points):
-        print(f"\nGeneration {b * KEEP}: cats win {history[b]['now']}%")
-        if a is not None:  # each side is changed alone, before then after the other one
-            before, cat, mouse, after = (100 * duels(BOXES, cats[c], mice[m], 200, 9_000_000).mean() for c, m in ((a, a), (b, a), (a, b), (b, b)))
-            print(f"  {(cat - before + after - mouse) / 2:+.0f} from the cats, {(mouse - before + after - cat) / 2:+.0f} from the mice")
+    timelines = SITE / "src" / "data" / "timelines"
+    for n, ((cat, mouse), points) in enumerate(zip(trainings, stages)):
+        catches = duels(BOXES, np.concatenate(cat[points]), np.concatenate(mouse[points]), 200, 9_000_000)  # the same rounds as the curve
+        timeline = {
+            "stages": [p * KEEP for p in points], "lines": LINES, "layers": [size for size in layers(cat[0, 0]) if size], "catches": np.round(100 * catches).astype(int).tolist(),
+            "cat": cat[points].tolist(), "mouse": mouse[points].tolist(),
+        }  # fmt: skip
+        if n == chosen:
+            write(timelines / "chase.json", {"sizes": {name: [p * KEEP for p in points] for name, points in zip(names, stages)}, **timeline})
+        else:
+            write(timelines / "chase-sizes" / f"{names[n]}.json", timeline)
+    for name, share, points, (cats, mice) in zip(names, shares, stages, trainings):
+        for a, b in zip([None, *points], points):
+            print(f"\n{name}, generation {b * KEEP}: cats win {share[b]}%")
+            if a is not None:  # each side is changed alone, before then after the other one
+                before, cat, mouse, after = (100 * duels(BOXES, cats[c], mice[m], 200, 9_000_000).mean() for c, m in ((a, a), (b, a), (a, b), (b, b)))
+                print(f"  {(cat - before + after - mouse) / 2:+.0f} from the cats, {(mouse - before + after - cat) / 2:+.0f} from the mice")
 
 
 def write(path, content):

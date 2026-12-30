@@ -28,6 +28,7 @@ The AIs were saved at several points of their training, from the first tries to 
 
 - **[NeuroTrain](https://github.com/TimThieffenat/NeuroTrain)**: my deep learning library in Python, on top of NumPy. It trained the AIs of Snake, Pong, Racer, Walker, Flappy, Maze, Digits, Parkour, Mover, Cat and Mouse, Rocket, Hoot and Highway. Its page explains the models it contains, with an animation for each.
 - **RiffFinder** and **RiffFinder Bass**: Android apps for guitarists and bass players. The fretboard and some patterns can be played in the browser.
+- **[MineMaster](https://minemaster.pening.fr/)**: a collectible card game in the browser, inspired by Minecraft, with accounts, trades and battles.
 - **PerfectPitch**: an Android ear-training game, with a round to try.
 
 ## Under the hood

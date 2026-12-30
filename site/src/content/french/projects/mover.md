@@ -10,7 +10,7 @@ Il ne part pas de zéro. Il vient de [Parkour](../parkour/), où il traversait d
 
 Un saut monte à 90 centimètres. Le rebord et l’étagère sont à 1,60 mètre, et la tour à 2,40 mètres. Le cube doit donc se servir du bloc gris comme d’une marche et, dans la tour, monter dessus, prendre le bloc vert là-haut et le porter sur une plateforme encore plus haute.
 
-La première version recevait l’ordre des tâches, et vous pouvez encore la regarder jouer plus haut. Celle-ci choisit. Un autre réseau, la tête, regarde tout ce que le cube pourrait faire maintenant : prendre ce bloc, monter ici, aller là, ou poser ce qu’il tient à l’un des 400 endroits possibles. Il donne une note à chaque choix, et la meilleure l’emporte. Pour chaque endroit, on lui dit la distance, si un mur barre le chemin, et la hauteur du plus grand saut à faire de là jusqu’au bouton, ou de là jusqu’au bloc vert. À lui d’apprendre quoi en faire.
+La première version recevait l’ordre des tâches. Celle-ci le trouve. Un autre réseau, la tête, regarde tout ce que le cube pourrait faire maintenant : prendre ce bloc, monter ici, aller là, ou poser ce qu’il tient à l’un des 400 endroits possibles. Il donne une note à chaque choix, et la meilleure l’emporte. Pour chaque endroit, on lui dit la distance, si un mur barre le chemin, et la hauteur du plus grand saut à faire de là jusqu’au bouton, ou de là jusqu’au bloc vert. À lui d’apprendre quoi en faire.
 
 ## Des pièces faciles aux plus dures
 

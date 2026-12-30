@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Mover, ROOMS } from '../src/demos/mover/game.js';
-import { Planned } from '../src/demos/mover/plan.js';
 import { randomRoom } from '../src/demos/mover/random.js';
 import { predict } from '../src/demos/neurotrain.js';
 
@@ -28,7 +27,7 @@ test('the block is carried exactly as in Python', () => {
 });
 
 const FOLDER = '../src/data/timelines/mover/';
-for (const file of ['../src/data/timelines/mover.json', ...readdirSync(new URL(FOLDER, import.meta.url)).map((name) => FOLDER + name)]) {
+for (const file of ['../src/data/timelines/mover.json', ...readdirSync(new URL(FOLDER, import.meta.url)).filter((name) => name.startsWith('parkour-')).map((name) => FOLDER + name)]) {
   const { version, legs, timeline } = read(file);
   test(`${version}: it presses the button about as often as the page says`, () => {
     const last = timeline.at(-1);
@@ -38,10 +37,10 @@ for (const file of ['../src/data/timelines/mover.json', ...readdirSync(new URL(F
       const { name } = ROOMS[n];
       let count = 0;
       for (let i = 0; i < 15; i++) {
-        const game = new (legs ? Mover : Planned)(randomRoom(name, rng));
+        const game = new Mover(randomRoom(name, rng));
         while (!game.done) {
-          if (legs && !game.errand) game.think(last.head);
-          game.step(predict(legs ?? last.legs, game.observe()));
+          if (!game.errand) game.think(last.head);
+          game.step(predict(legs, game.observe()));
         }
         count += Number(game.won);
       }

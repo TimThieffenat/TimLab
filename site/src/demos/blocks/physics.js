@@ -11,7 +11,7 @@ const [PUSH, AIR_PUSH, TOP_SPEED] = [12, 4, 6];
 const [GRAVITY, JUMP] = [20, 6];
 const LOADED = 0.6;
 const REACH = 0.4;
-const [ARM, HAND] = [0.8, 4];
+export const [ARM, HAND] = [0.8, 4];
 const EPS = 1e-6;
 export const FAR = 5;
 const D = 0.7071067811865476;
@@ -24,7 +24,7 @@ const clip = (value) => max(-2, min(2, value));
 const free = (boxes, skip, x0, y0, z0, x1, y1, z1) => !boxes.some((o, b) => b !== skip
   && x1 > o[0] + EPS && x0 < o[3] - EPS && y1 > o[1] + EPS && y0 < o[4] - EPS && z1 > o[2] + EPS && z0 < o[5] - EPS);
 
-function slide(s, boxes, skip, axis, by) {
+export function slide(s, boxes, skip, axis, by) {
   let stopped = false;
   for (let part = 0; part < (s[7] >= 0 ? 2 : 1); part++) {
     const [half, tall] = part ? [LOOSE / 2, LOOSE] : [HALF, TALL];

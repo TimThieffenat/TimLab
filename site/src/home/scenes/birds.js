@@ -1,5 +1,5 @@
 // The Engine Room page: a flock that flies all over the screen, behind the text. The page only receives its shadow.
-// It follows the pointer from a distance, and flees when it comes close.
+// It follows the pointer from a distance, and flees when it comes close. Scrolling leaves it behind, and it flies back.
 import { BufferAttribute, BufferGeometry, DoubleSide, InstancedMesh, MeshLambertMaterial, Object3D } from 'three';
 import { color } from '../../demos/scene.js';
 import { playFlight } from '../../sounds.js';
@@ -9,6 +9,30 @@ import { Flock } from './flock.js';
 const TILE = 46; // pixels: the birds keep their size on every screen
 const STEP = 1 / 60;
 const INTEREST = 5; // seconds they keep following a pointer that no longer moves
+
+// The bar of the page hides the text that slides under it. This strip, between the two, shows the birds again.
+function openStrip(birds) {
+  const bar = document.querySelector('.parts');
+  const strip = document.createElement('canvas');
+  strip.className = 'strip';
+  strip.setAttribute('aria-hidden', 'true');
+  bar.after(strip);
+  const ctx = strip.getContext('2d');
+  // Asked for after the loop of scenes.js, so it copies the image just drawn.
+  requestAnimationFrame(function copy() {
+    requestAnimationFrame(copy);
+    birds.style.transform = `translateY(${scrollY}px)`; // drawn for this part of the page, and tied to it until the next image
+    const { top, height } = bar.getBoundingClientRect();
+    strip.hidden = top > 0 || !birds.clientWidth; // the bar has not reached the top yet: nothing slides under it
+    if (strip.hidden) return;
+    const scale = birds.width / birds.clientWidth;
+    strip.style.top = `${top}px`;
+    strip.style.height = `${height}px`;
+    strip.width = birds.width; // also clears the last image
+    strip.height = Math.round(height * scale);
+    ctx.drawImage(birds, 0, -top * scale);
+  });
+}
 
 export const still = 4;
 export const size = 44;
@@ -24,6 +48,7 @@ const triangle = (...points) => {
 export function create({ scene, camera, look }) {
   stand(scene);
   const canvas = document.querySelector('[data-scene="birds"]');
+  openStrip(canvas);
   const count = canvas.clientWidth > 768 ? 120 : 40;
   const material = new MeshLambertMaterial({ side: DoubleSide }); // no reflections: they would lay a gray veil over black birds
   const parts = [
@@ -54,7 +79,8 @@ export function create({ scene, camera, look }) {
   const flock = new Flock(count, sky);
 
   let danger = null;
-  let quiet = 0; // seconds since the pointer moved
+  let quiet = 0; // seconds since the pointer or the page moved
+  let from = scrollY;
   addEventListener('pointermove', ({ clientX, clientY }) => {
     danger = { x: middle + (clientX - canvas.clientWidth / 2) / TILE, z: middle + (clientY - canvas.clientHeight / 2) / TILE };
     quiet = 0;
@@ -67,6 +93,11 @@ export function create({ scene, camera, look }) {
   body.add(wing);
   return (seconds, elapsed) => {
     if (shape !== `${canvas.clientWidth} ${canvas.clientHeight}`) arrange();
+    if (scrollY !== from) {
+      flock.slide((scrollY - from) / TILE, canvas.clientHeight / TILE);
+      from = scrollY;
+      quiet = 0;
+    }
     for (let left = elapsed; left > 0; left -= STEP) flock.step(Math.min(STEP, left), danger, quiet < INTEREST);
     quiet += elapsed;
     let [scare, side] = [0, 0];

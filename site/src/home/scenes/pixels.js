@@ -12,6 +12,7 @@ const PICTURES = [timLab, () => snake(snakeAI.model), groups, () => pong(pongAI.
 const CUBE = 0.5; // side of a cube, in tiles of the stage
 const TILT = 0.62;
 const FLOOR = 0.35; // height of a cube at rest
+const HILL = { reach: 6, high: 3.6 }; // what rises under the pointer, in cubes
 
 export const still = 3;
 export const size = 28;
@@ -30,6 +31,7 @@ export function create({ scene, camera, look }) {
     '#': { high: 1.9, tone: color('--sun') },
     o: { high: 1.9, tone: color('--mist').multiplyScalar(0.75) },
   };
+  const raised = kinds['+'].tone.clone().multiplyScalar(0.62); // the hill under the pointer: dark enough to read the text over it
   const ray = new Raycaster();
   const ground = new Plane(new Vector3(0, 1, 0), 0);
 
@@ -109,16 +111,17 @@ export function create({ scene, camera, look }) {
     const follow = Math.min(1, elapsed * 14);
     for (let n = 0; n < cubes.count; n++) {
       const [x, y] = [(n % columns) + left, Math.floor(n / columns) + top];
-      const goal = Math.max(0, 1 - Math.hypot(x + 0.5 - pointer.x, y + 0.5 - pointer.z) / 3.2);
-      near[n] += (goal - near[n]) * Math.min(1, elapsed * (goal > near[n] ? 12 : 2.5));
+      const goal = Math.max(0, 1 - Math.hypot(x + 0.5 - pointer.x, y + 0.5 - pointer.z) / HILL.reach);
+      near[n] += (goal - near[n]) * Math.min(1, elapsed * (goal > near[n] ? 12 : 2)); // up at once, down slowly: the pointer leaves a trail
+      const hill = near[n] * near[n] * (3 - 2 * near[n]);
       heights[n] += (goals[n] - heights[n]) * follow;
       tones[n].lerp(wanted[n], follow);
       const wave = 0.7 * Math.sin(Math.PI * ease(since - (x + y) * 0.022, 0, 0.6)) + 0.1 * Math.sin(x * 0.55 + y * 0.35 - seconds * 1.6);
       pose.position.set(x + 0.5, 0, y + 0.5);
-      pose.scale.y = Math.max(0.1, heights[n] + wave + 1.3 * near[n]);
+      pose.scale.y = Math.max(0.1, heights[n] + wave + HILL.high * hill);
       pose.updateMatrix();
       cubes.setMatrixAt(n, pose.matrix);
-      cubes.setColorAt(n, tone.copy(tones[n]).lerp(kinds['+'].tone, 0.7 * near[n]));
+      cubes.setColorAt(n, tone.copy(tones[n]).lerp(raised, hill));
     }
     cubes.instanceMatrix.needsUpdate = cubes.instanceColor.needsUpdate = true;
   };

@@ -32,7 +32,7 @@ export async function getStaticPaths() {
   });
 }
 
-const apps = ['rifffinder', 'rifffinder-bass', 'perfectpitch'];
+const apps = ['rifffinder', 'rifffinder-bass', 'perfectpitch', 'minemaster'];
 const demos = { snake: SnakeDemo, pong: PongDemo, racer: RacerDemo, walker: WalkerDemo, flappy: FlappyDemo, maze: MazeDemo, digits: DigitsDemo, parkour: ParkourDemo, mover: MoverDemo, chase: ChaseDemo, rocket: RocketDemo, hoot: HootDemo, highway: HighwayDemo };
 
 const { t, url, lang } = language(Astro);
@@ -48,8 +48,11 @@ const { Content, headings } = await render(text);
 <Page title={t('{title}, on TimLab', { title })} description={t(summary)} section={section}>
   {apps.includes(project.id) ? (
     <>
-      <AppIntro id={project.id} title={title}><Content /></AppIntro>
-      <AppPieces id={project.id} />
+      <AppIntro id={project.id} title={title}>
+        <Content />
+        {link && <p><a class="button" href={link}>{t('Play {title}', { title })}</a></p>}
+      </AppIntro>
+      {!link && <AppPieces id={project.id} />} {/* an app that opens in the browser is tried there */}
     </>
   ) : (
     <>

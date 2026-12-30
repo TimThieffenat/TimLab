@@ -789,5 +789,5 @@ export function createBlocksView(canvas, { floating = false } = {}) {
     render(canvas);
   }
 
-  return { setPlace, draw, world: scene };
+  return { setPlace, draw, world: scene, camera, sun };
 }

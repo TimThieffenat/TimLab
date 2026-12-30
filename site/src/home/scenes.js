@@ -6,6 +6,7 @@ import * as axis from './scenes/axis.js';
 import * as beacons from './scenes/beacons.js';
 import * as birds from './scenes/birds.js';
 import * as boosting from './scenes/boosting.js';
+import * as cards from './scenes/cards.js';
 import * as convolution from './scenes/convolution.js';
 import * as density from './scenes/density.js';
 import * as dropout from './scenes/dropout.js';
@@ -21,7 +22,7 @@ import * as normalization from './scenes/normalization.js';
 import * as pixels from './scenes/pixels.js';
 import { bass, guitar } from './scenes/riff.js';
 import * as steps from './scenes/steps.js';
-import { seesaw, shelter, step } from './scenes/story/chase.js';
+import { door, pursuit, seesaw, shield, step } from './scenes/story/chase.js';
 import { centered, filters, misreads } from './scenes/story/digits.js';
 import { evolution, strategy } from './scenes/story/evolution.js';
 import { gates, gaze } from './scenes/story/flappy.js';
@@ -41,9 +42,9 @@ import * as tubes from './scenes/tubes.js';
 // create(stage), which returns update(seconds, elapsed). A scene that is long to build also exports prepare(), a generator
 // that does the heavy work beforehand, in steps of a few milliseconds.
 const scenes = {
-  axis, bass, beacons, birds, boosting, convolution, density, dropout, ear, forest, glasses, guitar,
+  axis, bass, beacons, birds, boosting, cards, convolution, density, dropout, ear, forest, glasses, guitar,
   landscape, learning, means, memory, neighbors, normalization, pixels, steps, tree, tubes,
-  across, angles, backward, centered, drawn, edges, elsewhere, evolution, falling, feels, filters, gates, gaze, hearing, helped, holes, ice, misreads, night, numbers, open, quorum, rays, reach, rivals, rods, seesaw, selfplay, shelter, sight, spoken, step, strategy, trapped, values, // under the games
+  across, angles, backward, centered, door, drawn, edges, elsewhere, evolution, falling, feels, filters, gates, gaze, hearing, helped, holes, ice, misreads, night, numbers, open, pursuit, quorum, rays, reach, rivals, rods, seesaw, selfplay, shield, sight, spoken, step, strategy, trapped, values, // under the games
 };
 
 // Both return a function that draws the next image, `elapsed` ms after the last one. Null without 3D support.

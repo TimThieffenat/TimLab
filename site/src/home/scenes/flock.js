@@ -24,6 +24,13 @@ export class Flock {
     }));
   }
 
+  // The view moved over the page, and the birds did not. They wait no farther than `most` from the middle, to be back soon.
+  slide(distance, most) {
+    const middle = this.birds.reduce((sum, { z }) => sum + z, 0) / this.birds.length;
+    const moved = Math.max(this.sky.z - most, Math.min(this.sky.z + most, middle - distance)) - middle;
+    for (const bird of this.birds) bird.z += moved;
+  }
+
   // danger is what they flee, { x, z }, or null. They also follow it when following is true.
   step(seconds, danger, following = false) {
     const { birds, sky } = this;

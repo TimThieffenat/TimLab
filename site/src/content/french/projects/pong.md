@@ -8,6 +8,6 @@ L’endroit où la balle touche votre raquette décide de sa direction : le mil
 
 Son réseau s’allume en direct pendant que vous jouez, de ce qu’il voit au coup qu’il choisit.
 
-Vous choisissez la durée de son entraînement. À 0 partie, il ne sait encore rien. Il apprend l’essentiel de son jeu dans les 150 premières, donc les étapes suivantes se ressemblent.
+Vous choisissez la durée de son entraînement. À 0 partie, il ne sait encore rien. Il apprend l’essentiel de son jeu dans les 200 premières, donc les étapes suivantes se ressemblent.
 
 Vous pouvez aussi laisser l’IA jouer pour vous, et regarder deux étapes de l’entraînement s’affronter.

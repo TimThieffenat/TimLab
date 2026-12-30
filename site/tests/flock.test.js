@@ -33,6 +33,15 @@ test('the birds follow the pointer from a distance', () => {
   assert.ok(after[6] > 1.5, `some at ${after[6].toFixed(1)}`);
 });
 
+test('left behind by the scroll, the birds come back', () => {
+  const flock = new Flock(120, sky, random);
+  const inView = () => flock.birds.filter(({ z }) => Math.abs(z - sky.z) < sky.depth / 2).length;
+  flock.slide(500, 10);
+  assert.equal(inView(), 0);
+  for (let n = 0; n < 480; n++) flock.step(1 / 60, null);
+  assert.ok(inView() > 90, `${inView()} birds back after 8 seconds`);
+});
+
 test('the birds leave the pointer', () => {
   const flock = new Flock(120, sky, random);
   for (let n = 0; n < 300; n++) flock.step(1 / 60, null);

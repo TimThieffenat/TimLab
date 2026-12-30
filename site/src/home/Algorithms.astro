@@ -249,10 +249,16 @@ const slug = (title) => title.toLowerCase().replaceAll(' ', '-');
 </script>
 
 <style>
-  /* The flock flies over the whole screen, behind the text and the drawings, and lets every click through. */
-  .birds { position: fixed; z-index: -1; inset: 0; pointer-events: none; }
+  /* The flock flies over the whole page, behind the text and the drawings, and lets every click through.
+     Its canvas, as high as the screen, follows the reader (scenes/birds.js). */
+  :global(body:has(.birds)) { position: relative; }
+  .birds { position: absolute; z-index: -1; inset: 0; overflow: clip; pointer-events: none; }
   .birds > :global(figure canvas:not([hidden])) { height: 100vh; aspect-ratio: auto; background: none; }
   @media (prefers-reduced-motion: reduce) { .birds { display: none; } } /* it would stay still behind the text */
+  /* Behind the names of the bar, the birds pass too (openStrip() in scenes/birds.js). Without them, the bar keeps its own background. */
+  :global(.strip) { position: fixed; z-index: 1; left: 0; width: 100%; background: var(--sky); pointer-events: none; }
+  :global(.strip[hidden]) { display: none; }
+  :global(main:has(.strip) .parts) { background: none; }
   /* The page around each letter stays clear when a bird passes behind it. */
   :global(main:has(.birds)) { text-shadow: 0 0 0.12em var(--sky), 0 0 0.12em var(--sky), 0 0 0.25em var(--sky), 0 0 0.25em var(--sky), 0 0 0.5em var(--sky); }
   .band, :global(main:has(.birds) :is(.next, .button)) { text-shadow: none; }

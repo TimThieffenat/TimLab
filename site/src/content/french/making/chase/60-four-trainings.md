@@ -1,5 +1,7 @@
 ---
-title: Quatre entraînements, un seul gardé
+title: Quatre tailles, trois fois chacune
 ---
 
-L’évolution repose sur le hasard, alors j’ai fait tout l’entraînement quatre fois. L’histoire a été la même à chaque fois : les chats prennent d’abord l’avantage, puis les souris les rattrapent, et les dernières manches sont presque à égalité, avec 45 à 51 % pour les chats. Pour choisir, j’ai fait jouer les derniers chats et les dernières souris des quatre entraînements tous les uns contre les autres. Le premier s’en est le mieux sorti, grâce à ses souris : c’est celui de cette page.
+Au début, je n’avais entraîné chaque taille qu’une fois, et deux couches de 32 prenaient une légère avance. Était-ce le hasard ? J’ai entraîné chaque taille deux fois de plus, puis j’ai fait jouer les derniers chats et les dernières souris des douze entraînements tous les uns contre les autres, 1 200 manches par duo. Les deux couches de 32 restent devant : en moyenne, leurs chats gagnent 60 % des manches, contre 56 à 59 % pour les autres tailles, et leurs souris s’échappent 45 % du temps, contre 39 à 42 %. Leurs trois entraînements finissent premier, deuxième et cinquième.
+
+Le hasard compte quand même. Avec deux couches de 64, les souris du meilleur entraînement s’échappent 45 % du temps, celles du moins bon 33 %. Je garde donc le meilleur de chaque taille. Le tout meilleur joue en premier sur cette page, et le menu propose les trois autres.

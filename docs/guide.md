@@ -60,7 +60,7 @@ link: https://...     # optional, link to the code on GitHub
 The text of the page.
 ```
 
-For an app, `site/src/apps/` holds pieces of it that visitors can try, with sound, ported from its code: the neck, the patterns, the ear game. To show some on a page, add the project to `AppPieces.astro` and to `apps` in `site/src/pages/projects/[id].astro`. The guitar and bass recordings (FluidR3 GM by Frank Wen, CC BY 3.0) are in `site/src/apps/samples/`: keep the credit on every page that plays them.
+For an app, `site/src/apps/` holds pieces of it that visitors can try, with sound, ported from its code: the neck, the patterns, the ear game. To show some on a page, add the project to `AppPieces.astro` and to `apps` in `site/src/pages/projects/[id].astro`. An app that runs in the browser, such as MineMaster, has a `link` instead, which becomes its Play button. The guitar and bass recordings (FluidR3 GM by Frank Wen, CC BY 3.0) are in `site/src/apps/samples/`: keep the credit on every page that plays them.
 
 For an interactive project, create a component in `site/src/demos/<name>/`, add `<name>` to `demo` in `site/src/content.config.ts` and to `demos` in `site/src/pages/projects/[id].astro`, then write `demo: <name>` in the project file. On the home page, projects with a demo go under TimLab and the rest under Other projects.
 
@@ -198,19 +198,19 @@ python train_mover_far.py evolve taught.npz 64                           # they 
 python train_solver.py legs.npz 20 "" parkour-64                         # the head, by trial and error: about 10 minutes
 ```
 
-The networks go to `workshop/history/mover/`. `publish()` in `train_solver.py` writes one version of the game to `site/src/data/timelines/mover/`; for the one that plays first, `mover.json`, it also writes the rooms, the curve and the games checked by `site/tests/mover.test.js`. `plan.json` is the first version, which followed a given plan: `demos/mover/plan.js` keeps its rules. `python test_legs.py` checks the four sizes. After a change to the rooms, `python test_mover_rooms.py` checks that each one can still be solved. `python test_blocks.py` checks the hands of the blocks.
+The networks go to `workshop/history/mover/`. `publish()` in `train_solver.py` writes one version of the game to `site/src/data/timelines/mover/`; for the one that plays first, `mover.json`, it also writes the rooms, the curve and the games checked by `site/tests/mover.test.js`. `python test_legs.py` checks the four sizes. After a change to the rooms, `python test_mover_rooms.py` checks that each one can still be solved. `python test_blocks.py` checks the hands of the blocks.
 
 ### Cat and Mouse
 
 `games/chase.py` holds the rules and the four rooms (`games/chase_rooms.json`), with the same physics as Parkour. `site/src/demos/chase/game.js` is an exact copy: a change in one must go into the other. The networks start from the legs of Mover, in one row of a `.npy` file:
 
 ```
-python train_chase.py train legs.npy 0 0.npy      # one training, with its seed: about an hour and a half on 4 cores
-python train_chase.py train legs.npy 1 1.npy
-python train_chase.py publish 0.npy 1.npy         # keeps the best one, and writes it for the website
+python train_chase.py train legs-64.npy 0 64.npy      # one training, with its seed: about an hour and a half on 4 cores
+python train_chase.py train legs-128.npy 0 128.npy    # the size of the networks is that of the legs
+python train_chase.py publish 64.npy 128.npy          # makes them play each other, and writes them for the website, the best one first
 ```
 
-A training is saved every 25 generations, and the same command goes on from there. `publish` looks for the turning points: the networks are kept whenever the share of rounds won by the cats has moved by 15 points since the last one. It prints how much of each change comes from the cats and how much from the mice, and writes `site/src/data/timelines/chase.json` and `site/src/data/history/chase.json`. `python test_chase.py` checks the rules, and writes the rounds checked by `site/tests/chase.test.js`. After a new training, check the numbers quoted in `site/src/content/projects/chase.md`, `site/src/content/making/chase/` and `site/src/training/measures.js`.
+A training is saved every 25 generations, and the same command goes on from there. `publish` looks for the turning points: the networks are kept whenever the share of rounds won by the cats has moved by 15 points since the last one. It prints how much of each change comes from the cats and how much from the mice, and writes `site/src/data/timelines/chase.json`, the other sizes in `chase-sizes/` next to it, and `site/src/data/history/chase.json`. The older versions of the game (`demos/chase/versions.js`) have their networks in `timelines/chase-before/`, which no script writes anymore. `python test_chase.py` checks the rules, and writes the rounds checked by `site/tests/chase.test.js`. After a new training, check the numbers quoted in `site/src/content/projects/chase.md`, `site/src/content/making/chase/` and `site/src/training/measures.js`.
 
 ### Rocket
 

@@ -22,6 +22,8 @@ const snakes = linesOf([['Sees 1 cell', '1-32'], ['3 cells', '3-32'], ['10 cells
 
 // The three sizes of Maze.
 const mazes = linesOf([['8 × 8 squares', '8'], ['12 × 12', '12'], ['16 × 16', '16']]);
+// The four sizes of Cat and Mouse.
+const hunts = [['64 neurons', '64'], ['128 neurons', '128'], ['2 × 32 neurons', '32x32'], ['2 × 64 neurons', '64x64']];
 // The two goals of Walker.
 const walkers = (goals, pointsOf) => [['Endless', 'endless'], ['100 meters', '100m']].map(([name, goal]) => ({ name, points: pointsOf(goals[goal]) }));
 
@@ -35,7 +37,7 @@ export const measures = {
       text: 'Playing against itself, the AI wins as much as it loses, so its score says nothing. What shows its progress is how long both sides keep the ball in play.',
       moments: [
         { at: 50, title: 'Points end at once', text: 'Most moves are still random, to try everything. The ball goes past the paddles almost every time.' },
-        { at: 135, title: 'Everything takes off', text: 'The random moves fade out by game 150, and what it has learned finally shows. Games get about four times longer.' },
+        { at: 156, title: 'Everything takes off', text: 'The random moves fade out by game 150, and what it has learned finally shows. Games get more than three times longer.' },
         { at: 390, title: 'As good as it gets', text: 'Games now last around a minute. More training no longer changes much.' },
       ],
     },
@@ -46,7 +48,7 @@ export const measures = {
       reach: 1,
       text: 'The loss measures how wrong the AI is when it predicts how a point will end. Each lesson moves the weights a little to bring it down.',
       moments: [
-        { at: 72, title: 'Up is not always bad', text: 'It starts to return the ball and discovers situations it has never seen. Its predictions get worse while its game gets better.' },
+        { at: 60, title: 'Up is not always bad', text: 'It starts to return the ball and discovers situations it has never seen. Its predictions get worse while its game gets better.' },
         { at: 150, title: 'The fastest progress', text: 'Rallies are now part of what it knows, and its mistakes shrink quickly.' },
         { at: 500, title: 'Never zero', text: 'It cannot fully guess what the other side will do, so a small error always remains.' },
       ],
@@ -58,9 +60,9 @@ export const measures = {
       raw: true,
       text: 'Ten versions of the AI were saved during training. At the end, each one played all the others, twenty games per pair.',
       moments: [
-        { at: 0, title: 'A beginner', text: 'Before any training, it wins about one game in a hundred.' },
-        { at: 150, title: 'The best of the ten', text: 'With 69% of wins, this early version beats the later ones on average.' },
-        { at: 600, title: 'Longer is not always better', text: 'The last version wins 59% of its games. Most of the skill was there by game 150.' },
+        { at: 0, title: 'A beginner', text: 'Before any training, it loses every game.' },
+        { at: 200, title: 'The best of the ten', text: 'With 77% of wins, this early version does better than the later ones.' },
+        { at: 600, title: 'Longer is not always better', text: 'The last version wins 70% of its games. Most of the skill was there by game 200.' },
       ],
     },
   ],
@@ -244,12 +246,12 @@ export const measures = {
       xName: 'Generations',
       unit: '%',
       raw: true,
-      points: history.map(({ generation, now }) => [generation, now]),
+      lines: hunts.filter(([, size]) => size in history[0].sizes).map(([name, size]) => ({ name, points: history.map(({ generation, sizes }) => [generation, sizes[size]]) })),
       text: 'The share of rounds won by the cats against the mice of the same generation, over 1,800 rounds. The two sides learn at the same time, so a flat curve does not mean that nobody learns.',
       moments: [
-        { at: 0, title: 'Already a chase', text: 'Both start with what they learned in Parkour and Mover. The cat has a clear target, so it wins two rounds out of three.' },
-        { at: 95, title: 'The balance has tipped', text: 'The cats have lost 12 points, although they play better. The mice have learned faster.' },
-        { at: 300, title: 'Nearly even', text: 'The cats win 45% of the rounds. Since generation 150, each side has kept pace with the other.' },
+        { at: 0, title: 'Easy for the cats', text: 'Both start with what they learned in Parkour and Mover. The cat has a clear target, and wins 84 to 91% of the rounds.' },
+        { at: 40, line: 2, title: 'The smallest is the quickest', text: 'With two layers of 32, the cats are already down to 55%. They play better than before, but the mice have learned faster.' },
+        { at: 300, line: 3, title: 'Four times the same end', text: 'The cats win 55 to 60% of the rounds, whatever the size.' },
       ],
     },
     {
@@ -258,11 +260,26 @@ export const measures = {
       unit: '%',
       raw: true,
       lines: [['The cats', 'cat'], ['The mice', 'mouse']].map(([name, side]) => ({ name, points: history.map((row) => [row.generation, row[side].reduce((sum, share) => sum + share, 0) / row[side].length]) })),
-      text: 'Here the opponents do not change: networks kept every 50 generations, from the first to the last. If a side rises here, it really plays better.',
+      text: 'Here the opponents do not change: networks kept every 50 generations, from the first to the last. If a side rises here, it really plays better. This is the training with two layers of 32 neurons.',
       moments: [
-        { at: 0, line: 1, title: 'Easy prey', text: 'The first mice escape from these cats once in seven rounds.' },
-        { at: 95, line: 1, title: 'They keep an eye on the cat', text: 'The mice now escape every other round. The cats have improved too, but less.' },
-        { at: 300, line: 0, title: 'Evenly matched', text: 'Little has changed since generation 150. The cats win 59% of these rounds, the mice 56%.' },
+        { at: 0, line: 1, title: 'Easy prey', text: 'The first mice escape from these cats once in nine rounds.' },
+        { at: 40, line: 1, title: 'They keep an eye on the cat', text: 'The mice now escape 38% of the time, three times as often. The cats have improved too, but less.' },
+        { at: 300, line: 0, title: 'Slow progress', text: 'The cats now win 70% of these rounds, and the mice 44%. Both still improve, much more slowly than at the start.' },
+      ],
+    },
+    {
+      name: 'Time with a block',
+      xName: 'Generations',
+      unit: '%',
+      raw: true,
+      // The versions "Slow arms" and "Slower arms" of src/demos/chase/versions.js, and the game of today between them.
+      lines: [['Fast arms, 2 m/s', ({ before }) => before?.[4]], ['Today, 0.8 m/s', ({ now, carried }) => [now, carried]], ['Slow arms, 0.5 m/s', ({ before }) => before?.[5]]]
+        .map(([name, of]) => ({ name, points: history.map((row) => [row.generation, of(row)?.[1] ?? null]) })),
+      text: 'How much of the round a mouse holds a block, for three speeds of the arms that turn it. The networks changed too: one layer of 64 neurons with fast and slow arms, two layers of 32 today.',
+      moments: [
+        { at: 5, line: 1, title: 'They all try it', text: 'In the very first generations, the mice of today hold a block more than 40% of the time. Then they let go of it more and more, and run.' },
+        { at: 120, line: 0, title: 'The shield', text: 'With fast arms, the block always gets between the mouse and the cat. The mice hold one four fifths of the time.' },
+        { at: 295, line: 2, title: 'A habit without a reward', text: 'With slow arms, the mice hold a block a third of the time, and are still caught four times out of five.' },
       ],
     },
   ],
@@ -368,10 +385,10 @@ export const measures = {
       raw: true,
       text: 'How often it gives the right answer, moment by moment, in 2,000 sounds made with voices it never learns from. Go, left, right and anything else each count for a quarter.',
       moments: [
-        { at: 0, title: 'One answer for everything', text: 'Before training, it is right 25% of the time, no better than guessing one of four answers.' },
+        { at: 0, title: 'One answer for everything', text: 'Before training, it is right 27% of the time, hardly better than guessing one of four answers.' },
         { at: 10000, title: 'Three out of four', text: 'After 10,000 sounds, half a minute of training, it already knows the three words when they are clear.' },
-        { at: 300000, title: 'The noise is what remains', text: '87%. The easy sounds are learned, and each point now takes hundreds of thousands of new ones.' },
-        { at: 550000, title: '90.3%', text: 'The corrections have become tiny, and the curve is almost flat.' },
+        { at: 300000, title: 'The noise is what remains', text: '89%. The easy sounds are learned, and each point now takes hundreds of thousands of new ones.' },
+        { at: 600000, title: '91.3%', text: 'The corrections have become tiny, and the curve is almost flat.' },
       ],
     },
     {

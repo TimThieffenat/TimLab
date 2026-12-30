@@ -1,29 +1,31 @@
 // Everyone who lives in the room of the Sandbox page, without any drawing. Each one moves with the network of its own game:
-// the cat and the mouse chase each other, the robot of Mover goes here and there, sometimes with a block, the car of Racer
-// goes round its track, and the snake looks for apples all over the room. The network of the owl was trained for this room
-// (game.js).
-//   const room = new Room(brains);     networks in the format of NeuroTrain: { cat, mouse, legs, car, snake, owl }
+// the cat and the mouse chase each other, the robot of Mover goes here and there, sometimes with a block, the car of
+// Highway goes around the room on a road that nobody sees (road.js) and dodges the others, and the snake looks for apples
+// everywhere. The network of the owl was trained for this room (game.js).
+//   const room = new Room(brains);     networks in the format of NeuroTrain: { cat, mouse, legs, car, snake, owl }.
+//                                    car: the two networks of a stage of Highway
 //   room.tick();                       every TICK_MS
 // Each sees the others as boxes. A box is [x0, y0, z0, x1, y1, z1], as everywhere in demos/blocks/.
 import { advance, aim, HALF, landings, look, LOOSE, TALL } from '../blocks/physics.js';
 import { Chase } from '../chase/game.js';
+import { createDriver } from '../highway/driver.js';
 import { bestAction, predict } from '../neurotrain.js';
-import { Racer, raysOf, SIZE, Track } from '../racer/game.js';
 import { Snake, WALL } from '../snake/game.js';
 import { birdHits, birdLook, birdStep, SIDE, SPOT, touches } from './game.js';
+import { AROUND, Loop, onRoad, roadAt, TILE } from './road.js';
 
 export const TICK_MS = 1000 / 60;
+// All of them stand on the ground, off the road: steps in the middle, where the cat and the mouse chase each other and the
+// robot climbs, and a refuge in two corners.
 export const BLOCKS = [
-  [0, 0, 0, 2.2, 0.8, 2.2], [2.2, 0, 0, 4.4, 1.6, 1.9], [5.3, 1.3, 0.2, 7, 1.6, 1.9], [7.9, 1.3, 0.2, 9.5, 1.6, 1.9],
-  [10, 0, 0, 12, 0.8, 2.4], [5.1, 0, 4.3, 7, 0.8, 5.9],
+  [3.5, 0, 3.7, 5.3, 0.8, 5.5], [5.3, 0, 3.7, 8.2, 1.6, 5.5], [6.4, 0, 6.9, 8.2, 0.8, 8.5],
+  [0, 0, 0, 1.4, 0.8, 1.4], [10.6, 0, 0, 12, 0.8, 1.4],
 ];
-// The track lies on the ground: x and z of its corner, then the size of a tile and how many there are.
-export const TRACK = { x: 0.35, z: 7.7, tile: 1.3, wide: 4, deep: 3 };
 export const CELL = 0.6; // for the snake, the room is a board of cells this wide
 const CELLS = SIDE / CELL;
-export const PACE = { cat: 3, mouse: 3, robot: 3, car: 3, owl: 3, snake: 12 }; // ticks between two decisions
+export const PACE = { cat: 3, mouse: 3, robot: 3, car: 6, owl: 3, snake: 12 }; // ticks between two decisions. Zoom drives in slow motion: its own game takes one every 3
 const LONGEST = 12; // the snake stops growing there, or it would be in everyone's way
-const CRATES = [[2, 0, 4.6], [9, 0, 4.4]];
+const CRATES = [[4, 0, 7.6], [5.2, 0, 8.2]];
 const NOWHERE = Array(6).fill(-99);
 const WALLS = [[-1, -1, -1, 13, 0, 13], [-1, 0, -1, 13, 9, 0], [-1, 0, 12, 13, 9, 13], [-1, 0, 0, 0, 9, 12], [12, 0, 0, 13, 9, 12]];
 const [TAKE, PUT, GO] = [0, 1, 2];
@@ -32,14 +34,13 @@ const VIGOR = 0.55; // share of its strength: it takes a walk, it is not in a ra
 
 const between = (low, high) => low + (high - low) * Math.random();
 const cube = (x, y, z, half, tall) => [x - half, y, z - half, x + half, y + tall, z + half];
-const NEAR = 0.4; // someone this close to the track would stop the car
-const onTrack = (x, z) => x > TRACK.x - NEAR && z > TRACK.z - NEAR && x < TRACK.x + TRACK.wide * TRACK.tile + NEAR && z < TRACK.z + TRACK.deep * TRACK.tile + NEAR;
+const onTrack = (x, z) => Math.abs(roadAt(x, z)[0]) < 2.4;
 
-// A place on the ground at random, away from the boxes and the track.
-function ground(boxes, half = 0.5) {
+// A place on the ground at random, away from the boxes, and from the road if it is to leave something there.
+function ground(boxes, half = 0.5, off = false) {
   for (;;) {
     const [x, z] = [between(half, SIDE - half), between(half, SIDE - half)];
-    if (!onTrack(x, z) && !touches(boxes, x, z, half, 0.05, 1)) return [x, 0, z];
+    if (!(off && onTrack(x, z)) && !touches(boxes, x, z, half, 0.05, 1)) return [x, 0, z];
   }
 }
 
@@ -61,10 +62,10 @@ class Wanderer {
     const { crates, held } = this;
     const boxes = this.world.boxes.slice(WALLS.length);
     const middle = (o) => [(o[0] + o[3]) / 2, o[1], (o[2] + o[5]) / 2];
-    // A block left on the track is in the way.
+    // A block left on the road is in the way.
     const lost = crates.findIndex((o) => onTrack(middle(o)[0], middle(o)[2]));
     if (held < 0 && (lost >= 0 || Math.random() < 0.35)) return [TAKE, ...middle(crates[lost < 0 ? Math.floor(Math.random() * crates.length) : lost])];
-    if (held >= 0 && Math.random() < 0.6) return [PUT, ...ground(boxes, 0.6)];
+    if (held >= 0 && Math.random() < 0.6) return [PUT, ...ground(boxes, 0.6, true)];
     if (Math.random() < 0.6) return [GO, ...ground(boxes)];
     const [x0, , z0, x1, y, z1] = BLOCKS[Math.floor(Math.random() * BLOCKS.length)];
     return [GO, between(x0 + 0.5, x1 - 0.5), y, between(z0 + 0.5, z1 - 0.5)];
@@ -95,27 +96,14 @@ class Wanderer {
   }
 }
 
-// A track that has no end: the tiles go around a rectangle.
-function loop({ wide, deep }) {
-  const tiles = [];
-  for (let x = 1; x < wide; x++) tiles.push([x, 0]);
-  for (let y = 1; y < deep; y++) tiles.push([wide - 1, y]);
-  for (let x = wide - 2; x >= 0; x--) tiles.push([x, deep - 1]);
-  for (let y = deep - 2; y >= 0; y--) tiles.push([0, y]);
-  const exits = tiles.map(([x, y], n) => [tiles[(n + 1) % tiles.length][0] - x, tiles[(n + 1) % tiles.length][1] - y]);
-  const index = new Map(tiles.map(([x, y], n) => [y * SIZE + x, n]));
-  return Object.assign(Object.create(Track.prototype), { tiles, exits, entries: exits.map((_, n) => exits.at(n - 1)), index, length: Infinity });
-}
-
 export class Room {
   constructor(brains) {
     this.brains = brains;
     this.ticks = 0;
     this.boxes = Object.fromEntries(['cat', 'mouse', 'robot', 'car', 'crate0', 'crate1', ...Array.from({ length: LONGEST + 1 }, (_, n) => `snake${n}`)].map((name) => [name, NOWHERE]));
     this.robot = new Wanderer(brains.legs, [3.4, 0, 3.6], Object.values(this.boxes), CRATES);
-    this.track = loop(TRACK);
-    this.rays = raysOf(brains.car);
-    this.car = new Racer(Math.random, this.track, true, this.rays);
+    this.driver = createDriver(brains.car);
+    this.start();
     this.owl = [6, 2.4, 6.6, 0.5, 0, 0, 1, 0];
     this.above = this.air();
     this.hatch();
@@ -146,7 +134,7 @@ export class Room {
   now(name) {
     if (name === 'cat' || name === 'mouse') return [...this.game.sliders[name === 'cat' ? 0 : 1]];
     if (name === 'robot') return { at: [...this.robot.slider], crates: structuredClone(this.robot.crates) };
-    if (name === 'car') return { x: this.car.x, y: this.car.y, heading: this.car.heading, wheel: this.car.wheel };
+    if (name === 'car') return { ...this.car.car };
     if (name === 'owl') return [...this.owl];
     return null;
   }
@@ -190,19 +178,28 @@ export class Room {
     robot.crates.forEach((box, n) => (boxes[`crate${n}`] = [...box]));
   }
 
+  // Zoom comes back where the road is free.
+  start() {
+    do this.car = new Loop(() => this.others('car'), Math.random() * AROUND); while (!this.car.clear);
+    this.driver.forget();
+    this.action = [0, 1, -1, -1, 0, 0, 0];
+    this.wreck = 0; // decisions since the crash
+  }
+
   movecar() {
-    const { car } = this;
-    const [x, z] = [TRACK.x + car.x * TRACK.tile, TRACK.z + car.y * TRACK.tile];
-    const [hx, hz] = car.heading;
-    // Its network only knows the road: it brakes for whoever crosses it.
-    this.braking = this.others('car').some((o) => {
-      const [dx, dz] = [(o[0] + o[3]) / 2 - x, (o[2] + o[5]) / 2 - z];
-      const ahead = dx * hx + dz * hz;
-      return o[1] < 0.5 && ahead > 0 && ahead < 1.2 && Math.abs(dz * hx - dx * hz) < 0.55;
-    });
-    car.step(this.braking ? 9 : bestAction(this.brains.car, car.observe()));
-    if (car.done) this.car = new Racer(Math.random, this.track, true, this.rays);
-    this.boxes.car = cube(x, 0, z, 0.26, 0.3);
+    if (this.car.crashed) {
+      if (++this.wreck < 10) return;
+      this.start();
+      this.before.car = this.now('car');
+    }
+    const { car: loop, driver } = this;
+    loop.flow();
+    this.action = driver.drive(loop).action;
+    loop.step(this.action);
+    const { x, y, s } = loop.car;
+    const [ax, az, hx, hz] = onRoad(x, s);
+    const [wide, deep] = [Math.abs(hx), Math.abs(hz)].map((along) => 0.2 + 0.2 * along); // half of it
+    this.boxes.car = [ax - wide, y * TILE, az - deep, ax + wide, y * TILE + 0.3, az + deep];
   }
 
   moveowl() {
@@ -226,7 +223,9 @@ export class Room {
   // The cells of the ground that something covers.
   closed() {
     const { size } = this.snake;
-    const boxes = [...BLOCKS, [TRACK.x, 0, TRACK.z, TRACK.x + TRACK.wide * TRACK.tile, 1, TRACK.z + TRACK.deep * TRACK.tile], ...this.others('snake')];
+    const { x, s } = this.car.car;
+    const ahead = Array.from({ length: 5 }, (_, n) => onRoad(x, s + 1 + n)).map(([ax, az]) => cube(ax, 0, az, 0.3, 0.3)); // it looks before it crosses the road
+    const boxes = [...BLOCKS, ...ahead, ...this.others('snake')];
     const walls = new Int32Array(size * size);
     for (const [x0, y0, z0, x1, , z1] of boxes) {
       if (y0 > 0.4) continue; // it goes under

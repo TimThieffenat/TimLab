@@ -99,7 +99,7 @@ test('it hears go, left and right once each, and shows how its memory got there'
       assert.equal(ANSWERS[ear.shares.indexOf(Math.max(...ear.shares))], word);
     });
     const { sound, state, kept, reset } = ear.steps.at(-1);
-    assert.deepEqual([sound, state, kept, reset].map(({ length }) => length), [PITCHES, 64, 64, 64]);
+    assert.deepEqual([sound, state, kept, reset].map(({ length }) => length), [PITCHES, 32, 32, 32]);
     assert.ok(state.every((value) => Math.abs(value) <= 1) && [...kept, ...reset].every((value) => value >= 0 && value <= 1));
   }
   assert.deepEqual(heard, ['go', 'left', 'right']);

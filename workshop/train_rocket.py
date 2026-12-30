@@ -5,7 +5,7 @@
 
 The words come from Speech Commands (Google, CC BY 4.0): 105,000 recordings of one second by 2,618 people, downloaded into data/
 the first time (2.3 GB). Every weight starts at random: nothing comes from a network that already exists.
-The network receives 32 numbers every 30 ms, the strength of 32 pitches. It keeps nothing of them but its memory, 64 numbers
+The network receives 16 numbers every 30 ms, the strength of 16 pitches. It keeps nothing of them but its memory, 32 numbers
 that it changes each time. site/src/demos/rocket/ear.js does the same in the browser: change one and you must change the other.
 In site/src/data/: rocket/ gets the network at each of the STAGES, history/rocket.json the scores on the way, and rocket-voice.json a few words for the drawings.
 In site/tests/: a few recordings with what listen() and the network make of them, which the website must find again.
@@ -38,8 +38,8 @@ ANSWERS = [*WORDS, "other"]  # anything else: other words, noise, silence, piece
 OTHERS = 600  # recordings kept for each of the other words
 
 RATE = 16_000  # samples per second
-PITCHES = 32
-MEMORY = 64  # numbers that the network remembers
+PITCHES = 16
+MEMORY = 32  # numbers that the network remembers
 FRAME, HOP, FFT = 640, 480, 1024  # samples: 40 ms for each moment, one moment every 30 ms
 MOMENTS = 70  # in a sound to learn from
 LENGTH = FRAME + (MOMENTS - 1) * HOP  # 2.1 seconds

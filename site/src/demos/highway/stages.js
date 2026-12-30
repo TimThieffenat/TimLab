@@ -5,4 +5,5 @@ import s2 from '../../data/highway/0380.json';
 import s3 from '../../data/highway/1480.json';
 import s4 from '../../data/highway/1980.json';
 
-export const stages = [s0, s1, s2, s3, s4];
+export const latest = s4; // alone, for the room of the Sandbox page
+export const stages = [s0, s1, s2, s3, latest];

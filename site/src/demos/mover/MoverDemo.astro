@@ -1,7 +1,6 @@
 ---
 // A sliding cube brings a block to a button. The visitor picks the kind of room, drawn at random, and the point in the training
-// of the head. Two networks work together: the head chooses what to do, the legs do it. Earlier versions of the game can be
-// played too. See networks.js.
+// of the head. Two networks work together: the head chooses what to do, the legs do it. See networks.js.
 import { language } from '../../language.js';
 import Victory from '../Victory.astro';
 import '../game.css';
@@ -9,10 +8,9 @@ import Choice from '../Choice.astro';
 import More from '../More.astro';
 import Speed from '../Speed.astro';
 import { ROOMS } from './game.js';
-import { SIZES, timeline, version, VERSIONS } from './networks.js';
-import plan from '../../data/timelines/mover/plan.json';
+import { SIZES, timeline, version } from './networks.js';
 
-const [playing, size] = version.split('-');
+const [, size] = version.split('-');
 const { t, number } = language(Astro);
 const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('Stairs'), ledge: t('Ledge'), shelf: t('Shelf'), tower: t('Tower') };
 ---
@@ -39,20 +37,14 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
       <div class="group">
         <h3>{t('The AI')}</h3>
         <div class="knobs">
-          <Choice as="menu" legend={t('Version')}>
-            {Object.entries(VERSIONS).map(([value, label]) => <label><input type="radio" name="version" value={value} checked={value === playing} /><span>{t(label)}</span></label>)}
-          </Choice>
-          <Choice as="steps" legend={t('Neurons that move it')} data-sizes>
+          <Choice as="steps" legend={t('Neurons that move it')}>
             {SIZES.map((value) => <label><input type="radio" name="size" value={value} checked={value === size} /><span>{value.replace('x', ' × ')}</span></label>)}
           </Choice>
-          <Choice as="steps" legend={t('Training, in rooms')} class="stages first" data-rooms>
+          <Choice as="steps" legend={t('Training, in rooms')} class="stages first">
             {timeline.map(({ rooms }, i) => <label><input type="radio" name="stage" value={i} checked={i === timeline.length - 1} /><span>{number(rooms)}</span></label>)}
           </Choice>
-          <Choice as="steps" legend={t('Training, in generations')} class="stages first" data-generations hidden>
-            {plan.timeline.map(({ generations }, i) => <label><input type="radio" name="generation" value={i} checked={i === plan.timeline.length - 1} /><span>{number(generations)}</span></label>)}
-          </Choice>
         </div>
-        <p class="about" data-about></p>
+        <p class="about">{t('The network that moves it comes from Parkour, where it learned to reach the finish without any checkpoint. It then learned the walls and the blocks without forgetting its jumps.')}</p>
       </div>
       <More />
     </div>
@@ -73,7 +65,7 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
     </p>
     <p class="status" data-status role="status"></p>
     <canvas class="network" role="img" aria-label={t('The neural network of the cube, lighting up as it works')}></canvas>
-    <p><span data-second>{t('The second network moves the cube to get it done.')}</span> <Fragment set:html={t('What it sees comes in on the left, and what it does lights up on the right. <span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.')} /></p>
+    <p><span>{t('The second network moves the cube to get it done.')}</span> <Fragment set:html={t('What it sees comes in on the left, and what it does lights up on the right. <span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.')} /></p>
   </div>
 </section>
 
@@ -94,18 +86,12 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
   import { drawMap } from './map.js';
   import * as latest from './networks.js';
   import { choice, namesFor } from './networks.js';
-  import { Planned } from './plan.js';
   import { randomRoom, randomStretch } from './random.js';
 
   const REST = 1500; // ms after a miss
   const HIGH = 3; // of the walls that are drawn, in meters
 
-  const ABOUT = {
-    plan: 'The first version, with one network of 32 neurons. A plan came with each room, and it only had to follow it. It never saw the tower.',
-    alone: 'The first version that finds what to do. The network that moves it had learned from a small one that made one jump at a time.',
-    parkour: 'The network that moves it comes from Parkour, where it learned to reach the finish without any checkpoint. It then learned the walls and the blocks without forgetting its jumps.',
-  };
-  type Brain = { legs?: any; timeline: { rooms?: number; generations?: number; won: number[]; legs?: any; head?: any }[] };
+  type Brain = { legs: any; timeline: { rooms: number; won: number[]; head: any }[] };
   const files = import.meta.glob<Brain>('../../data/timelines/mover/*.json', { import: 'default' });
 
   const root = document.querySelector<HTMLElement>('.mover')!;
@@ -119,18 +105,15 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
   const visible = watchVisible([canvas]);
   const victory = createVictory(root);
   const networkCanvas = find<HTMLCanvasElement>('.network');
-  const names = namesFor(networkCanvas.clientWidth);
-  const network = createNetworkView(networkCanvas, latest.legs, names);
+  const network = createNetworkView(networkCanvas, latest.legs, namesFor(networkCanvas.clientWidth));
   const map = find<HTMLCanvasElement>('.map');
   const head = createNetworkView(find('.head'), latest.timeline.at(-1)!.head, choice);
   let brain: Brain = latest;
-  const planned = () => !brain.legs;
-  const stage = () => brain.timeline[chosen(planned() ? 'generation' : 'stage')];
-  const legs = () => brain.legs ?? stage().legs;
+  const stage = () => brain.timeline[chosen('stage')];
 
   type Look = { at: number[]; way: number[]; holds: boolean; held: number; crates: number[][] };
   let place: ConstructorParameters<typeof Mover>; // the room drawn last, with its stretch
-  let game: Mover | Planned;
+  let game: Mover;
   let before: Look; // to draw between two steps
   let now: Look;
   let wait = 0; // ms before the next attempt
@@ -155,15 +138,14 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
   };
 
   function restart() {
-    game = new (planned() ? Planned : Mover)(...place);
+    game = new Mover(...place);
     const [wide, deep] = game.size;
     view?.setPlace({ room: [-wide, -deep, wide, deep, HIGH], blocks: game.blocks });
     before = now = look();
     wait = 0;
     victory.hide();
-    if (!planned()) think();
+    think();
     network.draw(game.observe());
-    if (planned()) show();
     tell();
   }
 
@@ -171,20 +153,14 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
     const thought = game.think(stage().head);
     drawMap(map, game, thought);
     head.draw(thought.view);
-    show();
-  }
-
-  function show() {
     errand = game.errand!;
     const [kind, block] = errand;
-    const text = t({
+    find('[data-errand]').textContent = t({
       [TAKE]: block ? 'Take the gray block.' : 'Take the green block.',
       [CLIMB]: 'Climb on a block.',
       [PUT]: block ? 'Put the gray block there.' : 'Put the green block there.',
       [GO]: 'Go there.',
     }[kind as number]!);
-    find('[data-errand]').textContent = text;
-    find('[data-second]').textContent = planned() ? t('Its plan now: {errand}', { errand: text }) : t('The second network moves the cube to get it done.');
   }
 
   // Another room of the same kind.
@@ -208,9 +184,8 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
     }
     if (!game.errand) think();
     const seen = game.observe();
-    if (planned()) show();
     network.draw(seen);
-    game.step(predict(legs(), seen));
+    game.step(predict(brain.legs, seen));
     [before, now] = [now, look()];
     if (game.done) {
       score[game.won ? 0 : 1]++;
@@ -228,40 +203,30 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
     tell();
   }
 
-  // Another version of the game, or legs of another size.
+  // Legs of another size.
   let asked = '';
   async function load() {
-    const version = picked('version');
-    const name = version === 'parkour' ? `${version}-${picked('size')}` : version;
+    const name = `parkour-${picked('size')}`;
     asked = name;
     const found: Brain = name === latest.version ? latest : await files[`../../data/timelines/mover/${name}.json`]();
     if (asked !== name) return; // another one was picked meanwhile
     brain = found;
-    const first = planned();
-    find('[data-sizes]').hidden = version !== 'parkour';
-    find('[data-rooms]').hidden = find('.thinking').hidden = first;
-    find('[data-generations]').hidden = !first;
-    find('[data-about]').textContent = t(ABOUT[version as keyof typeof ABOUT]);
-    if (!first) root.querySelectorAll('[name=stage] + span').forEach((label, n) => (label.textContent = number(brain.timeline[n].rooms!)));
-    const tower = find<HTMLInputElement>(`[name=room][value="${ROOMS.findIndex(({ name }) => name === 'tower')}"]`);
-    tower.closest('label')!.hidden = first;
-    if (first && tower.checked) find<HTMLInputElement>('[name=room]').checked = true;
-    Object.assign(names, namesFor(networkCanvas.clientWidth, first));
+    root.querySelectorAll('[name=stage] + span').forEach((label, n) => (label.textContent = number(brain.timeline[n].rooms)));
     train();
   }
 
   // Another point in the training.
   function train() {
-    network.setModel(legs());
-    if (!planned()) head.setModel(stage().head);
+    network.setModel(brain.legs);
+    head.setModel(stage().head);
     change();
   }
 
   find('[data-again]').addEventListener('click', restart);
   root.addEventListener('change', ({ target }) => {
     const { name } = target as HTMLInputElement;
-    if (name === 'stage' || name === 'generation') train();
-    if (name === 'version' || name === 'size') load();
+    if (name === 'stage') train();
+    if (name === 'size') load();
   });
   // A click, not a change: the room already chosen can be drawn again.
   for (const room of root.querySelectorAll('[name=room]')) room.addEventListener('click', change);
