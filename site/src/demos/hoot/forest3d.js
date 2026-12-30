@@ -8,6 +8,7 @@
 import {
   BufferGeometry, Color, CylinderGeometry, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedMesh, MathUtils, Matrix4, Quaternion, Vector3,
 } from 'three';
+import { calm } from '../../calm.js';
 import { color, paint } from '../scene.js';
 
 const FALL = 1100; // ms for a leaf to reach the ground
@@ -77,7 +78,6 @@ function shining(material) {
 }
 
 export function createForest(world, trees) {
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const [night, green, bright] = ['--night', '--green', '--sun'].map(color);
   const bark = night.clone().lerp(color('--steel'), 0.42);
   const dead = night.clone().lerp(color('--ember'), 0.22);

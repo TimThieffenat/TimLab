@@ -27,7 +27,7 @@ test('a jump clears a car, and thrusters a truck', () => {
     const game = new Highway(5);
     let highest = 0;
     for (let n = 0; n < 40; n++) {
-      game.step([0, 1, n ? -1 : 1, thrust]);
+      game.step([0, 1, n ? -1 : 1, thrust, -1, 0, -1]);
       highest = Math.max(highest, game.car.y);
     }
     assert.ok(highest > tall + 0.1, `${highest} for ${tall}`);
@@ -46,4 +46,19 @@ test('the two networks see and drive as in Python', () => {
   }
   Object.values(game.car).forEach((value, n) => assert.ok(Math.abs(value - car[n]) < 0.01));
   assert.equal(game.crashed, crashed);
+});
+
+test('each thruster does its own job, and uses energy', () => {
+  const after = (...thrusters) => {
+    const game = new Highway(5);
+    for (let n = 0; n < 12; n++) game.step([0, 1, -1, ...thrusters]);
+    return game.car;
+  };
+  const off = after(-1, -1, 0, -1);
+  assert.equal(off.fuel, 1);
+  assert.ok(after(-1, 1, 0, -1).ahead > off.ahead + 2);
+  assert.ok(after(-1, -1, 0, 1).ahead < off.ahead);
+  assert.ok(after(-1, -1, 1, -1).x > off.x + 0.8);
+  assert.ok(after(-1, -1, -1, -1).x < off.x - 0.8);
+  for (const thrusters of [[-1, 1, 0, -1], [-1, -1, 0, 1], [-1, -1, 1, -1]]) assert.ok(after(...thrusters).fuel < 1);
 });

@@ -74,11 +74,13 @@ const { lengths } = new Learner(first);
 </section>
 
 <script>
+  import { calm } from '../../calm.js';
   import { pickOf } from '../pick.js';
   import { gameSounds } from '../../sounds.js';
   import { number as figure, t } from '../../translate.js';
   import { runClock } from '../clock.js';
   import { holdDirections } from '../keys.js';
+  import { createPause, takeControls, turnOff, write } from '../page.js';
   import { watchVisible } from '../scene.js';
   import { createVictory } from '../victory.js';
   import { Maze, STEP_MS } from './game.js';
@@ -94,7 +96,6 @@ const { lengths } = new Learner(first);
   const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const canvas = find<HTMLCanvasElement>('.field');
   const touch = matchMedia('(pointer: coarse)').matches;
-  const pause = find<HTMLButtonElement>('[data-pause]');
   const walk = find<HTMLButtonElement>('[data-walk]');
   const speed = pickOf(find('[data-speed]'));
   const status = find('[data-status]');
@@ -118,9 +119,7 @@ const { lengths } = new Learner(first);
   let lit = 0; // squares from where the AI knows a way out
   let rest = 0; // ms since the exit
   let solved = false; // it has already found the shortest way
-  let paused = !view || matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  const write = (element: Element, text: string) => { if (element.textContent !== text) element.textContent = text; };
+  const pause = createPause(find('[data-pause]'), !view || calm);
 
   function tell() {
     write(find('[data-steps]'), figure(maze.steps));
@@ -222,7 +221,7 @@ const { lengths } = new Learner(first);
 
   function press(direction: string) {
     if (maze.done) return;
-    if (paused) setPaused(false);
+    pause.on = false;
     status.textContent = '';
     pressed = DIRECTIONS.indexOf(direction);
     pressedAt = performance.now();
@@ -253,11 +252,6 @@ const { lengths } = new Learner(first);
     });
   }
 
-  function setPaused(value: boolean) {
-    paused = value;
-    pause.textContent = paused ? t('Play') : t('Pause');
-  }
-
   walk.addEventListener('click', () => {
     playing = !playing;
     walk.textContent = playing ? t('Watch the AI') : t('Find it yourself');
@@ -266,13 +260,11 @@ const { lengths } = new Learner(first);
     held.clear();
     speed.disabled = playing;
     if (playing) {
-      setPaused(false);
-      canvas.focus({ preventScroll: true });
-      canvas.scrollIntoView({ block: 'nearest' });
+      pause.on = false;
+      takeControls(canvas);
     }
     open();
   });
-  pause.addEventListener('click', () => setPaused(!paused));
   find('[data-other]').addEventListener('click', () => {
     number = (number + 1) % mazesOf(size).length;
     open();
@@ -285,19 +277,15 @@ const { lengths } = new Learner(first);
     open();
   });
 
-  if (!view) {
-    for (const control of root.querySelectorAll<HTMLButtonElement>('button, select, input')) control.disabled = true;
-  }
-  setPaused(paused);
   open();
-  if (!view) status.textContent = t('This game needs 3D graphics, which this browser has turned off.');
+  if (!view) turnOff(root, status);
   else {
     runClock({
       stepMs: STEP_MS,
-      isPlaying: () => visible.has(canvas) && !paused && !victory.open,
+      isPlaying: () => visible.has(canvas) && !pause.on && !victory.open,
       step,
       draw(progress, elapsed) {
-        if (visible.has(canvas)) view.draw({ maze, from, move, progress, elapsed: paused ? 0 : elapsed, learner: playing ? null : learner });
+        if (visible.has(canvas)) view.draw({ maze, from, move, progress, elapsed: pause.on ? 0 : elapsed, learner: playing ? null : learner });
       },
       speed: () => (playing ? 1 : Number(speed.value)),
     });

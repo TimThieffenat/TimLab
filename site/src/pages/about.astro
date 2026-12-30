@@ -7,10 +7,10 @@ import { language } from '../language.js';
 
 const { t, url } = language(Astro);
 
-const steps = [
-  ['Trained at home', 'I train each AI on my own computer, with NeuroTrain, the deep learning library I wrote.'],
-  ['Saved on the way', 'I save it at several points in its training, from its first random moves to its best level.'],
-  ['Played live', 'No videos here: your browser runs the saved AIs, so every game you watch is a new one.'],
+const work = [
+  ['TDK InvenSense', 'AI engineer', 'January to July 2026'],
+  ['OMEXOM NDT', 'AI software developer', 'January to July 2025'],
+  ['LYNKX', 'Mobile developer intern', 'July and August 2023'],
 ];
 ---
 <Page title={t('About TimLab')} description={t('Who makes these games, apps and AIs, and how the website works.')}>
@@ -26,11 +26,11 @@ const steps = [
     <Motion />
   </div>
 
-  <section class="part" aria-labelledby="how">
+  <section class="part" aria-labelledby="work">
     <GuitarString gauge={9} />
-    <h2 id="how">{t('How the AIs get here')}</h2>
-    <ul>{steps.map(([title, text]) => <li><h3>{t(title)}</h3><p>{t(text)}</p></li>)}</ul>
-    <a class="button" href={url('/engine-room/')}>{t('See NeuroTrain')}</a>
+    <h2 id="work">{t('Work')}</h2>
+    <ul>{work.map(([company, role, dates]) => <li><h3>{company}</h3><p class="second">{t(role)}</p><p>{t(dates)}</p></li>)}</ul>
+    <a class="button" href={url('/#work')}>{t('See what I did there')}</a>
   </section>
 </Page>
 

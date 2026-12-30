@@ -5,18 +5,18 @@ const KEYS = {
 };
 
 // Returns the set of directions held down. They work wherever the focus is, but only while isPlaying() is true:
-// the arrows scroll the page the rest of the time. Buttons with data-hold count as keys.
-export function holdDirections(root, isPlaying, onPress = () => {}) {
+// the arrows scroll the page the rest of the time. Buttons with data-hold count as keys. A game may bring its own keys.
+export function holdDirections(root, isPlaying, onPress = () => {}, keys = KEYS) {
   const held = new Set();
   addEventListener('keydown', (event) => {
-    const direction = KEYS[event.code];
+    const direction = keys[event.code];
     if (!direction || !isPlaying() || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.target instanceof HTMLSelectElement) event.target.blur(); // the arrows would change its value
     event.preventDefault();
     held.add(direction);
     if (!event.repeat) onPress(direction);
   });
-  addEventListener('keyup', (event) => held.delete(KEYS[event.code]));
+  addEventListener('keyup', (event) => held.delete(keys[event.code]));
   addEventListener('blur', () => held.clear());
   for (const button of root.querySelectorAll('[data-hold]')) {
     button.addEventListener('pointerdown', (event) => {

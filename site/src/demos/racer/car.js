@@ -2,13 +2,10 @@
 //   const { car, front, brakes, jets } = buildCar(color('--sun'));
 // It points toward +x, on y = 0, about 0.43 long before its scale. front: the wheels that turn. brakes: the lamps to show when
 // it brakes. jets: where the small thrusters of Highway sit, as [x, y, z] before the scale of the car.
-import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, Float32BufferAttribute, Group, LatheGeometry, MathUtils, Mesh, MeshBasicMaterial, MeshPhysicalMaterial,
-  NormalBlending, PlaneGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3,
-} from 'three';
+import { BoxGeometry, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, Group, LatheGeometry, MathUtils, Mesh, MeshPhysicalMaterial, NormalBlending, PlaneGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { color, glow, haloTexture, metal, neon, paint } from '../scene.js';
+import { merged, solid } from '../parts.js';
+import { color, glow, haloTexture, metal, neon, paint, ray } from '../scene.js';
 
 const AXLES = 0.125; // the wheels are that far from the middle
 const RADIUS = 0.052; // of a wheel
@@ -72,11 +69,7 @@ const wire = (points, thick, count = 24) => new TubeGeometry(new CatmullRomCurve
 const both = (make) => [1, -1].flatMap(make);
 
 // Shapes of the same material, as a single one.
-function piece(material, shapes) {
-  const mesh = new Mesh(mergeGeometries(shapes.map((shape) => (shape.index ? shape.toNonIndexed() : shape).deleteAttribute('uv'))), material);
-  mesh.castShadow = mesh.receiveShadow = true;
-  return mesh;
-}
+const piece = (material, shapes) => solid(merged(shapes.map((shape) => shape.deleteAttribute('uv'))), material);
 
 // A slice of the body. Its lower edge goes around the wheels.
 function side(x) {
@@ -149,9 +142,7 @@ export function buildCar(value) {
 
   // Light under the car, and on the road ahead of it.
   const flat = (tint, width, depth, x, opacity) => {
-    const mesh = new Mesh(new PlaneGeometry(width, depth).rotateX(-Math.PI / 2), new MeshBasicMaterial({
-      map: haloTexture(), color: tint, opacity, transparent: true, blending: AdditiveBlending, depthWrite: false,
-    }));
+    const mesh = new Mesh(new PlaneGeometry(width, depth).rotateX(-Math.PI / 2), ray({ map: haloTexture(), color: tint, opacity }));
     mesh.position.set(x, 0.022, 0);
     return mesh;
   };
@@ -164,8 +155,7 @@ export function buildCar(value) {
   const wheels = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([ahead, way]) => {
     const wheel = new Group(); // its own angle is for the steering
     for (const { geometry, material } of parts) {
-      const mesh = new Mesh(geometry, material);
-      mesh.castShadow = mesh.receiveShadow = true;
+      const mesh = solid(geometry, material);
       if (way < 0) mesh.rotation.y = Math.PI;
       wheel.add(mesh);
     }

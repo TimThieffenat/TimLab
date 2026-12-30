@@ -3,6 +3,7 @@ import test from 'node:test';
 
 globalThis.document ??= { documentElement: null };
 globalThis.getComputedStyle ??= () => ({ getPropertyValue: () => '#888' });
+globalThis.matchMedia ??= () => ({ matches: false });
 const { daylight, openness, stones } = await import('../src/demos/rocks.js');
 
 test('stones are about 1 wide, stand in the ground and stay cheap to draw in great number', () => {

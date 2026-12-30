@@ -2,8 +2,9 @@
 //   const pilot = createPilot();
 //   scene.add(pilot.group);                                       stands on y = 0, looks toward +z; HEAD is the middle of the helmet
 //   pilot.update({ elapsed, mood: 'talk', look: [0.4, 0], listens: true });      see hoot/owl.js; listens: the microphone lights up
-import { MathUtils, Mesh, MeshStandardMaterial, SphereGeometry, TorusGeometry } from 'three';
+import { MathUtils, MeshStandardMaterial, SphereGeometry, TorusGeometry } from 'three';
 import { createOwl } from '../hoot/owl.js';
+import { add as addTo } from '../parts.js';
 import { color, metal, neon, paint } from '../scene.js';
 
 export const HEAD = 0.81;
@@ -13,13 +14,7 @@ const OPEN = 1.12; // how far the opening goes around the face, in radians
 export function createPilot() {
   const owl = createOwl();
   const body = owl.neck.parent; // the helmet hops with the body, and the head turns inside
-  const add = (geometry, material, x, y, z) => {
-    const mesh = new Mesh(geometry, material);
-    mesh.position.set(x, y, z);
-    mesh.castShadow = mesh.receiveShadow = true;
-    body.add(mesh);
-    return mesh;
-  };
+  const add = (...piece) => addTo(body, ...piece);
   const shell = paint(color('--apple'), { roughness: 0.35, side: 2 });
   const rim = metal(color('--steel'), { roughness: 0.3 });
   add(new SphereGeometry(SIZE, 56, 40, 0, 2 * Math.PI, OPEN, Math.PI - OPEN).rotateX(Math.PI / 2), shell, 0, HEAD, 0);

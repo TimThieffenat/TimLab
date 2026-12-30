@@ -127,6 +127,8 @@ function sprays() {
   return picture;
 }
 
+// The green of a tree or of some grass, never twice the same: dark goes from 0 to 0.7.
+export const leaf = (dark) => color('--green').lerp(color('--night'), dark + Math.random() * 0.3).lerp(color('--sky'), Math.random() * 0.12);
 // Leaves shine on nothing: this material is quicker to draw than paint(). It misses the light of the reflections, hence
 // a white above white.
 const PALE = new Color(1.35, 1.25, 1.2);

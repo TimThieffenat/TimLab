@@ -8,6 +8,7 @@
 //   hearing.setModel(model); hearing.draw(elapsed);
 // Time stops under the mouse, to look at one moment. A click on a pitch, a cell or an answer looks at it alone.
 import { number, t } from '../../translate.js';
+import { glow, inks, mix, shades } from '../ink.js';
 import { pitches, PITCHES as SIDE, STEP, SURE } from './ear.js';
 import { evidence, pushes, ROWS, sides, tastes, voiceOf, VOICES, written } from './evidence.js';
 
@@ -27,16 +28,13 @@ const GRIDS = {
 
 export function createHearing(canvas, model, explain) {
   const ctx = canvas.getContext('2d');
-  const css = getComputedStyle(document.documentElement);
-  const [sun, green, white, mist, ink, night, steel] = ['--sun', '--green', '--apple', '--mist', '--ink', '--night', '--steel'].map((name) => css.getPropertyValue(name).trim());
-  const [text, display] = ['--text', '--display'].map((name) => css.getPropertyValue(name).trim());
-  const mix = (a, b, share) => `color-mix(in oklab, ${b} ${Math.round(share * 100)}%, ${a})`;
-  const shades = (shade) => Array.from({ length: SHADES + 1 }, (_, n) => shade(n / SHADES));
+  const [sun, green, white, mist, ink, night, steel] = inks('--sun', '--green', '--apple', '--mist', '--ink', '--night', '--steel');
+  const [text, display] = inks('--text', '--display');
   const [GRAY, GREEN, AGAINST, FOR] = [
-    shades((v) => mix(night, mist, v)),
-    shades((v) => (v < 0.6 ? mix(night, green, v / 0.6) : mix(green, sun, (v - 0.6) / 0.4))),
-    shades((v) => mix(ink, mist, 0.7 * v)),
-    shades((v) => mix(ink, sun, v)),
+    shades(SHADES, (v) => mix(night, mist, v)),
+    glow(SHADES, night, green, sun),
+    shades(SHADES, (v) => mix(ink, mist, 0.7 * v)),
+    shades(SHADES, (v) => mix(ink, sun, v)),
   ];
   const pick = (list, value) => list[Math.round(SHADES * Math.max(0, Math.min(1, value)))];
   const either = (value) => pick(value > 0 ? GREEN : GRAY, Math.abs(value)); // green above zero, white below

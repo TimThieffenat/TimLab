@@ -367,7 +367,7 @@ function hoot(canvas) {
   };
 }
 
-// Goes to the freest lane, and jumps when even that one is not free.
+// Goes to the freest lane, with its thrusters when it is in a hurry, and jumps when even that one is not free.
 function overtake({ car, traffic }) {
   const free = [-1.5, -0.5, 0.5, 1.5].map((x) => {
     const ahead = traffic.filter((t) => t.used && Math.min(Math.abs(t.x - x), Math.abs(t.to - x)) < 0.75 && t.s + t.long / 2 > car.s - LONG);
@@ -380,7 +380,8 @@ function overtake({ car, traffic }) {
   const best = free.reduce((a, b) => (b.gap > a.gap ? b : a));
   const here = free.reduce((a, b) => (Math.abs(b.x - car.x) < Math.abs(a.x - car.x) ? b : a));
   const slow = here.gap < 0.75 && best.gap < 1.1;
-  return [Math.max(-1, Math.min(1, 2.5 * (best.x - car.x) - 0.3 * car.aside)), 1, slow && here.gap < 0.38 ? 1 : -1, here.tall ? 1 : -1];
+  const turn = Math.max(-1, Math.min(1, 2.5 * (best.x - car.x) - 0.3 * car.aside));
+  return [turn, 1, slow && here.gap < 0.38 ? 1 : -1, here.tall ? 1 : -1, here.gap > 1.5 && car.fuel > 0.8 ? 1 : 0, here.gap < 1.2 ? turn : 0, 0];
 }
 
 function highway(canvas) {
@@ -388,7 +389,7 @@ function highway(canvas) {
   if (!view) return null;
   let game, action, wait;
   const restart = () => {
-    [game, action, wait] = [new Highway(), [0, 1, -1, -1], 0];
+    [game, action, wait] = [new Highway(), [0, 1, -1, -1, 0, 0, 0], 0];
     view.reset(game);
   };
   restart();

@@ -6,7 +6,8 @@ import { language } from '../../language.js';
 import Victory from '../Victory.astro';
 import { stages } from './stages.js';
 
-const { t, number } = language(Astro);
+const { t, number, lang } = language(Astro);
+const letters = lang === 'fr' ? 'Z, Q, S, D' : 'W, A, S, D'; // the same places on both keyboards
 ---
 <section class="game highway" aria-labelledby="highway-title">
   <h2 class="hidden" id="highway-title">Highway</h2>
@@ -21,11 +22,14 @@ const { t, number } = language(Astro);
       <button type="button" data-hold="jump">{t('Jump')}</button>
       <button type="button" data-hold="down">{t('Brake')}</button>
     </div>
-    <div class="figures">
-      <span class="accent">{t('Speed, km/h')} <b data-speed>0</b></span>
-      <span>{t('Distance, km')} <b data-distance>0</b></span>
-      <span>{t('Vehicles passed')} <b data-passed>0</b></span>
-      <span>{t('Your record, km')} <b data-record>0</b></span>
+    <div class="head">
+      <div class="figures">
+        <span class="accent">{t('Speed, km/h')} <b data-speed>0</b></span>
+        <span>{t('Distance, km')} <b data-distance>0</b></span>
+        <span>{t('Passed')} <b data-passed>0</b></span>
+        <span>{t('Record, km')} <b data-record>0</b></span>
+      </div>
+      <button type="button" class="button" data-who>{t('Take the wheel')}</button>
       <div class="tank">
         <span id="tank">{t('Energy')}</span>
         <i role="meter" aria-labelledby="tank" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><b></b><u></u></i>
@@ -35,7 +39,6 @@ const { t, number } = language(Astro);
       <div class="group">
         <h3>{t('The game')}</h3>
         <div class="buttons">
-          <button type="button" class="button" data-who>{t('Take the wheel')}</button>
           <button type="button" class="button" data-start>{t('Pause')}</button>
           <button type="button" class="button" data-again>{t('Start again')}</button>
         </div>
@@ -53,11 +56,11 @@ const { t, number } = language(Astro);
       </div>
     </div>
     <p class="status" role="status"></p>
-    <p class="keys" data-help hidden>{t('Arrows to steer and brake: Zoom accelerates by itself. Space to jump over a car. Hold it to fly over a truck. Both use energy, which comes back on the road.')}</p>
+    <p class="keys" data-help hidden>{t('Arrows to drive: Zoom accelerates by itself. Space to jump, and hold it to fly. {keys} fire the thrusters behind, on the left, in front and on the right: a boost, a hard brake, a dodge to either side, even in the air. All of them use energy, which comes back on the road.', { keys: letters })}</p>
     <p class="touch" data-help hidden>{t('Zoom accelerates by itself. Tap Jump to clear a car, hold it to fly over a truck. Both use energy, which comes back on the road.')}</p>
   </div>
   <div class="mind">
-    <canvas class="brain" role="img" aria-label={t('The two networks at work: the picture of the camera, the filters of the CNN, the vehicles it finds, then the memory of the GRU and its four decisions.')}></canvas>
+    <canvas class="brain" role="img" aria-label={t('The two networks at work: the picture of the camera, the filters of the CNN, the vehicles it finds, then the memory of the GRU and its seven decisions.')}></canvas>
     <p data-explain></p>
     <ul class="legend">
       <li><i class="car"></i>{t('Car found by the CNN')}</li>
@@ -98,7 +101,7 @@ const { t, number } = language(Astro);
   let driver = createDriver(stages[stage].model);
   let yours = false; // the visitor drives
   let game = new Highway();
-  let action = [0, 0, -1, -1];
+  let action = [0, 0, -1, -1, -1, 0, -1];
   let playing = false;
   let begun = false;
   let crashedAt = 0;
@@ -151,7 +154,10 @@ const { t, number } = language(Astro);
     else play(true);
   }
 
-  const held = holdDirections(root, () => yours && playing && !game.crashed && visible.has(canvas));
+  const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'behind', ArrowDown: 'down', KeyW: 'behind', KeyA: 'dodge-left', KeyS: 'front', KeyD: 'dodge-right' }; // letters by their place: Z Q S D in French
+  const held = holdDirections(root, () => yours && playing && !game.crashed && visible.has(canvas), undefined, KEYS);
+  const on = (name: string) => Number(held.has(name));
+  const phone = matchMedia('(pointer: coarse)').matches; // only four buttons there: in the air, left and right fire the thrusters
   find('[data-hold=jump]').addEventListener('pointerdown', jumpOrPlay);
   addEventListener('keydown', (event) => {
     if (event.code !== 'Space' || !yours || !view || !visible.has(canvas) || event.ctrlKey || event.metaKey || event.altKey || (event.target as Element).closest('select, input, a, button, summary')) return;
@@ -175,12 +181,12 @@ const { t, number } = language(Astro);
     const { y } = game.car;
     const thought = driver.drive(game); // it looks and thinks even when the visitor drives
     brain.show(thought, stages[stage].model);
-    action = !yours ? thought.action : [Number(held.has('right')) - Number(held.has('left')), held.has('down') ? -1 : 1, pressed ? 1 : -1, held.has('jump') ? 1 : -1];
+    action = !yours ? thought.action : [on('right') - on('left'), held.has('down') ? -1 : 1, pressed ? 1 : -1, 2 * on('jump') - 1, 2 * on('behind') - 1, phone && y ? on('right') - on('left') : on('dodge-right') - on('dodge-left'), 2 * on('front') - 1];
     game.step(action);
     pressed = game.car.y > 0 ? 0 : Math.max(0, pressed - 1);
     if (!y && game.car.y) sounds.thrust(0);
     else if (y && !game.car.y) sounds.foot(0);
-    else if (y && action[3] > 0 && game.car.fuel) sounds.thrust(0);
+    else if (game.car.fuel && ((y && action[3] > 0.2) || action[4] > 0.2 || Math.abs(action[5]) > 0.2 || action[6] > 0.2)) sounds.thrust(0);
     if (game.crashed) {
       crashedAt = performance.now();
       sounds.crash();
@@ -228,13 +234,13 @@ const { t, number } = language(Astro);
   .highway { grid-template-columns: minmax(0, 1fr) minmax(18rem, 26rem); }
   .play { display: grid; gap: 1rem; position: sticky; top: 1rem; } /* it stays in sight beside the network */
   .play p { margin: 0; }
-  .highway .field { height: clamp(18rem, 100vh - 25.5rem, 44rem); aspect-ratio: auto; }
+  .highway .field { height: clamp(18rem, 100vh - 27rem, 44rem); aspect-ratio: auto; }
   .field:focus { outline: 0; } /* only there to receive the keys */
   .highway .figures { gap: 0.5rem 2rem; align-items: start; }
   .figures b { font-variant-numeric: tabular-nums; }
   .highway .figures > span b { min-width: 4ch; font-size: var(--size-part); }
-  .tank { display: grid; flex: 1 1 8rem; gap: 0.9rem; }
-  .tank i { position: relative; display: block; height: 0.9rem; background: var(--night); }
+  .tank { display: flex; flex: 1 1 100%; gap: 1rem; align-items: center; font-weight: 700; }
+  .tank i { flex: 1; position: relative; display: block; height: 0.9rem; background: var(--night); }
   .highway .tank b { display: block; min-width: 0; height: 100%; background: var(--sun); transform: scaleX(var(--fuel, 1)); transform-origin: left; }
   .tank u { position: absolute; inset: 0 auto 0 20%; width: 2px; background: var(--mist); } /* enough for a jump */
   .highway [hidden] { display: none; }
@@ -252,6 +258,9 @@ const { t, number } = language(Astro);
     .play { position: static; }
     .highway .field { height: min(110vw, 48vh); }
     .highway .figures { gap: 0.5rem 1.25rem; }
+  }
+  @media (max-width: 34rem) {
+    .highway .figures { display: grid; flex: 1 1 100%; grid-template-columns: 1fr 1fr; }
   }
   @media (pointer: coarse) {
     .highway:not(.driving) .pedals { display: none; }

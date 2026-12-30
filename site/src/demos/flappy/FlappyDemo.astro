@@ -65,6 +65,7 @@ const { t, number } = language(Astro);
 </section>
 
 <script>
+  import { calm } from '../../calm.js';
   import { pickOf } from '../pick.js';
   import { gameSounds } from '../../sounds.js';
   import { number, t } from '../../translate.js';
@@ -72,6 +73,7 @@ const { t, number } = language(Astro);
   import { showMarks } from '../marks.js';
   import { createNetworkView } from '../network.js';
   import { bestAction } from '../neurotrain.js';
+  import { createPause, takeControls, turnOff } from '../page.js';
   import { watchVisible } from '../scene.js';
   import { createVictory } from '../victory.js';
   import { Flock, STEP_MS } from './game.js';
@@ -86,7 +88,6 @@ const { t, number } = language(Astro);
   const root = document.querySelector<HTMLElement>('.flappy')!;
   const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const canvas = find<HTMLCanvasElement>('.field');
-  const pause = find<HTMLButtonElement>('[data-pause]');
   const join = find<HTMLButtonElement>('[data-join]');
   const evolve = find<HTMLButtonElement>('[data-evolve]');
   const speed = pickOf(find('[data-speed]'));
@@ -110,7 +111,7 @@ const { t, number } = language(Astro);
   let flap = false; // asked by the visitor, for the next step
   let rest = 0; // ms since the end of the flight
   let won = false; // this flock has already passed LONG gates
-  let paused = !view || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pause = createPause(find('[data-pause]'), !view || calm);
   let network: ReturnType<typeof createNetworkView>;
 
   if (view) showMarks(canvas, () => (view.halo.visible ? network : null), (spot: any) => marks(spot, view.halo.position.toArray(), flock.nextGate()), view.world);
@@ -230,15 +231,10 @@ const { t, number } = language(Astro);
       if (performance.now() - fellAt < 600) return; // still flapping when it fell
       restart();
     }
-    if (paused) setPaused(false);
+    pause.on = false;
     if (!ready) status.textContent = '';
     ready = flap = true;
     sounds.flap();
-  }
-
-  function setPaused(value: boolean) {
-    paused = value;
-    pause.textContent = paused ? t('Play') : t('Pause');
   }
 
   addEventListener('keydown', (event) => {
@@ -259,14 +255,12 @@ const { t, number } = language(Astro);
     canvas.style.touchAction = playing ? 'manipulation' : ''; // two quick taps must not zoom
     if (playing) {
       speed.value = '1';
-      setPaused(false);
-      canvas.focus({ preventScroll: true }); // or the space bar would press this button again
-      canvas.scrollIntoView({ block: 'nearest' });
+      pause.on = false;
+      takeControls(canvas);
     }
     speed.disabled = evolve.disabled = playing;
     restart();
   });
-  pause.addEventListener('click', () => setPaused(!paused));
   find('[data-again]').addEventListener('click', () => {
     restart();
     if (playing) canvas.focus({ preventScroll: true });
@@ -282,19 +276,15 @@ const { t, number } = language(Astro);
     if (playing) canvas.focus({ preventScroll: true });
   });
 
-  if (!view) {
-    status.textContent = t('This game needs 3D graphics, which this browser has turned off.');
-    for (const control of root.querySelectorAll<HTMLButtonElement>('button, select, input')) control.disabled = true;
-  }
-  setPaused(paused);
   restart();
-  if (view) {
+  if (!view) turnOff(root, status);
+  else {
     runClock({
       stepMs: STEP_MS,
-      isPlaying: () => visible.has(canvas) && !paused && ready && !victory.open,
+      isPlaying: () => visible.has(canvas) && !pause.on && ready && !victory.open,
       step,
       draw(progress, elapsed) {
-        if (visible.has(canvas)) view.draw({ before, flock, progress: flock.done ? 1 : progress, elapsed: paused ? 0 : elapsed, leader, you: playing ? YOU : -1 });
+        if (visible.has(canvas)) view.draw({ before, flock, progress: flock.done ? 1 : progress, elapsed: pause.on ? 0 : elapsed, leader, you: playing ? YOU : -1 });
       },
       speed: () => Number(speed.value),
     });

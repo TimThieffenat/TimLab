@@ -12,32 +12,25 @@ In site/tests/: a few recordings with what listen() and the network make of them
 """
 
 import base64
-import json
-import multiprocessing
-import os
 import sys
 import tarfile
-import tempfile
 import time
 import urllib.request
 import wave
-from pathlib import Path
 
-for library in ("OPENBLAS", "MKL", "OMP"):
-    os.environ.setdefault(f"{library}_NUM_THREADS", "1")  # one core for each training
+from trainings import SITE, asked, run, write  # first: it gives one core to each training
 
-import numpy as np  # noqa: E402
+import numpy as np
 
-from brain import ROOT, Linear, NeuralNetwork, Tensor, save_model  # noqa: E402
+from brain import ROOT, Linear, NeuralNetwork, Tensor, rounded
 
-from Core.activation import softmax  # noqa: E402  from NeuroTrain, which brain makes importable
-from Core.loss import categorical_cross_entropy  # noqa: E402
-from Core.model import one_hot  # noqa: E402
-from Core.optimizer import Adam, clip_grad_norm, cosine_decay  # noqa: E402
-from Core.recurrent import GRU  # noqa: E402
-from Core.tensor import no_grad  # noqa: E402
+from Core.activation import softmax  # from NeuroTrain, which brain makes importable
+from Core.loss import categorical_cross_entropy
+from Core.model import one_hot
+from Core.optimizer import Adam, clip_grad_norm, cosine_decay
+from Core.recurrent import GRU
+from Core.tensor import no_grad
 
-SITE = ROOT.parent / "site"
 SOURCE = "https://storage.googleapis.com/download.tensorflow.org/data/speech_commands_v0.02.tar.gz"
 DATA = ROOT / "data" / "speech_commands"
 WORDS = ["go", "left", "right"]
@@ -218,18 +211,6 @@ def exam(network, heard, answers):
     return round(float(np.mean([right[answers == n].mean() for n in range(4)])) * 100, 2), round(float(loss.numpy()), 4)
 
 
-def snapshot(network):
-    """The network for the website, with weights rounded."""
-    with tempfile.TemporaryDirectory() as folder:
-        model = json.loads(save_model(network, Path(folder) / "model.json").read_text("utf-8"))
-    for layer in model["layers"]:
-        for inner in [layer, *(value for value in layer.values() if isinstance(value, dict))]:  # a GRU is made of six layers
-            for key in ("weight", "bias"):
-                if inner.get(key) is not None:
-                    inner[key] = np.round(np.array(inner[key], dtype=float), 4).tolist()
-    return model
-
-
 def train(seed):
     np.random.seed(seed)
     rng = np.random.default_rng(seed)
@@ -240,7 +221,7 @@ def train(seed):
     stages, history, begun = [], [], time.time()
     for seen in range(0, STAGES[-1] + 1, BATCH):
         if seen in STAGES:
-            stages.append({"seen": seen, "model": snapshot(network)})
+            stages.append({"seen": seen, "model": rounded(network)})
         if seen % (1_000 if seen < 20_000 else 5_000 if seen < 100_000 else 25_000) == 0:
             score, loss = exam(network, *kept)
             history.append({"seen": seen, "score": score, "loss": loss})
@@ -365,25 +346,17 @@ def voice(stage, part, noises):
     sys.exit("No voice was heard well")
 
 
-def write(path, content):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(content, separators=(",", ":")), encoding="utf-8")
-
-
 def begin(recordings):
     global RECORDINGS
     RECORDINGS = recordings
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 2 or not all(value.isdigit() and int(value) for value in sys.argv[1:]):
-        sys.exit("Usage: python train_rocket.py [number of trainings]")
-    trainings = int(sys.argv[1]) if len(sys.argv) > 1 else 1
+    trainings = asked()
     download()
     recordings = load()
     (_, choice, last), noises = recordings
-    with multiprocessing.Pool(min(trainings, os.cpu_count() or 1), begin, (recordings,)) as pool:
-        results = pool.map(train, range(trainings), chunksize=1)
+    results = run(train, trainings, begin, (recordings,))
     # The best one is chosen on some voices, and its exam is on others.
     marks = [live(stages[-1]["model"], choice, noises) for stages, _ in results]
     print(*marks, sep="\n")

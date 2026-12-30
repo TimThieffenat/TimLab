@@ -16,10 +16,10 @@
 // close: true brings it closer still, for small pictures of a room.
 // createBlocksView(canvas, { floating: true }) draws a room that floats on the page, without the city around it.
 // view.world is the scene, for whoever adds something else to it (home/aquarium.js).
-import { AdditiveBlending, BoxGeometry, BufferAttribute, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, Float32BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Points, PointsMaterial, Quaternion, RingGeometry, ShaderMaterial, SphereGeometry, SpotLight, Sprite, Vector3 } from 'three';
+import { AdditiveBlending, BoxGeometry, BufferAttribute, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, Float32BufferAttribute, BufferGeometry, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Points, PointsMaterial, Quaternion, RingGeometry, ShaderMaterial, SphereGeometry, SpotLight, Sprite, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { color, createStage, drawnTexture, floatingLights, glow, haloTexture, metal, neon, paint, softSpot, worn } from '../scene.js';
+import { add, crowd, merged } from '../parts.js';
+import { color, createStage, drawnTexture, floatingLights, glow, haloTexture, metal, neon, paint, ray, softSpot, worn } from '../scene.js';
 import { sunset } from '../sky.js';
 
 export const BODY = 0.6; // side of a player
@@ -57,9 +57,8 @@ const frame = (x0, y, z0, x1, z1, thick) => {
 // Many shapes of the same material, drawn as a single one.
 function solid(parent, material, shapes, shadow = true) {
   if (!shapes.length) return null;
-  const mesh = new Mesh(mergeGeometries(shapes.map((shape) => (shape.index ? shape.toNonIndexed() : shape))), material);
+  const mesh = add(parent, merged(shapes), material);
   mesh.castShadow = mesh.receiveShadow = shadow;
-  parent.add(mesh);
   return mesh;
 }
 
@@ -355,7 +354,7 @@ export function createBlocksView(canvas, { floating = false } = {}) {
   const lamp = paint(ink, { emissive: bright, metalness: 0.2, roughness: 0.4 });
   const pedal = solid(button, lamp, [round(0.84, 0.12, 0.84, 0, 0, 0, 0.03)]);
   goalMark.add(button);
-  const pond = new MeshBasicMaterial({ color: bright, map: haloTexture(), transparent: true, opacity: 0.3, blending: AdditiveBlending, depthWrite: false, fog: false }); // its light on the ground
+  const pond = ray({ color: bright, map: haloTexture(), opacity: 0.3, fog: false }); // its light on the ground
   goalMark.add(new Mesh(new PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2).translate(0, 0.008, 0), pond));
   let [wasPressed, goalKnown, caught] = [false, false, false];
   let push = 0; // 1 once the button is down
@@ -366,7 +365,7 @@ export function createBlocksView(canvas, { floating = false } = {}) {
     ctx.fillStyle = light;
     ctx.fillRect(0, 0, 64, 64);
   });
-  const beam = new MeshBasicMaterial({ color: bright, map: rising, transparent: true, opacity: 0.34, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, fog: false });
+  const beam = ray({ color: bright, map: rising, opacity: 0.34, side: DoubleSide, fog: false });
   for (let n = 0; n < 4; n++) goalMark.add(new Mesh(new PlaneGeometry(1, 1.9).translate(0, 0.95, 0.5).rotateY((n * Math.PI) / 2), beam));
   scene.add(goalMark);
 
@@ -418,21 +417,14 @@ export function createBlocksView(canvas, { floating = false } = {}) {
 
   let tops = [];
   // Light left on the ground by whoever slides, and rings that spread where someone lands or reaches the goal.
-  const marks = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new MeshBasicMaterial({ map: haloTexture(), transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false }), MARKS);
+  const marks = crowd(scene, new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), ray({ map: haloTexture(), fog: false }), MARKS, { tint: new Color(0) });
   const [spots, ages, spotted] = [new Matrix4(), new Float32Array(MARKS), new Color()];
-  for (let n = 0; n < MARKS; n++) {
-    marks.setMatrixAt(n, spots.makeScale(0, 0, 0));
-    marks.setColorAt(n, spotted.set(0));
-  }
-  marks.instanceMatrix.setUsage(DynamicDrawUsage);
-  marks.instanceColor.setUsage(DynamicDrawUsage);
-  marks.frustumCulled = false;
-  scene.add(marks);
+  for (let n = 0; n < MARKS; n++) marks.setMatrixAt(n, spots.makeScale(0, 0, 0));
   const [trail, dust] = [mix(bright, mist, 0.25).multiplyScalar(0.55), mix(mist, steel, 0.4)];
   let nextMark = 0;
   const ring = new RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2);
   const waves = Array.from({ length: WAVES }, () => {
-    const wave = new Mesh(ring, new MeshBasicMaterial({ transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, fog: false }));
+    const wave = new Mesh(ring, ray({ opacity: 0, side: DoubleSide, fog: false }));
     wave.visible = false;
     scene.add(wave);
     return Object.assign(wave, { age: 1, size: 1, power: 1 });
@@ -440,11 +432,8 @@ export function createBlocksView(canvas, { floating = false } = {}) {
   let nextWave = 0;
   // One laser for each sensor: a line to the spot it found, with a dot there, or a short gray one.
   const [lasers, dots] = [new CylinderGeometry(1, 1, 1, 6).translate(0, 0.5, 0), new SphereGeometry(0.07, 12, 8)].map((shape) => {
-    const mesh = new InstancedMesh(shape, new MeshBasicMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false }), LASERS);
-    for (let n = 0; n < LASERS; n++) mesh.setColorAt(n, bright);
-    mesh.frustumCulled = false;
+    const mesh = crowd(scene, shape, ray({ fog: false }), LASERS, { tint: bright });
     mesh.visible = false;
-    scene.add(mesh);
     return mesh;
   });
   const [lost, from, to, turn, size] = [mix(steel, ink, 0.3), new Vector3(), new Vector3(), new Quaternion(), new Vector3()];

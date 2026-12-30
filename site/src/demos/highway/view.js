@@ -4,16 +4,15 @@
 //   view.keep(game);                                before each step, to move smoothly from one to the next
 //   view.draw({ game, action, progress, elapsed });
 // Zoom never leaves the middle of the scene: the road comes to it. North, -z, is ahead.
-import {
-  AdditiveBlending, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DynamicDrawUsage, ExtrudeGeometry, Fog, Group, InstancedMesh,
-  MathUtils, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, RepeatWrapping, Shape, Vector2, Vector3,
-} from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, RepeatWrapping, Shape, Vector2, Vector3 } from 'three';
+import { calm } from '../../calm.js';
 import { moon } from '../moon.js';
+import { box, crowd, merged, plant } from '../parts.js';
 import { buildCar } from '../racer/view.js';
-import { color, createSparks, createStage, drawnTexture, glow, haloTexture, metal, neon, paint } from '../scene.js';
+import { color, createSparks, createStage, drawnTexture, fill, glow, haloTexture, haze, lamplight, lettering, metal, neon, paint, ray, worn } from '../scene.js';
 import { mountains, stars, sunset } from '../sky.js';
-import { blades, breeze, bush, feet, foliage, lawn, oak, pine, tuft } from '../trees.js';
+import { createVapor } from './vapor.js';
+import { blades, breeze, bush, feet, foliage, lawn, leaf, oak, pine, tuft } from '../trees.js';
 import { TOP_SPEED, TRUCK_LONG, TRUCK_TALL, VEHICLES } from './game.js';
 
 const PERIOD = 32; // the scenery comes back after that many tiles: twenty times the picture of the grass
@@ -26,9 +25,7 @@ const ONCOMING = 10;
 const GANTRY = 96; // tiles between two signs over the road
 const SCALE = 2.8; // Zoom is the car of Racer, larger
 
-const { lerp: mix, clamp } = MathUtils;
-const box = (w, h, d, x = 0, y = 0, z = 0) => new BoxGeometry(w, h, d).translate(x, y, z);
-const merged = (list) => mergeGeometries(list.map((shape) => (shape.index ? shape.toNonIndexed() : shape)));
+const { clamp } = MathUtils;
 
 // A solid with the given side view, as [ahead, up] points, that points north.
 function profile(points, width, bevel) {
@@ -94,7 +91,7 @@ function asphalt() {
 // What stands along the road and comes back every PERIOD tiles.
 function buildRoadside() {
   const world = new Group();
-  const [ink, night, green, steel, mist] = ['--ink', '--night', '--green', '--steel', '--mist'].map(color);
+  const [ink, night, steel, mist] = ['--ink', '--night', '--steel', '--mist'].map(color);
   const length = PERIOD * COPIES;
   const middle = PERIOD * BACK - length / 2;
 
@@ -123,34 +120,17 @@ function buildRoadside() {
     }
   }
 
-  const spot = new Object3D();
   // `places` gives [x, z, size, turn] for one period, z from 0 to PERIOD.
   const repeat = (geometry, material, places, { shadow = false, tint } = {}) => {
-    const mesh = new InstancedMesh(geometry, material, places.length * COPIES);
-    let n = 0;
-    for (let copy = 0; copy < COPIES; copy++) {
-      for (const [x, z, size = 1, turn = 0] of places) {
-        spot.position.set(x, 0, (BACK - copy) * PERIOD - z);
-        spot.scale.setScalar(size);
-        spot.rotation.set(0, turn, 0);
-        spot.updateMatrix();
-        mesh.setMatrixAt(n, spot.matrix);
-        if (tint) mesh.setColorAt(n, tint(n % places.length));
-        n++;
-      }
-    }
-    mesh.castShadow = shadow;
-    mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
-    world.add(mesh);
-    return mesh;
+    const spots = Array.from({ length: COPIES }, (_, copy) => places.map(([x, z, size, turn], n) => ({ x, z: (BACK - copy) * PERIOD - z, size, turn, shade: tint?.(n) }))).flat();
+    plant(world, geometry, material, spots, { shadow });
   };
   const every = (gap, place) => Array.from({ length: PERIOD / gap }, (_, n) => place(n * gap, n));
 
   const white = paint(mist.clone().multiplyScalar(0.8));
   repeat(new PlaneGeometry(0.055, 1.5).rotateX(-Math.PI / 2).translate(0, 0.006, 0), white, every(4, (z) => [z]).flatMap(([z]) => [0, OTHER].flatMap((road) => [-1, 0, 1].map((x) => [road + x, z]))));
   // Rails, their posts, and a small light on every other post.
-  const rail = metal(steel.clone().lerp(night, 0.25), { roughness: 0.42 });
+  const rail = worn(metal(steel.clone().lerp(night, 0.25), { roughness: 0.42 }), 3);
   const sides = [-HALF, HALF, OTHER - HALF, OTHER + HALF];
   repeat(merged([box(0.05, 0.12, PERIOD, 0, 0.27, -PERIOD / 2), box(0.075, 0.03, PERIOD, 0, 0.3, -PERIOD / 2), box(0.075, 0.03, PERIOD, 0, 0.24, -PERIOD / 2)]), rail, sides.map((x) => [x, 0]));
   repeat(box(0.05, 0.3, 0.07, 0, 0.15, 0), rail, every(2, (z) => z).flatMap((z) => sides.map((x) => [x + 0.04 * Math.sign(x), z])));
@@ -163,8 +143,8 @@ function buildRoadside() {
     new CylinderGeometry(0.035, 0.06, 3.4, 10).translate(0, 1.7, 0),
     box(2 * arm, 0.045, 0.06, 0, 3.4, 0), box(0.5, 0.05, 0.13, arm, 3.38, 0), box(0.5, 0.05, 0.13, -arm, 3.38, 0),
   ]), metal(steel.clone().lerp(night, 0.55)), lampSpots, { shadow: true });
-  repeat(merged([-arm, arm].map((x) => box(0.42, 0.02, 0.1, x, 3.35, 0))), neon(mist.clone().lerp(color('--ember'), 0.2), 3), lampSpots);
-  const light = (opacity) => new MeshBasicMaterial({ map: haloTexture(), color: mist.clone().lerp(color('--ember'), 0.35), opacity, transparent: true, blending: AdditiveBlending, depthWrite: false });
+  repeat(merged([-arm, arm].map((x) => box(0.42, 0.02, 0.1, x, 3.35, 0))), neon(lamplight(), 3), lampSpots);
+  const light = (opacity) => ray({ map: haloTexture(), color: lamplight(), opacity });
   repeat(merged([-arm, arm].map((x) => new PlaneGeometry(1.7, 1.7).translate(x, 3.33, 0.05))), light(0.4), lampSpots);
   repeat(merged([-arm, arm].map((x) => new PlaneGeometry(5.2, 9).rotateX(-Math.PI / 2).translate(x * 1.35, 0.012, 0))), light(0.2), lampSpots);
 
@@ -173,7 +153,7 @@ function buildRoadside() {
   const far = () => (Math.random() < 0.6 ? HALF + 2.4 + 12 * Math.random() ** 1.4 : OTHER - HALF - 2 - 14 * Math.random() ** 1.4);
   for (const [shape, count, size] of [[pine(), 34, 4], [oak(), 12, 3.4], [bush(), 20, 1.5]]) {
     const places = Array.from({ length: count }, (_, n) => [far(), ((n + Math.random()) / count) * PERIOD, size * (0.7 + 0.6 * Math.random()), Math.random() * 7]);
-    const shades = places.map(() => green.clone().lerp(night, 0.35 + Math.random() * 0.3));
+    const shades = places.map(() => leaf(0.35));
     repeat(shape, foliage(size > 2 ? 0.03 : 0.05), places, { shadow: size > 2, tint: (n) => shades[n] });
     for (let copy = 0; copy < COPIES; copy++) woods.push(...places.map(([x, z, high]) => [x, (BACK - copy) * PERIOD - z, 0.35 * high]));
   }
@@ -181,14 +161,14 @@ function buildRoadside() {
     const x = n % 4 ? Math.sign(Math.random() - 0.4) * (0.3 + 4 * Math.random() ** 1.6) : 0;
     return [n % 4 ? (x > 0 ? HALF + x : OTHER - HALF + x) : OTHER / 2 + (Math.random() - 0.5) * (MEDIAN - 0.5), Math.random() * PERIOD, 0.2 + 0.16 * Math.random(), Math.random() * 7];
   });
-  repeat(tuft(), blades(0.12), tufts, { tint: () => green.clone().lerp(night, 0.45) });
+  repeat(tuft(), blades(0.12), tufts, { tint: () => leaf(0.2) });
   return { world, woods };
 }
 
 // A sign over the road, as on a real highway.
 function buildGantry() {
   const gantry = new Group();
-  const steel = metal(color('--steel').lerp(color('--night'), 0.5));
+  const steel = worn(metal(color('--steel').lerp(color('--night'), 0.5)), 1.5, 0.004);
   const wide = HALF + 0.35;
   const frame = new Mesh(merged([
     box(0.12, 3, 0.12, -wide, 1.5), box(0.12, 3, 0.12, wide, 1.5), box(2 * wide + 0.12, 0.09, 0.09, 0, 3), box(2 * wide + 0.12, 0.09, 0.09, 0, 2.45),
@@ -215,7 +195,7 @@ function buildGantry() {
     ctx.strokeStyle = ctx.fillStyle = css.getPropertyValue('--mist');
     ctx.lineWidth = 8;
     ctx.strokeRect(14, 14, 996, 228);
-    ctx.font = `800 128px ${css.getPropertyValue('--display')}`;
+    ctx.font = lettering(128);
     ctx.textBaseline = 'middle';
     ctx.fillText('TimLab', 60, 134);
     ctx.textAlign = 'right';
@@ -230,8 +210,7 @@ export function createHighwayView(canvas) {
   const stage = createStage(8, 2048, { bloom: 0.45, daylight: 0.7, vignette: 0.35, dusk: 1 });
   if (!stage) return null;
   const { scene, camera, sun, sky, render } = stage;
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  scene.fog = new Fog(color('--dusk').lerp(color('--ink'), 0.72), 22, 100);
+  scene.fog = haze(22, 100);
   sky.intensity *= 0.7;
   camera.far = 200;
   // The shadows cover the road around Zoom and what comes next.
@@ -241,9 +220,7 @@ export function createHighwayView(canvas) {
   Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.radius = 2048 / (2 * reach);
-  const front = new DirectionalLight(color('--mist').lerp(color('--dusk'), 0.35), 0.8); // or the side we see would stay dark
-  front.position.set(2, 5, 12);
-  scene.add(front, front.target);
+  fill(scene, 0.8, [2, 5, 12]);
 
   const { world, woods } = buildRoadside();
   world.add(feet(woods));
@@ -271,7 +248,7 @@ export function createHighwayView(canvas) {
   const tail = neon(new Color(0xff3b3b), 1); // brighter when it brakes
   body.add(new Mesh(merged([-0.19, 0.19].map((x) => box(0.13, 0.03, 0.03, x, 0.263, 0.6))), tail));
   // The flames of its twelve small thrusters, like those announced for the Tesla Roadster. buildCar() tells where they sit.
-  const fire = new MeshBasicMaterial({ color: color('--mist').lerp(color('--sun'), 0.35).multiplyScalar(2.4), transparent: true, opacity: 0.8, blending: AdditiveBlending, depthWrite: false });
+  const fire = ray({ color: color('--mist').lerp(color('--sun'), 0.35).multiplyScalar(2.4), opacity: 0.8 });
   const DOWN = new Vector3(0, -1, 0);
   const WAYS = { under: [0, -1, 0], back: [0, 0, 1], front: [0, 0, -1], left: [-1, 0, 0], right: [1, 0, 0] };
   const flames = Object.entries(jets).flatMap(([name, places]) => places.map(([x, y, z]) => {
@@ -279,7 +256,7 @@ export function createHighwayView(canvas) {
     flame.position.set(z, y, -x).multiplyScalar(SCALE); // the car was made to point east
     flame.quaternion.setFromUnitVectors(DOWN, new Vector3(...WAYS[name]));
     body.add(flame);
-    return { name, flame };
+    return { name, flame, place: new Vector3(), way: new Vector3() };
   }));
   const blaze = glow(color('--sun'), 2.2, 0);
   blaze.position.y = -0.1;
@@ -287,6 +264,8 @@ export function createHighwayView(canvas) {
   base.add(flats, body);
   scene.add(base);
   const sparks = createSparks(scene, 60);
+  const vapor = createVapor(scene, sun);
+  const lamps = new Vector3();
 
   // The others.
   const [night, steel, mist, dusk, ember, pine_] = ['--night', '--steel', '--mist', '--dusk', '--ember', '--pine'].map(color);
@@ -298,13 +277,8 @@ export function createHighwayView(canvas) {
   function fleet(shapes, count) {
     const looks = materials();
     const parts = Object.entries(shapes).map(([name, geometry]) => {
-      const mesh = new InstancedMesh(geometry, looks[name], count);
-      mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-      mesh.castShadow = name === 'body' || name === 'dark';
-      mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
+      const mesh = crowd(scene, geometry, looks[name], count, { shadow: name === 'body' || name === 'dark' });
       if (name === 'body') for (let n = 0; n < count; n++) mesh.setColorAt(n, coats[n % coats.length]);
-      scene.add(mesh);
       return mesh;
     });
     return (n, x, z, turn = 0) => {
@@ -336,6 +310,7 @@ export function createHighwayView(canvas) {
   function reset(game) {
     keep(game);
     wreck = 0;
+    vapor.clear();
     Object.assign(eye, { x: game.car.x, y: 0 });
   }
 
@@ -369,11 +344,12 @@ export function createHighwayView(canvas) {
 
     // Zoom leans into its turns, raises its nose in a jump, and rolls over in a crash.
     base.position.x = x;
-    const push = action[3] > 0 && now.fuel > 0 && y > 0.01 && !game.crashed;
+    const works = now.fuel > 0 && !game.crashed && elapsed > 0;
+    const push = works && y > 0.01 ? Math.max(0, action[3]) : 0;
     body.rotation.set(clamp(now.up * 0.09, -0.22, 0.22) * (y > 0.01 ? 1 : 0), -aside * 0.07, -aside * (y > 0.01 ? 0.09 : 0.03));
     body.position.y = y;
     flats.children.forEach((flat, n) => { flat.material.opacity = [0.75, 0.3, 0.4][n] / (1 + (n ? 1.5 : 0.6) * y); });
-    for (const lamp of brakes) lamp.visible = action[1] < 0 && !game.crashed;
+    for (const lamp of brakes) lamp.visible = (action[1] < 0 || (works && action[6] > 0.1)) && !game.crashed;
     tail.emissiveIntensity = action[1] < 0 ? 4 : 1.1;
     if (game.crashed) {
       if (!wreck) sparks.burst({ x, z: -0.6 }, color('--ember').lerp(color('--mist'), 0.5).multiplyScalar(3), [0, -1], 0.6, 900);
@@ -386,21 +362,22 @@ export function createHighwayView(canvas) {
       }
     }
     sparks.update(elapsed);
-    const flying = y > 0.01;
-    const [steer, gas] = game.crashed || !elapsed ? [0, 0] : action;
-    const strong = (value, from) => Math.max(0, (value - from) / (1 - from));
     const power = {
-      under: push ? 0.5 : flying && now.up > 1.5 ? 0.25 : 0,
-      back: push ? 0.75 : flying ? 0 : 0.3 * strong(gas, 0.2),
-      front: flying ? 0 : 0.45 * strong(-gas, 0.2),
-      left: (flying ? 0.55 : 0.35) * strong(steer, 0.4), // it blows to the left to go right
-      right: (flying ? 0.55 : 0.35) * strong(-steer, 0.4),
+      under: Math.max(0.5 * push, works && y > 0.01 && now.up > 1.2 ? 0.6 : 0), // a jump starts with a short burst
+      back: works * 0.75 * action[4],
+      front: works * 0.55 * action[6],
+      left: works * 0.6 * action[5], // it blows to the left to go right
+      right: works * -0.6 * action[5],
     };
-    for (const { name, flame } of flames) {
-      flame.scale.y += (power[name] * (0.85 + 0.3 * Math.random()) - flame.scale.y) * ease(40);
+    base.updateMatrixWorld();
+    for (const { name, flame, place, way } of flames) {
+      const open = Math.max(0, power[name]);
+      // Less in front, or it would hide the road.
+      vapor.blow(flame.getWorldPosition(place), way.copy(DOWN).transformDirection(flame.matrixWorld), open * (name === 'front' ? 0.7 : 1.6), elapsed);
+      flame.scale.y += (0.45 * open * (0.85 + 0.3 * Math.random()) - flame.scale.y) * ease(40);
       flame.visible = flame.scale.y > 0.02;
     }
-    blaze.material.opacity += ((push ? 0.6 : 0) - blaze.material.opacity) * ease(80);
+    blaze.material.opacity += (0.6 * push - blaze.material.opacity) * ease(80);
 
     breeze.value = calm ? 0 : performance.now() / 1000;
     eye.x += (x - eye.x) * ease(140);
@@ -413,6 +390,7 @@ export function createHighwayView(canvas) {
     camera.up.set(calm ? 0 : -aside * 0.008, 1, 0);
     camera.position.set(eye.x * 0.8 + shake * (Math.random() - 0.5), 1.75 + 0.8 * eye.y + 0.5 * tall + shake * (Math.random() - 0.5), 3.5 + 1.1 * tall);
     camera.lookAt(eye.x * 0.88, 0.55 + 0.6 * eye.y, -5);
+    vapor.update(elapsed, camera, 1.5 + 0.2 * now.ahead, body.localToWorld(lamps.set(0, 0.26, 0.62)));
     render(canvas);
   }
 

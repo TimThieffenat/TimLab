@@ -75,11 +75,13 @@ const { t, number } = language(Astro);
 </section>
 
 <script>
+  import { calm } from '../../calm.js';
   import voices from '../../data/rocket-voice.json';
   import { gameSounds } from '../../sounds.js';
   import { number, t } from '../../translate.js';
   import { runClock } from '../clock.js';
-  import { color, watchVisible } from '../scene.js';
+  import { turnOff, write } from '../page.js';
+  import { watchVisible } from '../scene.js';
   import { createVictory } from '../victory.js';
   import { createCockpit } from './cockpit.js';
   import { createEar, SURE } from './ear.js';
@@ -116,7 +118,6 @@ const { t, number } = language(Astro);
   let zone = '';
   let talked = 0; // until when Hoot answers the last order
 
-  const write = (element: Element, text: string) => { if (element.textContent !== text) element.textContent = text; };
   const waiting = () => write(status, mic ? t('Hoot is listening. Say “go” to launch.') : t('Turn on the microphone, then tell Hoot “go” to launch.'));
 
   function restart() {
@@ -193,7 +194,6 @@ const { t, number } = language(Astro);
   const explain = find('[data-explain]');
   const hearing = createHearing(find('[data-hearing]'), stages[stage].model, (text: string) => write(explain, text));
   const last = find<HTMLInputElement>('[data-views] [value=last]');
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const example = createEar(stages[stage].model, 48000);
   let moment = 0; // of the recorded voices
   let wait = 0; // ms before the next one
@@ -212,7 +212,7 @@ const { t, number } = language(Astro);
       moment = (moment + 1) % voices.length;
     }
   }
-  if (still) { // nothing moves by itself: the first word, once
+  if (calm) { // nothing moves by itself: the first word, once
     while (last.disabled) playExample(30);
     last.click();
   }
@@ -225,7 +225,7 @@ const { t, number } = language(Astro);
 
   function drawEar(elapsed: number) {
     if (ear) hearing.show(ear.steps);
-    else if (!still && !last.checked) {
+    else if (!calm && !last.checked) {
       playExample(Math.min(elapsed, 100));
       hearing.show(example.steps);
     }
@@ -333,10 +333,8 @@ const { t, number } = language(Astro);
     canvas.focus({ preventScroll: true });
   });
 
-  if (!view) {
-    for (const control of root.querySelectorAll<HTMLButtonElement>('button, input')) control.disabled = true;
-    write(status, t('This game needs 3D graphics, which this browser has turned off.'));
-  } else {
+  if (!view) turnOff(root, status);
+  else {
     runClock({
       stepMs: STEP_MS,
       isPlaying: () => visible.has(canvas) && !victory.open,

@@ -1,15 +1,14 @@
 // Draws Walker in 3D, seen from the side: a robot on a running track, at dusk. The rules are in game.js: nothing here
 // changes them.
 import { t } from '../../translate.js';
-import {
-  AdditiveBlending, CapsuleGeometry, CircleGeometry, CylinderGeometry, DirectionalLight, Fog, Group, InstancedMesh, LatheGeometry, Mesh,
-  MeshBasicMaterial, MeshPhysicalMaterial, Object3D, PlaneGeometry, RingGeometry, SphereGeometry, TorusGeometry, Vector2,
-} from 'three';
+import { calm } from '../../calm.js';
+import { CapsuleGeometry, CircleGeometry, CylinderGeometry, DirectionalLight, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, PlaneGeometry, RingGeometry, SphereGeometry, TorusGeometry, Vector2 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { BODY, buildBodies } from '../blocks/view.js';
-import { color, createStage, drawnTexture, glow, grain, haloTexture, metal, neon, paint } from '../scene.js';
+import { discard, plant } from '../parts.js';
+import { color, createStage, drawnTexture, fill, glow, grain, haloTexture, haze, lamplight, lettering, metal, neon, paint, ray } from '../scene.js';
 import { mountains, stars, sunset } from '../sky.js';
-import { blades, breeze, bush, feet, foliage, lawn, oak, pine, tuft } from '../trees.js';
+import { blades, breeze, bush, feet, foliage, lawn, leaf, oak, pine, tuft } from '../trees.js';
 import { createCamera } from './camera.js';
 
 const FIELD = 6; // meters seen across a square view
@@ -36,7 +35,7 @@ const flat = (width, depth) => new PlaneGeometry(width, depth).rotateX(-Math.PI 
 function sign(text, size, value) {
   const map = drawnTexture(256, (ctx) => {
     ctx.fillStyle = `#${value.getHexString()}`;
-    ctx.font = `800 ${Math.min(104, 390 / text.length)}px ${getComputedStyle(document.documentElement).getPropertyValue('--display')}`;
+    ctx.font = lettering(Math.min(104, 390 / text.length));
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, 128, 134);
@@ -139,7 +138,6 @@ function buildBody(body, hips) {
 function buildScenery() {
   const group = new Group();
   const night = color('--night');
-  const green = color('--green');
   const place = (mesh, x, y, z) => {
     mesh.position.set(x, y, z);
     mesh.receiveShadow = true;
@@ -158,29 +156,13 @@ function buildScenery() {
   curb.castShadow = true;
   place(new Mesh(new RoundedBoxGeometry(wide, 0.02, 0.025, 2, 0.008), neon(color('--sun'), 1.5)), 0, 0.055, -LANES - 0.1);
 
-  const many = (geometry, material, spots, shadow = true) => {
-    const mesh = new InstancedMesh(geometry, material, spots.length);
-    const spot = new Object3D();
-    spots.forEach(({ x, y = 0, z, size = 1, turn = 0, shade }, n) => {
-      spot.position.set(x, y, z);
-      spot.scale.setScalar(size);
-      spot.rotation.y = turn;
-      spot.updateMatrix();
-      mesh.setMatrixAt(n, spot.matrix);
-      if (shade) mesh.setColorAt(n, shade);
-    });
-    mesh.castShadow = shadow;
-    mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
-    group.add(mesh);
-  };
+  const many = (...what) => plant(group, ...what);
   // The same places in each stretch of REPEAT meters.
   const everywhere = (spots) => [-1, 0, 1].flatMap((n) => spots.map((spot) => ({ ...spot, x: spot.x + n * REPEAT })));
   const scatter = (count, near, far, make) => Array.from({ length: count }, (_, n) => {
     const z = near + (far - near) * Math.random();
     return { x: ((n + Math.random()) / count) * REPEAT, z, turn: Math.random() * 7, ...make(z) };
   });
-  const leaf = (dark) => green.clone().lerp(night, dark + Math.random() * 0.3).lerp(color('--sky'), Math.random() * 0.12);
   const pines = everywhere([
     ...scatter(3, -8, -11, () => ({ size: 3.4 + Math.random() * 1.4, shade: leaf(0.4) })),
     ...scatter(18, -13, -36, () => ({ size: 4.5 + Math.random() * 3, shade: leaf(0.45) })),
@@ -190,23 +172,23 @@ function buildScenery() {
     ...scatter(8, -12, -32, () => ({ size: 4.5 + Math.random() * 2.5, shade: leaf(0.4) })),
   ]);
   const bushes = everywhere(scatter(10, -3.2, -6, () => ({ y: -0.05, size: 1.8 + Math.random() * 2, shade: leaf(0.4) })));
-  many(pine(), foliage(0.03), pines, false);
-  many(oak(), foliage(0.03), oaks, false);
+  many(pine(), foliage(0.03), pines);
+  many(oak(), foliage(0.03), oaks);
   // Bushes and tufts along the track.
-  many(bush(), foliage(0.05), bushes, false);
+  many(bush(), foliage(0.05), bushes);
   group.add(feet([...pines, ...oaks, ...bushes].map(({ x, z, size }) => [x, z, size])));
   many(tuft(), blades(0.12), everywhere([
     ...scatter(420, -LANES - 0.25, -3.4, () => ({ y: -0.05, size: 0.1 + Math.random() * 0.13, shade: leaf(0.05) })),
     ...scatter(320, -3.4, -9, () => ({ y: -0.05, size: 0.14 + Math.random() * 0.16, shade: leaf(0.2) })),
     ...scatter(260, LANES + 0.12, 2.7, () => ({ y: -0.05, size: 0.09 + Math.random() * 0.1, shade: leaf(0.1) })),
-  ]), false);
+  ]));
   // Lamps, between two signs.
   const posts = everywhere([2.5, 12.5].map((x) => ({ x, z: -2.35 })));
-  many(new CylinderGeometry(0.022, 0.035, 2.5, 12).translate(0, 1.25, 0), metal(color('--night')), posts);
-  many(new RoundedBoxGeometry(0.1, 0.05, 0.62, 3, 0.02).translate(0, 2.5, 0.24), metal(color('--night')), posts);
-  many(new RoundedBoxGeometry(0.07, 0.02, 0.4, 2, 0.008).translate(0, 2.47, 0.3), neon(color('--mist'), 3), posts, false);
-  const pool = new MeshBasicMaterial({ map: haloTexture(), color: color('--mist'), opacity: 0.3, transparent: true, blending: AdditiveBlending, depthWrite: false });
-  many(flat(4.6, 3.2), pool, posts.map((post) => ({ ...post, y: 0.008, z: -1.1 })), false);
+  many(new CylinderGeometry(0.022, 0.035, 2.5, 12).translate(0, 1.25, 0), metal(color('--night')), posts, { shadow: true });
+  many(new RoundedBoxGeometry(0.1, 0.05, 0.62, 3, 0.02).translate(0, 2.5, 0.24), metal(color('--night')), posts, { shadow: true });
+  many(new RoundedBoxGeometry(0.07, 0.02, 0.4, 2, 0.008).translate(0, 2.47, 0.3), neon(lamplight(), 3), posts);
+  const pool = ray({ map: haloTexture(), color: lamplight(), opacity: 0.3 });
+  many(flat(4.6, 3.2), pool, posts.map((post) => ({ ...post, y: 0.008, z: -1.1 })));
   // The mist shines under them.
   const cone = drawnTexture(128, (ctx) => {
     for (let row = 0; row < 128; row++) {
@@ -217,9 +199,9 @@ function buildScenery() {
       ctx.fillRect(64 - half, row, 2 * half, 1);
     }
   });
-  many(new PlaneGeometry(3.4, 2.5).translate(0, 1.23, 0.3), new MeshBasicMaterial({ map: cone, color: color('--mist'), opacity: 0.3, transparent: true, blending: AdditiveBlending, depthWrite: false }), posts, false);
+  many(new PlaneGeometry(3.4, 2.5).translate(0, 1.23, 0.3), ray({ map: cone, color: lamplight(), opacity: 0.3 }), posts);
   for (const { x } of posts) {
-    const halo = glow(color('--mist'), 1.3, 0.35);
+    const halo = glow(lamplight(), 1.3, 0.35);
     halo.position.set(x, 2.45, -2);
     group.add(halo);
   }
@@ -232,8 +214,7 @@ export function createWalkerView(canvas) {
   if (!stage) return null;
   const { scene, sun, sky, look, render } = stage;
   const night = color('--night');
-  const horizon = color('--dusk').lerp(color('--ink'), 0.72);
-  scene.fog = new Fog(horizon, 14, 120);
+  scene.fog = haze(14, 120);
   sun.intensity *= 1.3;
   sky.intensity *= 0.55;
   // What is left of the sun behind the trees draws the edge of whatever stands on the track.
@@ -241,11 +222,7 @@ export function createWalkerView(canvas) {
   rim.position.set(FIELD / 2 - 4, 5, -6);
   rim.target.position.set(FIELD / 2, 0, FIELD / 2);
   scene.add(rim, rim.target);
-  // A soft lamp behind the camera, or the side we see would stay dark.
-  const front = new DirectionalLight(color('--mist').lerp(color('--dusk'), 0.4), 0.45);
-  front.position.set(FIELD, 4, 14);
-  front.target.position.set(FIELD / 2, 0, FIELD / 2);
-  scene.add(front, front.target);
+  fill(scene, 0.45, [FIELD, 4, 14], [FIELD / 2, 0, FIELD / 2]);
 
   const world = new Group(); // moves back as the walker moves forward
   world.position.set(0, -EYE, FIELD / 2);
@@ -261,14 +238,8 @@ export function createWalkerView(canvas) {
 
   const posts = new Map(); // meter: its sign, kept while it is around
   function remove(meter) {
-    const group = posts.get(meter);
+    discard(posts.get(meter));
     posts.delete(meter);
-    world.remove(group);
-    group.traverse((part) => {
-      part.geometry?.dispose();
-      part.material?.map?.dispose();
-      part.material?.dispose();
-    });
   }
 
   // The end of the race: squares across the track, and a wide lit sign.
@@ -314,7 +285,7 @@ export function createWalkerView(canvas) {
 
   // Each foot that lands leaves a mark of light on the track, and a ring that spreads.
   const prints = Array.from({ length: STEPS }, () => {
-    const material = () => new MeshBasicMaterial({ color: color('--sun'), transparent: true, blending: AdditiveBlending, depthWrite: false });
+    const material = () => ray({ color: color('--sun') });
     const mark = new Mesh(new CircleGeometry(0.5, 24).rotateX(-Math.PI / 2), material());
     const ring = new Mesh(new RingGeometry(0.42, 0.5, 40).rotateX(-Math.PI / 2), material());
     world.add(mark, ring);
@@ -329,17 +300,9 @@ export function createWalkerView(canvas) {
     print.ring.position.set(x, 0.012, z);
   }
 
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let walker = null; // the drawing of the one that walks
   function setWalker(game, body) {
-    if (walker) {
-      world.remove(walker.group);
-      walker.group.traverse((part) => {
-        part.geometry?.dispose();
-        part.material?.map?.dispose();
-        part.material?.dispose();
-      });
-    }
+    if (walker) discard(walker.group);
     follow = createCamera();
     for (const print of prints) print.age = Infinity;
     for (const meter of [...posts.keys()]) remove(meter);

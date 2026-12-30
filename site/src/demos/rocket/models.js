@@ -1,9 +1,8 @@
 // The rocket and all that it meets, each a single shape with its own colors, about 1 lane wide.
 //   const { rocket, parachute, plane, satellite } = shapes();     to draw with skin()
-import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, LatheGeometry, Matrix4, Shape, ShaderMaterial, SphereGeometry, TorusGeometry, Vector2, Vector3,
-} from 'three';
+import { AdditiveBlending, BoxGeometry, BufferGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, LatheGeometry, Matrix4, Shape, ShaderMaterial, SphereGeometry, TorusGeometry, Vector2, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { box } from '../parts.js';
 import { color, metal } from '../scene.js';
 
 export const skin = () => metal(0xffffff, { vertexColors: true, metalness: 0.2, roughness: 0.48, side: DoubleSide });
@@ -21,7 +20,6 @@ function tinted(geometry, tint) {
   }
   return part.setAttribute('color', new Float32BufferAttribute(colors, 3));
 }
-const box = (w, h, d, x = 0, y = 0, z = 0) => new BoxGeometry(w, h, d).translate(x, y, z);
 const lathe = (outline, sides = 40) => new LatheGeometry(outline.map(([x, y]) => new Vector2(x, y)), sides);
 
 // A thin plate with rounded edges, cut along these points, in the plane of x and y.

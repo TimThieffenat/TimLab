@@ -3,6 +3,7 @@
 //   hoot.mood = 'talk';                       see owl.js for the others
 //   hoot.look = [0.4, -0.1];
 // createPortrait(canvas, { head: true }) shows its head alone.
+import { calm } from '../../calm.js';
 import { createStage, watchVisible } from '../scene.js';
 import { createOwl } from './owl.js';
 
@@ -17,7 +18,6 @@ export function createPortrait(canvas, { head = false } = {}) {
   stage.scene.add(owl.group);
   stage.look(1, 1, head ? 0.72 : 1.28, 1.42);
   const visible = watchVisible([canvas]);
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const hoot = { mood: 'idle', look: [0, 0], spin: owl.spin };
   let last = performance.now();
   requestAnimationFrame(function frame(now) {

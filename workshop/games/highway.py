@@ -21,15 +21,17 @@ VEHICLES = 24
 LONG, WIDE, TALL = 1.2, 0.62, 0.4  # Zoom, and every car
 TRUCK_LONG, TRUCK_TALL = 3.6, 1.1
 TOP_SPEED, ENGINE, BRAKE = 24.0, 7.0, 14.0
-ASIDE, TIRES, FLAPS = 3.6, 22.0, 7.0  # speed aside, and how fast it changes on the road and in the air
+ASIDE, TIRES, FLAPS = 2.2, 22.0, 2.0  # speed aside, and how fast the wheels change it on the road, and in the air, where they hardly do
 GRAVITY, JUMP, AGAIN, THRUST = 5.0, 3.2, 0.4, 6.0
-PUSH, FASTEST = 9.0, 30.0  # the thrusters also push ahead, up to this speed
-FUEL_USE, FUEL_BACK, FUEL_JUMP = 0.8, 0.12, 0.2  # shares of the tank: per second in flight, per second on the road, per jump
-SLOWEST, HASTE = 12.0, 6.0  # it never drives slower than anyone else, and that limit grows with the distance
+PUSH, FASTEST = 12.0, 32.0  # the thrusters behind, up to this speed
+DODGE, KICK, STOP = 4.0, 45.0, 26.0  # those on the sides: more speed aside, and how fast it comes. Those in front brake
+FUEL_FLY, FUEL_PUSH, FUEL_SIDE, FUEL_STOP = 0.6, 0.5, 0.35, 0.3  # shares of the tank per second, for each group of thrusters
+FUEL_BACK, FUEL_JUMP = 0.25, 0.2  # what comes back per second on the road, and the price of a jump
+SLOWEST, HASTE = 16.0, 4.0  # it never drives slower than anyone else, and that limit grows with the distance
 AHEAD, BEHIND = 46.0, 10.0  # where vehicles come and go
 KM_PER_TILE = 0.0035
 HIGH, FIELD = 0.9, (0.7, 0.75)  # the camera: above the wheels, then how wide and how high its picture is, one tile away
-SEEN, ACTIONS = 17, 4  # steer, gas or brake, jump, thrust
+SEEN, ACTIONS = 17, 7  # steer, gas or brake, jump, then the thrusters: below, behind, sides, front
 
 
 @njit
@@ -131,17 +133,22 @@ def flow(car, traffic, road):
 
 @njit
 def advance(car, traffic, road, action):
-    """One step of a twentieth of a second. action: four numbers from -1 to 1. Jump and thrust are on above 0."""
+    """One step of a twentieth of a second. action: seven numbers from -1 to 1: steer, gas or brake, jump, then the thrusters
+    below, behind, on the sides and in front. A jump is on above 0. The thrusters push as hard as their number says, those on
+    the sides to the left below 0, and each one uses energy in proportion."""
     grounded = car[1] <= 0 and car[4] <= 0
     slowest = SLOWEST + HASTE * crowd(car[2])
-    aside = ASIDE * min(1.0, max(-1.0, action[0])) - car[3]
-    limit = (TIRES if grounded else FLAPS) * DT
+    works = car[6] > 0
+    below, behind, front = [min(1.0, max(0.0, action[n])) if works else 0.0 for n in (3, 4, 6)]
+    sides = min(1.0, max(-1.0, action[5])) if works else 0.0
+    aside = ASIDE * min(1.0, max(-1.0, action[0])) + DODGE * sides - car[3]
+    limit = ((TIRES if grounded else FLAPS) + KICK * abs(sides)) * DT
     car[3] += min(limit, max(-limit, aside))
+    used = FUEL_SIDE * abs(sides) + FUEL_PUSH * behind + FUEL_STOP * front
     if grounded:
         gas = min(1.0, max(-1.0, action[1]))
         car[5] += DT * (ENGINE * gas * (1 - car[5] / TOP_SPEED) if gas > 0 else BRAKE * gas)
         car[7] = max(0.0, car[7] - DT)
-        car[6] = min(1.0, car[6] + FUEL_BACK * DT)
         if action[2] > 0 and car[7] <= 0 and car[6] >= FUEL_JUMP:
             car[4] = JUMP
             car[7] = AGAIN
@@ -150,11 +157,10 @@ def advance(car, traffic, road, action):
     else:
         car[5] -= DT * 0.05 * car[5]
     if not grounded:
-        car[4] -= GRAVITY * DT
-        if action[3] > 0 and car[6] > 0:
-            car[4] += THRUST * DT
-            car[5] += DT * PUSH * (1 - car[5] / FASTEST)
-            car[6] = max(0.0, car[6] - FUEL_USE * DT)
+        car[4] += (THRUST * below - GRAVITY) * DT
+        used += FUEL_FLY * below
+    car[5] += DT * (PUSH * behind * max(0.0, 1 - car[5] / FASTEST) - STOP * front)
+    car[6] = min(1.0, max(0.0, car[6] + ((FUEL_BACK if grounded else 0.0) - used) * DT))
     car[5] = max(slowest, car[5])
     before = car[2]
     ahead = np.zeros(VEHICLES)
@@ -255,4 +261,4 @@ def beside(car, traffic, seen):
 # In a mirror, left becomes right: the lanes trade places, and two numbers change sign. So does the first output.
 MIRROR = np.array([3, 2, 1, 0, 7, 6, 5, 4, 8, 9, 10, 11, 12, 13, 14, 16, 15])
 SIGNS = np.array([1.0] * 8 + [-1, -1, 1, 1, 1, 1, 1, 1, 1])
-OUT_SIGNS = np.array([-1.0, 1, 1, 1])
+OUT_SIGNS = np.array([-1.0, 1, 1, 1, 1, -1, 1])

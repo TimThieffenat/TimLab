@@ -3,6 +3,7 @@ import test from 'node:test';
 
 globalThis.document ??= { documentElement: null };
 globalThis.getComputedStyle ??= () => ({ getPropertyValue: () => '#888' });
+globalThis.matchMedia ??= () => ({ matches: false });
 const { mountains } = await import('../src/demos/sky.js');
 
 test('the mountains are the same at both ends, so that copies meet, and always the same', () => {

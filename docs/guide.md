@@ -244,9 +244,11 @@ python train_highway_eye.py 0 320000                              # the CNN: abo
 python train_highway.py 0 600                                     # the GRU: about 30 minutes
 python highway_together.py eye.json driver.npz mistakes.npy       # both together: the real score, and the mistakes of the CNN
 python train_highway.py 1 220 driver.npz mistakes.npy             # it learns to live with them
-python publish_highway.py 820 eye.json driver.npz                 # one stage for the website, with its score
+python publish_highway.py 1980 eye.json driver.npz                 # one stage for the website, with its score
 python test_highway.py
 ```
+
+The GRU has 7 decisions: steer, gas, jump, and the thrusters below, behind, on the sides and in front. The distances are measured by `highway_together.py`, on 64 runs. When a rule changes, the old stages have to be measured and published again. The curve of the page comes from `site/src/data/history/highway.json`.
 
 The networks go to `workshop/history/highway/`, and the stages to `site/src/data/highway/`, listed in `site/src/demos/highway/stages.js`. `game.js`, `camera.js` and `driver.js` of the site are copies of `games/highway.py`, `games/highway_camera.py`, `think()` in `train_highway.py` and `lanes()` in `train_highway_eye.py`: a change in one must go into the other. `test_highway.py` writes the games checked by `site/tests/highway.test.js`. After a new training, check the numbers quoted in `site/src/content/making/highway/`, `site/src/content/projects/highway.md` and their French versions.
 
@@ -279,7 +281,7 @@ Create `workshop/games/<game>.py`, modeled on `snake.py`. `train.py` is the same
   - `step(action)`, which plays a move and returns the reward;
   - `action_for_key(key)` and `cells()`, to play in the window. Positions in `cells()` can be fractions.
 
-The 3D engine of the website is `site/src/demos/scene.js`, shared by the games and the home page: the comment at the top shows how to use it. Each game has its own drawing in `view.js`. The screen of a win is the same for all of them: `Victory.astro` next to the canvas, and `victory.js`, whose first comment shows how to use it.
+The 3D engine of the website is `site/src/demos/scene.js`, shared by the games and the home page: the comment at the top shows how to use it. Each game has its own drawing in `view.js`. The screen of a win is the same for all of them: `Victory.astro` next to the canvas, and `victory.js`, whose first comment shows how to use it. `page.js` holds what the pages share, such as the Pause button, and `ink.js` the colors for flat drawings, such as the networks. For a new training, `workshop/trainings.py` runs several of them at once and writes the files of the website.
 
 Checkpoints published in `site/src/data/pong/` and `site/src/data/racer/` (10 at most) become opponents in these games by themselves.
 

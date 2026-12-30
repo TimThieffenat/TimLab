@@ -3,6 +3,7 @@ import test from 'node:test';
 
 globalThis.document ??= { documentElement: null };
 globalThis.getComputedStyle ??= () => ({ getPropertyValue: () => '#000' });
+globalThis.matchMedia ??= () => ({ matches: false });
 const { ground } = await import('../src/home/scenes/mountains.js');
 const { Search, WIDTH } = await import('../src/home/scenes/search.js');
 

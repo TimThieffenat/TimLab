@@ -8,17 +8,11 @@
 // flap: only when it flies, how high its wings are, in radians: 0 along the body, 1.5 straight out. The feet fold under it.
 // owl.neck is the head alone, with its neck. owl.spin() turns its head all the way around, as owls almost can.
 import { BoxGeometry, CapsuleGeometry, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Group, LatheGeometry, MathUtils, Mesh, Shape, SphereGeometry, TorusGeometry, Vector2 } from 'three';
+import { solid } from '../parts.js';
 import { color, metal, neon, paint } from '../scene.js';
 
 const SPIN = 1100; // ms for the head to go all the way around
 const BLINK = 170; // ms
-
-function solid(geometry, material, x = 0, y = 0, z = 0) {
-  const mesh = new Mesh(geometry, material);
-  mesh.position.set(x, y, z);
-  mesh.castShadow = mesh.receiveShadow = true;
-  return mesh;
-}
 
 // A flat feather that hangs from its top: wide, then round at the end.
 function feather(wide, long, thick) {
@@ -31,8 +25,8 @@ function feather(wide, long, thick) {
 }
 
 // Half the width of the body at each height.
-const OUTLINE = [[0, 0.1], [0.13, 0.105], [0.215, 0.17], [0.262, 0.28], [0.27, 0.38], [0.25, 0.5], [0.205, 0.6], [0.13, 0.655], [0, 0.66]];
-function widthAt(y) {
+export const OUTLINE = [[0, 0.1], [0.13, 0.105], [0.215, 0.17], [0.262, 0.28], [0.27, 0.38], [0.25, 0.5], [0.205, 0.6], [0.13, 0.655], [0, 0.66]];
+export function widthAt(y) {
   const n = OUTLINE.findIndex(([, high]) => high > y);
   const [[a, low], [b, high]] = [OUTLINE[n - 1], OUTLINE[n]];
   return MathUtils.mapLinear(y, low, high, a, b);

@@ -11,6 +11,7 @@
 // A click on a layer or on a neuron goes closer: a layer shows the weights and the value of each of its neurons, a neuron
 // shows what it hears, what it makes of it, and who listens. network-layout.js says where everything goes.
 import { number, t } from '../translate.js';
+import { glow, inks, mix, shades } from './ink.js';
 import { heightFor, layerView, neuronView, whole } from './network-layout.js';
 import { predict } from './neurotrain.js';
 
@@ -36,17 +37,14 @@ const zeros = (weights) => weights.map((layer) => layer.map((row) => row.map(() 
 const largest = (rows) => Math.max(1e-6, ...rows.flat().map(Math.abs));
 
 export function createNetworkView(canvas, model, labels) {
-  const css = getComputedStyle(document.documentElement);
-  const [sun, green, white, mist, back, night] = ['--sun', '--green', '--apple', '--mist', '--ink', '--night'].map((name) => css.getPropertyValue(name).trim());
-  const [text, display] = ['--text', '--display'].map((name) => css.getPropertyValue(name).trim());
-  const mix = (a, b, share) => `color-mix(in oklab, ${b} ${Math.round(share * 100)}%, ${a})`;
-  const shades = (color) => Array.from({ length: SHADES + 1 }, (_, n) => color(n / SHADES));
+  const [sun, green, white, mist, back, night] = inks('--sun', '--green', '--apple', '--mist', '--ink', '--night');
+  const [text, display] = inks('--text', '--display');
   const dark = mix(back, night, 0.8);
   // From nothing to a lot: green for more than zero, white for less, as in Digits.
   const tint = {
-    neuron: [shades((v) => (v < 0.6 ? mix(night, green, v / 0.6) : mix(green, sun, (v - 0.6) / 0.4))), shades((v) => mix(night, mist, v))],
-    side: [shades((v) => mix(back, green, 0.25 + 0.4 * v)), shades((v) => mix(back, mist, 0.2 + 0.4 * v))],
-    link: [shades((v) => mix(dark, sun, v)), shades((v) => mix(dark, mist, 0.8 * v))],
+    neuron: [glow(SHADES, night, green, sun), shades(SHADES, (v) => mix(night, mist, v))],
+    side: [shades(SHADES, (v) => mix(back, green, 0.25 + 0.4 * v)), shades(SHADES, (v) => mix(back, mist, 0.2 + 0.4 * v))],
+    link: [shades(SHADES, (v) => mix(dark, sun, v)), shades(SHADES, (v) => mix(dark, mist, 0.8 * v))],
   };
   const shade = (kind, value) => tint[kind][value < 0 ? 1 : 0][Math.round(SHADES * Math.min(1, Math.abs(value)))];
   const plain = (value) => `${value <= -0.005 ? '−' : ''}${number(Math.abs(value), 2)}`;

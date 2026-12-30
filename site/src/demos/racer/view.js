@@ -1,15 +1,12 @@
 // Draws Racer in 3D. The rules are in game.js: nothing here changes them.
 import { t } from '../../translate.js';
-import {
-  BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide,
-  Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, NormalBlending,
-  Object3D, PlaneGeometry, Shape, ShapeGeometry, SpotLight, Sprite, SpriteMaterial, Vector2,
-} from 'three';
+import { calm } from '../../calm.js';
+import { BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, NormalBlending, Object3D, PlaneGeometry, Shape, ShapeGeometry, SpotLight, Sprite, SpriteMaterial, Vector2 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { color, createSparks, createStage, drawnTexture, floatingLights, glow, grain, metal, neon, paint } from '../scene.js';
+import { discard, merged, plant } from '../parts.js';
+import { color, createSparks, createStage, drawnTexture, floatingLights, glow, grain, lettering, metal, neon, paint, worn } from '../scene.js';
 import { stone, stones } from '../rocks.js';
-import { blades, breeze, bush, feet, foliage, lawn, oak, patches, pine, tuft } from '../trees.js';
+import { blades, breeze, bush, feet, foliage, lawn, leaf, oak, patches, pine, tuft } from '../trees.js';
 import { buildCar } from './car.js';
 import { oval, ROAD, SIZE } from './game.js';
 
@@ -81,18 +78,16 @@ function band(points, left, right, height, pick, { fade, map } = {}) {
 // Dark pillars with a line of light, as in the tombs of old machines.
 function monoliths(spots) {
   const group = new Group();
-  const lamps = mergeGeometries([new BoxGeometry(0.035, 0.6, 0.02).rotateX(-0.088).translate(0, 0.42, 0.11), new BoxGeometry(0.09, 0.03, 0.09).translate(0, 0.81, 0)]);
-  const pillars = new InstancedMesh(new CylinderGeometry(0.1, 0.2, 0.8, 4).rotateY(Math.PI / 4).translate(0, 0.4, 0), metal(color('--night'), { flatShading: true }), spots.length);
-  const strips = new InstancedMesh(lamps, neon(color('--sun'), 2.2), spots.length);
-  pillars.castShadow = pillars.receiveShadow = true;
-  const place = new Matrix4();
-  spots.forEach(([x, z], n) => {
-    for (const mesh of [pillars, strips]) mesh.setMatrixAt(n, place.makeTranslation(x + 0.5, 0, z + 0.5));
+  const lamps = merged([new BoxGeometry(0.035, 0.6, 0.02).rotateX(-0.088).translate(0, 0.42, 0.11), new BoxGeometry(0.09, 0.03, 0.09).translate(0, 0.81, 0)]);
+  const places = spots.map(([x, z]) => ({ x: x + 0.5, z: z + 0.5 }));
+  for (const { x, z } of places) {
     const light = glow(color('--sun'), 1.5, 0.45);
-    light.position.set(x + 0.5, 0.6, z + 0.6);
+    light.position.set(x, 0.6, z + 0.1);
     group.add(light);
-  });
-  return group.add(pillars, strips);
+  }
+  plant(group, new CylinderGeometry(0.1, 0.2, 0.8, 4).rotateY(Math.PI / 4).translate(0, 0.4, 0), metal(color('--night'), { flatShading: true }), places, { shadow: true });
+  plant(group, lamps, neon(color('--sun'), 2.2), places);
+  return group;
 }
 
 function box(width, height, depth, material, x, y, z) {
@@ -134,7 +129,7 @@ function painted(name, width, depth, drawing, { bright = false } = {}) {
 const css = (name) => `#${color(name).getHexString()}`;
 const word = (text) => (ctx) => {
   ctx.fillStyle = css('--mist');
-  ctx.font = `800 100px ${getComputedStyle(document.documentElement).getPropertyValue('--display')}`;
+  ctx.font = lettering(100);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.setTransform(1, 0, 0, 2.6, 0, 0); // long letters, like on real tracks
@@ -163,7 +158,7 @@ function platform() {
 // A beam over the road, on two pillars.
 function arch(x, top) {
   const group = new Group();
-  const post = metal(color('--night').lerp(color('--steel'), 0.35));
+  const post = worn(metal(color('--night').lerp(color('--steel'), 0.35)), 0.6);
   for (const side of [-1, 1]) {
     group.add(
       box(0.12, 0.05, 0.12, post, 0, 0.03, side * (ROAD + 0.07)),
@@ -237,7 +232,6 @@ export function createRacerView(canvas) {
   sun.intensity *= 2;
   sun.position.set(SIZE / 2 - 9, 10, SIZE / 2 - 6);
   sky.intensity *= 0.8;
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const ground = lawn(60, 60, 2.2);
   ground.position.set(SIZE / 2, 0, SIZE / 2);
@@ -307,14 +301,7 @@ export function createRacerView(canvas) {
 
   // One car per rival, given as { number, shade }: shade goes from 0, dark, to 1, light.
   function setRivals(rivals) {
-    for (const { car } of others) {
-      scene.remove(car);
-      car.traverse((part) => {
-        part.geometry?.dispose();
-        if (part.isSprite) part.material.map.dispose();
-        part.material?.dispose();
-      });
-    }
+    for (const { car } of others) discard(car);
     others = rivals.map(({ number, shade }) => {
       const built = buildCar(rivalColor(shade));
       const label = new Sprite(new SpriteMaterial({ map: numberTexture(number), depthTest: false }));
@@ -354,12 +341,7 @@ export function createRacerView(canvas) {
 
   let scenery = new Group();
   function setTrack(track) {
-    scenery.traverse((part) => {
-      part.geometry?.dispose();
-      part.material?.dispose(); // not its texture: the next track has the same
-      if (part.isInstancedMesh) part.dispose();
-    });
-    scene.remove(scenery);
+    discard(scenery, { maps: false }); // the next track has the same ones
     scenery = new Group();
     scene.add(scenery);
 
@@ -417,21 +399,8 @@ export function createRacerView(canvas) {
       Array.from({ length: Math.floor(Math.random() * (count + 1)) }, () => (
         [x + 0.15 + Math.random() * 0.7, y + 0.15 + Math.random() * 0.7, lowest + Math.random() * spread]
       )));
-    const [from, to] = [0.25, 0.65].map((share) => color('--night').lerp(color('--green'), share));
-    const gray = color('--sky');
-    const crop = (geometry, material, spots, { shade = () => from.clone().lerp(to, Math.random()).lerp(gray, Math.random() * 0.07), shadow = true, height = 0 } = {}) => {
-      const mesh = new InstancedMesh(geometry, material, spots.length);
-      spots.forEach(([x, z, scale], n) => {
-        pose.rotation.set(0, x * 40, 0);
-        pose.scale.setScalar(scale);
-        pose.position.set(x, height * scale, z);
-        pose.updateMatrix();
-        mesh.setMatrixAt(n, pose.matrix);
-        mesh.setColorAt(n, shade());
-      });
-      mesh.castShadow = shadow;
-      mesh.receiveShadow = true;
-      scenery.add(mesh);
+    const crop = (geometry, material, spots, { shade = () => leaf(0.4), shadow = true } = {}) => {
+      plant(scenery, geometry, material, spots.map(([x, z, size]) => ({ x, z, size, turn: x * 40, shade: shade() })), { shadow });
     };
     const trees = scatter(2, 0.6, 0.7);
     // Woods of pines, with rounder trees between them.
@@ -442,8 +411,7 @@ export function createRacerView(canvas) {
     crop(stones(), stone(), scatter(1, 0.14, 0.26), { shade: () => color('--night').lerp(color('--steel'), 0.3 + Math.random() * 0.4) });
     // Grass grows in patches, like the greener spots of the ground. Bushes and grass cast no shadow: too small to miss it.
     const thick = ([x, z]) => patches((x - SIZE / 2) / 2.2, (z - SIZE / 2) / 2.2) > Math.random() * 0.8;
-    const fresh = color('--night').lerp(color('--green'), 0.75);
-    crop(tuft(), blades(0.25), scatter(44, 0.09, 0.09).filter((spot) => spot[0] > left - 3 && spot[0] < right + 3 && spot[1] > top - 3 && spot[1] < bottom + 3 && thick(spot)), { shadow: false, shade: () => to.clone().lerp(fresh, Math.random()) });
+    crop(tuft(), blades(0.25), scatter(44, 0.09, 0.09).filter((spot) => spot[0] > left - 3 && spot[0] < right + 3 && spot[1] > top - 3 && spot[1] < bottom + 3 && thick(spot)), { shadow: false, shade: () => leaf(0.1) });
     scenery.add(feet(trees, false));
     clearMarks();
   }

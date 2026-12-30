@@ -8,20 +8,20 @@ In site/src/data/: mazes/<size>-<n>.json for each maze, history/maze/<size>.json
 that the website must find again.
 """
 
-import json
 import multiprocessing
 import os
 import random
 import time
 
+from trainings import SITE, write  # first: it gives one core to each training
+
 import numpy as np
 
-from brain import ROOT
+import brain  # noqa: F401  makes NeuroTrain importable
 from games.maze import draw_maze
 
 from Reinforcement.q_learning import QLearning  # from NeuroTrain, which brain makes importable
 
-SITE = ROOT.parent / "site"
 SIZES = [8, 12, 16]
 MAZES = 3  # for each size
 TRIES = 8  # trainings for each maze
@@ -79,11 +79,6 @@ def best_training(job):
     moves, history, tables = min(good, key=lambda result: len(result[0]))
     print(f"{size}-{number}: shortest way {shortest}, found by {len(good)} of {TRIES}, {len(moves)} moves, first game {history[0]['steps']}", flush=True)
     return {"size": size, "shortest": shortest, "open": ["".join(map(str, sorted(sides))) for sides in maze.open], "count": len(moves), "moves": pack(moves)}, history, tables
-
-
-def write(path, content):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(content), encoding="utf-8")
 
 
 if __name__ == "__main__":

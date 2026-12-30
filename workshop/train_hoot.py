@@ -7,21 +7,17 @@ sometimes wrong or not sure. In site/src/data/: hoot/ gets the animals, the ques
 how often it guesses right with 1 to 16 trees. In site/tests/: games that the website must play in the same way.
 """
 
-import json
-import os
 from concurrent.futures import ProcessPoolExecutor
 
-for library in ("OPENBLAS", "MKL", "OMP"):
-    os.environ.setdefault(f"{library}_NUM_THREADS", "1")  # one core for each training
+from trainings import SITE, write  # first: it gives one core to each training
 
-import numpy as np  # noqa: E402
+import numpy as np
 
-from brain import ROOT, Tensor  # noqa: E402
-from games.animals import ANIMALS, QUESTIONS, TABLE  # noqa: E402
+from brain import Tensor
+from games.animals import ANIMALS, QUESTIONS, TABLE
 
-from Tree.random_forest import RandomForestClassifier  # noqa: E402  from NeuroTrain, which brain makes importable
+from Tree.random_forest import RandomForestClassifier  # from NeuroTrain, which brain makes importable
 
-SITE = ROOT.parent / "site"
 TREES = 16
 VISITORS = 60  # for each animal, in the training
 WRONG = UNSURE = 0.05  # share of the answers
@@ -121,8 +117,36 @@ def flatten(root, seen):
     return tree
 
 
-class Reader:
-    """Plays many games at once with a few trees.
+class Player:
+    """Plays many games at once. Its read() gives the votes for each animal, and what each question tells."""
+
+    sure = SURE
+
+    def play(self, answers):
+        """Returns the guess of each game, and the questions asked, in order, -1 after the last one."""
+        known = np.full(answers.shape, np.nan)
+        asked = np.full((len(answers), MOST), -1)
+        for turn in range(MOST):
+            votes, told = self.read(known)
+            going = np.flatnonzero((votes.max(axis=1) < self.sure) & (told.max(axis=1) > 1e-9))
+            if not len(going):
+                break
+            asked[going, turn] = told[going].argmax(axis=1)
+            known[going, asked[going, turn]] = answers[going, asked[going, turn]]
+        return self.read(known)[0].argmax(axis=1), asked
+
+    def record(self, answers):
+        """The games of these visitors, for the tests of the website."""
+        guesses, asked = self.play(answers)
+        votes = self.read(answers)[0]
+        return [
+            {"answers": answers[n].tolist(), "asked": asked[n][asked[n] >= 0].tolist(), "guess": int(guesses[n]), "votes": np.round(votes[n], 6).tolist()}
+            for n in range(len(answers))
+        ]
+
+
+class Reader(Player):
+    """Reads a few trees.
 
     A visitor starts at the foot of each tree. Where a question is not asked yet, they go both ways at once, in the same
     shares as in the training. The next question is the one that tells the trees the most.
@@ -158,41 +182,23 @@ class Reader:
         told[useless(known)] = 0
         return here[self.leaves].T @ self.votes, told
 
-    def play(self, answers):
-        """Returns the guess of each game, and the questions asked, in order, -1 after the last one."""
-        known = np.full(answers.shape, np.nan)
-        asked = np.full((len(answers), MOST), -1)
-        for turn in range(MOST):
-            votes, told = self.read(known)
-            going = np.flatnonzero((votes.max(axis=1) < SURE) & (told.max(axis=1) > 1e-9))
-            if not len(going):
-                break
-            asked[going, turn] = told[going].argmax(axis=1)
-            known[going, asked[going, turn]] = answers[going, asked[going, turn]]
-        return self.read(known)[0].argmax(axis=1), asked
 
-
-def exam(trees, seed, times=3, **slips):
+def exam(reader, seed, times=3, **slips):
     """Share of good guesses with new visitors, and questions they get."""
     animals = np.repeat(np.arange(len(ANIMALS)), times)
-    guesses, asked = Reader(trees).play(visitors(animals, np.random.default_rng(seed), **slips))
+    guesses, asked = reader.play(visitors(animals, np.random.default_rng(seed), **slips))
     return float(np.mean(guesses == animals)), float((asked >= 0).sum(axis=1).mean())
 
 
 def train(seed):
     trees = grow(seed)
-    return trees, exam(trees, 1000)[0]
+    return trees, exam(Reader(trees), 1000)[0]
 
 
 def curve(job):
     trees, count = job
-    results = [exam(trees[:count], 2000, times=8, wrong=wrong, unsure=UNSURE) for wrong in (0, 0.05, 0.1)]
+    results = [exam(Reader(trees[:count]), 2000, times=8, wrong=wrong) for wrong in (0, 0.05, 0.1)]
     return {"trees": count, "right": [round(100 * right, 1) for right, _ in results], "asked": [round(asked, 1) for _, asked in results]}
-
-
-def write(path, value):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 
 def main():
@@ -218,15 +224,7 @@ def main():
 
     animals = np.random.default_rng(5).integers(0, len(ANIMALS), 12)
     answers = visitors(animals, np.random.default_rng(6))
-    games = []
-    for count in (1, 4, 16):
-        reader = Reader(trees[:count])
-        guesses, asked = reader.play(answers)
-        full = reader.read(answers)[0]
-        for n in range(len(animals)):
-            games.append({"trees": count, "answers": answers[n].tolist(), "asked": asked[n][asked[n] >= 0].tolist(),
-                          "guess": int(guesses[n]), "votes": np.round(full[n], 6).tolist()})
-    write(SITE / "tests/hoot-games.json", games)
+    write(SITE / "tests/hoot-games.json", [{"trees": count, **game} for count in (1, 4, 16) for game in Reader(trees[:count]).record(answers)])
 
 
 if __name__ == "__main__":

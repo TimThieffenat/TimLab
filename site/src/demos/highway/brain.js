@@ -11,7 +11,7 @@ import { LANES } from './game.js';
 const PAST = 60; // steps of memory on screen: three seconds
 const SENSES = ['Place across the road', 'Speed sideways', 'Speed', 'Height', 'Speed upward', 'Energy left', 'Ready to jump', 'Beside, on the left', 'Beside, on the right'];
 export const INPUTS = [...Array.from({ length: LANES }, (_, n) => ['Lane {n}: how close', n + 1]), ...Array.from({ length: LANES }, (_, n) => ['Lane {n}: a truck?', n + 1]), ...SENSES.map((name) => [name])];
-export const ACTIONS = ['Steer', 'Gas or brake', 'Jump', 'Thrusters'];
+export const ACTIONS = ['Steer', 'Gas or brake', 'Jump', 'Thrusters below', 'Thrusters behind', 'Thrusters on the sides', 'Thrusters in front'];
 const HEAD = 30;
 
 export function createBrain(canvas, explain) {
@@ -50,10 +50,10 @@ export function createBrain(canvas, explain) {
     const bar = aside ? 46 : 36;
     const ends = aside ? 176 : right / 2 - 12;
     const inputs = { x: left + names, y: top, w: bar, row };
-    const outputs = aside ? { x: full - ends, y: top, w: ends, row: tall / 4 } : { x: 0, y: top + tall + HEAD + 20, w: ends, row: 84 }; // two by two on a phone
+    const outputs = aside ? { x: full - ends, y: top, w: ends, row: tall / 7 } : { x: 0, y: top + tall + HEAD + 20, w: ends, row: 84 }; // two by two on a phone
     const from = inputs.x + bar;
     const cells = aside ? { x: from + (outputs.x - from) * 0.24, y: top, h: tall, w: (outputs.x - from) * 0.56 } : { x: full - 64, y: top, h: tall, w: 64 };
-    const height = Math.max(second.y + 2 * (second.h + gap), aside ? top + tall + 24 : outputs.y + 2 * outputs.row) + 4;
+    const height = Math.max(second.y + 2 * (second.h + gap), aside ? top + tall + 24 : outputs.y + 4 * outputs.row) + 4;
     canvas.style.height = `${height}px`;
     Object.assign(canvas, { width: full * dense, height: height * dense });
     ctx.setTransform(dense, 0, 0, dense, 0, 0);
@@ -152,7 +152,7 @@ export function createBrain(canvas, explain) {
     const links = [];
     for (let c = 0; c < many; c++) {
       seen.forEach((value, n) => links.push({ kind: 'input', n, c, value: value * model.gates[2][c][n] }));
-      for (let a = 0; a < 4; a++) links.push({ kind: 'action', n: a, c, value: memory[c] * model.out[a][c] });
+      for (let a = 0; a < ACTIONS.length; a++) links.push({ kind: 'action', n: a, c, value: memory[c] * model.out[a][c] });
     }
     for (const kind of ['input', 'action']) {
       const wanted = links.filter((link) => link.kind === kind && (!pointed || (pointed.kind === 'cell' ? link.c === pointed.n : pointed.kind !== kind || link.n === pointed.n)));
@@ -192,10 +192,10 @@ export function createBrain(canvas, explain) {
     }
 
     // What it decides.
-    title(t('It decides'), outputs.x, outputs.y, outputs.w);
+    title(t('Its decisions'), outputs.x, outputs.y, outputs.w);
     thought.action.forEach((value, n) => {
       const [x, y] = [outputX(n), outputY(n)];
-      const on = n < 2 || value > 0;
+      const on = n === 5 ? Math.abs(value) > 0.15 : n < 2 || value > 0;
       write(t(ACTIONS[n]), x, y - 14, { weight: 700, shade: pointed?.kind === 'action' && pointed.n === n ? sun : mist, max: outputs.w });
       ctx.fillStyle = night;
       ctx.fillRect(x, y - 6, outputs.w, 16);
@@ -203,7 +203,7 @@ export function createBrain(canvas, explain) {
       ctx.fillRect(x + outputs.w / 2, y - 6, (outputs.w / 2) * value, 16);
       ctx.fillStyle = white;
       ctx.fillRect(x + outputs.w / 2 - 0.5, y - 8, 1, 20);
-      const words = [value < -0.15 ? 'to the left' : value > 0.15 ? 'to the right' : 'straight on', value < 0 ? 'brakes' : 'accelerates', value > 0 ? 'yes' : 'no', value > 0 ? 'on' : 'off'][n];
+      const words = n === 0 ? (value < -0.15 ? 'to the left' : value > 0.15 ? 'to the right' : 'straight on') : n === 1 ? (value < 0 ? 'brakes' : 'accelerates') : n === 2 ? (on ? 'yes' : 'no') : !on ? 'off' : n < 5 || n === 6 ? 'on' : value < 0 ? 'to the left' : 'to the right';
       write(t(words), x, y + 28, { shade: on ? mist : steel, max: outputs.w });
     });
     spots = [

@@ -16,7 +16,7 @@ from brain import NeuralNetwork, ROOT, Tensor, load_model, relu, save_model
 from Core.convolution import Conv2D
 from Core.loss import mse_loss
 from Core.optimizer import Adam
-from games.highway import EDGE, LANES, LONG, TALL, VEHICLES, advance, begin, truth
+from games.highway import ACTIONS, EDGE, LANES, LONG, TALL, VEHICLES, advance, begin, truth
 from games.highway_camera import COLUMNS, ROWS, picture, sheets
 
 HISTORY = ROOT / "history" / "highway"
@@ -25,6 +25,7 @@ CELL = 4
 DOWN, ACROSS = ROWS // CELL, COLUMNS // CELL
 FOUND, CLOSE, SIDE, TRUCK = 0, 1, 2, 3  # what it tells for each cell
 SURE = 0.5
+MOVES = ((-1.0, 1.0), (-0.3, 1.0), (-6.0, 1.0), (-4.0, 1.0), (-4.0, 1.0), (-0.7, 0.7), (-8.0, 1.0))  # for the pictures, from and to
 
 
 @njit
@@ -83,10 +84,11 @@ def examples(seeds, pictures, answers, cars, seen):
         car, traffic, road = np.zeros(8), np.zeros((VEHICLES, 8)), np.zeros(4)
         begin(car, traffic, road, seeds[n] + 1, np.random.uniform(0, 4000))
         car[0], car[5] = np.random.uniform(-EDGE, EDGE), np.random.uniform(5, 24)
-        action = np.zeros(4)
+        action = np.zeros(ACTIONS)
         for step in range(np.random.randint(30, 110)):
             if step % 12 == 0:
-                action[0], action[1], action[2], action[3] = np.random.uniform(-1, 1), np.random.uniform(-0.3, 1), np.random.uniform(-6, 1), np.random.uniform(-4, 1)
+                for move, (low, high) in enumerate(MOVES):
+                    action[move] = np.random.uniform(low, high)
             advance(car, traffic, road, action)
         who = np.zeros((ROWS, COLUMNS), np.int64)
         picture(car, traffic, pictures[n, 0], who)

@@ -6,7 +6,6 @@ import json
 import os
 import random
 import sys
-import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -21,7 +20,7 @@ from Core.activation import relu  # noqa: E402
 from Core.layer import Linear  # noqa: E402
 from Core.model import NeuralNetwork  # noqa: E402
 from Core.tensor import Tensor  # noqa: E402
-from Export.model_io import load_model, save_model  # noqa: E402
+from Export.model_io import load_model, model_from_dict, model_to_dict, save_model  # noqa: E402
 
 
 def load_game(name):
@@ -110,19 +109,21 @@ def checkpoints(name):
     return files
 
 
+def rounded(model):
+    """The model as the website reads it, with 4 decimals."""
+    payload = model_to_dict(model)
+    for layer in payload["layers"]:
+        for part in [layer, *(value for value in layer.values() if isinstance(value, dict))]:  # a GRU is made of six layers
+            for key in ("weight", "bias"):
+                if part.get(key) is not None:
+                    part[key] = np.round(np.array(part[key], dtype=float), 4).tolist()
+    return payload
+
+
 def save_checkpoint(path, model, **marks):
     """marks: what the website shows with it, at least games and score."""
-    with tempfile.TemporaryDirectory() as folder:
-        payload = json.loads(save_model(model, Path(folder) / "model.json").read_text("utf-8"))
-    for layer in payload["layers"]:
-        for key in ("weight", "bias"):
-            if key in layer:
-                layer[key] = np.round(layer[key], 4).tolist()
-    path.write_text(json.dumps({**marks, "model": payload}), encoding="utf-8")
+    path.write_text(json.dumps({**marks, "model": rounded(model)}), encoding="utf-8")
 
 
 def load_checkpoint(path):
-    with tempfile.TemporaryDirectory() as folder:
-        model = Path(folder) / "model.json"
-        model.write_text(json.dumps(json.loads(path.read_text("utf-8"))["model"]), encoding="utf-8")
-        return load_model(model)
+    return model_from_dict(json.loads(path.read_text("utf-8"))["model"])

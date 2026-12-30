@@ -342,6 +342,23 @@ export const measures = {
       },
     ];
   },
+  highway: ({ history }) => [
+    {
+      name: 'Distance before the crash',
+      xName: 'Generations',
+      unit: 'km',
+      digits: 2,
+      points: history.map(({ generation, km }) => [generation, km]),
+      raw: true,
+      text: 'How far it goes before the crash, on average, over 64 runs with both networks. The rules changed along the way, so every stage drove again under today’s rules, on the same roads. With only 64 runs, luck moves a point by about 0.1 km.',
+      moments: [
+        { at: 380, title: 'It learns to dodge', text: 'In 380 generations, it goes four times as far. It changes lanes in time and jumps over the rows of cars.' },
+        { at: 860, title: 'A long flat stretch', text: 'It was still learning at 150 km/h. At today’s 200 km/h, what it gains there hardly shows.' },
+        { at: 1480, title: 'The side thrusters pay off', text: 'The wheels no longer turn it in the air, so it learns to push itself aside with its thrusters.' },
+        { at: 1980, title: 'More training, same distance', text: 'It now trains at 200 km/h, but the last 500 generations add almost nothing. I kept the one that went the furthest over 192 runs.' },
+      ],
+    },
+  ],
   rocket: ({ history }) => [
     {
       name: 'Right answers',

@@ -4,6 +4,7 @@
 //   cockpit.draw(elapsed, { shake: 0.5, dark: 0.2, ...what pilot.update() takes });      dark: 0 on the ground, 1 in space
 import { CircleGeometry, Color, Group, Mesh, MeshBasicMaterial, SphereGeometry, TorusGeometry } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { calm } from '../../calm.js';
 import { color, createStage, metal, neon, paint } from '../scene.js';
 import { createPilot, HEAD } from './pilot.js';
 
@@ -15,7 +16,6 @@ export function createCockpit(canvas) {
   if (!stage) return null;
   const { scene, sun, look, render } = stage;
   sun.position.set(MIDDLE - 2.2, 3, MIDDLE + 5); // in front of him, a little to the side
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const [night, ink, gray, violet, rose] = ['--night', '--ink', '--steel', '--dusk', '--ember'].map(color);
 
   const cabin = new Group();

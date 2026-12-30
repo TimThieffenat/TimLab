@@ -1,12 +1,10 @@
 // Draws Pong in 3D, flat and seen from above. The rules are in game.js: nothing here changes them.
 // The floor is made of small tiles that heat up where the ball passes and cool down behind it. Hits send waves across them.
 import { t } from '../../translate.js';
-import {
-  AdditiveBlending, Color, InstancedBufferAttribute, InstancedMesh, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, PointLight,
-  RingGeometry, SphereGeometry,
-} from 'three';
+import { Color, InstancedBufferAttribute, InstancedMesh, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, PointLight, RingGeometry, SphereGeometry } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { color, createSparks, createStage, drawnTexture, glow, metal, neon, paint } from '../scene.js';
+import { calm } from '../../calm.js';
+import { color, createSparks, createStage, drawnTexture, glow, lettering, metal, neon, paint, ray } from '../scene.js';
 import { PADDLE, SIZE } from './game.js';
 
 const TILE = 1; // side of a tile
@@ -138,24 +136,22 @@ export function createPongView(canvas) {
   const embers = createSparks(scene, 130);
   const fire = [glow(white, 1, 0), glow(white, 1, 0)];
   const rings = [0, 130, 300].map((delay) => {
-    const mesh = add(new RingGeometry(0.94, 1, 96), new MeshBasicMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false }), 0, 0.03, 0);
+    const mesh = add(new RingGeometry(0.94, 1, 96), ray(), 0, 0.03, 0);
     mesh.rotation.x = -Math.PI / 2;
     return { mesh, delay };
   });
   const blastLight = lamp(white, 0, 30);
-  const word = add(new PlaneGeometry(6.4, 6.4), new MeshBasicMaterial({
+  const word = add(new PlaneGeometry(6.4, 6.4), ray({
     map: drawnTexture(512, (ctx) => {
       ctx.fillStyle = '#fff';
-      ctx.font = `800 170px ${getComputedStyle(document.documentElement).getPropertyValue('--display')}`;
+      ctx.font = lettering(170);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(t('GOAL'), 256, 256, 500);
     }),
-    transparent: true, blending: AdditiveBlending, depthWrite: false,
   }), 0, 0.04, 0);
   word.rotation.x = -Math.PI / 2;
   scene.add(...fire);
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let blast = { age: Infinity, side: 0, z: middle };
 
   function explode(side, z) {

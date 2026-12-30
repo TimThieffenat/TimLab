@@ -13,7 +13,7 @@
 // Scenes are drawn in 3D by a single renderer, then copied to the canvas of each one:
 // browsers limit how many 3D canvases a page can have.
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, DataUtils, DirectionalLight, DepthTexture, HalfFloatType, HemisphereLight, MathUtils, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial,
+  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, DataUtils, DirectionalLight, DepthTexture, Fog, HalfFloatType, HemisphereLight, MathUtils, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Points, PointsMaterial, RedFormat, RepeatWrapping, RGFormat, Scene, ShaderChunk, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, UniformsUtils, Vector2, Vector3, WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
@@ -23,14 +23,32 @@ import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js'
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { calm } from '../calm.js';
 
 const css = getComputedStyle(document.documentElement);
 export const color = (name) => new Color(css.getPropertyValue(name).trim());
+// The letters of the titles, to write on a texture: ctx.font = lettering(92).
+export const lettering = (size, weight = 800) => `${weight} ${size}px ${css.getPropertyValue('--display')}`;
 
 export const paint = (value, options) => new MeshStandardMaterial({ color: value, roughness: 0.75, ...options });
 export const metal = (value, options) => paint(value, { metalness: 0.7, roughness: 0.35, ...options });
 // Lit from the inside.
 export const neon = (value, power = 1.2) => paint(0x000000, { emissive: value, emissiveIntensity: power });
+// Light without a solid: it only adds to what is behind.
+export const ray = (options) => new MeshBasicMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false, ...options });
+
+// What is far away melts into the night, from near to far. For the scenes lit with dusk.
+export const haze = (near, far) => new Fog(color('--dusk').lerp(color('--ink'), 0.72), near, far);
+
+// The light of the sky in front of a scene lit with dusk, or the side we see would stay dark.
+export function fill(scene, power, from, to = [0, 0, 0]) {
+  const lamp = new DirectionalLight(color('--mist').lerp(color('--dusk'), 0.4), power);
+  lamp.position.set(...from);
+  lamp.target.position.set(...to);
+  scene.add(lamp, lamp.target);
+}
+// The light of every lamp outside: a little warmer than the night.
+export const lamplight = () => color('--mist').lerp(color('--ember'), 0.3);
 
 // A square picture made with 2D drawing.
 export function drawnTexture(size, drawing) {
@@ -176,7 +194,6 @@ export function createSparks(scene, count) {
 
 // Specks of light that float over a square of `size` tiles. Call the function it returns at every frame.
 export function floatingLights(scene, size, count, value, width, opacity = 0.5) {
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const seeds = Array.from({ length: count }, () => [Math.random() * size, 0.2 + Math.random() * 1.2, Math.random() * size, Math.random() * 7]);
   const places = new BufferAttribute(new Float32Array(count * 3), 3);
   const points = new Points(new BufferGeometry().setAttribute('position', places), new PointsMaterial({
@@ -185,7 +202,7 @@ export function floatingLights(scene, size, count, value, width, opacity = 0.5) 
   points.frustumCulled = false;
   scene.add(points);
   return () => {
-    const now = still ? 0 : performance.now() / 1000;
+    const now = calm ? 0 : performance.now() / 1000;
     seeds.forEach(([x, y, z, turn], n) => {
       places.setXYZ(n, x + Math.sin(now * 0.31 + turn) * 0.6, y + Math.sin(now * 0.7 + turn * 3) * 0.15, z + Math.cos(now * 0.23 + turn * 2) * 0.6);
     });
@@ -500,6 +517,7 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
     aim();
   }
 
+  const aimed = new Vector3();
   function aim() {
     const [x, z, width, tilt] = view;
     if (corners) corners.reach = width * 0.08;
@@ -508,6 +526,7 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
     const distance = width / 2 / camera.aspect / Math.tan(MathUtils.degToRad(camera.fov / 2));
     camera.position.set(x, distance * Math.cos(tilt), z + distance * Math.sin(tilt));
     camera.lookAt(x, 0, z);
+    aimed.copy(camera.position);
   }
 
   // Only what is brighter than white spills light.
@@ -598,7 +617,7 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
     if (Math.abs(camera.aspect - width / height) > 0.001) {
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
-      aim();
+      if (camera.position.equals(aimed)) aim(); // or the scene moves the camera by itself
     }
     // All scenes share the corner of one drawing area: giving it another size for each of them is slow.
     const area = renderer.domElement;

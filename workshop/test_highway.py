@@ -26,7 +26,7 @@ def games():
         first, moves = 400.0 * (seed - 1), []
         begin(car, traffic, road, seed * 7919, first)
         while len(moves) < 400 and (road[3] == 0 or len(moves) < 150):
-            moves.append([round(float(v), 2) for v in rng.uniform([-1, -0.4, -3, -1], [1, 1.5, 1, 1])] if len(moves) % 10 == 0 else moves[-1])
+            moves.append([round(float(v), 2) for v in rng.uniform([-1, -0.4, -3, -1, -1, -0.7, -3], [1, 1.5, 1, 1, 1, 0.7, 1])] if len(moves) % 10 == 0 else moves[-1])
             advance(car, traffic, road, np.array(moves[-1], float))
         picture(car, traffic, gray, np.zeros((ROWS, COLUMNS), np.int64))
         feel(car, seen)

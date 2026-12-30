@@ -48,9 +48,11 @@ const size = stages.at(-1)!.model.layers.flatMap(({ weight, bias }: any) => [wei
 </section>
 
 <script>
+  import { calm } from '../../calm.js';
   import { gameSounds } from '../../sounds.js';
   import { t } from '../../translate.js';
   import { createPortrait } from '../hoot/portrait.js';
+  import { turnOff, write } from '../page.js';
   import { watchVisible } from '../scene.js';
   import { createReader, shares } from './cnn.js';
   import { createWriter, ink, placing, prepared } from './pen.js';
@@ -73,7 +75,6 @@ const size = stages.at(-1)!.model.layers.flatMap(({ weight, bias }: any) => [wei
   const hoot = createPortrait(find<HTMLCanvasElement>('.hoot'), { head: true });
   const visible = watchVisible([canvas]);
   const sounds = gameSounds(root);
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let stage = Number(root.querySelector<HTMLInputElement>('[name=digits-stage]:checked')?.value ?? stages.length - 1); // the browser may remember a choice
   let read = createReader(stages[stage].model);
@@ -85,8 +86,6 @@ const size = stages.at(-1)!.model.layers.flatMap(({ weight, bias }: any) => [wei
   let quiet = 0; // the timer that closes the beak of Hoot
 
   let level = root.querySelector<HTMLInputElement>('[name=digits-back]:checked')?.value ?? 'off'; // how far back the answer is followed
-
-  const write = (element: Element, text: string) => { if (element.textContent !== text) element.textContent = text; };
 
   function act(mood: string) {
     if (!hoot || (mood !== 'talk' && hoot.mood === mood)) return;
@@ -176,10 +175,8 @@ const size = stages.at(-1)!.model.layers.flatMap(({ weight, bias }: any) => [wei
   for (const control of [find('[data-back]'), floor]) control.addEventListener('input', () => { follow(); look(); });
   follow();
 
-  if (!view) {
-    for (const control of root.querySelectorAll<HTMLButtonElement>('button, input')) control.disabled = true;
-    write(find('[data-help]'), t('This page needs 3D graphics, which this browser has turned off.'));
-  } else {
+  if (!view) turnOff(root, find('[data-help]'), 'This page needs 3D graphics, which this browser has turned off.');
+  else {
     view.setModel(stages[stage].model);
     if (calm) [strokes, writer] = [writer!.whole, null];
     look();

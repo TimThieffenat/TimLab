@@ -8,9 +8,10 @@
 //   view.draw(elapsed);                                once per frame
 //   view.place()                                       where the board is on the canvas: { left, top, right, bottom }, 0 to 1
 //   view.toBoard(x, y)                                 the point of the board under a point of the canvas
-import { BoxGeometry, DynamicDrawUsage, InstancedMesh, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
+import { BoxGeometry, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { color, createStage, drawnTexture, metal, paint } from '../scene.js';
+import { crowd } from '../parts.js';
+import { color, createStage, drawnTexture, lettering, metal, paint } from '../scene.js';
 import { shares } from './cnn.js';
 import { links } from './links.js';
 import { SIDE } from './pen.js';
@@ -61,27 +62,17 @@ export function createDigitsView(canvas, model) {
   function write(ctx, digit) {
     ctx.clearRect(0, 0, 128, 128);
     ctx.fillStyle = `#${mist.getHexString()}`;
-    ctx.font = `800 92px ${getComputedStyle(document.documentElement).getPropertyValue('--display')}`;
+    ctx.font = lettering(92);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(digit, 64, 70);
   }
 
   // Squares that rise and light up. Each one keeps its place: only its height and its color change.
-  function crowd(geometry, material, count, shadow) {
-    const mesh = new InstancedMesh(geometry.translate(0, 0.5, 0), material, count);
-    for (let n = 0; n < count; n++) mesh.setColorAt(n, night); // colors must exist before the first picture
-    mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-    mesh.instanceColor.setUsage(DynamicDrawUsage);
-    mesh.castShadow = shadow;
-    mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
-    scene.add(mesh);
-    return mesh;
-  }
-  const board = crowd(new RoundedBoxGeometry(0.94, 1, 0.94, 1, 0.06), metal(0xffffff, { metalness: 0.25, roughness: 0.5 }), BOARD, true);
-  const maps = crowd(new BoxGeometry(0.94, 1, 0.94), paint(0xffffff, { roughness: 0.7 }), KERNELS + few * FIRST ** 2 + many * SECOND ** 2 + DIGITS, false);
-  const wires = crowd(new BoxGeometry(1, 0.02, 1), new MeshBasicMaterial(), few * many + many * DIGITS, false);
+  const tiles = (geometry, material, count, shadow) => crowd(scene, geometry.translate(0, 0.5, 0), material, count, { shadow, tint: night });
+  const board = tiles(new RoundedBoxGeometry(0.94, 1, 0.94, 1, 0.06), metal(0xffffff, { metalness: 0.25, roughness: 0.5 }), BOARD, true);
+  const maps = tiles(new BoxGeometry(0.94, 1, 0.94), paint(0xffffff, { roughness: 0.7 }), KERNELS + few * FIRST ** 2 + many * SECOND ** 2 + DIGITS, false);
+  const wires = tiles(new BoxGeometry(1, 0.02, 1), new MeshBasicMaterial(), few * many + many * DIGITS, false);
   const names = Array.from({ length: DIGITS }, (_, digit) => {
     const map = drawnTexture(128, (ctx) => write(ctx, digit));
     document.fonts?.ready.then(() => { write(map.image.getContext('2d'), digit); map.needsUpdate = true; });

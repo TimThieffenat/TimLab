@@ -1,10 +1,12 @@
 // Draws Hoot in its forest at dusk. Each tree is a real one from forest.json: a branch for each answer, a bunch of leaves
 // for each end. What the answers exclude falls to the ground, and light climbs to what is left. With XGBoost, the small
 // trees of the animal that is ahead take their place.
-import { CylinderGeometry, DirectionalLight, Fog, Group, InstancedMesh, Mesh, Object3D, Vector3 } from 'three';
-import { color, createStage, overlays, paint } from '../scene.js';
+import { CylinderGeometry, Group, Mesh, Vector3 } from 'three';
+import { calm } from '../../calm.js';
+import { plant } from '../parts.js';
+import { color, createStage, fill, haze, lettering, overlays, paint } from '../scene.js';
 import { mountains, stars, sunset } from '../sky.js';
-import { blades, breeze, feet, foliage, lawn, pine, tuft } from '../trees.js';
+import { blades, breeze, feet, foliage, lawn, leaf, pine, tuft } from '../trees.js';
 import { createForest } from './forest3d.js';
 import { createOwl } from './owl.js';
 
@@ -29,46 +31,25 @@ const GROVE = [9, 8, 7, 6].flatMap((count, row) => Array.from({ length: count },
   return [[3.2, 5.2, 6, 6.6][row] + (n * [11.6, 9.2, 7.4, 6][row]) / (count - 1) + off, [-1.5, 3, 6.8, 10][row] + off, [3.9, 3.4, 3, 2.7][row] + 0.5 * off];
 }));
 
-function many(geometry, material, spots) {
-  const mesh = new InstancedMesh(geometry, material, spots.length);
-  const spot = new Object3D();
-  spots.forEach(([x, y, z, size, shade], n) => {
-    spot.position.set(x, y, z);
-    spot.scale.setScalar(size);
-    spot.rotation.y = n * 2.4;
-    spot.updateMatrix();
-    mesh.setMatrixAt(n, spot.matrix);
-    mesh.setColorAt(n, shade);
-  });
-  mesh.receiveShadow = true;
-  mesh.frustumCulled = false;
-  return mesh;
-}
-
 // treesOf(animal): its trees in XGBoost, for setCount('boost'). null without 3D support. label(tree) is what is written above a tree: { text, good }, or nothing.
 export function createHootView(canvas, trees, label, treesOf) {
   const stage = createStage(FIELD, 2048, { bloom: 0.4, daylight: 0.8, vignette: 0.3, dusk: 1 });
   if (!stage) return null;
   const { scene, sun, look, render } = stage;
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const [night, green, bright, mist, dusk] = ['--night', '--green', '--sun', '--mist', '--dusk'].map(color);
+  const [night, bright, mist] = ['--night', '--sun', '--mist'].map(color);
   const world = new Group();
   world.position.y = -EYE;
   scene.add(world);
-  scene.fog = new Fog(dusk.clone().lerp(color('--ink'), 0.72), 40, 120);
+  scene.fog = haze(40, 120);
   sun.intensity *= 1.5;
-  const front = new DirectionalLight(mist.clone().lerp(dusk, 0.35), 0.8); // or the side we see would stay dark
-  front.position.set(FIELD, 6, 26);
-  front.target.position.set(FIELD / 2, 0, FIELD / 2);
-  scene.add(front, front.target);
+  fill(scene, 0.8, [FIELD, 6, 26], [FIELD / 2, 0, FIELD / 2]);
 
-  world.add(lawn(70, 64, 3).translateX(FIELD / 2).translateZ(4));
-  const shade = (dark) => green.clone().lerp(night, dark + Math.random() * 0.3);
-  const woods = Array.from({ length: 46 }, (_, n) => [-14 + 44 * ((n + Math.random()) / 46), 0, -7 - 14 * Math.random(), 4 + 3.5 * Math.random(), shade(0.5)]);
+  world.add(lawn(110, 96, 3).translateX(FIELD / 2).translateZ(-12)); // up to the mountains
+  const woods = Array.from({ length: 46 }, (_, n) => ({ x: -14 + 44 * ((n + Math.random()) / 46), z: -7 - 14 * Math.random(), size: 4 + 3.5 * Math.random(), turn: n * 2.4, shade: leaf(0.45) }));
+  plant(world, pine(), foliage(0.03), woods);
+  plant(world, tuft(), blades(0.12), Array.from({ length: 700 }, (_, n) => ({ x: -2 + 20 * Math.random(), z: -4 + 19 * Math.random(), size: 0.12 + 0.2 * Math.random(), turn: n * 2.4, shade: leaf(0.15) })));
   world.add(
-    many(pine(), foliage(0.03), woods),
-    feet(woods.map(([x, , z, size]) => [x, z, size])),
-    many(tuft(), blades(0.12), Array.from({ length: 700 }, () => [-2 + 20 * Math.random(), 0, -4 + 19 * Math.random(), 0.12 + 0.2 * Math.random(), shade(0.15)])),
+    feet(woods.map(({ x, z, size }) => [x, z, size])),
     mountains({ period: 60, copies: 2, near: 38, far: 56, height: 8.5, seed: 5 }).translateX(FIELD / 2),
     stars(260, 90, 26, 58).translateX(FIELD / 2).translateY(8),
   );
@@ -111,14 +92,13 @@ export function createHootView(canvas, trees, label, treesOf) {
     grove.show(reading, asked);
   }
 
-  const letters = getComputedStyle(document.documentElement).getPropertyValue('--display');
   overlays.set(canvas, [(ctx, camera) => {
     const dot = canvas.width / canvas.clientWidth;
     const small = count === 16;
     if (count === 'boost') return;
     if (small && canvas.clientWidth < 520) return; // sixteen names would hide the trees of a phone
     const line = (small ? 13 : 19) * dot;
-    ctx.font = `700 ${line}px ${letters}`;
+    ctx.font = lettering(line, 700);
     ctx.textAlign = 'center';
     ctx.lineJoin = 'round';
     ctx.lineWidth = 4 * dot;

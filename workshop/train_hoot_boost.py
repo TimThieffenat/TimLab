@@ -11,12 +11,13 @@ exam, the same as in train_hoot.py. In site/tests/: games that the website must 
 import json
 from concurrent.futures import ProcessPoolExecutor
 
-from train_hoot import MOST, SITE, UNSURE, WRONG, useless, visitors, write  # first: it gives one core to each process
+from trainings import SITE, write  # first: it gives one core to each process
 
 import numpy as np
 
 from brain import Tensor
 from games.animals import ANIMALS, QUESTIONS, TABLE
+from train_hoot import MOST, UNSURE, WRONG, Player, exam, useless, visitors
 
 from Tree.xgboost import XGBoostClassifier  # from NeuroTrain, which brain makes importable
 
@@ -103,8 +104,10 @@ def grow(seed=0):
     return [[flatten(tree.root) for tree in turn] for turn in zip(*model.boosters_)]
 
 
-class Reader:
-    """Plays many games at once."""
+class Reader(Player):
+    """Reads the trees of every round."""
+
+    sure = SURE
 
     def __init__(self, trees):
         flat = [node for turn in trees for tree in turn for node in tree]
@@ -137,19 +140,6 @@ class Reader:
         told[useless(known)] = 0
         return chances, told
 
-    def play(self, answers):
-        """Returns the guess of each game, and the questions asked, in order, -1 after the last one."""
-        known = np.full(answers.shape, np.nan)
-        asked = np.full((len(answers), MOST), -1)
-        for turn in range(MOST):
-            chances, told = self.read(known)
-            going = np.flatnonzero((chances.max(axis=1) < SURE) & (told.max(axis=1) > 1e-9))
-            if not len(going):
-                break
-            asked[going, turn] = told[going].argmax(axis=1)
-            known[going, asked[going, turn]] = answers[going, asked[going, turn]]
-        return self.read(known)[0].argmax(axis=1), asked
-
 
 def load():
     """The Reader of the trees on the website."""
@@ -161,18 +151,17 @@ def load():
     return Reader([trees])
 
 
-def exam(job):
-    """The one of train_hoot.py: 8 new visitors for each animal."""
+def score(job):
+    """The exam of train_hoot.py: 8 new visitors for each animal."""
     trees, wrong = job
-    animals = np.repeat(np.arange(len(ANIMALS)), 8)
-    guesses, asked = Reader(trees).play(visitors(animals, np.random.default_rng(2000), wrong=wrong))
-    return round(100 * float(np.mean(guesses == animals)), 1), round(float((asked >= 0).sum(axis=1).mean()), 1)
+    right, asked = exam(Reader(trees), 2000, times=8, wrong=wrong)
+    return round(100 * right, 1), round(asked, 1)
 
 
 def main():
     trees = grow()
     with ProcessPoolExecutor() as pool:
-        right, asked = zip(*pool.map(exam, [(trees, wrong) for wrong in (0, 0.05, 0.1)]))
+        right, asked = zip(*pool.map(score, [(trees, wrong) for wrong in (0, 0.05, 0.1)]))
     print("Right:", right, "Questions:", asked)
     write(SITE / "src/data/hoot/boost.json", {
         "sure": SURE, "wrong": WRONG, "unsure": UNSURE, "right": right, "asked": asked,
@@ -182,13 +171,7 @@ def main():
 
     animals = np.random.default_rng(5).integers(0, len(ANIMALS), 24)
     answers = visitors(animals, np.random.default_rng(6))
-    reader = Reader(trees)
-    guesses, asked = reader.play(answers)
-    votes = reader.read(answers)[0]
-    write(SITE / "tests/hoot-boost-games.json", [
-        {"answers": answers[n].tolist(), "asked": asked[n][asked[n] >= 0].tolist(), "guess": int(guesses[n]), "votes": np.round(votes[n], 6).tolist()}
-        for n in range(len(animals))
-    ])
+    write(SITE / "tests/hoot-boost-games.json", Reader(trees).record(answers))
 
 
 if __name__ == "__main__":

@@ -78,6 +78,7 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
 </section>
 
 <script>
+  import { calm } from '../../calm.js';
   import { pickOf } from '../pick.js';
   import { number, t } from '../../translate.js';
   import { runClock } from '../clock.js';
@@ -86,6 +87,7 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
   import { showMarks } from '../marks.js';
   import { createNetworkView } from '../network.js';
   import { predict } from '../neurotrain.js';
+  import { createPause, turnOff } from '../page.js';
   import { watchVisible } from '../scene.js';
   import { createVictory } from '../victory.js';
   import { CLIMB, GO, Mover, PUT, ROOMS, STEP_MS, TAKE } from './game.js';
@@ -109,7 +111,6 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
   const root = document.querySelector<HTMLElement>('.mover')!;
   const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const canvas = find<HTMLCanvasElement>('.field');
-  const pause = find<HTMLButtonElement>('[data-pause]');
   const speed = pickOf(find('[data-speed]'));
   const status = find('[data-status]');
   const picked = (name: string) => find<HTMLInputElement>(`[name=${name}]:checked`).value; // the browser may remember a choice
@@ -134,7 +135,7 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
   let now: Look;
   let wait = 0; // ms before the next attempt
   let score = [0, 0];
-  let paused = !view || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pause = createPause(find('[data-pause]'), !view || calm);
 
   const look = (): Look => {
     const [x, y, z, vx, , vz] = game.slider;
@@ -227,11 +228,6 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
     tell();
   }
 
-  function setPaused(value: boolean) {
-    paused = value;
-    pause.textContent = paused ? t('Play') : t('Pause');
-  }
-
   // Another version of the game, or legs of another size.
   let asked = '';
   async function load() {
@@ -261,7 +257,6 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
     change();
   }
 
-  pause.addEventListener('click', () => setPaused(!paused));
   find('[data-again]').addEventListener('click', restart);
   root.addEventListener('change', ({ target }) => {
     const { name } = target as HTMLInputElement;
@@ -271,17 +266,14 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
   // A click, not a change: the room already chosen can be drawn again.
   for (const room of root.querySelectorAll('[name=room]')) room.addEventListener('click', change);
 
-  setPaused(paused);
   change();
   load();
-  if (!view) {
-    status.textContent = t('This game needs 3D graphics, which this browser has turned off.');
-    for (const control of root.querySelectorAll<HTMLButtonElement>('button, select, input')) control.disabled = true;
-  } else {
+  if (!view) turnOff(root, status);
+  else {
     const between = (a: number[], b: number[], share: number) => a.map((value, n) => value + (b[n] - value) * share);
     runClock({
       stepMs: STEP_MS,
-      isPlaying: () => visible.has(canvas) && !paused && !victory.open,
+      isPlaying: () => visible.has(canvas) && !pause.on && !victory.open,
       step,
       draw(progress, elapsed) {
         if (!visible.has(canvas)) return;
@@ -292,7 +284,7 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
           crates: now.crates.map((at, block) => ({ at: between(before.crates[block], at, share), cargo: block === 0 })),
           goal: game.button,
           pressed: game.won,
-          elapsed: paused ? 0 : elapsed,
+          elapsed: pause.on ? 0 : elapsed,
         });
       },
       speed: () => Number(speed.value),

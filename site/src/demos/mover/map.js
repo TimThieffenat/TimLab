@@ -1,9 +1,9 @@
 // The room seen from above, as the head marks it: each place it could go to, or put its block on, is as bright as its mark.
+import { inks } from '../ink.js';
 import { GO, PUT } from './game.js';
 
 export function drawMap(canvas, game, { errands, marks }) {
-  const css = getComputedStyle(document.documentElement);
-  const [bright, gray, white] = ['--sun', '--steel', '--apple'].map((name) => css.getPropertyValue(name).trim());
+  const [bright, gray, white] = inks('--sun', '--steel', '--apple');
   const side = Math.round(canvas.clientWidth * devicePixelRatio);
   if (!side) return;
   canvas.width = canvas.height = side;

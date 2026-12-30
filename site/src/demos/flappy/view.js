@@ -4,16 +4,15 @@
 //   view.setFlock(shades);                             a new flight; one shade per bird, from 0 (steel) to 1 (green)
 //   view.draw({ before, flock, progress, elapsed, leader, you });
 //   view.birdAt(event, flock);                         the bird under the pointer, or -1
-import {
-  AdditiveBlending, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Euler, ExtrudeGeometry, Float32BufferAttribute, Fog, Group,
-  InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, Object3D, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector2, Vector3,
-} from 'three';
+import { BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, DynamicDrawUsage, Euler, ExtrudeGeometry, Float32BufferAttribute, Group, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector2, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { color, createStage, glow, metal, neon, paint, worn } from '../scene.js';
+import { calm } from '../../calm.js';
+import { OUTLINE, widthAt } from '../hoot/owl.js';
+import { crowd, merged, plant } from '../parts.js';
+import { color, createStage, fill, glow, haze, metal, neon, paint, ray, worn } from '../scene.js';
 import { moon } from '../moon.js';
 import { mountains, stars, sunset } from '../sky.js';
-import { blades, breeze, bush, feet, foliage, lawn, oak, pine, tuft } from '../trees.js';
+import { blades, breeze, bush, feet, foliage, lawn, leaf, oak, pine, tuft } from '../trees.js';
 import { GATE, HEIGHT, MAX_FALL } from './game.js';
 
 const SIZE = 16; // of the stage: only sets how far its lights and shadows reach
@@ -53,22 +52,13 @@ function feather(wide, long, thick, bevelEnabled = true) {
   return new ExtrudeGeometry(shape, { depth: thick, bevelEnabled, bevelSize: thick * 0.5, bevelThickness: thick * 0.5, bevelSegments: 1, curveSegments: bevelEnabled ? 4 : 3 });
 }
 
-const join = (list) => mergeGeometries(list.map((geometry) => {
-  const flat = geometry.index ? geometry.toNonIndexed() : geometry;
-  return flat.deleteAttribute('uv');
-}));
+const join = (list) => merged(list).deleteAttribute('uv');
 
 // Pieces of Hoot, the robot owl of demos/hoot/owl.js, in flight toward x: the same shapes, but far fewer triangles, as each
 // one is drawn once for the whole flock. gaze is how far the head turns to its right, in radians.
 export function pieces(gaze = 0) {
   // Made like Hoot, looking along z, then turned.
   const ahead = (list) => join(list).rotateY(Math.PI / 2).scale(SCALE, SCALE, SCALE);
-  const outline = [[0, 0.1], [0.13, 0.105], [0.215, 0.17], [0.262, 0.28], [0.27, 0.38], [0.25, 0.5], [0.205, 0.6], [0.13, 0.655], [0, 0.66]];
-  const widthAt = (y) => {
-    const n = outline.findIndex(([, high]) => high > y);
-    const [[a, low], [b, high]] = [outline[n - 1], outline[n]];
-    return mix(a, b, (y - low) / (high - low));
-  };
   const lean = (geometry) => geometry.translate(0, -0.38, 0).rotateX(LEAN);
   const turned = (geometry) => geometry.rotateY(-gaze).translate(0, 0.29, 0.29);
   const both = (make) => [1, -1].flatMap(make);
@@ -100,7 +90,7 @@ export function pieces(gaze = 0) {
     even(turned(new ConeGeometry(0.056, 0.2, 5).scale(1, 1, 0.5).rotateX(-0.12).rotateZ(-side * 0.42).translate(side * 0.185, 0.2, 0.005)), 1),
   ]);
   const body = ahead([
-    even(lean(new LatheGeometry(outline.map(([x, y]) => new Vector2(x, y)), 24)), 1),
+    even(lean(new LatheGeometry(OUTLINE.map(([x, y]) => new Vector2(x, y)), 24)), 1),
     even(turned(new SphereGeometry(0.225, 20, 14).scale(1.12, 0.85, 0.92)), 1),
     ...breast, ...tail, ...face,
   ]);
@@ -155,33 +145,18 @@ export function buildBird(shade) {
 // The forest below. Everything comes back every REPEAT, so it never ends.
 function buildForest() {
   const group = new Group();
-  const night = color('--night');
-  const green = color('--green');
-  const gray = color('--sky');
   const trees = [];
   const ground = lawn(5 * REPEAT, 44, 4, REPEAT);
   ground.position.z = -16;
   group.add(ground);
-  const many = (geometry, material, count, near, far, size, dark) => {
-    const mesh = new InstancedMesh(geometry, material, count * 5);
-    const spot = new Object3D();
-    for (let n = 0; n < count; n++) {
+  const many = (geometry, material, count, near, far, high, dark) => {
+    const spots = Array.from({ length: count }, (_, n) => {
       const x = ((n + Math.random()) / count) * REPEAT;
-      spot.position.z = mix(near, far, Math.random());
-      spot.scale.setScalar(size * (0.75 + Math.random() * 0.5));
-      spot.rotation.y = Math.random() * 7;
-      const shade = green.clone().lerp(night, dark + Math.random() * 0.3).lerp(gray, Math.random() * 0.12);
-      for (let copy = 0; copy < 5; copy++) {
-        spot.position.x = x + (copy - 2.5) * REPEAT;
-        spot.updateMatrix();
-        mesh.setMatrixAt(n * 5 + copy, spot.matrix);
-        mesh.setColorAt(n * 5 + copy, shade);
-        if (size > 1) trees.push([spot.position.x, spot.position.z, spot.scale.x]);
-      }
-    }
-    mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
-    group.add(mesh);
+      const spot = { z: mix(near, far, Math.random()), size: high * (0.75 + Math.random() * 0.5), turn: Math.random() * 7, shade: leaf(dark) };
+      return [-2.5, -1.5, -0.5, 0.5, 1.5].map((copy) => ({ ...spot, x: x + copy * REPEAT }));
+    }).flat();
+    plant(group, geometry, material, spots);
+    if (high > 1) trees.push(...spots.map(({ x, z, size }) => [x, z, size]));
   };
   many(pine(), foliage(0.03), 16, -9, -36, 5.5, 0.5);
   many(pine(), foliage(0.03), 5, -5, -8, 3, 0.4);
@@ -195,15 +170,11 @@ function buildForest() {
 export function createFlappyView(canvas, most) {
   const stage = createStage(SIZE, 2048, { bloom: 0.35, daylight: 0.6, vignette: 0.35, dusk: 1 });
   if (!stage) return null;
-  const { scene, camera, sun, sky, look, render } = stage;
+  const { scene, camera, sky, look, render } = stage;
   const night = color('--night');
-  const horizon = color('--dusk').lerp(color('--ink'), 0.72);
-  scene.fog = new Fog(horizon, 30, 170);
+  scene.fog = haze(30, 170);
   sky.intensity *= 0.6;
-  const front = new DirectionalLight(color('--mist').lerp(color('--dusk'), 0.55), 0.4); // or the side we see would stay dark
-  front.position.set(SIZE / 2 - 3, 5, SIZE + 8);
-  front.target.position.set(SIZE / 2, 0, SIZE / 2);
-  scene.add(front, front.target);
+  fill(scene, 0.45, [SIZE / 2 - 3, 5, SIZE + 8], [SIZE / 2, 0, SIZE / 2]);
 
   const world = new Group(); // moves back as the birds move forward
   world.position.set(0, -HEIGHT / 2, SIZE / 2);
@@ -218,42 +189,26 @@ export function createFlappyView(canvas, most) {
   world.add(forest, ...ridges.map(([mesh]) => mesh));
   scene.add(sunset({ high: 0.14, side: -0.25 }), world, pale, stars(220, 80, 14, 60).translateX(SIZE / 2).translateY(2));
 
-  const crowd = (geometry, material, count, shadow = true) => {
-    const mesh = new InstancedMesh(geometry, material, count);
-    mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-    mesh.castShadow = shadow;
-    mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
-    world.add(mesh);
-    return mesh;
-  };
-
   // Gates: a column from the ground, one from the sky, each with a wider end and a line of light around the opening.
   const post = (x, z) => new RoundedBoxGeometry(0.2, COLUMN, 0.2, 2, 0.05).translate(x, 0, z);
   const side = GATE - 0.2;
-  const columns = crowd(mergeGeometries([
+  const columns = crowd(world, merged([
     new RoundedBoxGeometry(2 * side, COLUMN, DEEP - 0.4, 2, 0.05),
     ...[-side, 0, side].flatMap((x) => [post(x, DEEP / 2 - 0.2), post(x, 0.2 - DEEP / 2)]),
-  ]).translate(0, -COLUMN / 2 - 0.3, 0), worn(metal(color('--steel').lerp(night, 0.55), { metalness: 0.5, roughness: 0.5 }), 3, 0.004), 2 * GATES);
-  const ends = crowd(new RoundedBoxGeometry(2 * GATE, 0.42, DEEP, 4, 0.08).translate(0, -0.21, 0), worn(metal(color('--steel'), { metalness: 0.45, roughness: 0.4 }), 2.5, 0.004), 2 * GATES);
-  const lights = crowd(new RoundedBoxGeometry(2 * GATE + 0.03, 0.05, DEEP + 0.03, 2, 0.02).translate(0, -0.12, 0), neon(color('--sun'), 1.5), 2 * GATES, false);
+  ]).translate(0, -COLUMN / 2 - 0.3, 0), worn(metal(color('--steel').lerp(night, 0.55), { metalness: 0.5, roughness: 0.5 }), 3, 0.004), 2 * GATES, { shadow: true });
+  const ends = crowd(world, new RoundedBoxGeometry(2 * GATE, 0.42, DEEP, 4, 0.08).translate(0, -0.21, 0), worn(metal(color('--steel'), { metalness: 0.45, roughness: 0.4 }), 2.5, 0.004), 2 * GATES, { shadow: true });
+  const lights = crowd(world, new RoundedBoxGeometry(2 * GATE + 0.03, 0.05, DEEP + 0.03, 2, 0.02).translate(0, -0.12, 0), neon(color('--sun'), 1.5), 2 * GATES);
 
-  const shape = pieces(0.5); // looking at us as they fly
-  const bodies = crowd(shape.body, COATS.shell(0xffffff), most);
-  const wings = crowd(shape.wing, COATS.shell(0xffffff), 2 * most);
-  const darks = crowd(shape.dark, COATS.dark(), most, false);
-  const eyes = crowd(shape.eyes, COATS.eyes(), most, false);
-  const [green, white] = ['--sun', '--apple'].map(color);
   const steel = color('--mist').lerp(color('--steel'), 0.45);
   const [open, out] = [1, 0.14].map((v) => new Color(v, v, v)); // its eyes go out when it falls
+  const shape = pieces(0.5); // looking at us as they fly
+  const bodies = crowd(world, shape.body, COATS.shell(0xffffff), most, { shadow: true, tint: steel });
+  const wings = crowd(world, shape.wing, COATS.shell(0xffffff), 2 * most, { shadow: true, tint: steel });
+  const darks = crowd(world, shape.dark, COATS.dark(), most);
+  const eyes = crowd(world, shape.eyes, COATS.eyes(), most, { tint: open });
+  const [green, white] = ['--sun', '--apple'].map(color);
   const yourCoat = white.clone().multiplyScalar(0.62); // its chest is lighter than that, and must not glare
   const mint = green.clone().lerp(white, 0.2); // pale, or the birds get lost in the forest
-  for (let n = 0; n < most; n++) { // colors must exist before the first picture
-    bodies.setColorAt(n, steel);
-    eyes.setColorAt(n, open);
-    wings.setColorAt(2 * n, steel);
-    wings.setColorAt(2 * n + 1, steel);
-  }
 
   // The bird that is followed has a light around it, and leaves a line of light behind.
   const halo = glow(green, 2.6, 0.55);
@@ -262,11 +217,10 @@ export function createFlappyView(canvas, most) {
   ribbon.setAttribute('position', new Float32BufferAttribute(new Float32Array(TRAIL * 6), 3).setUsage(DynamicDrawUsage));
   ribbon.setAttribute('color', new Float32BufferAttribute(Array.from({ length: TRAIL * 2 }, (_, n) => (1 - Math.floor(n / 2) / (TRAIL - 1)) ** 2).flatMap((v) => [v, v, v]), 3));
   ribbon.setIndex(Array.from({ length: TRAIL - 1 }, (_, n) => [0, 1, 2, 2, 1, 3].map((corner) => 2 * n + corner)).flat());
-  const trail = new Mesh(ribbon, new MeshBasicMaterial({ color: green, vertexColors: true, transparent: true, opacity: 0.7, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }));
+  const trail = new Mesh(ribbon, ray({ color: green, vertexColors: true, opacity: 0.7, side: DoubleSide }));
   trail.frustumCulled = false;
   world.add(halo, yours, trail);
 
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let shades = [];
   let falls = []; // of the birds that hit something: { x, y, speed, turn }
   let flapped = []; // ms since the last flap of each bird

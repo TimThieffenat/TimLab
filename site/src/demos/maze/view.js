@@ -4,9 +4,11 @@
 //   view.draw({ maze, from, move, progress, elapsed, learner });
 // from: the square before the last move; progress goes from 0 to 1 between the two. With a learner, every square shows
 // what it is worth. Without one the maze is dark, and only what is near the walker shows.
-import { DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Shape, ShapeGeometry, Vector3 } from 'three';
+import { Group, Matrix4, Mesh, Quaternion, Shape, ShapeGeometry, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { calm } from '../../calm.js';
+import { crowd } from '../parts.js';
 import { color, createSparks, createStage, glow, metal, neon, paint, worn } from '../scene.js';
 import { buildWalker } from './walker.js';
 
@@ -24,27 +26,17 @@ export function createMazeView(canvas) {
   const board = new Group();
   scene.add(board);
 
-  const crowd = (geometry, material, count, shadow = false) => {
-    const mesh = new InstancedMesh(geometry, material, count);
-    mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-    for (let n = 0; n < count; n++) mesh.setColorAt(n, color('--steel')); // colors must exist before the first picture
-    mesh.instanceColor.setUsage(DynamicDrawUsage);
-    mesh.castShadow = shadow;
-    mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
-    board.add(mesh);
-    return mesh;
-  };
+  const tiles = (geometry, material, count, shadow) => crowd(board, geometry, material, count, { shadow, tint: color('--steel') });
 
   // Each square lights up in its own color.
   const light = paint(0xffffff, { roughness: 0.45, metalness: 0.35, emissive: 0xffffff, emissiveIntensity: 0.22 });
   light.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= vColor.rgb;');
   };
-  const pads = crowd(new RoundedBoxGeometry(0.92, 0.5, 0.92, 2, 0.04).translate(0, -0.25, 0), light, MOST ** 2);
+  const pads = tiles(new RoundedBoxGeometry(0.92, 0.5, 0.92, 2, 0.04).translate(0, -0.25, 0), light, MOST ** 2);
   const head = new Shape([[-0.2, 0.1], [0, -0.12], [0.2, 0.1], [0.2, 0.19], [0, -0.02], [-0.2, 0.19]].map(([x, y]) => new Vector3(x, -y)));
-  const arrows = crowd(new ShapeGeometry(head).rotateX(-Math.PI / 2), paint(0xffffff, { roughness: 0.8 }), MOST ** 2);
-  const walls = crowd(new RoundedBoxGeometry(1.1, 0.42, 0.1, 2, 0.03).translate(0, 0.21, 0), worn(metal(0xffffff, { metalness: 0.55, roughness: 0.42 }), 1.5), WALLS, true);
+  const arrows = tiles(new ShapeGeometry(head).rotateX(-Math.PI / 2), paint(0xffffff, { roughness: 0.8 }), MOST ** 2);
+  const walls = tiles(new RoundedBoxGeometry(1.1, 0.42, 0.1, 2, 0.03).translate(0, 0.21, 0), worn(metal(0xffffff, { metalness: 0.55, roughness: 0.42 }), 1.5), WALLS, true);
 
   const { walker, crawl } = buildWalker();
   const aura = glow(color('--mist'), 2.4, 0.35);
@@ -59,7 +51,6 @@ export function createMazeView(canvas) {
 
   const [ink, night, steel, green, sun, mist] = ['--ink', '--night', '--steel', '--green', '--sun', '--mist'].map(color);
   const [unknown, tired] = [ink.clone().lerp(night, 0.5), night.clone().lerp(steel, 0.1)];
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let size = 0;
   let places = []; // of the walls: { x, z, turned }
   let shown = []; // the worth of each square on the picture, which follows the real one smoothly

@@ -113,9 +113,10 @@ def whole(genomes, memory=MEMORY):
     return np.ascontiguousarray(gates.transpose(0, 1, 3, 2)), outs
 
 
-def train(seed=0, generations=400, pairs=96, spread=0.08, rate=0.03, many=8, log=20, memory=MEMORY, start=None, mistakes=NONE, noise=0.03):
+def train(seed=0, generations=400, pairs=96, spread=0.08, rate=0.03, many=8, log=20, memory=MEMORY, start=None, mistakes=NONE, noise=0.03, haste=2.0):
     """Each network gets the same roads as the others of its generation. The runs get longer as it learns: 30 seconds
-    reward speed above all, 100 seconds leave no room for a mistake."""
+    reward speed above all, 100 seconds leave no room for a mistake. haste: with 0, only the distance counts, and it drives as
+    slowly as it is allowed to. Above, the distance counts more when the average speed is high."""
     rng = np.random.default_rng(seed)
     evolution = EvolutionStrategy(lambda: half(memory), pairs, spread, rate, weight_decay=0.002, seed=seed)
     if start is not None:
@@ -131,8 +132,9 @@ def train(seed=0, generations=400, pairs=96, spread=0.08, rate=0.03, many=8, log
             np.savez(HISTORY / f"driver-{seed}-{generation:04}.npz", genome=evolution.center.data)
         evolution.optimizer.lr = rate * (1 - 0.85 * share)
         seeds = rng.integers(1, 2**31 - 2, many)
-        tiles = trials(*whole(evolution.genomes, memory), seeds, rng.uniform(0, 3000, many), int(600 + 1400 * share), noise, False, mistakes)[0]
-        evolution.step(tiles.argsort(0).argsort(0).mean(1))
+        tiles, _, steps, _ = trials(*whole(evolution.genomes, memory), seeds, rng.uniform(0, 3000, many), int(600 + 1400 * share), noise, False, mistakes)
+        score = tiles * (tiles / steps) ** haste
+        evolution.step(score.argsort(0).argsort(0).mean(1))
 
 
 def show(name, net, end="", limit=6000, noise=0.05, mistakes=NONE):

@@ -1,7 +1,8 @@
 // The rules of Highway, an exact copy of workshop/games/highway.py: change one and you must change the other. Lengths are
 // in tiles, one for each lane, or 3.5 meters. x goes to the right, y up and s along the road.
 //   const game = new Highway(seed);
-//   game.step([steer, gas, jump, thrust]);     from -1 to 1; jump and thrust are on above 0
+//   game.step([steer, gas, jump, below, behind, sides, front]);     from -1 to 1. The last four are the thrusters: each pushes
+//                                   as hard as its number says, those on the sides to the left below 0. A jump is on above 0
 //   game.car: { x, y, s, aside, up, ahead, fuel, rest }     game.traffic: rows of { x, s, speed, long, tall, to, wanted, used }
 //   game.passed, game.crashed
 
@@ -17,12 +18,14 @@ export const TRUCK_LONG = 3.6;
 export const TRUCK_TALL = 1.1;
 export const TOP_SPEED = 24;
 const [ENGINE, BRAKE] = [7, 14];
-const [ASIDE, TIRES, FLAPS] = [3.6, 22, 7]; // speed aside, and how fast it changes on the road and in the air
+const [ASIDE, TIRES, FLAPS] = [2.2, 22, 2]; // speed aside, and how fast the wheels change it on the road, and in the air, where they hardly do
 const [GRAVITY, JUMP, AGAIN, THRUST] = [5, 3.2, 0.4, 6];
-const [PUSH, FASTEST] = [9, 30]; // the thrusters also push ahead, up to this speed
-const [FUEL_USE, FUEL_BACK] = [0.8, 0.12]; // shares of the tank: per second in flight, per second on the road
+const [PUSH, FASTEST] = [12, 32]; // the thrusters behind, up to this speed
+const [DODGE, KICK, STOP] = [4, 45, 26]; // those on the sides: more speed aside, and how fast it comes. Those in front brake
+const [FUEL_FLY, FUEL_PUSH, FUEL_SIDE, FUEL_STOP] = [0.6, 0.5, 0.35, 0.3]; // shares of the tank per second, for each group of thrusters
+const FUEL_BACK = 0.25; // what comes back per second on the road
 export const FUEL_JUMP = 0.2;
-const [SLOWEST, HASTE] = [12, 6]; // it never drives slower than anyone else, and that limit grows with the distance
+const [SLOWEST, HASTE] = [16, 4]; // it never drives slower than anyone else, and that limit grows with the distance
 const [AHEAD, BEHIND] = [46, 10]; // where vehicles come and go
 const TILE = 3.5; // meters
 
@@ -108,17 +111,20 @@ export class Highway {
     }
   }
 
-  step([steer, gas, jump, thrust]) {
+  step([steer, gas, jump, below, behind, sides, front]) {
     const { car, traffic } = this;
     let grounded = car.y <= 0 && car.up <= 0;
     const slowest = SLOWEST + HASTE * crowd(car.s);
-    const limit = (grounded ? TIRES : FLAPS) * DT;
-    car.aside += min(limit, max(-limit, ASIDE * limited(steer) - car.aside));
+    const works = car.fuel > 0;
+    [below, behind, front] = [below, behind, front].map((value) => (works ? max(0, limited(value)) : 0));
+    sides = works ? limited(sides) : 0;
+    const limit = ((grounded ? TIRES : FLAPS) + KICK * abs(sides)) * DT;
+    car.aside += min(limit, max(-limit, ASIDE * limited(steer) + DODGE * sides - car.aside));
+    let used = FUEL_SIDE * abs(sides) + FUEL_PUSH * behind + FUEL_STOP * front;
     if (grounded) {
       const push = limited(gas);
       car.ahead += DT * (push > 0 ? ENGINE * push * (1 - car.ahead / TOP_SPEED) : BRAKE * push);
       car.rest = max(0, car.rest - DT);
-      car.fuel = min(1, car.fuel + FUEL_BACK * DT);
       if (jump > 0 && car.rest <= 0 && car.fuel >= FUEL_JUMP) {
         car.up = JUMP;
         car.rest = AGAIN;
@@ -127,13 +133,11 @@ export class Highway {
       }
     } else car.ahead -= DT * 0.05 * car.ahead;
     if (!grounded) {
-      car.up -= GRAVITY * DT;
-      if (thrust > 0 && car.fuel > 0) {
-        car.up += THRUST * DT;
-        car.ahead += DT * PUSH * (1 - car.ahead / FASTEST);
-        car.fuel = max(0, car.fuel - FUEL_USE * DT);
-      }
+      car.up += (THRUST * below - GRAVITY) * DT;
+      used += FUEL_FLY * below;
     }
+    car.ahead += DT * (PUSH * behind * max(0, 1 - car.ahead / FASTEST) - STOP * front);
+    car.fuel = min(1, max(0, car.fuel + ((grounded ? FUEL_BACK : 0) - used) * DT));
     car.ahead = max(slowest, car.ahead);
     const before = traffic.map((t) => t.used && t.s > car.s);
     car.x += car.aside * DT;

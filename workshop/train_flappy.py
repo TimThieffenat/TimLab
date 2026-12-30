@@ -8,23 +8,18 @@ In site/src/data/: timelines/flappy.json gets the whole flock at each of the STA
 every generation. In site/tests/: a recorded flight, which the website must replay exactly.
 """
 
-import json
-import multiprocessing
-import os
 import random
-import sys
-import tempfile
 import time
-from pathlib import Path
+
+from trainings import SITE, asked, run, write  # first: it gives one core to each training
 
 import numpy as np
 
-from brain import ROOT, Linear, NeuralNetwork, relu, save_model
+from brain import Linear, NeuralNetwork, model_to_dict, relu
 from games.flappy import ACTIONS, INPUTS, Flock
 
 from Evolution.genetic import GeneticAlgorithm  # from NeuroTrain, which brain makes importable
 
-SITE = ROOT.parent / "site"
 BIRDS = 100
 NEURONS = 4
 STAGES = [0, 10, 20, 50, 100, 200]  # generations shown on the website
@@ -64,11 +59,9 @@ def snapshot(evolution):
     order = np.argsort(-gates, kind="stable")
     champion = int(order[0])
     evolution.genomes = np.where(np.arange(BIRDS)[:, None] == champion, genomes, evolution.genomes)
-    with tempfile.TemporaryDirectory() as folder:
-        model = json.loads(save_model(evolution.model(champion), Path(folder) / "model.json").read_text("utf-8"))
     return {
         "generation": evolution.generation, "gates": np.round(gates[order], 1).tolist(),
-        "model": model, "genomes": genomes[order].tolist(),
+        "model": model_to_dict(evolution.model(champion)), "genomes": genomes[order].tolist(),
     }  # fmt: skip
 
 
@@ -112,17 +105,8 @@ def record(stage):
     return {"draws": draws, "flaps": flaps, "checks": checks}
 
 
-def write(path, content):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(content), encoding="utf-8")
-
-
 if __name__ == "__main__":
-    if len(sys.argv) > 2 or not all(value.isdigit() and int(value) for value in sys.argv[1:]):
-        sys.exit("Usage: python train_flappy.py [number of trainings]")
-    trainings = int(sys.argv[1]) if len(sys.argv) > 1 else 1
-    with multiprocessing.Pool(min(trainings, os.cpu_count() or 1)) as pool:
-        results = pool.map(train, range(trainings), chunksize=1)
+    results = run(train, asked())
     # The best training is the one whose last flock flies the farthest, on average and for its best bird.
     stages, history = max(results, key=lambda result: np.mean(result[0][-1]["gates"]) + result[0][-1]["gates"][0])
     write(SITE / "src" / "data" / "timelines" / "flappy.json", stages)

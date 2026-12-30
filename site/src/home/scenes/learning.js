@@ -1,6 +1,7 @@
 // NeuroTrain: a tiny network learns to tell two groups of points apart. The ground is what it thinks:
 // high and green where it expects one group, low and dark where it expects the other (learner.js).
 import { BoxGeometry, Color, InstancedMesh, Object3D, SphereGeometry } from 'three';
+import { calm } from '../../calm.js';
 import { color } from '../../demos/scene.js';
 import { mix, paint } from './parts.js';
 import { examples, Learner, SHAPES } from './learner.js';
@@ -104,7 +105,7 @@ export function create({ scene, look }) {
     if (hidden) learner = new Learner((live.hidden = hidden));
     if (hidden || shape !== live.shape) show(shape);
     // Without animations, straight to the result.
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) update(0, 1, 1500);
+    if (calm) update(0, 1, 1500);
   };
   return update;
 }

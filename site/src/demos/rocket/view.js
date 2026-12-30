@@ -3,14 +3,13 @@
 //   const view = createRocketView(canvas);              null without 3D support
 //   view.reset();                                       a new rocket on its pad
 //   view.draw({ before, game, progress, elapsed });     before: { x, height } one step earlier
-import {
-  AdditiveBlending, BoxGeometry, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DynamicDrawUsage, Float32BufferAttribute, Fog, Group, InstancedMesh, MathUtils, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, SphereGeometry, TorusGeometry, Vector3,
-} from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { color, createStage, glow, metal, neon, paint } from '../scene.js';
+import { CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, Float32BufferAttribute, Group, MathUtils, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, SphereGeometry, TorusGeometry, Vector3 } from 'three';
+import { calm } from '../../calm.js';
+import { add as addTo, box, crowd, merged, plant } from '../parts.js';
+import { color, createStage, fill, glow, haze, lamplight, metal, neon, paint, ray, worn } from '../scene.js';
 import { moon } from '../moon.js';
 import { mountains } from '../sky.js';
-import { blades, breeze, bush, feet, foliage, lawn, oak, pine, tuft } from '../trees.js';
+import { blades, breeze, bush, feet, foliage, lawn, leaf, oak, pine, tuft } from '../trees.js';
 import { EDGE, GAP, SPACE, TOP } from './game.js';
 import { fireMaterial, shapes, skin } from './models.js';
 import { buildEarth, cloudBank, deepStars, flightSky, smokeTexture } from './sky.js';
@@ -25,31 +24,24 @@ const CLOUDS = 26;
 const BITS = 140; // pieces of smoke and of explosions
 const STREAKS = 28;
 
-const { lerp: mix, smoothstep, clamp } = MathUtils;
-
-const box = (w, h, d) => new BoxGeometry(w, h, d);
+const { lerp: mix, smoothstep } = MathUtils;
 
 // The ground: the pad and its tower, a clearing, and the forest around.
 function buildGround() {
   const ground = new Group();
-  const [night, green, gray] = ['--night', '--green', '--steel'].map(color);
-  const add = (geometry, material, x, y, z) => {
-    const mesh = new Mesh(geometry, material);
-    mesh.position.set(x, y, z);
-    mesh.castShadow = mesh.receiveShadow = true;
-    ground.add(mesh);
-  };
+  const [night, gray] = ['--night', '--steel'].map(color);
+  const add = (...piece) => addTo(ground, ...piece);
   const grass = lawn(90, 60, 4);
   grass.position.z = -20;
   ground.add(grass);
-  const steel = metal(gray.clone().lerp(night, 0.4));
-  const lamp = neon(color('--mist'), 2.2);
+  const steel = worn(metal(gray.clone().lerp(night, 0.4), { roughness: 0.5 }), 1.5);
+  const lamp = neon(lamplight(), 2.2);
   add(new CylinderGeometry(2, 2.25, 0.3, 64), paint(gray.clone().lerp(night, 0.55)), 0, 0.05, 0);
   add(new CylinderGeometry(1.72, 1.72, 0.02, 64), paint(night.clone().lerp(gray, 0.2)), 0, 0.205, 0);
   add(new TorusGeometry(1.6, 0.03, 8, 80).rotateX(Math.PI / 2), neon(color('--sun'), 1.4), 0, 0.215, 0);
   const marks = [box(0.5, 0.012, 0.05), ...[-1, 1].map((side) => box(0.05, 0.012, 0.5).translate(side * 0.25, 0, 0))]; // an H where it stands
-  add(mergeGeometries([...marks, ...Array.from({ length: 24 }, (_, n) => box(0.12, 0.012, 0.035).translate(1.38, 0, 0).rotateY((n * Math.PI) / 12))]), paint(color('--mist').multiplyScalar(0.6)), 0, 0.218, 0);
-  add(mergeGeometries(Array.from({ length: 12 }, (_, n) => box(0.09, 0.05, 0.05).translate(1.88, 0, 0).rotateY((n * Math.PI) / 6))), lamp, 0, 0.215, 0);
+  add(merged([...marks, ...Array.from({ length: 24 }, (_, n) => box(0.12, 0.012, 0.035).translate(1.38, 0, 0).rotateY((n * Math.PI) / 12))]), paint(color('--mist').multiplyScalar(0.6)), 0, 0.218, 0);
+  add(merged(Array.from({ length: 12 }, (_, n) => box(0.09, 0.05, 0.05).translate(1.88, 0, 0).rotateY((n * Math.PI) / 6))), lamp, 0, 0.215, 0);
   // The tower: four posts, floors, crossed bars, a ladder, and an arm that holds the hose.
   const [bars, HIGH] = [[], 3.9];
   const beam = (from, to, wide) => { // in the tower, whose middle is 0
@@ -76,12 +68,13 @@ function buildGround() {
     for (let x = 0.4; x < long + 0.25; x += 0.17) beam([x, y, -0.1], [x + 0.08, y, 0.1], 0.022);
   }
   bars.push(new CylinderGeometry(0.012, 0.02, 0.9, 8).translate(0, HIGH + 0.45, 0), box(0.8, 0.05, 0.8).translate(0, HIGH, 0));
-  add(mergeGeometries(bars.map((bar) => bar.toNonIndexed())), steel, -1.75, 0.1, -0.75);
+  add(merged(bars), steel, -1.75, 0.1, -0.75);
   add(new SphereGeometry(0.06, 12, 8), neon(color('--ember'), 2), -1.75, HIGH + 1, -0.75);
   // Tanks, and lamps on posts that light the rocket.
+  const tin = worn(metal(color('--mist').multiplyScalar(0.6), { roughness: 0.5 }), 2);
   const tank = new CapsuleGeometry(0.42, 0.9, 10, 28);
   for (const x of [3, 4.05]) {
-    add(tank, metal(color('--mist').multiplyScalar(0.6), { roughness: 0.5 }), x, 0.98, -2.3);
+    add(tank, tin, x, 0.98, -2.3);
     add(new TorusGeometry(0.425, 0.02, 6, 36).rotateX(Math.PI / 2), steel, x, 1.2, -2.3);
     add(new CylinderGeometry(0.3, 0.36, 0.3, 20), steel, x, 0.1, -2.3);
   }
@@ -90,28 +83,22 @@ function buildGround() {
     add(new CylinderGeometry(0.025, 0.04, 1.7, 10), steel, x, 0.85, 0.9);
     add(box(0.34, 0.16, 0.08).rotateX(0.2).rotateY(x < 0 ? 0.9 : -0.9), steel, x, 1.75, 0.9);
     add(box(0.28, 0.1, 0.02).translate(0, 0, 0.05).rotateX(0.2).rotateY(x < 0 ? 2.2 : -2.2), lamp, x, 1.75, 0.9);
-    const light = glow(color('--mist'), 1.5, 0.35);
+    const light = glow(lamplight(), 1.5, 0.35);
     light.position.set(x, 1.75, 0.9);
     ground.add(light);
   }
 
   const trees = [];
-  const spot = new Object3D();
-  for (const [shape, count, near, far, size] of [[pine(), 46, -7, -34, 4.6], [oak(), 14, -6, -26, 4], [bush(), 18, -3.4, -6, 2], [tuft(), 1100, 6, -10, 0.26]]) {
-    const woods = new InstancedMesh(shape, size < 1 ? blades(0.12) : foliage(size > 2.5 ? 0.03 : 0.05), count);
-    for (let n = 0; n < count; n++) {
+  for (const [shape, count, near, far, high] of [[pine(), 46, -7, -34, 4.6], [oak(), 14, -6, -26, 4], [bush(), 18, -3.4, -6, 2], [tuft(), 1100, 6, -10, 0.26]]) {
+    const leaves = high < 1 ? blades(0.12) : foliage(high > 2.5 ? 0.03 : 0.05);
+    const spots = Array.from({ length: count }, (_, n) => {
       const z = mix(near, far, Math.random());
       const x = (((n + Math.random()) / count) * 2 - 1) * (12 - z * 0.6);
-      spot.position.set(x, 0, z);
-      spot.scale.setScalar(size < 1 && Math.hypot(x, z) < 2.4 ? 0 : size * (0.75 + Math.random() * 0.5)); // no grass on the pad
-      spot.rotation.y = Math.random() * 7;
-      spot.updateMatrix();
-      woods.setMatrixAt(n, spot.matrix);
-      woods.setColorAt(n, green.clone().lerp(night, 0.35 + Math.random() * 0.3));
-      if (size > 2.5) trees.push([x, z, spot.scale.x]);
-    }
-    woods.receiveShadow = true;
-    ground.add(woods);
+      const size = high < 1 && Math.hypot(x, z) < 2.4 ? 0 : high * (0.75 + Math.random() * 0.5); // no grass on the pad
+      return { x, z, size, turn: Math.random() * 7, shade: leaf(high < 1 ? 0.15 : 0.35) };
+    });
+    plant(ground, shape, leaves, spots);
+    if (high > 2.5) trees.push(...spots.map(({ x, z, size }) => [x, z, size]));
   }
   ground.add(feet(trees));
   return ground;
@@ -123,12 +110,8 @@ export function createRocketView(canvas) {
   const { scene, camera, shafts, look, render } = stage;
   camera.far = 260; // the Earth is large
   camera.updateProjectionMatrix();
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  scene.fog = new Fog(color('--dusk').lerp(color('--ink'), 0.72), 34, 150);
-  const front = new DirectionalLight(color('--mist').lerp(color('--dusk'), 0.3), 1.1); // or the side we see would stay dark
-  front.position.set(SIZE / 2 - 5, 5, SIZE + 8);
-  front.target.position.set(SIZE / 2, 0, SIZE / 2);
-  scene.add(front, front.target);
+  scene.fog = haze(34, 150);
+  fill(scene, 1.1, [SIZE / 2 - 5, 5, SIZE + 8], [SIZE / 2, 0, SIZE / 2]);
 
   const dome = flightSky();
   const rays = shafts.clone();
@@ -165,17 +148,8 @@ export function createRocketView(canvas) {
   });
 
   const shape = shapes();
-  const crowd = (geometry, material, count) => {
-    const mesh = new InstancedMesh(geometry, material, count);
-    mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-    mesh.castShadow = true;
-    mesh.frustumCulled = false;
-    world.add(mesh);
-    return mesh;
-  };
-  const kinds = Object.fromEntries(['parachute', 'plane', 'satellite'].map((kind) => [kind, crowd(shape[kind], skin(), MOST)]));
-  const lamps = crowd(new SphereGeometry(0.07, 10, 8), neon(color('--ember'), 2.4), 2 * MOST);
-  lamps.castShadow = false;
+  const kinds = Object.fromEntries(['parachute', 'plane', 'satellite'].map((kind) => [kind, crowd(world, shape[kind], skin(), MOST, { shadow: true })]));
+  const lamps = crowd(world, new SphereGeometry(0.07, 10, 8), neon(color('--ember'), 2.4), 2 * MOST);
 
   const rocket = new Group();
   const body = new Mesh(shape.rocket, skin());
@@ -192,10 +166,8 @@ export function createRocketView(canvas) {
   world.add(rocket, flash);
 
   // Smoke and pieces: small puffs that fly, grow and fade.
-  const cloud = crowd(new PlaneGeometry(2.6, 2.6), new MeshBasicMaterial({ map: smokeTexture(), transparent: true, opacity: 0.8, depthWrite: false, fog: false }), BITS);
-  cloud.castShadow = false;
+  const cloud = crowd(world, new PlaneGeometry(2.6, 2.6), new MeshBasicMaterial({ map: smokeTexture(), transparent: true, opacity: 0.8, depthWrite: false, fog: false }), BITS, { tint: new Color(1, 1, 1) });
   const bits = Array.from({ length: BITS }, () => ({ age: 1, life: 1, spot: [0, 0, 0], way: [0, 0, 0], size: 0, tint: new Color(1, 1, 1) }));
-  for (let n = 0; n < BITS; n++) cloud.setColorAt(n, bits[n].tint); // colors must exist before the first picture
   let oldest = 0;
   const throwBit = (spot, way, size, life, tint) => Object.assign(bits[oldest++ % BITS], { age: 0, life, spot, way, size, tint });
   const [ash, ember, mist] = [color('--steel').lerp(color('--dusk'), 0.35), color('--ember'), color('--mist')];
@@ -203,8 +175,7 @@ export function createRocketView(canvas) {
   // Dust that the rocket flies through: the faster it goes, the longer the lines.
   const line = new PlaneGeometry(0.05, 1, 1, 2);
   line.setAttribute('color', new Float32BufferAttribute([0, 0, 1, 1, 0, 0].flatMap((lit) => color('--mist').multiplyScalar(0.16 * lit).toArray()), 3)); // black adds nothing: its ends fade
-  const streaks = crowd(line, new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false }), STREAKS);
-  streaks.castShadow = false;
+  const streaks = crowd(world, line, ray({ vertexColors: true, fog: false }), STREAKS);
   const dust = Array.from({ length: STREAKS }, () => [(Math.random() - 0.5) * 1.2 * WIDE, Math.random() * 30, -3 + Math.random() * 4, 0.4 + Math.random()]);
 
   const pose = new Object3D();

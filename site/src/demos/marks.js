@@ -8,12 +8,13 @@
 // If the game is out of sight, a click in the network brings it back.
 // They are drawn over the picture, so that nothing in the game hides them.
 import { Vector3 } from 'three';
+import { calm } from '../calm.js';
 import { number, t } from '../translate.js';
+import { inks } from './ink.js';
 import { overlays } from './scene.js';
 
 export function showMarks(canvas, network, find, world) {
-  const css = getComputedStyle(document.documentElement);
-  const [sun, gray, ink, white, text] = ['--sun', '--sky', '--ink', '--mist', '--text'].map((name) => css.getPropertyValue(name).trim());
+  const [sun, gray, ink, white, text] = inks('--sun', '--sky', '--ink', '--mist', '--text');
   const point = new Vector3();
 
   function draw(ctx, camera) {
@@ -121,7 +122,6 @@ export function showMarks(canvas, network, find, world) {
     if (view?.canvas !== target || !view.focus()) return;
     const { top, bottom, height } = canvas.getBoundingClientRect();
     if (Math.min(bottom, innerHeight) - Math.max(top, 0) >= height / 2) return;
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     canvas.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
   });
   overlays.set(canvas, [...(overlays.get(canvas) ?? []), draw]);

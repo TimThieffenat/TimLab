@@ -10,29 +10,21 @@ misread.json gets a few digits that it still reads wrong. In site/tests/: digits
 """
 
 import gzip
-import json
-import multiprocessing
-import os
-import sys
-import tempfile
 import time
 import urllib.request
-from pathlib import Path
 
-for library in ("OPENBLAS", "MKL", "OMP"):
-    os.environ.setdefault(f"{library}_NUM_THREADS", "1")  # one core for each training
+from trainings import SITE, asked, run, write  # first: it gives one core to each training
 
-import numpy as np  # noqa: E402
+import numpy as np
 
-from brain import ROOT, Linear, NeuralNetwork, Tensor, relu, save_model  # noqa: E402
+from brain import ROOT, Linear, NeuralNetwork, Tensor, relu, rounded
 
-from Core.activation import softmax  # noqa: E402  from NeuroTrain, which brain makes importable
-from Core.convolution import Conv2D, Flatten, MaxPool2D  # noqa: E402
-from Core.loss import categorical_cross_entropy  # noqa: E402
-from Core.model import one_hot  # noqa: E402
-from Core.optimizer import Adam, cosine_decay  # noqa: E402
+from Core.activation import softmax  # from NeuroTrain, which brain makes importable
+from Core.convolution import Conv2D, Flatten, MaxPool2D
+from Core.loss import categorical_cross_entropy
+from Core.model import one_hot
+from Core.optimizer import Adam, cosine_decay
 
-SITE = ROOT.parent / "site"
 SOURCE = "https://ossci-datasets.s3.amazonaws.com/mnist/"
 FILES = ["train-images-idx3", "train-labels-idx1", "t10k-images-idx3", "t10k-labels-idx1"]
 BATCH = 50
@@ -99,13 +91,7 @@ def snapshot(network, seen, images, labels):
     exact = [weights.data for weights in network.parameters()]
     for weights in network.parameters():
         weights.data = np.round(weights.data, 4)
-    with tempfile.TemporaryDirectory() as folder:
-        model = json.loads(save_model(network, Path(folder) / "model.json").read_text("utf-8"))
-    for layer in model["layers"]:
-        for key in ("weight", "bias"):
-            if key in layer:
-                layer[key] = np.round(np.array(layer[key], dtype=float), 4).tolist()
-    stage = {"seen": seen, "score": exam(network, images, labels)[0], "model": model}
+    stage = {"seen": seen, "score": exam(network, images, labels)[0], "model": rounded(network)}
     for weights, data in zip(network.parameters(), exact):
         weights.data = data  # the training goes on as if nothing had been rounded
     return stage
@@ -174,19 +160,11 @@ def mistakes(stage, count=6):
     return list(kept.values())
 
 
-def write(path, content):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(content, separators=(",", ":")), encoding="utf-8")
-
-
 if __name__ == "__main__":
-    if len(sys.argv) > 2 or not all(value.isdigit() and int(value) for value in sys.argv[1:]):
-        sys.exit("Usage: python train_digits.py [number of trainings]")
-    trainings = int(sys.argv[1]) if len(sys.argv) > 1 else 1
+    trainings = asked()
     for name in FILES:
         load(name)  # downloaded once, before the trainings start together
-    with multiprocessing.Pool(min(trainings, os.cpu_count() or 1)) as pool:
-        results = pool.map(train, range(trainings), chunksize=1)
+    results = run(train, trainings)
     # Around 98%, luck counts: the one kept has the best lowest score of the two exams.
     stages, history = max(results, key=lambda result: min(result[0][-1]["score"], result[1][-1]["score"]))
     for stage in stages:
