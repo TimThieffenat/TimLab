@@ -12,6 +12,7 @@ import { mountains } from '../sky.js';
 import { blades, breeze, bush, feet, foliage, lawn, leaf, oak, pine, tuft } from '../trees.js';
 import { EDGE, GAP, SPACE, TOP } from './game.js';
 import { fireMaterial, shapes, skin } from './models.js';
+import { buildRocket } from './rocket.js';
 import { buildEarth, cloudBank, deepStars, flightSky, smokeTexture } from './sky.js';
 
 const SIZE = 16; // of the stage: only sets how far its lights and shadows reach
@@ -152,15 +153,13 @@ export function createRocketView(canvas) {
   const lamps = crowd(world, new SphereGeometry(0.07, 10, 8), neon(color('--ember'), 2.4), 2 * MOST);
 
   const rocket = new Group();
-  const body = new Mesh(shape.rocket, skin());
-  body.castShadow = true;
   const burning = fireMaterial();
   const fire = new Mesh(new ConeGeometry(0.2, 1, 24, 12, true).rotateX(Math.PI).translate(0, -0.5, 0), burning);
   const flames = new Group().add(fire);
   flames.position.y = -1.06;
   const shine = glow(color('--ember'), 3.4, 0.5);
   shine.position.y = -1.5;
-  rocket.add(body, flames, shine);
+  rocket.add(buildRocket(), flames, shine);
   const flash = glow(color('--ember').lerp(color('--mist'), 0.5).multiplyScalar(2.5), 1, 1); // of the explosion
   flash.renderOrder = 1; // over the smoke
   world.add(rocket, flash);

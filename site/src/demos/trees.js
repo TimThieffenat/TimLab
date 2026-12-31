@@ -27,6 +27,14 @@ function inTheWind(material, strength) {
       .replace('#include <color_vertex>', '#include <color_vertex>\nif (uv.x > 1.0) vColor.rgb = color.rgb;')}`; // wood is not tinted green
     shader.fragmentShader = `varying float leafy;\n${shader.fragmentShader}`.replace('#include <normal_fragment_begin>',
       ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'))
+      // What the sun lights from behind glows, yellower than what it lights in front, most of all when we look toward the sun.
+      .replace('#include <lights_lambert_pars_fragment>', ShaderChunk.lights_lambert_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;', `
+        float behind = saturate(0.3 - 0.7 * dot(geometryNormal, directLight.direction));
+        #ifdef USE_MAP
+          if (vMapUv.x > 1.0) behind = 0.0; // wood
+        #endif
+        float ahead = saturate(-dot(geometryViewDir, directLight.direction));
+        vec3 irradiance = (dotNL + behind * vec3(1.1, 1.0, 0.35) * (0.45 + 2.2 * ahead * ahead * ahead * ahead)) * directLight.color;`))
       // Far away the picture is blurred, and thin needles would vanish.
       .replace('#include <alphatest_fragment>', `#ifdef USE_MAP
         vec2 dots = fwidth(vMapUv) * 1024.0;

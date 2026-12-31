@@ -4,12 +4,12 @@
 //   view.reset(game);                                 a new run on this course
 //   view.fire(hit);                                   what game.shoot() found
 //   view.draw({ game, progress, elapsed, ghost });    ghost: { x, y, z, yaw } of the best run, or null
-import { CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Shape, ShapeGeometry, Vector3 } from 'three';
+import { AdditiveBlending, CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Shape, ShapeGeometry, Vector3 } from 'three';
 import { calm } from '../../calm.js';
 import { t } from '../../translate.js';
-import { buildBodies } from '../blocks/view.js';
 import { add, box, discard, merged, plant } from '../parts.js';
-import { color, createStage, lettering, metal, neon, ray } from '../scene.js';
+import { color, createStage, lettering, metal, neon } from '../scene.js';
+import { buildSoldier } from '../soldier/body.js';
 import { line } from './bot.js';
 import { createEffects } from './effects.js';
 import { SPEED } from './game.js';
@@ -18,7 +18,7 @@ import { createTargets } from './targets.js';
 import { buildWeapon } from './weapon.js';
 
 export function createBullseyeView(canvas) {
-  const stage = createStage(40, 2048, { bloom: 0.35, daylight: 0.65, vignette: 0.3, air: { sun: [-0.6, 0.14, -1], haze: 0.8, clouds: 0, meters: 25, power: 0.6 } });
+  const stage = createStage(40, 2048, { bloom: 0.35, daylight: 0.65, vignette: 0.3, air: { sun: [-0.6, 0.14, -1], haze: 0.8, flat: true, meters: 25, power: 0.6 } });
   if (!stage) return null;
   const { scene, camera, render } = stage;
   const [night, steel, bright, mist] = ['--night', '--steel', '--sun', '--mist'].map(color);
@@ -31,12 +31,44 @@ export function createBullseyeView(canvas) {
   const targets = createTargets(scene);
   const effects = createEffects(scene, camera);
 
-  // The best run, as a runner made of light.
-  const ghostly = ray({ color: bright.clone().multiplyScalar(0.35), fog: false });
-  const ghostBody = buildBodies().runner;
-  ghostBody.traverse((part) => { if (part.isMesh) Object.assign(part, { material: ghostly, castShadow: false, receiveShadow: false }); });
-  ghostBody.scale.setScalar(2);
-  scene.add(ghostBody);
+  // The best run, as a runner made of light, brighter on its edges.
+  const ghostly = new ShaderMaterial({
+    blending: AdditiveBlending,
+    uniforms: { tint: { value: bright } },
+    vertexShader: `varying vec3 out_, eye;
+      void main() {
+        vec4 place = modelViewMatrix * vec4(position, 1.0);
+        out_ = normalMatrix * normal;
+        eye = -place.xyz;
+        gl_Position = projectionMatrix * place;
+      }`,
+    fragmentShader: `uniform vec3 tint;
+      varying vec3 out_, eye;
+      void main() {
+        float edge = 1.0 - abs(dot(normalize(out_), normalize(eye)));
+        gl_FragColor = vec4(tint * (0.07 + 0.6 * edge * edge), 1.0);
+      }`,
+  });
+  const ghostRun = buildSoldier({ armed: true, materials: Object.fromEntries(['dark', 'plate', 'rubber', 'leather', 'light', 'glass'].map((name) => [name, ghostly])) });
+  const ghostBody = ghostRun.body;
+  // Its depth is drawn before it, or the light of all its parts would add up.
+  const depth = new MeshBasicMaterial({ colorWrite: false });
+  const parts = [];
+  ghostBody.traverse((part) => { if (part.isMesh) parts.push(part); });
+  for (const part of parts) {
+    part.material = ghostly;
+    part.add(Object.assign(new Mesh(part.geometry, depth), { renderOrder: -1 }));
+  }
+  stage.front.add(ghostBody);
+  function runGhost({ x, y, z, yaw }, elapsed) {
+    const [dx, dy, dz] = [x - ghostBody.position.x, y - ghostBody.position.y, z - ghostBody.position.z];
+    const step = (SPEED * elapsed) / 1000; // the longest it can do in that time
+    if (elapsed) ghostRun.pose(elapsed, Math.hypot(dx, dz) > 3 * step ? {} : { // it was somewhere else
+      ahead: (-dx * Math.sin(yaw) - dz * Math.cos(yaw)) / step, side: (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / step, air: Math.abs(dy) > 0.3 * step,
+    });
+    ghostBody.position.set(x, y, z);
+    ghostBody.rotation.y = yaw;
+  }
 
   let scenery;
   let marks = new Group();
@@ -151,10 +183,7 @@ export function createBullseyeView(canvas) {
     was = gaze;
     weapon.update(elapsed, { speed: game.air ? 0 : speed, side, fall: -game.vy * (game.air ? 1 : 0), turn, ready: game.ready });
     ghostBody.visible = Boolean(ghost) && Math.hypot(ghost.x - x, ghost.z - z) > 1.2;
-    if (ghostBody.visible) {
-      ghostBody.position.set(ghost.x, ghost.y, ghost.z);
-      ghostBody.rotation.y = ghost.yaw + Math.PI / 2;
-    }
+    if (ghost) runGhost(ghost, elapsed);
     if (game.done && !ended) effects.finish();
     ended = game.done;
     targets.draw(game, progress, elapsed);

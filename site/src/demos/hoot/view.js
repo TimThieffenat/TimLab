@@ -33,7 +33,7 @@ const GROVE = [9, 8, 7, 6].flatMap((count, row) => Array.from({ length: count },
 
 // treesOf(animal): its trees in XGBoost, for setCount('boost'). null without 3D support. label(tree) is what is written above a tree: { text, good }, or nothing.
 export function createHootView(canvas, trees, label, treesOf) {
-  const stage = createStage(FIELD, 2048, { bloom: 0.4, daylight: 0.8, vignette: 0.3, air: { sun: [0.75, 0.12, -1], haze: 0.5, clouds: 0, meters: 70, power: 0.7 } });
+  const stage = createStage(FIELD, 2048, { bloom: 0.4, daylight: 0.8, vignette: 0.3, air: { sun: [0.75, 0.12, -1], haze: 0.5, flat: true, meters: 70, power: 0.7 } });
   if (!stage) return null;
   const { scene, sun, look, render } = stage;
   const [night, bright, mist] = ['--night', '--sun', '--mist'].map(color);

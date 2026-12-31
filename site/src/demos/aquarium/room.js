@@ -1,9 +1,10 @@
 // Everyone who lives in the room of the Sandbox page, without any drawing. Each one moves with the network of its own game:
 // the cat and the mouse chase each other, the robot of Mover goes here and there, sometimes with a block, the car of
-// Highway goes around the room on a road that nobody sees (road.js) and dodges the others, and the snake looks for apples
-// everywhere. The network of the owl was trained for this room (game.js).
-//   const room = new Room(brains);     networks in the format of NeuroTrain: { cat, mouse, legs, car, snake, owl }.
-//                                    car: the two networks of a stage of Highway
+// Highway goes around the room on a road that nobody sees (road.js) and dodges the others, the snake looks for apples
+// everywhere, the soldier of Bullseye runs around the steps and shoots at its targets (range.js), and the plane of Dogfight
+// follows the owl (flight.js). The network of the owl was trained for this room (game.js).
+//   const room = new Room(brains);     networks in the format of NeuroTrain: { cat, mouse, legs, car, snake, owl, shooter, plane }.
+//                                    car and shooter: the two networks of a stage of Highway, and of Bullseye
 //   room.tick();                       every TICK_MS
 // Each sees the others as boxes. A box is [x0, y0, z0, x1, y1, z1], as everywhere in demos/blocks/.
 import { advance, aim, HALF, landings, look, LOOSE, TALL } from '../blocks/physics.js';
@@ -12,20 +13,23 @@ import { createDriver } from '../highway/driver.js';
 import { bestAction, predict } from '../neurotrain.js';
 import { Snake, WALL } from '../snake/game.js';
 import { birdHits, birdLook, birdStep, SIDE, SPOT, touches } from './game.js';
+import { Flight, place } from './flight.js';
+import { inRoom, LANE, Range, SMALL, WIDE } from './range.js';
 import { AROUND, Loop, onRoad, roadAt, TILE } from './road.js';
 
 export const TICK_MS = 1000 / 60;
-// All of them stand on the ground, off the road: steps in the middle, where the cat and the mouse chase each other and the
-// robot climbs, and a refuge in two corners.
+// All of them stand on the ground, off the road and the course of the shooter: steps in the middle, where the cat and the
+// mouse chase each other and the robot climbs, and a refuge in two corners.
 export const BLOCKS = [
-  [3.5, 0, 3.7, 5.3, 0.8, 5.5], [5.3, 0, 3.7, 8.2, 1.6, 5.5], [6.4, 0, 6.9, 8.2, 0.8, 8.5],
+  [4.1, 0, 6.2, 5.5, 0.8, 7.9], [5.5, 0, 6.2, 7.9, 1.6, 7.9], [6.3, 0, 4.1, 7.9, 0.8, 5.2],
   [0, 0, 0, 1.4, 0.8, 1.4], [10.6, 0, 0, 12, 0.8, 1.4],
 ];
 export const CELL = 0.6; // for the snake, the room is a board of cells this wide
 const CELLS = SIDE / CELL;
-export const PACE = { cat: 3, mouse: 3, robot: 3, car: 6, owl: 3, snake: 12 }; // ticks between two decisions. Zoom drives in slow motion: its own game takes one every 3
+export const PACE = { cat: 3, mouse: 3, robot: 3, car: 6, owl: 3, snake: 12, shooter: 3, plane: 1 }; // ticks between two decisions. Zoom drives in slow motion: its own game takes one every 3
+const LATER = { shooter: 1 }; // not in the same tick as Zoom: both have a picture to read
 const LONGEST = 12; // the snake stops growing there, or it would be in everyone's way
-const CRATES = [[4, 0, 7.6], [5.2, 0, 8.2]];
+const CRATES = [[4.4, 0, 4.1], [5.4, 0, 4.9]];
 const NOWHERE = Array(6).fill(-99);
 const WALLS = [[-1, -1, -1, 13, 0, 13], [-1, 0, -1, 13, 9, 0], [-1, 0, 12, 13, 9, 13], [-1, 0, 0, 0, 9, 12], [12, 0, 0, 13, 9, 12]];
 const [TAKE, PUT, GO] = [0, 1, 2];
@@ -34,9 +38,9 @@ const VIGOR = 0.55; // share of its strength: it takes a walk, it is not in a ra
 
 const between = (low, high) => low + (high - low) * Math.random();
 const cube = (x, y, z, half, tall) => [x - half, y, z - half, x + half, y + tall, z + half];
-const onTrack = (x, z) => Math.abs(roadAt(x, z)[0]) < 2.4;
+const onTrack = (x, z) => Math.abs(roadAt(x, z)[0]) < 2.4 || Math.abs(Math.max(Math.abs(x - SIDE / 2), Math.abs(z - SIDE / 2)) - SIDE / 2 + LANE) < WIDE / 2 + 0.4;
 
-// A place on the ground at random, away from the boxes, and from the road if it is to leave something there.
+// A place on the ground at random, away from the boxes, and from the road and the course if it is to leave something there.
 function ground(boxes, half = 0.5, off = false) {
   for (;;) {
     const [x, z] = [between(half, SIDE - half), between(half, SIDE - half)];
@@ -62,7 +66,7 @@ class Wanderer {
     const { crates, held } = this;
     const boxes = this.world.boxes.slice(WALLS.length);
     const middle = (o) => [(o[0] + o[3]) / 2, o[1], (o[2] + o[5]) / 2];
-    // A block left on the road is in the way.
+    // A block left there is in the way.
     const lost = crates.findIndex((o) => onTrack(middle(o)[0], middle(o)[2]));
     if (held < 0 && (lost >= 0 || Math.random() < 0.35)) return [TAKE, ...middle(crates[lost < 0 ? Math.floor(Math.random() * crates.length) : lost])];
     if (held >= 0 && Math.random() < 0.6) return [PUT, ...ground(boxes, 0.6, true)];
@@ -100,12 +104,14 @@ export class Room {
   constructor(brains) {
     this.brains = brains;
     this.ticks = 0;
-    this.boxes = Object.fromEntries(['cat', 'mouse', 'robot', 'car', 'crate0', 'crate1', ...Array.from({ length: LONGEST + 1 }, (_, n) => `snake${n}`)].map((name) => [name, NOWHERE]));
-    this.robot = new Wanderer(brains.legs, [3.4, 0, 3.6], Object.values(this.boxes), CRATES);
+    this.boxes = Object.fromEntries(['cat', 'mouse', 'robot', 'car', 'shooter', 'plane', 'crate0', 'crate1', ...Array.from({ length: LONGEST + 1 }, (_, n) => `snake${n}`)].map((name) => [name, NOWHERE]));
+    this.robot = new Wanderer(brains.legs, [4.5, 0, 5.6], Object.values(this.boxes), CRATES);
     this.driver = createDriver(brains.car);
     this.start();
     this.owl = [6, 2.4, 6.6, 0.5, 0, 0, 1, 0];
     this.above = this.air();
+    this.range = new Range(() => this.others('shooter'), brains.shooter);
+    this.flight = new Flight(BLOCKS);
     this.hatch();
     this.chase();
     this.before = {};
@@ -136,18 +142,20 @@ export class Room {
     if (name === 'robot') return { at: [...this.robot.slider], crates: structuredClone(this.robot.crates) };
     if (name === 'car') return { ...this.car.car };
     if (name === 'owl') return [...this.owl];
+    if (name === 'plane') return [...this.flight.plane];
+    if (name === 'shooter') return { x: this.range.x, y: this.range.y, z: this.range.z, yaw: this.range.yaw };
     return null;
   }
 
   // How far the time is between the last two decisions of someone, from 0 to 1.
   share(name, progress) {
     if (name === 'snake' && this.waits) return 1;
-    return this.ticks ? ((this.ticks - 1) % PACE[name] + progress) / PACE[name] : 1;
+    return this.ticks ? ((this.ticks - 1 + PACE[name] - (LATER[name] ?? 0)) % PACE[name] + progress) / PACE[name] : 1;
   }
 
   tick() {
     for (const [name, pace] of Object.entries(PACE)) {
-      if (this.ticks % pace || name === 'mouse') continue; // it moves with the cat
+      if ((this.ticks + pace - (LATER[name] ?? 0)) % pace || name === 'mouse') continue; // it moves with the cat
       this.before[name] = this.now(name);
       if (name === 'cat') this.before.mouse = this.now('mouse');
       this[`move${name}`]();
@@ -202,9 +210,23 @@ export class Room {
     this.boxes.car = [ax - wide, y * TILE, az - deep, ax + wide, y * TILE + 0.3, az + deep];
   }
 
+  moveshooter() {
+    const { range } = this;
+    const { falls } = range;
+    range.play((hit) => (this.shot = hit)); // the last one, for the drawing
+    if (range.falls > falls) this.before.shooter = this.now('shooter');
+    this.boxes.shooter = cube(inRoom(range.x), range.y * SMALL, inRoom(range.z, 1), 0.2, 0.7);
+  }
+
+  moveplane() {
+    if (this.flight.play(this.brains.plane, this.owl)) this.before.plane = this.now('plane');
+    const [x, y, z] = place(this.flight.plane);
+    this.boxes.plane = cube(x, y - 0.15, z, 0.3, 0.3);
+  }
+
   moveowl() {
     const { owl, above } = this;
-    birdStep(owl, predict(this.brains.owl, birdLook(owl, [...BLOCKS, ...this.others()], above)));
+    birdStep(owl, predict(this.brains.owl, birdLook(owl, [...BLOCKS, ...this.others('plane')], above)));
     if (Math.hypot(...above.map((value, axis) => value - owl[axis])) < SPOT) this.above = this.air();
     if (!birdHits(owl, BLOCKS)) return;
     this.owl = [...this.air(), 0.5, 0, 0, 1, 0];

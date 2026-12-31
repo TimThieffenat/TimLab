@@ -8,7 +8,7 @@
 // Everything is made at the start, and used again and again: four things to draw, whatever happens.
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, Color, CustomBlending, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Object3D,
-  OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, Vector2, Vector3,
+  OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, PointLight, ShaderMaterial, Vector2, Vector3,
 } from 'three';
 import { calm } from '../../calm.js';
 import { AIR } from '../air.js';
@@ -36,7 +36,7 @@ const FLAME = `vec3 flame(float heat) {
 // opacity: what glows only adds to the picture and what is thick hides it, in a single drawing.
 const cloud = (air) => new ShaderMaterial({
   transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
-  uniforms: { ...air.uniforms, drift: { value: driftTexture() }, light: { value: new Vector3() }, bright: { value: new Color() }, shade: { value: new Color() }, lean: { value: new Vector2() } },
+  uniforms: { ...air.uniforms, drift: { value: driftTexture() }, light: { value: new Vector3() }, bright: { value: new Color() }, shade: { value: new Color() }, fireAt: { value: new Vector3() }, glow: { value: new Color() }, lean: { value: new Vector2() } },
   vertexShader: `
     uniform vec2 lean; // how many meters the land climbs per meter, where the plane fell
     attribute vec4 place; // and its size
@@ -69,6 +69,8 @@ const cloud = (air) => new ShaderMaterial({
     uniform vec3 light; // where the sun is, seen from the camera
     uniform vec3 bright;
     uniform vec3 shade;
+    uniform vec3 fireAt; // the biggest fire around, and its light
+    uniform vec3 glow;
     varying vec2 spot;
     varying vec4 puff;
     varying vec4 dye;
@@ -100,6 +102,9 @@ const cloud = (air) => new ShaderMaterial({
       float day = clamp(dot(normal, light) * 0.65 + 0.35, 0.0, 1.0);
       float through = pow(max(0.0, -light.z), 4.0) * (1.0 - dense); // in front of the sun, thin edges shine
       vec3 lit = dye.rgb * (shade + bright * (day * day + 0.35 * through));
+      vec3 to = (viewMatrix * vec4(fireAt - where, 0.0)).xyz;
+      float apart = length(to);
+      lit += dye.rgb * glow * (0.55 + 0.45 * dot(normal, to / max(apart, 0.01))) * pow(max(apart, 14.0), -1.2);
       vec3 way = where - cameraPosition;
       lit = hazed(lit, cameraPosition, normalize(way), length(way));
       float folds = texture2D(drift, 2.1 * (roll * spot + curl) + puff.x * 0.3, -1.0).r; // the fire shows between folds of soot
@@ -261,6 +266,29 @@ export function createEffects({ scene, front = scene, camera, sun, sky, air }, m
   shard.computeVertexNormals();
   const pieces = crowd(scene, shard, metal(0xffffff, { roughness: 0.6 }), PIECES, { tint: steel });
   pieces.frustumCulled = false;
+
+  // Whatever burns lights the land, the planes and the smoke around it: one light, for the biggest fire of the moment.
+  const lamp = new PointLight(new Color(1, 0.36, 0.09), 0, 900, 1.2);
+  scene.add(lamp);
+  function shine(blaze) {
+    let power = 0;
+    at.set(0, 0, 0);
+    if (blaze) {
+      for (const one of puffs) {
+        if (!one.shines || hypot(one.x - blaze.x, one.y - blaze.y, one.z - blaze.z) > 60) continue;
+        power += one.shines;
+        at.x += one.x * one.shines;
+        at.y += one.y * one.shines;
+        at.z += one.z * one.shines;
+      }
+      lamp.position.copy(at.divideScalar(power));
+      lamp.position.y = max(at.y, blaze.floor + 6);
+    }
+    lamp.intensity = 4.5 * power ** 0.65 * (calm ? 1 : 0.85 + 0.15 * random()); // a fire is never still
+    const { fireAt, glow } = clouds.mesh.material.uniforms;
+    fireAt.value.copy(lamp.position);
+    glow.value.copy(lamp.color).multiplyScalar(0.11 * lamp.intensity);
+  }
 
   // The camera that draws, for what hides what: known from the picture before, close enough. So the clouds are always drawn, even without any.
   const eye = { at: new Vector3(), way: new Vector3(0, 0, -1) };
@@ -565,6 +593,7 @@ export function createEffects({ scene, front = scene, camera, sun, sky, air }, m
   function drawClouds(time, planes) {
     const { at: here, way } = eye;
     const kept = [];
+    let blaze = null;
     for (const one of puffs) {
       one.age += time / one.life;
       if (one.age >= 1) continue;
@@ -587,16 +616,21 @@ export function createEffects({ scene, front = scene, camera, sun, sky, air }, m
       }
       if (one.y < one.floor - one.size) continue; // back in the water
       one.far = (one.x - here.x) * way.x + (one.y - here.y) * way.y + (one.z - here.z) * way.z;
+      one.wide = one.size + one.grows * one.age ** 0.6;
+      one.hot = one.heat * max(0, 1 - one.age / one.cools) ** 0.8;
+      one.shines = one.hot * one.wide ** 2;
+      if (one.shines > (blaze?.shines ?? 0)) blaze = one;
       kept.push(one);
     }
     puffs = kept;
+    shine(blaze);
     const { place, look, tint, flow } = clouds.values;
     let drawn = 0;
     for (const one of puffs.filter(({ far, size, grows }) => far > 5 - size - grows).sort((a, b) => b.far - a.far)) {
       const { age, tone, stretch } = one;
-      place.setXYZW(drawn, one.x, one.y, one.z, one.size + one.grows * age ** 0.6);
+      place.setXYZW(drawn, one.x, one.y, one.z, one.wide);
       look.setXYZW(drawn, age, one.chance, one.thick * min(1, age * 14 + 0.45) * (1 - age) ** 1.4, one.roll + one.spin * age);
-      tint.setXYZW(drawn, tone.r, tone.g, tone.b, one.heat * max(0, 1 - age / one.cools) ** 0.8);
+      tint.setXYZW(drawn, tone.r, tone.g, tone.b, one.hot);
       const long = stretch * max(0, 1 - age * 2);
       flow.setXYZW(drawn, one.vx * long, one.vy * long, one.vz * long, one.floor);
       drawn++;

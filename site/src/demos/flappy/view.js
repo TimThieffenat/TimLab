@@ -145,7 +145,7 @@ function buildForest() {
 }
 
 export function createFlappyView(canvas, most) {
-  const stage = createStage(SIZE, 2048, { bloom: 0.35, daylight: 0.6, vignette: 0.3, air: { sun: [0.9, 0.12, -1], haze: 0.5, clouds: 0, meters: 70, power: 0.75 } });
+  const stage = createStage(SIZE, 2048, { bloom: 0.35, daylight: 0.6, vignette: 0.3, air: { sun: [0.9, 0.12, -1], haze: 0.5, flat: true, meters: 70, power: 0.75 } });
   if (!stage) return null;
   const { scene, camera, sky, look, render } = stage;
   const night = color('--night');

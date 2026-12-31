@@ -1,6 +1,6 @@
 ---
 title: Walker
-summary: "Choose a body and legs for Bolt, and watch it walk without falling, or race."
+summary: "Choose a body and legs, and watch the AI walk without falling, or race."
 ai: ["Neural network", "Evolution strategy"]
 kind: AI
 order: 7
@@ -16,7 +16,7 @@ drawings: # one for each title below, from src/home/scenes/story/
     label: "The same walker reduced to points joined by rods. A point turns white when it pushes on the ground."
 ---
 
-Bolt keeps its head, and you choose the rest: the body, the legs and how many. That makes 52 shapes. Then choose a goal, to walk on without ever falling or to be the first at 100 or 500 meters. Each network is shown at six points of its training, from the first falls to a fast run.
+You choose the body, the legs and how many. That makes 52 shapes. The person is the runner of [Bullseye](../bullseye/), in the same armor, and the others have the head of Bolt. Then choose a goal, to walk on without ever falling or to be the first at 100 or 500 meters. Each network is shown at six points of its training, from the first falls to a fast run.
 
 ## What it feels, what it moves
 

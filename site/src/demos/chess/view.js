@@ -1,22 +1,26 @@
 // Draws the chessboard in 3D. The rules are in game.js: nothing here changes them.
 //   const view = createChessView(canvas);              null without 3D support
-//   view.draw({ board, from, to, progress, turned, tint, elapsed });
+//   view.draw({ board, from, to, progress, turned, tint, elapsed, mood, watched });
 //   view.squareAt(clientX, clientY)                    the square under a point of the page, or -1
 //   chessSet(parent).draw(...)                         the board and its pieces alone, 9 by 9, to put in another scene
 //   chessSet(parent, { taken: true, sides: 32 })       with the taken pieces lined up on the frame, and rounder pieces
 // board: 64 pieces seen by white, positive for white. The piece on `to` comes from `from` while progress goes from 0 to 1.
 // turned: black is at the bottom. tint(square) gives { green, mark }: how green the square is, from 0 to 1, and whether a move
-// can end there.
+// can end there. mood: the one of Hoot, who plays on the other side, see hoot/owl.js. watched: the square it looks at, or -1.
 import { CylinderGeometry, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, Raycaster, Vector2, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { calm } from '../../calm.js';
+import { createOwl } from '../hoot/owl.js';
 import { box, crowd, merged } from '../parts.js';
-import { color, createStage, drawnTexture, fill, lettering, metal, paint, worn } from '../scene.js';
+import { color, createStage, drawnTexture, fill, glow, lamplight, lettering, metal, paint, worn } from '../scene.js';
 import { pieceShapes } from './pieces.js';
 
 const SIZE = 9; // the 8 squares, and half a square around them for the letters
-const TILT = 0.68;
+const TILT = 0.84; // enough to see who sits on the other side
+const HOOT = { x: SIZE / 2, z: -1.75, size: 3.3 };
 const MOST = 10; // pieces of one kind: two and eight promoted pawns
 const START = [8, 2, 2, 2, 1, 1]; // pieces of each kind when a game starts
+const TABLE = 12.6; // the light on it, from side to side
 const SETTLE = 20; // pictures still drawn once nothing moves
 const SMALL = 0.4; // size of a taken piece
 const ease = (share) => share * share * (3 - 2 * share);
@@ -148,7 +152,7 @@ export function chessSet(scene, { taken = false, sides = 20 } = {}) {
     });
   }
 
-  return { draw, pieces: pieces.flat(), isTurned: () => flipped };
+  return { draw, pieces: pieces.flat(), isTurned: () => flipped, place };
 }
 
 export function createChessView(canvas) {
@@ -159,21 +163,44 @@ export function createChessView(canvas) {
   scene.background = null;
   const set = chessSet(scene, { taken: true, sides: 32 });
 
-  // Most of the time nothing moves on a chessboard: the same picture is not drawn again.
+  // Hoot, on the other side of a table that fades into the night, with a soft light behind it.
+  const fading = drawnTexture(256, (ctx) => {
+    const light = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+    for (const [share, opacity] of [[0, 1], [0.55, 0.9], [0.8, 0.35], [1, 0]]) light.addColorStop(share, `rgb(255 255 255 / ${opacity})`);
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 0, 256, 256);
+  });
+  const table = new Mesh(new PlaneGeometry(TABLE, TABLE).rotateX(-Math.PI / 2), paint(color('--night').lerp(lamplight(), 0.1), { map: fading, transparent: true, depthWrite: false, roughness: 0.8 }));
+  table.position.set(SIZE / 2, -0.38, 2);
+  table.receiveShadow = true;
+  const halo = glow(lamplight(), 7, 0.22);
+  halo.position.set(HOOT.x, 0.8, HOOT.z - 2.5);
+  const owl = createOwl();
+  owl.group.position.set(HOOT.x, -0.38, HOOT.z);
+  owl.group.scale.setScalar(HOOT.size);
+  scene.add(table, halo, owl.group);
+
+  // Most of the time only Hoot moves, slowly: half of the pictures are enough then, and none for those who want less motion.
   let shown = '';
   let steady = 0;
+  let waited = 0; // ms since Hoot last moved
   document.fonts?.ready.then(() => (shown = ''));
 
   function draw(position) {
-    const { board, from, to, progress = 1, turned, tint } = position;
+    const { board, from, to, progress = 1, turned, tint, elapsed = 0, mood, watched = -1 } = position;
     const shape = canvas.clientWidth / canvas.clientHeight || 1;
     const tints = tint && Array.from(board, (_, square) => Object.values(tint(square) ?? {}).map((value) => Math.round(value * 100)));
-    const now = [board, from, to, progress, turned, tints, canvas.clientWidth, canvas.clientHeight, devicePixelRatio].join();
+    const now = [board, from, to, progress, turned, tints, mood, watched, canvas.clientWidth, canvas.clientHeight, devicePixelRatio].join();
     if (now !== shown) [shown, steady] = [now, 0];
-    else if (Math.abs(canvas.width / canvas.height - shape) < 0.02 && ++steady > SETTLE) return; // it takes the shape of its place with its first picture
+    waited += elapsed;
+    // It takes the shape of its place with its first picture.
+    if (Math.abs(canvas.width / canvas.height - shape) < 0.02 && ++steady > SETTLE && (calm || steady % 2)) return;
     set.draw(position);
+    const [x, z] = watched < 0 ? [HOOT.x, SIZE + 8] : set.place(watched);
+    owl.update({ elapsed: waited, mood, look: [Math.atan2(x - HOOT.x, z - HOOT.z) * 0.8, watched < 0 ? 0.12 : -0.7 + 0.04 * z] });
+    waited = 0;
     // The whole board, whatever the shape of the canvas. Tilted, what is near looks larger.
-    look(SIZE / 2, SIZE / 2 + 0.25, Math.max(10.7, 8.8 * shape), TILT);
+    look(SIZE / 2, SIZE / 2 - 1.55, Math.max(11.4, 10.4 * shape), TILT);
     render(canvas);
   }
 

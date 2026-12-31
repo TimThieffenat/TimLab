@@ -18,6 +18,7 @@ const [TRACES, MARKS, SPARKS, CHIPS, PUFFS, CASES, WISPS] = [6, 60, 160, 90, 5, 
 const FLASH = 70; // ms
 const BULLET = 240; // meters per second, slow enough to be seen
 const COOLS = 700; // ms, for a mark
+const BLAZE = 260; // ms, for the light of a hit on what is around
 const FAR = new Vector3(0, -999, 0);
 
 // What comes off each material. chip: its color inside; long: splinters rather than crumbs; hot: how long the hole glows.
@@ -160,7 +161,8 @@ export function createEffects(scene, camera) {
   const spot = new Object3D();
   const some = (reach) => (Math.random() - 0.5) * 2 * reach;
 
-  const lamp = new PointLight(warm, 0, 12, 1.5);
+  const lamp = new PointLight(warm, 0, 12, 1.5); // one for both: at the weapon during its flash, then where the bullet ended
+  const blaze = { at: new Vector3(), value: warm, power: 0, age: BLAZE };
   const muzzle = new Group();
   const blade = new Mesh(new PlaneGeometry(0.25, 0.25), ray({ map: flame(), color: warm.clone().multiplyScalar(1.5) }));
   const shine = glow(warm, 0.3, 0.8);
@@ -231,6 +233,7 @@ export function createEffects(scene, camera) {
     for (const jet of jets) jet.left = 0;
     for (const one of embers) one.age = COOLS;
     flash = FLASH;
+    blaze.age = BLAZE;
     heat = party = sorry = 0;
     vapor.clear();
   }
@@ -329,6 +332,9 @@ export function createEffects(scene, camera) {
     normal.set(0, 0, 0).setComponent(hit.face, -Math.sign(way.getComponent(hit.face)) || 1);
     if (hit.target) onTarget(at, hit);
     else onWall(at, hit.face);
+    const red = hit.target?.red;
+    blaze.at.copy(at).addScaledVector(normal, 0.35);
+    Object.assign(blaze, { age: calm ? BLAZE : 0, value: hit.target ? hues[red ? 'red' : 'green'] : warm, power: hit.target ? (red && hit.off <= BULL ? 9 : 5) : 3 * matterAt(at).hot });
   }
 
   const finish = () => { party = calm ? 0 : 450; };
@@ -397,8 +403,10 @@ export function createEffects(scene, camera) {
     sorry = Math.max(0, sorry - elapsed / 450);
     wrong.visible = sorry > 0;
     wrong.material.uniforms.power.value = 0.55 * sorry;
-    lamp.position.copy(muzzle.position);
-    lamp.intensity = 7 * left ** 2;
+    blaze.age += elapsed;
+    lamp.position.copy(left ? muzzle.position : blaze.at);
+    lamp.color.copy(left ? warm : blaze.value);
+    lamp.intensity = left ? 16 * left ** 2 : blaze.power * Math.max(0, 1 - blaze.age / BLAZE) ** 1.5;
     for (const trace of traces) {
       const { age } = trace.material.uniforms;
       age.value += elapsed / 1000;

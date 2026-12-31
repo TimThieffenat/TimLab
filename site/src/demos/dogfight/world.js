@@ -2,6 +2,7 @@
 // nothing visible ever stands above what the rules say. Beyond the land of the rules, mountains go on to the horizon.
 import { BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, MathUtils, Matrix4, Mesh, Vector3 } from 'three';
 import { ground } from '../ground.js';
+import { carve } from '../relief.js';
 import { openness } from '../rocks.js';
 import { color, inSlices, paint } from '../scene.js';
 import { dice, noise } from '../sky.js';
@@ -36,10 +37,13 @@ export function buildWorld(stage, game) {
   Object.assign(camera, { near: 1, far: 30000, fov: 55 });
   camera.updateProjectionMatrix();
   const shape = new BufferGeometry();
-  const land = new Mesh(shape, ground(color('--mist').multiplyScalar(0.8)));
+  const land = new Mesh(shape);
+  const relief = carve(land, { wide: 1600 });
+  land.material = ground(color('--mist').multiplyScalar(0.8), relief.texture);
   land.frustumCulled = false;
   const [near, far] = [fir(6, 10), fir(1, 5)];
   const needles = paint(0xffffff, { vertexColors: true, roughness: 1, envMapIntensity: 0.6 });
+  const branches = combed(needles.clone());
   const trees = new Group().add(...Array.from({ length: WOODS * WOODS }, () => {
     const wood = new InstancedMesh(far, needles, TREES);
     wood.count = 0;
@@ -73,13 +77,13 @@ export function buildWorld(stage, game) {
       for (const part of parts) part.visible = true;
     },
     update() {
-      for (const wood of trees.children) if (wood.boundingSphere) wood.geometry = wood.boundingSphere.distanceToPoint(camera.position) < 300 ? near : far;
+      for (const wood of trees.children) if (wood.boundingSphere) [wood.geometry, wood.material] = wood.boundingSphere.distanceToPoint(camera.position) < 300 ? [near, branches] : [far, needles];
     },
     dispose() {
       gone = true;
       scene.remove(...parts);
       for (const wood of trees.children) wood.dispose();
-      for (const part of [land.geometry, land.material, water.geometry, water.material, near, far, needles]) part.dispose();
+      for (const part of [land.geometry, land.material, relief, water.geometry, water.material, near, far, needles, branches]) part.dispose();
     },
   };
 }
@@ -104,6 +108,7 @@ function* shapeLand(shape, game, sun, trees) {
   yield* dig(ground, top);
   // Broken rock on the steep sides, and lakes that get deeper from their shore.
   const points = new Float32Array(3 * SIDE * SIDE);
+  const uv = new Float32Array(2 * SIDE * SIDE);
   for (let n = 0; n < ground.length; n++) {
     if (n % SIDE === 0) yield;
     const [x, z] = [spots[n % SIDE], spots[Math.floor(n / SIDE)]];
@@ -111,6 +116,7 @@ function* shapeLand(shape, game, sun, trees) {
     const high = lerp(top[n], ground[n], fine);
     ground[n] = Math.max(top[n] - DEEPEST, high - (0.5 * ridge(x, z, 210) + 0.5 * ridge(x + 900, z, 90)) * fine * Math.min(14, 0.05 * high)) - 7 * (1 - smoothstep(high, 0, 14));
     points.set([x, ground[n], z], 3 * n);
+    uv.set([(n % SIDE) / (SIDE - 1), Math.floor(n / SIDE) / (SIDE - 1)], 2 * n);
   }
   const faces = new Uint32Array(6 * (SIDE - 1) ** 2);
   for (let row = 0, at = 0; row < SIDE - 1; row++) {
@@ -124,6 +130,7 @@ function* shapeLand(shape, game, sun, trees) {
   }
   yield;
   shape.setAttribute('position', new BufferAttribute(points, 3));
+  shape.setAttribute('uv', new BufferAttribute(uv, 2));
   shape.setIndex(new BufferAttribute(faces, 1));
   shape.computeVertexNormals();
   yield;
@@ -164,20 +171,36 @@ function* shapeLand(shape, game, sun, trees) {
   yield* plant(trees, { ground, wooded, lit, open, forest });
 }
 
+// Cuts the edge of each branch in needles, which cost no triangle.
+function combed(material) {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = `varying vec2 branch;\n${shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nbranch = uv;')}`;
+    shader.fragmentShader = `varying vec2 branch;\n${shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      float twig = branch.y / max(0.001, branch.x) * 4.0; // around the trunk
+      float tooth = abs(fract(twig) - 0.5) * 2.0, small = abs(fract(twig * 3.0 + branch.x * 5.0) - 0.5) * 2.0;
+      if (branch.x > 1.0 - 0.38 * tooth - 0.14 * small) discard;
+      diffuseColor.rgb *= (1.6 - 0.65 * tooth - 0.3 * small) * (0.55 + 0.75 * branch.x);`)}`;
+  };
+  material.customProgramCacheKey = () => 'combed';
+  return material;
+}
+
 // A fir one meter high: branches in tiers, longer and shorter in turn, lighter at their tips.
 function fir(tiers, sides) {
   const points = [];
   const colors = [];
+  const uv = []; // from the trunk to the tip, and the same times the place around it
   for (let tier = 0; tier < tiers; tier++) {
     const low = 0.72 * (1 - (tier + 1) / tiers) + (tiers > 1 ? 0.06 : 0);
     const top = tier ? low + 0.26 : 1;
-    const wide = 0.05 + 0.18 * ((tier + 1) / tiers);
+    const wide = (0.05 + 0.18 * ((tier + 1) / tiers)) * (tiers > 1 ? 1.2 : 1); // the needles are cut out of it
     const tip = (n) => {
       const [angle, long] = [(2 * Math.PI * n) / sides + tier, wide * (tiers > 1 && n % 2 ? 0.6 : 1)];
       return [Math.cos(angle) * long, low + (n % 2 ? 0.04 : 0), Math.sin(angle) * long];
     };
     for (let n = 0; n < sides; n++) {
       points.push(0, top, 0, ...tip(n + 1), ...tip(n));
+      uv.push(0, 0, 1, n + 1, 1, n);
       const lights = tiers > 1 ? [0.55, (n + 1) % 2 ? 0.8 : 1.5, n % 2 ? 0.8 : 1.5] : [0.9, 1, 1];
       colors.push(...lights.flatMap((light) => [light, light, light]));
     }
@@ -185,7 +208,15 @@ function fir(tiers, sides) {
   const shape = new BufferGeometry();
   shape.setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
   shape.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3));
+  shape.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
   shape.computeVertexNormals();
+  // Between the sides of each branch and a round tree, or the light would show the triangles.
+  const [normals, way, out] = [shape.getAttribute('normal'), new Vector3(), new Vector3()];
+  for (let n = 0; n < normals.count; n++) {
+    out.set(points[3 * n], 0.12, points[3 * n + 2]).normalize();
+    way.fromBufferAttribute(normals, n).multiplyScalar(0.55).add(out).normalize();
+    normals.setXYZ(n, way.x, way.y, way.z);
+  }
   return shape;
 }
 

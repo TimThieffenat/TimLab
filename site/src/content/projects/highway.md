@@ -5,8 +5,9 @@ ai: ["CNN and GRU neural networks", "Supervised learning, then reinforcement lea
 kind: Game
 order: 17
 demo: highway
-family: cnn
-parameters: 59371
+networks:
+  - { family: cnn, name: CNN, parameters: 54340 }
+  - { family: rnn, name: GRU, parameters: 5031 }
 ---
 
 One rule: go as fast and as far as possible. The first crash ends the run. Zoom never drives below 200 km/h, and this limit rises as the road gets busier.

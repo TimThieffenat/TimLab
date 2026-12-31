@@ -1,5 +1,5 @@
 ---
-// Every game and AI of TimLab, large, each one playing by itself, by kind of model (home/families.ts), the smallest first. New projects come here on their own.
+// Every game and AI of TimLab, large, each one playing by itself, by kind of model (home/families.ts), the largest first. With networks of several kinds, a game is in each of these categories. New projects come here on their own.
 import { getCollection } from 'astro:content';
 import { families } from '../home/families';
 import GameList from '../home/GameList.astro';
@@ -8,7 +8,8 @@ import { language } from '../language.js';
 import Page from '../layouts/Page.astro';
 
 const { t, url } = language(Astro);
-const lab = (await getCollection('projects', ({ data }) => data.demo)).sort((a, b) => (a.data.parameters ?? 0) - (b.data.parameters ?? 0));
+const lab = await getCollection('projects', ({ data }) => data.demo);
+const size = ({ data, network }) => (network ?? data).parameters ?? 0;
 ---
 <Page title={t('Sandbox, games and AIs to play with')} description={t('Games made by Tim Thieffenat, and the AIs that learned to play them. Watch them, or take their place.')}>
   <div class="opening" slot="opening">
@@ -17,11 +18,14 @@ const lab = (await getCollection('projects', ({ data }) => data.demo)).sort((a, 
       <p>{t('I train AIs on small games, on my own computer, with a deep learning library I wrote. Watch them, or take their place.')}</p>
       <a class="button" href={url('/scores/')}>{t('All the scores')}</a>
     </div>
-    <canvas data-game="aquarium" role="img" aria-label={t('A room where the characters of the games live together: Whisk the cat chases Nibble the mouse, Bolt the robot cube carries crates, Zoom the car races around the room and dodges the others, Slink the snake looks for apples and Hoot the owl flies above them.')}></canvas>
+    <canvas data-game="aquarium" role="img" aria-label={t('A room where the characters of the games live together: Whisk the cat chases Nibble the mouse, Bolt the robot cube carries crates, Zoom the car races around the room and dodges the others, Slink the snake looks for apples, the soldier of Bullseye shoots at its targets, and the plane of Dogfight follows Hoot the owl above them.')}></canvas>
   </div>
   <div class="large">
     {families.map(({ id, title, text }) => {
-      const games = lab.filter(({ data }) => data.family === id);
+      const games = lab
+        .map((project) => ({ ...project, network: project.data.networks?.find(({ family }) => family === id) }))
+        .filter(({ data, network }) => network || data.family === id)
+        .sort((a, b) => size(b) - size(a));
       return (
         <section class:list={{ one: games.length === 1 }}>
           <h2>{t(title)}</h2>

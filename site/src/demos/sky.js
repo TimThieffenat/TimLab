@@ -1,6 +1,7 @@
 // The mountains behind the games, with snow on their tops. The sky is in air.js.
 //   scene.add(mountains({ period: 60, copies: 3, near: 38, far: 56, height: 12, seed: 1 }));   the same shapes come back every `period`
 import { BufferAttribute, BufferGeometry, Color, InstancedMesh, MathUtils, Matrix4 } from 'three';
+import { carve } from './relief.js';
 import { daylight, openness, rocky } from './rocks.js';
 import { color, inSlices, paint } from './scene.js';
 
@@ -95,8 +96,8 @@ export function* erode(columns, rows, seed, lift) {
 export function mountains({ period, copies, near, far, height, seed = 0 }) {
   const land = new BufferGeometry(); // its shape comes in small steps
   inSlices(shapeLand(land, { period, near, far, height, seed }));
-  const material = rocky(paint(0xffffff, { vertexColors: true, roughness: 1, envMapIntensity: 0.4 }), { top: color('--mist').multiplyScalar(0.85), tile: period / Math.round(period / 6), side: 1, above: 0, depth: 1.4 });
-  const range = new InstancedMesh(land, material, copies);
+  const range = new InstancedMesh(land, undefined, copies);
+  range.material = rocky(paint(0xffffff, { vertexColors: true, roughness: 1, envMapIntensity: 0.4 }), { top: color('--mist').multiplyScalar(0.85), tile: period / Math.round(period / 6), side: 1, depth: 1.4, relief: carve(range, { wide: 3, deep: 0.45, around: period, dots: [2048, 1024] }).texture });
   for (let n = 0; n < copies; n++) range.setMatrixAt(n, new Matrix4().makeTranslation((n - copies / 2) * period, 0, 0));
   range.frustumCulled = false;
   return range;
@@ -119,16 +120,19 @@ function* shapeLand(land, { period, near, far, height, seed }) {
   const wide = columns + 1; // the first column comes again at the end
   const from = (n) => n - Math.floor(n / wide) - (n % wide === columns ? columns : 0);
   const points = new Float32Array(3 * wide * rows);
+  const uv = new Float32Array(2 * wide * rows);
   const faces = [];
   for (let n = 0; n < wide * rows; n++) {
     const at = from(n);
     points[3 * n] = (x[at] + (n % wide === columns ? columns : 0)) * STEP;
     points[3 * n + 1] = (ground[at] / top) * height - 0.3;
     points[3 * n + 2] = -near - z[at] * STEP;
+    uv.set([(n % wide) / columns, Math.floor(n / wide) / (rows - 1)], 2 * n);
     if (n % wide < columns && n < wide * (rows - 1)) faces.push(n, n + 1, n + wide, n + 1, n + wide + 1, n + wide);
   }
   yield;
   land.setAttribute('position', new BufferAttribute(points, 3));
+  land.setAttribute('uv', new BufferAttribute(uv, 2));
   land.setIndex(faces);
   land.computeVertexNormals();
   const normals = land.getAttribute('normal');

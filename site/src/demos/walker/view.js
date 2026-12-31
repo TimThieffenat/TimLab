@@ -8,6 +8,8 @@ import { BODY, buildBodies } from '../blocks/view.js';
 import { discard, plant } from '../parts.js';
 import { color, createStage, drawnTexture, fill, glow, grain, haloTexture, haze, lamplight, lettering, metal, neon, paint, ray } from '../scene.js';
 import { mountains } from '../sky.js';
+import { armor } from '../soldier/armor.js';
+import { buildLeg, buildSoldier } from '../soldier/body.js';
 import { blades, breeze, bush, feet, foliage, lawn, leaf, oak, pine, tuft } from '../trees.js';
 import { createCamera } from './camera.js';
 
@@ -18,6 +20,8 @@ const LANES = 1.7; // half the width of the track
 const REPEAT = 20; // meters after which the scenery starts again
 const STEPS = 16; // footprints kept on the track
 const PRINT = 2600; // ms before a footprint goes out
+const SHINE = 1.6; // of the plates of the soldier
+const AHEAD = -Math.PI / 2; // the soldier looks toward -z, and walkers go toward x
 
 function solid(geometry, material, x = 0, y = 0, z = 0) {
   const mesh = new Mesh(geometry, material);
@@ -57,7 +61,7 @@ function limb(length, radius, end, material, dark) {
 }
 
 // A joint that the AI moves: a dark hub across the leg, with a ring of light on the side we see. Only the hips and the
-// knees get one: ankles and arms do not bend by themselves.
+// knees get one: ankles do not bend by themselves.
 function hub(radius, width, dark, light) {
   const group = new Group();
   group.add(solid(new CylinderGeometry(radius, radius, width, 28).rotateX(Math.PI / 2), dark));
@@ -76,7 +80,7 @@ function buildBody(body, hips) {
   const eyes = [];
   const wagging = [];
   const rings = [];
-  // The head of every walker is the cube of the block games, turned a little toward us. y is its underside.
+  // The head of the others is the cube of the block games, turned a little toward us. y is its underside.
   const addBolt = (x, y, side, turn = -0.95) => {
     const head = buildBodies().runner;
     head.free.visible = false; // no hands
@@ -88,15 +92,13 @@ function buildBody(body, hips) {
   };
 
   if (body === 'person') {
-    group.add(
-      solid(new RoundedBoxGeometry(0.31, 0.38, 0.38, 6, 0.13), shell, 0.01, 0.4),
-      solid(new RoundedBoxGeometry(0.25, 0.3, 0.29, 5, 0.09), dark, 0, 0.17),
-      solid(new RoundedBoxGeometry(0.27, 0.13, 0.33, 5, 0.06), shell, 0, 0.03),
-      solid(new CylinderGeometry(0.045, 0.055, 0.14, 16), dark, 0, 0.62),
-      solid(new RoundedBoxGeometry(0.02, 0.035, 0.16, 3, 0.01), light, 0.165, 0.46),
-    );
-    addBolt(0.01, 0.66, 0.36);
-    group.add(solid(new RoundedBoxGeometry(0.1, 0.24, 0.2, 4, 0.04), dark, -0.17, 0.42));
+    // The runner of Bullseye, without its carbine. The legs come later: they can be any of the four kinds.
+    const soldier = buildSoldier({ legs: false, materials: armor(SHINE) });
+    soldier.body.rotation.y = AHEAD;
+    soldier.head.rotation.y = -0.45; // a little toward us
+    eyes.push(soldier.look);
+    group.add(soldier.body);
+    return { group, eyes, wagging, rings, arms: soldier.arms.toReversed() }; // the nearest first, like the legs
   } else if (body === 'animal') {
     const trunk = solid(new CapsuleGeometry(0.21, 0.8, 10, 32).rotateZ(Math.PI / 2), shell, 0, 0.18);
     trunk.scale.set(1, 1, 0.92);
@@ -131,7 +133,7 @@ function buildBody(body, hips) {
     addBolt(0, 0.07, 0.64, -0.6); // the cube has no other body
   }
   for (const [x, y] of hips) group.add(solid(new CylinderGeometry(0.07, 0.07, 0.36, 28).rotateX(Math.PI / 2), dark, x, y));
-  return { group, eyes, wagging, rings };
+  return { group, eyes, wagging, rings, arms: [] };
 }
 
 // The track, the grass, the trees and the lamps. Everything comes back every REPEAT meters, so it never ends.
@@ -210,7 +212,7 @@ function buildScenery() {
 
 // null without 3D support.
 export function createWalkerView(canvas) {
-  const stage = createStage(FIELD, 2048, { bloom: 0.35, daylight: 0.5, vignette: 0.3, air: { sun: [-0.7, 0.12, -1], haze: 0.5, clouds: 0, meters: 70, power: 0.75 } });
+  const stage = createStage(FIELD, 2048, { bloom: 0.35, daylight: 0.5, vignette: 0.3, air: { sun: [-0.7, 0.12, -1], haze: 0.5, flat: true, meters: 70, power: 0.75 } });
   if (!stage) return null;
   const { scene, sun, sky, look, render } = stage;
   const night = color('--night');
@@ -305,13 +307,22 @@ export function createWalkerView(canvas) {
     const hips = Array.from({ length: game.first - 3 }, (_, n) => 3 + n);
     // Positions of the hips in the frame of the body, measured on the walker standing straight.
     const [cx, cy] = [(game.x[0] + game.x[1]) / 2, (game.y[0] + game.y[1]) / 2];
-    const { group: trunk, eyes, wagging, rings } = buildBody(body, hips.map((n) => [game.x[n] - cx, 0]));
+    const { group: trunk, eyes, wagging, rings, arms } = buildBody(body, hips.map((n) => [game.x[n] - cx, 0]));
     group.add(trunk);
     const { thigh, shin, foot } = game.leg;
     const spider = game.legs === 'spider'; // thin legs that end in a point
     const dark = metal(night.clone().multiplyScalar(0.7), { roughness: 0.45 });
+    const cloth = armor(SHINE);
     const legs = Array.from({ length: game.count }, (_, n) => {
       const near = n % 2 === 0;
+      if (body === 'person') {
+        const parts = buildLeg(cloth, game.leg, 1, spider).map((part) => {
+          part.rotation.y = AHEAD;
+          return new Group().add(part);
+        });
+        group.add(...parts);
+        return { parts, z: near ? 0.095 : -0.095, down: true };
+      }
       const skin = varnish(near ? color('--mist') : color('--steel').lerp(night, 0.35));
       const light = near ? neon(color('--sun'), 2) : neon(color('--green'), 1);
       const parts = spider
@@ -331,18 +342,7 @@ export function createWalkerView(canvas) {
         );
       }
       group.add(...parts);
-      return { parts, skin, z: (near ? 1 : -1) * (body === 'ball' ? 0.2 : 0.14), down: true };
-    });
-    // Arms are only for show: they swing with the opposite leg and weigh nothing.
-    const arms = body !== 'person' ? [] : legs.slice(0, 2).map(({ skin, z }) => {
-      const [upper, lower] = [limb(0.25, 0.056, 0.034, skin, dark), limb(0.22, 0.05, 0.03, skin, dark)];
-      upper.position.set(0, 0.52, z * 1.75);
-      upper.add(solid(new SphereGeometry(0.062, 24, 18), skin));
-      lower.position.y = -0.25;
-      lower.add(solid(new SphereGeometry(0.044, 20, 16), skin), solid(new SphereGeometry(0.046, 20, 16), dark, 0, -0.24));
-      upper.add(lower);
-      trunk.add(upper);
-      return { upper, lower };
+      return { parts, z: (near ? 1 : -1) * (body === 'ball' ? 0.2 : 0.14), down: true };
     });
     world.add(group);
     walker = { group, trunk, eyes, wagging, rings, legs, arms, print: foot + (spider ? 0.04 : 0.14), span: body === 'worm' ? 1.25 : 1, race: game.race, rise: cy - game.y[3] };
@@ -376,10 +376,11 @@ export function createWalkerView(canvas) {
       if (down && !leg.down) land((game.x[heel] + game.x[toe]) / 2, z, walker.print);
       leg.down = down;
     });
-    walker.arms.forEach(({ upper, lower }, n) => {
+    // Arms are only for show: they swing with the opposite leg and weigh nothing.
+    walker.arms.forEach(({ side, upper, lower }, n) => {
       const swing = walker.legs[1 - n].parts[0].rotation.z - lean;
-      upper.rotation.z = swing * 0.8;
-      lower.rotation.z = 0.35 + Math.max(0, swing) * 0.6;
+      upper.rotation.set(swing * 0.8, 0, side * 0.1);
+      lower.rotation.x = 0.75 + Math.max(0, swing) * 0.6;
     });
     // It blinks now and then, and shuts its eyes when it falls.
     const open = game.fallen ? 0.15 : clock % 3400 < 130 ? 0.1 : 1;

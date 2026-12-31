@@ -207,7 +207,7 @@ function buildGantry() {
 }
 
 export function createHighwayView(canvas) {
-  const stage = createStage(8, 2048, { bloom: 0.45, daylight: 0.7, vignette: 0.3, air: { sun: [-0.3, 0.13, -1], meters: 60, power: 0.7 } });
+  const stage = createStage(8, 2048, { bloom: 0.45, daylight: 0.7, vignette: 0.3, air: { sun: [-0.3, 0.13, -1], flat: true, meters: 60, power: 0.7 } });
   if (!stage) return null;
   const { scene, camera, sun, sky, render } = stage;
   camera.far = 200;

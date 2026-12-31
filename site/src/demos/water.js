@@ -43,11 +43,11 @@ export function createWater({ air, camera, front }, wide, lake) {
         far *= grain;
         float wind = smoothstep(0.35, 0.65, texture2D(drift, spread.xz / 2600.0 + now * 0.002).r); // calm in places
         vec2 lean = 0.9 * ripple(spread.xz / 90.0 + now * vec2(0.011, 0.004), 0.006) + 1.1 * ripple(spread.zx / 31.0 + now * vec2(-0.007, 0.016), 0.008);
-        lean *= (0.35 + 0.65 * wind);
+        lean *= 0.25 + 0.55 * wind;
         float near = exp(-far / 700.0); // far away, the ripples are smaller than a dot
         vec3 up = normalize(vec3(-lean.x, 1.0, -lean.y) * vec3(near, 1.0, near));
         float facing = max(0.03, dot(-way, up));
-        float shine = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
+        float shine = 0.1 + 0.9 * pow(1.0 - facing, 3.5); // more than real water (0.02 and 5): from a plane, the mountains must show in the lakes
 
         vec3 back = reflect(way, up);
         back.y = abs(back.y);
@@ -56,14 +56,14 @@ export function createWater({ air, camera, front }, wide, lake) {
         vec2 spot = at.xy / at.w + up.xz * vec2(0.35, 0.8);
         // Taller than it is wide, as on any lake. Only from one side: past the shore, the mirror is empty.
         vec3 seen = vec3(0.0);
-        float blur = 0.004 + 0.012 * wind;
+        float blur = 0.002 + 0.008 * wind;
         for (int n = 0; n < 5; n++) seen += texture2D(mirror, spot + vec2(0.0, 0.5 * float(n) * blur)).rgb / 5.0;
         float depth = texture2D(depths, spot).r;
         if (depth < 1.0) {
           vec4 point = unlens * vec4(vec3(spot, depth) * 2.0 - 1.0, 1.0);
           seen = hazed(seen, place * meters, back, max(0.0, length(point.xyz / point.w) * meters - far * meters / grain));
         }
-        if (lake.z > 0.0) seen = seen * 1.5 + 0.12 * skyLight(normalize(vec3(way.x, 0.25, way.z))); // seen from so low, a lake would only show its dark shore
+        if (lake.z > 0.0) seen = seen * 1.9 + 0.05 * skyLight(normalize(vec3(way.x, 0.25, way.z))); // seen from so low, a lake would only show its dark shore
         // From high above, the gusts are drawn on the lake.
         float gust = texture2D(drift, vec2(spread.x + 0.5 * spread.z, spread.z - 0.5 * spread.x) * vec2(0.0011, 0.0034) + now * vec2(0.004, 0.0)).r;
         float swell = 0.5 + 6.0 * exp(-far / 2500.0) * (texture2D(drift, spread.zx / 260.0 + now * 0.006).r - 0.5) * wind + 3.0 * (gust - 0.5);
@@ -76,7 +76,8 @@ export function createWater({ air, camera, front }, wide, lake) {
         float rough = mix(0.06, 0.13, 1.0 - near) * (0.7 + 0.6 * wind);
         float cosine = dot(half_, up);
         float slope = (1.0 - cosine * cosine) / (cosine * cosine) / (rough * rough);
-        light += clear * gold * exp(-slope) * (0.02 + 0.98 * pow(1.0 - max(0.0, dot(half_, -way)), 5.0)) * 5.0 / (0.25 + facing);
+        vec3 road = clear * gold * exp(-slope) * (0.02 + 0.98 * pow(1.0 - max(0.0, dot(half_, -way)), 5.0)) * 5.0 / (0.25 + facing);
+        light += road / (1.0 + max(road.r, max(road.g, road.b)) / 3.0);
         gl_FragColor = vec4(light, 1.0);
       }`,
   }));
@@ -118,7 +119,9 @@ export function createWater({ air, camera, front }, wide, lake) {
     water.visible = false;
     renderer.setRenderTarget(target);
     renderer.clear();
+    air.cover.value = 1; // the real clouds are not in this picture
     renderer.render(scene, twin);
+    air.cover.value = air.flat;
     renderer.autoClear = false;
     renderer.render(front, twin);
     renderer.autoClear = autoClear;

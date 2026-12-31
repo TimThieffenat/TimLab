@@ -324,7 +324,7 @@ Create `workshop/games/<game>.py`, modeled on `snake.py`. `train.py` is the same
   - `outputs` and `choose(answers)`, optional: when the answers of the network are not one per move, like the wheel and the pedal of `racer.py`;
   - `action_for_key(key)` and `cells()`, to play in the window. Positions in `cells()` can be fractions.
 
-The 3D engine of the website is `site/src/demos/scene.js`, shared by the games and the home page: the comment at the top shows how to use it. Each game has its own drawing in `view.js`. The screen of a win is the same for all of them: `Victory.astro` next to the canvas, and `victory.js`, whose first comment shows how to use it. `page.js` holds what the pages share, such as the Pause button, and `ink.js` the colors for flat drawings, such as the networks. For a new training, `workshop/trainings.py` runs several of them at once and writes the files of the website.
+The 3D engine of the website is `site/src/demos/scene.js`, shared by the games and the home page: the comment at the top shows how to use it. Each game has its own drawing in `view.js`. The soldier of Bullseye and Walker is in `site/src/demos/soldier/`: change it there, and both games follow. The screen of a win is the same for all of them: `Victory.astro` next to the canvas, and `victory.js`, whose first comment shows how to use it. `page.js` holds what the pages share, such as the Pause button, and `ink.js` the colors for flat drawings, such as the networks. For a new training, `workshop/trainings.py` runs several of them at once and writes the files of the website.
 
 Checkpoints published in `site/src/data/pong/` and `site/src/data/racer/` (10 at most) become opponents in these games by themselves.
 

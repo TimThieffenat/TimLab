@@ -3,7 +3,7 @@
 //   new InstancedMesh(stones(), stone(), 200)                                           a stone and two pebbles, 1 wide, on the ground
 // The shape gives, for each point, a `cover` of three numbers: how much of `top` it can hold (it starts above 0), how open to
 // the sky it is close by (1 is flat ground, less is a hollow), and how much light it gets from further away (daylight()).
-import { BufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter, MathUtils, RepeatWrapping, Vector3, Vector4 } from 'three';
+import { BufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter, MathUtils, RepeatWrapping, Vector3 } from 'three';
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { color, inSlices, paint } from './scene.js';
@@ -61,37 +61,49 @@ function* drawCracks(data, SIDE) {
   cracks.needsUpdate = true;
 }
 
+// Snow lets some of the light in: past the edge of the shadow it still glows, a little red, and where the sun does not reach it is
+// cold. Goes after <lights_fragment_end>. laid: how much snow there is, lit: how much of the sun gets there.
+export const snowLight = (laid, lit) => `
+      #if NUM_DIR_LIGHTS > 0
+        float turnedTo = dot(normal, directionalLights[0].direction);
+        reflectedLight.directDiffuse += ${laid} * ${lit} * max(0.0, 0.55 * smoothstep(-0.5, 0.35, turnedTo) - max(0.0, turnedTo)) * vec3(1.0, 0.66, 0.55) * directionalLights[0].color * BRDF_Lambert(diffuseColor.rgb);
+      #endif
+      reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(0.88, 0.96, 1.1), ${laid});`;
+
 // `tile` is the width of the pattern. `depth`: of the cracks. `side`: 1 paints the light that comes from the left, for what is too far
-// to get enough of it. `above`: 1 when it is seen from above, 0 from the front. Meshes may move and grow, but must not turn (their instances can).
+// to get enough of it. Meshes may move and grow, but must not turn (their instances can).
 // `around`: for a ground that is seen from inside, with cliffs that face every way; the closer to 1, the more their layers differ in color.
-export function rocky(material, { top, tile, depth = 1, side = 0, above = 1, around = false }) {
-  const look = (spot, times) => (around ? `textureGrad(cracks, ${spot}, alongX * ${times.toFixed(1)}, alongY * ${times.toFixed(1)})` : `texture2D(cracks, ${spot})`);
+// `snow`: `top` lets the light in, as snow does. `relief`: ravines, see relief.js; the shape then needs `uv`.
+export function rocky(material, { top, tile, depth = 1, side = 0, around = false, snow = true, relief = null }) {
+  const look = (spot, times) => `textureGrad(cracks, ${spot}, alongX * ${times.toFixed(1)}, alongY * ${times.toFixed(1)})`;
   crackedTexture();
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { cracks: { value: cracks }, top: { value: top }, rock: { value: new Vector4(1 / tile, depth, side, 0.1 + 0.6 * above) } });
-    shader.vertexShader = `attribute vec3 cover;\nvarying vec3 vCover;\nvarying vec3 rockPlace;\nvarying vec3 rockWay;\n${shader.vertexShader
+    Object.assign(shader.uniforms, { ravines: { value: relief }, cracks: { value: cracks }, top: { value: top }, rock: { value: new Vector3(1 / tile, depth, side) } });
+    shader.vertexShader = `attribute vec3 cover;\nvarying vec3 vCover;\nvarying vec3 rockPlace;\nvarying vec3 rockWay;\nvarying vec2 rockUv;\n${shader.vertexShader
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vCover = cover;
       rockPlace = position;
       rockWay = normal;
+      rockUv = uv;
       #ifdef USE_INSTANCING
         rockWay = mat3(instanceMatrix) * normal;
         rockPlace = (instanceMatrix * vec4(position, 1.0)).xyz;
       #endif`)}`;
-    shader.fragmentShader = `uniform sampler2D cracks;\nuniform vec3 top;\nuniform vec4 rock;\nvarying vec3 vCover;\nvarying vec3 rockPlace;\nvarying vec3 rockWay;\n${shader.fragmentShader
+    shader.fragmentShader = `uniform sampler2D cracks;\nuniform vec3 top;\nuniform vec3 rock;\nvarying vec3 vCover;\nvarying vec3 rockPlace;\nvarying vec3 rockWay;\nvarying vec2 rockUv;\nuniform sampler2D ravines;\n${shader.fragmentShader
       .replace('#include <normal_fragment_maps>', `
-      // Seen from the front or from above, this never stretches the pattern.
-      vec3 way = normalize(rockWay);
-      vec3 place = rockPlace;
-      ${around ? `// Cliffs to the east and to the west take the pattern along z.
-      vec3 stepX = dFdx(place), stepY = dFdy(place);
-      bool turned = abs(way.x) > abs(way.z) + 0.5 * texture2D(cracks, 0.7 * rock.x * place.xz).z - 0.15 && way.y < 0.85;
-      if (turned) { way = way.zyx; place = place.zyx; stepX = stepX.zyx; stepY = stepY.zyx; }
-      vec2 alongX = vec2(stepX.x, stepX.y - rock.w * stepX.z) * rock.x, alongY = vec2(stepY.x, stepY.y - rock.w * stepY.z) * rock.x;` : ''}
-      vec2 rockSpot = vec2(place.x, place.y - rock.w * place.z) * rock.x;
+      // The pattern is laid from the side that the rock faces, or it would be stretched. Where two sides meet, the edge is ragged.
+      ${relief ? 'vec4 carved = texture2D(ravines, rockUv);\n      vec3 way = normalize(carved.xyz * 2.0 - 1.0);' : 'vec3 way = normalize(rockWay);'}
+      vec3 facing = abs(way);
+      vec3 across = vec3(1.0, 0.0, 0.0), upward = vec3(0.0, 1.0, 0.0);
+      float ragged = 0.5 * texture2D(cracks, 0.7 * rock.x * rockPlace.xz).z - 0.2;
+      if (facing.y + ragged > 1.15 * max(facing.x, facing.z)) upward = vec3(0.0, 0.0, 1.0);
+      else if (facing.x > facing.z + ragged) across = vec3(0.0, 0.0, 1.0);
+      vec3 place = rockPlace * rock.x, stepX = dFdx(place), stepY = dFdy(place);
+      vec2 alongX = vec2(dot(stepX, across), dot(stepX, upward)), alongY = vec2(dot(stepY, across), dot(stepY, upward));
+      vec2 rockSpot = vec2(dot(place, across), dot(place, upward));
       vec3 broad = ${look('rockSpot', 1)}.xyz;
       vec3 fine = ${look('rockSpot * 3.0 + 0.37', 3)}.xyz;
-      float bed = ${look('vec2(rockSpot.x, place.y * rock.x * 4.0 + 0.2 * broad.z)', 4)}.z; // layers of rock, one on another
+      float bed = textureGrad(cracks, vec2(rockSpot.x, place.y * 4.0 + 0.2 * broad.z), vec2(alongX.x, 4.0 * stepX.y), vec2(alongY.x, 4.0 * stepY.y)).z; // layers of rock, one on another
       float patches = ${look('rockSpot * 0.2 + 0.6', 0.2)}.z; // wide ones, or it looks the same everywhere
       float bump = 0.6 * broad.z + 0.4 * fine.z;
       vec2 lean = ((broad.xy - 0.5) * 1.1 + (fine.xy - 0.5) * 0.9) * rock.y;
@@ -102,22 +114,24 @@ export function rocky(material, { top, tile, depth = 1, side = 0, above = 1, aro
         lean += close * (grit.xy - 0.5) * 0.8 * rock.y;
         bump += close * 0.55 * (grit.z - 0.4);
       }` : ''}
-      vec3 rise = vec3(lean.x, lean.y, -rock.w * lean.y);
+      vec3 rise = lean.x * across + lean.y * upward;
       vec3 rough = normalize(way - rise + dot(rise, way) * way);
       float hold = min(vCover.x + 0.5 * (0.42 - bump) + 0.35 * (0.4 - patches), 4.0 * (way.y - 0.44) + 2.5 * (1.09 - vCover.y) + 0.5 * (0.42 - bump));
+      ${relief ? 'hold += 0.5 * (0.5 - carved.a); // it lies longer in the ravines' : ''}
       float soft = max(0.13, fwidth(hold));
       float laid = smoothstep(-soft, soft, hold);
       way = normalize(mix(rough, way, 0.55 * laid)); // it fills the cracks
-${around ? '      if (turned) way = way.zyx;' : ''}
       normal = normalize((viewMatrix * vec4(way, 0.0)).xyz);
       diffuseColor.rgb = mix(diffuseColor.rgb * (0.3 + 0.6 * bump + 0.6 * bed + 0.5 * patches), top * (0.88 + 0.3 * fine.z), laid);
       ${around ? `// Wide layers, darker or paler, that follow one another up the cliffs.
-      float layer = textureGrad(cracks, vec2(rockSpot.x * 0.06, place.y * rock.x * 0.9 + 0.12 * broad.z), alongX * 0.9, alongY * 0.9).z;
+      float layer = textureGrad(cracks, vec2(rockSpot.x * 0.06, place.y * 0.9 + 0.12 * broad.z), vec2(0.06 * alongX.x, 0.9 * stepX.y), vec2(0.06 * alongY.x, 0.9 * stepY.y)).z;
       diffuseColor.rgb *= mix((0.45 + 1.1 * layer) * mix(vec3(1.0), mix(vec3(1.2, 0.97, 0.78), vec3(0.86, 0.98, 1.12), smoothstep(0.3, 0.62, layer + 0.3 * (patches - 0.4))), ${(+around).toFixed(2)}), vec3(1.0) + 0.35 * (patches - 0.4) * mix(vec3(0.6), vec3(1.0, 0.2, -0.6), ${(+around).toFixed(2)}), max(laid, smoothstep(0.7, 0.9, way.y))); // not on flat ground` : ''}
-      diffuseColor.rgb *= vCover.y * vCover.z * mix(1.0, mix(1.35, 0.17, smoothstep(-0.55, 0.45, way.x)), rock.z);
-      roughnessFactor = mix(roughnessFactor, 0.8, laid);`)}`;
+      diffuseColor.rgb *= ${relief ? '(0.55 + 0.75 * carved.a) * ' : ''}vCover.y * vCover.z * mix(1.0, mix(1.35, 0.17, smoothstep(-0.55, 0.45, way.x)), rock.z);
+      // Worn rock shines a little on its edges, never in its cracks.
+      roughnessFactor = mix(roughnessFactor * (1.0 - 0.28 * smoothstep(0.3, 0.65, bump)), ${snow ? '0.62' : '0.8'}, laid);`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${snow ? snowLight('laid', 'vCover.z') : ''}`)}`;
   };
-  material.customProgramCacheKey = () => `rocky ${around}`;
+  material.customProgramCacheKey = () => `rocky ${around} ${snow} ${!!relief}`;
   return material;
 }
 
@@ -185,4 +199,4 @@ export function stones() {
 }
 
 // Moss lies on top. Give each instance its own gray with setColorAt().
-export const stone = () => rocky(paint(0xffffff, { roughness: 0.9 }), { top: color('--night').lerp(color('--green'), 0.28), tile: 0.8 });
+export const stone = () => rocky(paint(0xffffff, { roughness: 0.9 }), { top: color('--night').lerp(color('--green'), 0.28), tile: 0.8, snow: false });

@@ -77,9 +77,17 @@ function openGame(canvas, file) {
 
 export function start(moving) {
   const views = [];
-  const waiting = [...document.querySelectorAll('[data-scene], [data-game]')];
-  const visible = watchVisible(waiting);
-  const near = watchVisible(waiting, '100%');
+  const canvases = [...document.querySelectorAll('[data-scene], [data-game]')];
+  const visible = watchVisible(canvases);
+  const near = watchVisible(canvases, '100%');
+  // A game that is several times on the page plays once: the other canvases, its copies, show the same picture.
+  const copies = new Map();
+  const waiting = canvases.filter((canvas) => {
+    const first = canvas.dataset.game && canvases.find(({ dataset }) => dataset.game === canvas.dataset.game);
+    if (!first || first === canvas) return copies.set(canvas, []);
+    copies.get(first).push(canvas);
+  });
+  const shown = (canvas, some) => some.has(canvas) || copies.get(canvas).some((copy) => some.has(copy));
   // The files of this page start loading now, all at once: asked for one by one, each scene would come a moment late.
   const files = new Map(waiting.map((canvas) => [canvas, canvas.dataset.scene ? scenes[canvas.dataset.scene]() : games[`./games/${canvas.dataset.game}.js`]()]));
   for (const file of files.values()) file.catch(() => {}); // build() says what is missing
@@ -87,7 +95,7 @@ export function start(moving) {
   // Builds the scenes one at a time, those on screen first, then those that a short scroll would show. The others wait: all
   // of them at once would keep the page from answering for seconds.
   async function build() {
-    const next = [visible, near].map((some) => waiting.findIndex((canvas) => some.has(canvas))).find((n) => n >= 0);
+    const next = [visible, near].map((some) => waiting.findIndex((canvas) => shown(canvas, some))).find((n) => n >= 0);
     if (next === undefined) return void (waiting.length && setTimeout(build, 30));
     const [canvas] = waiting.splice(next, 1);
     let draw = null;
@@ -99,7 +107,7 @@ export function start(moving) {
       console.error(error); // a file that did not arrive must not stop the scenes after it
     }
     if (draw) views.push({ canvas, draw });
-    else canvas.hidden = true; // the text says it all
+    else for (const one of [canvas, ...copies.get(canvas)]) one.hidden = true; // the text says it all
     setTimeout(build, 30);
   }
   build();
@@ -108,7 +116,17 @@ export function start(moving) {
   function frame(now) {
     const elapsed = moving ? Math.min(now - last, 100) : 0;
     last = now;
-    for (const { canvas, draw } of views) if (visible.has(canvas)) draw(elapsed);
+    for (const { canvas, draw } of views) {
+      if (!shown(canvas, visible)) continue;
+      draw(elapsed);
+      for (const copy of copies.get(canvas)) {
+        if (!visible.has(copy) || !canvas.width) continue;
+        if (copy.width !== canvas.width || copy.height !== canvas.height) Object.assign(copy, { width: canvas.width, height: canvas.height });
+        const ctx = copy.getContext('2d');
+        ctx.clearRect(0, 0, copy.width, copy.height);
+        ctx.drawImage(canvas, 0, 0);
+      }
+    }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

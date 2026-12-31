@@ -1,12 +1,14 @@
 ---
 title: Chess
-summary: "Play against five neural networks that read the board in five different ways, or watch them face each other."
 ai: ["Five kinds of neural networks, the CNN plays best", "Reinforcement learning (self-play)"]
+summary: "Play against Hoot, the robot owl. It thinks with one of five neural networks that read the board in five different ways."
 kind: AI
 order: 19
 demo: chess
-family: cnn
-parameters: 36897
+networks:
+  - { family: cnn, name: CNN, parameters: 36897 }
+  - { family: rnn, name: GRU, parameters: 13473 }
+  - { family: neurons, name: Switches, parameters: 51329 }
 drawings: # one for each title below, from src/home/scenes/story/
   - scene: readings
     label: "Five ways to read the same chessboard, one after the other: square by square, one kind of piece at a time, with a small sliding filter, row by row, and a piece that looks at all the others."

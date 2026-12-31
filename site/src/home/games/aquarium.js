@@ -1,15 +1,23 @@
 // The room at the top of the Sandbox page, where the characters of the games live together (demos/aquarium/room.js). The
 // room, the robot, the cat and the mouse are drawn by demos/blocks/view.js, and the others by their own games.
-import { Group, Vector3 } from 'three';
+import { Group, Matrix4, Vector3 } from 'three';
 import { calm } from '../../calm.js';
 import brains from '../../data/aquarium.json';
+import eye from '../../data/bullseye/eye.json';
+import shooterAI from '../../data/bullseye/0240.json';
 import snakeAI from '../../data/timelines/snake/0-0.json';
+import { place } from '../../demos/aquarium/flight.js';
 import { onRoad, TILE } from '../../demos/aquarium/road.js';
 import { BLOCKS, CELL, Room, TICK_MS } from '../../demos/aquarium/room.js';
+import { buildShooter } from '../../demos/aquarium/shooter.js';
 import { BODY, CRATE, createBlocksView } from '../../demos/blocks/view.js';
 import { blend } from '../../demos/parts.js';
 import { SIDE } from '../../demos/aquarium/game.js';
 import { brainOf, stages } from '../../demos/chase/networks.js';
+import { blend as glide } from '../../demos/dogfight/frame.js';
+import { FX, THROTTLE, UX } from '../../demos/dogfight/game.js';
+import { brainOf as pilotOf, stages as flights } from '../../demos/dogfight/networks.js';
+import { buildPlane } from '../../demos/dogfight/plane.js';
 import { latest } from '../../demos/highway/stages.js';
 import { createVapor } from '../../demos/highway/vapor.js';
 import { createOwl } from '../../demos/hoot/owl.js';
@@ -81,16 +89,35 @@ function buildSnake(world) {
   };
 }
 
+// The plane of Dogfight, as in demos/dogfight/view.js.
+function buildFlight(world) {
+  const plane = buildPlane(1);
+  plane.scale.setScalar(0.065);
+  world.add(plane, plane.lights);
+  const [nose, roof, wing, turn] = [new Vector3(), new Vector3(), new Vector3(), new Matrix4()];
+  return ({ flight, before }, share, elapsed) => {
+    const now = glide(before.plane, flight.plane, share);
+    plane.position.set(...place(now));
+    nose.fromArray(now, FX);
+    roof.fromArray(now, UX);
+    wing.crossVectors(nose, roof);
+    plane.quaternion.setFromRotationMatrix(turn.makeBasis(wing, roof, nose.negate()));
+    plane.burn(now[THROTTLE], elapsed);
+  };
+}
+
 export function aquarium(canvas) {
   const view = createBlocksView(canvas, { floating: true });
   if (!view) return null;
   const last = stages.length - 1;
-  const room = new Room({ owl: brains.bird, cat: brainOf(0, last, 0), mouse: brainOf(1, last, 0), legs: brains.legs, car: latest.model, snake: snakeAI.at(-1).model });
+  const room = new Room({ owl: brains.bird, cat: brainOf(0, last, 0), mouse: brainOf(1, last, 0), legs: brains.legs, car: latest.model, snake: snakeAI.at(-1).model, shooter: { eye, ...shooterAI }, plane: pilotOf(flights.length - 1) });
   view.setPlace({ blocks: BLOCKS, room: [0, 0, SIDE, SIDE, 3] });
   const { world } = view;
   const moveSnake = buildSnake(world);
 
   const moveZoom = buildZoom(view);
+  const moveShooter = buildShooter(world);
+  const movePlane = buildFlight(world);
   const owl = createOwl();
   owl.group.scale.setScalar(1.1);
   world.add(owl.group);
@@ -119,6 +146,8 @@ export function aquarium(canvas) {
     });
 
     moveZoom(room, share('car'), elapsed);
+    moveShooter(room, share('shooter'), elapsed);
+    movePlane(room, share('plane'), elapsed);
 
     const flying = blend(before.owl, room.owl, share('owl'));
     owl.group.position.set(flying[0], flying[1] - 0.5, flying[2]);

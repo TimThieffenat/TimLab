@@ -15,7 +15,7 @@
 // Scenes are drawn in 3D by a single renderer, then copied to the canvas of each one:
 // browsers limit how many 3D canvases a page can have.
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, DataUtils, DirectionalLight, DepthTexture, Fog, HalfFloatType, HemisphereLight, MathUtils, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial,
+  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, DataUtils, DirectionalLight, DepthTexture, DoubleSide, Fog, HalfFloatType, HemisphereLight, MathUtils, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Points, PointsMaterial, RedFormat, RepeatWrapping, RGFormat, Scene, ShaderChunk, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, UniformsUtils, Vector2, Vector3, WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
@@ -23,10 +23,9 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { calm } from '../calm.js';
 import { AirPass, createAir } from './air.js';
+import { SpillPass } from './spill.js';
 
 const css = getComputedStyle(document.documentElement);
 export const color = (name) => new Color(css.getPropertyValue(name).trim());
@@ -104,49 +103,99 @@ export const BUMP = `vec3 bumped(vec3 normal, float high) {
   return normalize(abs(turn) * normal - sign(turn) * (dFdx(high) * a + dFdy(high) * b));
 }`;
 
+// GLSL: the same when how steep the surface is comes from a picture. steep: how much it rises along each axis of `place`, which
+// changes smoothly over the shape, times the size of `place`. It never shows the squares of four dots that dFdx(high) leaves.
+const TILTED = `vec3 tilted(vec3 normal, vec3 steep, vec3 place) {
+  vec3 ahead = dFdx(-vViewPosition), aside = dFdy(-vViewPosition);
+  vec3 a = cross(aside, normal), b = cross(normal, ahead);
+  float turn = dot(ahead, a);
+  return normalize(abs(turn) * normal - sign(turn) * (dot(steep, dFdx(place)) * a + dot(steep, dFdy(place)) * b));
+}`;
+
+// A square of smooth random values around 0, which comes back forever: patches at several sizes, from `cells` a side to `finest`.
+function patches(side, cells, finest, less = 0.55) {
+  const values = new Float32Array(side ** 2);
+  for (let weight = 0.5; cells <= finest; cells *= 2, weight *= less) {
+    const dice = Float32Array.from({ length: cells ** 2 }, () => Math.random() - 0.5);
+    const ease = Array.from({ length: side / cells }, (_, n) => MathUtils.smootherstep((n * cells) / side, 0, 1));
+    for (let y = 0; y < side; y++) {
+      const [b, v] = [Math.floor((y * cells) / side), ease[y % ease.length]];
+      const [here, next] = [b * cells, ((b + 1) % cells) * cells];
+      for (let x = 0; x < side; x++) {
+        const [a, u] = [Math.floor((x * cells) / side), ease[x % ease.length]];
+        const c = (a + 1) % cells;
+        values[y * side + x] += weight * ((dice[here + a] * (1 - u) + dice[here + c] * u) * (1 - v) + (dice[next + a] * (1 - u) + dice[next + c] * u) * v);
+      }
+    }
+  }
+  return values;
+}
+
 // Large pieces of metal or stone are never the same everywhere: stains, duller spots, small hollows and a few scratches, on
 // whatever is drawn with this material. size is the width of the pattern, in the units of the shape;
 // relief is how deep the hollows are, for a pattern 1 wide.
-let stains;
+// It is a normal map and a roughness map in one picture, worked out once. red, green: how steep it is along x and y;
+// blue: how dull; alpha: the finest noise.
+const STEEP = 24; // what a full red is worth
+let wear;
+function wearTexture() {
+  if (wear) return wear;
+  const SIDE = 512;
+  const [low, fine, dull] = [patches(SIDE, 8, 32), patches(SIDE, 64, 256, 0.7), patches(SIDE, 4, 64, 0.7)];
+  const cuts = new Float32Array(SIDE ** 2);
+  for (let n = 0; n < 70; n++) { // scratches, thin and hardly bent
+    let [x, y, turn] = [Math.random() * SIDE, Math.random() * SIDE, Math.random() * 7];
+    const [long, deep, bend] = [20 + 130 * Math.random() ** 2, 0.25 + 0.75 * Math.random() ** 2, (Math.random() - 0.5) * 0.004];
+    for (let step = 0; step < long; step += 0.5) {
+      const spot = (Math.floor(y) & (SIDE - 1)) * SIDE + (Math.floor(x) & (SIDE - 1));
+      cuts[spot] = Math.max(cuts[spot], deep * Math.sin((step / long) * Math.PI));
+      [x, y, turn] = [x + 0.5 * Math.cos(turn), y + 0.5 * Math.sin(turn), turn + bend];
+    }
+  }
+  const high = low.map((value, n) => 0.9 * value + 0.1 * fine[n] - 0.05 * cuts[n]);
+  const data = new Uint8Array(4 * SIDE ** 2);
+  const byte = (value) => MathUtils.clamp(Math.round(value * 255), 0, 255);
+  for (let y = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++) {
+    const n = y * SIDE + x;
+    const slope = (after, before) => byte(0.5 + ((high[after] - high[before]) * SIDE) / 2 / (2 * STEEP));
+    data[4 * n] = slope(y * SIDE + ((x + 1) & (SIDE - 1)), y * SIDE + ((x - 1) & (SIDE - 1)));
+    data[4 * n + 1] = slope(((y + 1) & (SIDE - 1)) * SIDE + x, ((y - 1) & (SIDE - 1)) * SIDE + x);
+    data[4 * n + 2] = byte(0.5 + 0.9 * dull[n] + 0.22 * cuts[n]);
+    data[4 * n + 3] = byte(0.5 + 0.8 * fine[n]);
+  }
+  wear = new DataTexture(data, SIDE, SIDE);
+  return Object.assign(wear, { wrapS: RepeatWrapping, wrapT: RepeatWrapping, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 8, needsUpdate: true });
+}
 export function worn(material, size, relief = 0.0012) {
-  stains ??= drawnTexture(512, (ctx) => {
-    ctx.fillStyle = '#808080';
-    ctx.fillRect(0, 0, 512, 512);
-    const everywhere = (draw) => { for (const x of [-512, 0, 512]) for (const y of [-512, 0, 512]) { ctx.setTransform(1, 0, 0, 1, x, y); draw(); } }; // the picture repeats
-    for (let n = 0; n < 260; n++) {
-      const [x, y, wide, white] = [Math.random() * 512, Math.random() * 512, 12 + 90 * Math.random() ** 2, Math.random() < 0.5 ? 0 : 255];
-      const spot = ctx.createRadialGradient(x, y, 0, x, y, wide);
-      spot.addColorStop(0, `rgb(${white} ${white} ${white} / 0.16)`);
-      spot.addColorStop(1, `rgb(${white} ${white} ${white} / 0)`);
-      ctx.fillStyle = spot;
-      everywhere(() => ctx.fillRect(x - wide, y - wide, 2 * wide, 2 * wide));
-    }
-    for (let n = 0; n < 46; n++) {
-      const [x, y, dx, dy] = [Math.random() * 512, Math.random() * 512, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60];
-      ctx.strokeStyle = `rgb(255 255 255 / ${0.1 + Math.random() * 0.2})`;
-      everywhere(() => { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + dx, y + dy); ctx.stroke(); });
-    }
-  });
-  stains.wrapS = stains.wrapT = RepeatWrapping;
   const { onBeforeCompile } = material;
   material.onBeforeCompile = (shader) => {
     onBeforeCompile(shader);
-    shader.uniforms.stains = { value: stains };
+    shader.uniforms.wear = { value: wearTexture() };
     shader.uniforms.drift = { value: driftTexture() };
-    shader.vertexShader = `varying vec2 stainSpot;\n${shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      stainSpot = (abs(normal.x) > 0.6 ? position.zy : abs(normal.y) > 0.6 ? position.xz : position.xy) / ${size.toFixed(2)};
+    shader.vertexShader = `varying vec3 wornPlace, wornWay;\n${shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      wornPlace = position / ${size.toFixed(2)};
+      wornWay = normal;
       #ifdef USE_INSTANCING
-        stainSpot += fract(float(gl_InstanceID) * vec2(0.618, 0.414));
+        wornPlace += fract(float(gl_InstanceID) * vec3(0.618, 0.414, 0.273));
       #endif`)}`;
-    shader.fragmentShader = `uniform sampler2D stains, drift;\nvarying vec2 stainSpot;\n${shader.fragmentShader
-      .replace('void main() {', `${BUMP}\nvoid main() {`)
+    shader.fragmentShader = `uniform sampler2D wear, drift;\nvarying vec3 wornPlace, wornWay;\n${shader.fragmentShader
+      .replace('void main() {', `${BUMP}\n${TILTED}\nvoid main() {`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float broad = texture2D(drift, stainSpot * 0.61).r;
-        float small = texture2D(drift, stainSpot.yx * 2.3 + 0.25 * broad).r; // one noise bent by the other: no two spots look alike
-        float stain = texture2D(stains, stainSpot).r + 0.55 * (broad - 0.5) + 0.35 * (small - 0.5);
+        // The picture comes from the three sides, each point takes most of the one that it faces: no seam on what is round.
+        vec3 sides = abs(normalize(wornWay));
+        vec2 stainSpot = sides.x > max(sides.y, sides.z) ? wornPlace.zy : sides.y > sides.z ? wornPlace.xz : wornPlace.xy;
+        sides *= sides * sides;
+        sides *= sides;
+        sides /= sides.x + sides.y + sides.z;
+        vec4 fromX = texture2D(wear, wornPlace.zy) - 0.5, fromY = texture2D(wear, wornPlace.xz) - 0.5, fromZ = texture2D(wear, wornPlace.xy) - 0.5;
+        vec4 worn = sides.x * fromX + sides.y * fromY + sides.z * fromZ;
+        vec3 steep = sides.x * vec3(0.0, fromX.gr) + sides.y * vec3(fromY.r, 0.0, fromY.g) + sides.z * vec3(fromZ.rg, 0.0);
+        float broad = texture2D(drift, 0.31 * (sides.x * wornPlace.zy + sides.y * wornPlace.xz + sides.z * wornPlace.xy)).r; // far wider: hides that the picture comes back
+        float small = 0.5 + worn.b;
+        float stain = 0.5 + 0.6 * worn.b + 0.1 * worn.a + 0.55 * (broad - 0.5);
         diffuseColor.rgb *= 0.5 + stain;`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal = bumped(normal, ${(size * relief).toFixed(5)} * small);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + 0.7 * (0.5 - stain), 0.1, 1.0);')}`;
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal = tilted(normal, ${(2 * STEEP * size * relief).toFixed(5)} * steep, wornPlace);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + 0.8 * (0.5 - stain), 0.1, 1.0);')}`;
   };
   material.customProgramCacheKey = () => `worn ${size} ${relief} ${onBeforeCompile}`;
   return material;
@@ -219,18 +268,7 @@ let drift;
 export function driftTexture() {
   if (drift) return drift;
   const SIDE = 256;
-  const values = new Float32Array(SIDE ** 2);
-  for (let [cells, weight] = [8, 0.5]; cells <= 64; cells *= 2, weight *= 0.55) {
-    const dice = Float32Array.from({ length: cells ** 2 }, () => Math.random() - 0.5);
-    const ease = Array.from({ length: SIDE / cells }, (_, n) => MathUtils.smootherstep((n * cells) / SIDE, 0, 1));
-    const at = (x, y) => dice[(y % cells) * cells + (x % cells)];
-    for (let n = 0; n < values.length; n++) {
-      const [x, y] = [n % SIDE, Math.floor(n / SIDE)];
-      const [a, b] = [Math.floor((x * cells) / SIDE), Math.floor((y * cells) / SIDE)];
-      const [u, v] = [ease[x % ease.length], ease[y % ease.length]];
-      values[n] += weight * ((at(a, b) * (1 - u) + at(a + 1, b) * u) * (1 - v) + (at(a, b + 1) * (1 - u) + at(a + 1, b + 1) * u) * v);
-    }
-  }
+  const values = patches(SIDE, 8, 64);
   drift = new DataTexture(Uint16Array.from(values, (value) => DataUtils.toHalfFloat(value + 0.5)), SIDE, SIDE, RedFormat, HalfFloatType);
   Object.assign(drift, { wrapS: RepeatWrapping, wrapT: RepeatWrapping, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
   return drift;
@@ -295,14 +333,14 @@ const BLEND = {
         vec2 near = texture2D(corners, spot + (vec2(n % 4, n / 4) - 1.5) * dot1).rg;
         sum += vec2(near.r, 1.0) * max(0.001, 1.0 - abs(near.g - away) / (0.3 * reach)); // not across the edge of something
       }
-      gl_FragColor = vec4(sum.x / sum.y);
+      gl_FragColor = vec4(sum.x / sum.y, away, 0.0, 1.0);
     }`,
 };
 
 // Last touch on the picture: the shade of the corners, mist on the ground, colors above white that fade to white like on film, darker
 // edges, and a noise too fine to see that hides the steps of dark gradients.
 const FINISH = {
-  uniforms: { tDiffuse: { value: null }, corners: { value: null }, depth: { value: 1 }, vignette: { value: 0 }, shafts: { value: new Color(0) },
+  uniforms: { tDiffuse: { value: null }, corners: { value: null }, depth: { value: 1 }, vignette: { value: 0 }, grade: { value: new Vector2() }, shafts: { value: new Color(0) },
     mist: { value: 0 }, haze: { value: new Color(0) }, open: { value: new Vector3() }, depths: { value: null }, drift: { value: null }, unlens: { value: new Matrix4() }, eye: { value: new Matrix4() },
   },
   vertexShader,
@@ -311,6 +349,7 @@ const FINISH = {
     uniform sampler2D corners;
     uniform float depth;
     uniform float vignette;
+    uniform vec2 grade; // how much contrast, how much violet and gold
     uniform vec3 shafts;
     uniform float mist;
     uniform vec3 haze;
@@ -325,7 +364,23 @@ const FINISH = {
       float solid = clamp(drawn.a, 0.0, 1.0); // less than 1 where the page shows through
       vec3 light = max(drawn.rgb, 0.0) / max(solid, 0.001);
       float peak = max(light.r, max(light.g, light.b));
-      light *= mix(1.0, pow(texture2D(corners, spot).r, 1.9), depth * (1.0 - smoothstep(0.6, 1.2, peak))); // lamps have no shade
+      if (depth > 0.0) {
+        // The shade is drawn at half size: each dot takes it from its neighbors on the same thing, not across an edge.
+        vec2 many = vec2(textureSize(corners, 0)), from = floor(spot * many - 0.5), part = spot * many - 0.5 - from;
+        vec4 point = unlens * vec4(vec3(spot, texture2D(depths, spot).r) * 2.0 - 1.0, 1.0);
+        float away = -point.z / point.w;
+        vec2 sum = vec2(0.0);
+        for (int n = 0; n < 4; n++) {
+          vec2 side = vec2(n % 2, n / 2), share = mix(1.0 - part, part, side);
+          vec2 near = texture2D(corners, (from + side + 0.5) / many).rg;
+          sum += vec2(near.r, 1.0) * (share.x * share.y + 0.001) / (0.002 * away + abs(near.g - away));
+        }
+        float open_ = pow(sum.x / sum.y, 1.9);
+        // Light bounces in the corners and takes the color of what is there: the shade of something bright is never black.
+        vec3 tint = clamp(light / max(open_, 0.3), 0.0, 0.8);
+        vec3 shade = max(vec3(open_), ((open_ * (2.0404 * tint - 0.3324) + 0.6417 - 4.7951 * tint) * open_ + 2.7552 * tint + 0.6903) * open_);
+        light *= mix(vec3(1.0), shade, depth * (1.0 - smoothstep(0.6, 1.2, peak))); // lamps have no shade
+      }
       peak = max(light.r, max(light.g, light.b));
       if (mist > 0.0) {
         vec4 point = unlens * vec4(vec3(spot, texture2D(depths, spot).r) * 2.0 - 1.0, 1.0);
@@ -349,6 +404,13 @@ const FINISH = {
         light = mix(vec3(soft), light * soft / peak, 1.0 / (0.12 * (peak - soft) + 1.0));
       }
       gl_FragColor = sRGBTransferOETF(vec4(light, 1.0));
+      // The colors of the film: more contrast and, outside, violet in the shade, warm in the light. The black of the pages stays as it is.
+      vec3 film = gl_FragColor.rgb;
+      float bright = dot(film, vec3(0.3, 0.59, 0.11));
+      film = mix(film, film * film * (3.0 - 2.0 * film), 0.24);
+      film = mix(vec3(dot(film, vec3(0.3, 0.59, 0.11))), film, 1.08);
+      film += grade.y * mix(vec3(0.0, -0.012, 0.03), vec3(0.028, 0.008, -0.03), smoothstep(0.15, 0.7, bright));
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, clamp(film, 0.0, 1.0), grade.x * smoothstep(0.07, 0.22, bright));
       gl_FragColor.rgb *= 1.0 - vignette * smoothstep(0.35, 0.75, distance(spot, vec2(0.5)));
       gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 128.0;
       gl_FragColor = vec4(gl_FragColor.rgb * solid, solid);
@@ -405,15 +467,21 @@ ShaderChunk.shadowmap_pars_fragment = ShaderChunk.shadowmap_pars_fragment
     }
     float wide = 0.02 + dot(1.0 - far / 3.0, vec2(0.05, 0.13)); // half of the edge, in tiles
     shadow = 0.0;
-    for (int n = 0; n < 6; n++) {
-      vec2 at = vogelDiskSample(n, 6, phi) * wide;
+    for (int n = 0; n < 8; n++) {
+      vec2 at = vogelDiskSample(n, 8, phi) * wide;
       shadow += texture(shadowMap, vec3(shadowCoord.xy + at * tile, shadowCoord.z - 0.8 * length(at) * deep));
     }
-    shadow /= 6.0;
+    shadow /= 8.0;
   }
   #if NUM_SPOT_LIGHT_SHADOWS > 0 // Windows computes both sides of an if: under the sun alone, this one cost a third of the picture
   else { ${plain} }
   #endif`);
+// Glints stay near three times white, however smooth the varnish: the light they spill would hide the whole object.
+ShaderChunk.lights_physical_pars_fragment = `vec3 glint(vec3 light) { return light / (1.0 + max(light.r, max(light.g, light.b)) / 3.0); }
+${ShaderChunk.lights_physical_pars_fragment
+  .replace(/clearcoatSpecularDirect \+= (ccIrradiance [^;]*);/, 'clearcoatSpecularDirect += glint($1);')
+  .replace(/directSpecular \+= (irradiance [^;]*);/, 'directSpecular += glint($1);')}`;
+
 export const softSpot = (light) => (light.shadow.radius = light.shadow.mapSize.x / (2 * Math.tan(light.angle)));
 
 // Drawings in 2D over the picture of a canvas: overlays.set(canvas, [(ctx, camera) => ...]). They are called after each picture.
@@ -461,9 +529,19 @@ function keepPrograms() {
   }
 }
 
-// The room that shines on metal, shared by all scenes.
+// What shines on metal in the scenes without a sky of their own: the same evening sky, painted small, behind the lamps of a studio.
 async function drawReflections() {
-  const room = new RoomEnvironment();
+  const room = new Scene();
+  const air = createAir({ sun: [0.7, 0.3, -0.6], clouds: 0.6, power: 0.9 }, color('--dusk').lerp(color('--steel'), 0.7), color('--ember').lerp(color('--steel'), 0.8), driftTexture()); // paler: the grays of the boards stay gray
+  await air.paint(renderer, 1024);
+  air.cover.value = 1;
+  const lamps = [[0, 6, 0, 7, 1.6, 7], [-7, 3.5, 2, 3, 3, 6], [4, 2, 6, 6, 1.7, 5], [0, -4, 0, 12, 0.18, 0]].map(([x, y, z, wide, power, long]) => {
+    const lamp = new Mesh(new PlaneGeometry(wide, long || wide), new MeshBasicMaterial({ color: new Color(1, 1, 1).multiplyScalar(power), side: DoubleSide }));
+    lamp.position.set(x, y, z);
+    lamp.lookAt(0, 0, 0);
+    return lamp;
+  });
+  room.add(air.dome, ...lamps);
   const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
   await learn(room, new PerspectiveCamera(), target);
   // The generator has its own shaders, which would freeze the page for a quarter of a second: a dry run lists what it
@@ -476,15 +554,23 @@ async function drawReflections() {
   renderer.render = render;
   await learn(sheets, new PerspectiveCamera(), target);
   target.dispose();
-  return generator.fromScene(room, 0.04).texture;
+  const { texture } = generator.fromScene(room, 0.02);
+  for (const part of room.children) part.geometry.dispose(), part.material.dispose();
+  return texture;
 }
 
-// The same for a scene that has its own sky.
-function skyAround({ dome }) {
+// The same for a scene that has its own sky, with its clouds, and the dark ground under it.
+function skyAround({ dome, cover, flat, uniforms }) {
   const around = new Scene();
-  around.add(dome.clone());
+  const ground = new Mesh(new PlaneGeometry(90, 90).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: uniforms.horizon.value.clone().multiplyScalar(0.2) }));
+  ground.position.y = -1;
+  around.add(dome.clone(), ground);
   const generator = new PMREMGenerator(renderer);
+  cover.value = 1;
   const target = generator.fromScene(around);
+  cover.value = flat;
+  ground.geometry.dispose();
+  ground.material.dispose();
   generator.dispose();
   return target;
 }
@@ -604,24 +690,25 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
     composer.addPass(corners);
     if (air) composer.addPass((veil = new AirPass(air, camera, composer.renderTarget2.depthTexture)));
     if (air) composer.addPass(Object.assign(new RenderPass(front, camera), { clear: false }));
-    spill = new UnrealBloomPass(new Vector2(1, 1), bloom, 0.6, 1);
+    spill = new SpillPass(bloom);
     composer.addPass(spill);
     finish = new ShaderPass(FINISH);
     finish.needsSwap = false; // or every other picture would get the shade of the one before
     finish.uniforms.corners.value = corners.targets[1].texture;
     finish.uniforms.vignette.value = vignette;
     finish.uniforms.depth.value = shade;
+    finish.uniforms.grade.value.set(air ? 1 : 0.6, air ? 1 : 0.7 * dusk);
     finish.uniforms.shafts.value = violet.lerp(rose, 0.3).multiplyScalar(0.09 * dusk * !air);
     finish.uniforms.mist.value = mist;
+    finish.uniforms.depths.value = composer.renderTarget2.depthTexture;
+    finish.uniforms.unlens.value = camera.projectionMatrixInverse;
     if (mist) {
       finish.uniforms.haze.value = violet.clone().lerp(color('--mist'), 0.1).multiplyScalar(0.95);
-      finish.uniforms.depths.value = composer.renderTarget2.depthTexture;
       finish.uniforms.drift.value = driftTexture();
-      finish.uniforms.unlens.value = camera.projectionMatrixInverse;
       finish.uniforms.eye.value = camera.matrixWorld;
     }
     composer.addPass(finish);
-    for (const material of [corners.look, corners.blend, ...(air ? [veil.walk, veil.veil] : []), spill.materialHighPassFilter, ...spill.separableBlurMaterials, spill.compositeMaterial, spill.blendMaterial]) {
+    for (const material of [corners.look, corners.blend, ...(air ? [veil.walk, veil.veil] : []), ...spill.materials]) {
       touches.add(new Mesh(new PlaneGeometry().deleteAttribute('normal'), material));
     }
   }
@@ -656,6 +743,7 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
     return (warmed ??= (async () => {
       await slices;
       scene.environment = await (reflections ??= drawReflections());
+      await air?.paint(renderer);
       if (air) scene.environment = (ownSky = skyAround(air)).texture;
       const target = composer?.renderTarget2 ?? null;
       await Promise.all([learn(scene, camera, target), learn(front, camera, target), learn(touches, camera, target)]);

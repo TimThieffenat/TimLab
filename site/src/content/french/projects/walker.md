@@ -1,4 +1,4 @@
-Bolt garde sa tête, et vous choisissez le corps, les jambes et leur nombre : cela fait 52 formes. Puis choisissez un objectif, marcher sans jamais tomber ou arriver le premier aux 100 ou aux 500 mètres. Chaque réseau est montré à six moments de son entraînement, des premières chutes à une course rapide.
+Vous choisissez le corps, les jambes et leur nombre : cela fait 52 formes. La personne est le coureur de [Bullseye](../bullseye/), avec la même armure, et les autres ont la tête de Bolt. Puis choisissez un objectif, marcher sans jamais tomber ou arriver le premier aux 100 ou aux 500 mètres. Chaque réseau est montré à six moments de son entraînement, des premières chutes à une course rapide.
 
 ## Ses sens, ses gestes
 

@@ -18,9 +18,9 @@ const second = kinds.filter((kind) => kind !== best).reduce((a, b) => (eloOf(b) 
 const sides = [{ name: 'its', kind: best }, { name: 'your', kind: second }];
 ---
 <section class="game chess" aria-labelledby="chess-title" data-stages={JSON.stringify(stages)}>
-  <h2 id="chess-title" class="hidden">{t('Chess against five neural networks')}</h2>
+  <h2 id="chess-title" class="hidden">{t('Chess against Hoot and its five neural networks')}</h2>
   <div class="screen insight">
-    <canvas class="field" tabindex="0" role="application" aria-label={t('A chessboard. Click a piece, then the square where it goes. With the keyboard: the arrows, then Enter.')}></canvas>
+    <canvas class="field" tabindex="0" role="application" aria-label={t('A chessboard, with Hoot the robot owl on the other side. Click a piece, then the square where it goes. With the keyboard: the arrows, then Enter.')}></canvas>
     <Victory />
   </div>
   <div class="side">
@@ -53,7 +53,7 @@ const sides = [{ name: 'its', kind: best }, { name: 'your', kind: second }];
     </div>
     {sides.map(({ name, kind: chosen }) => (
       <div class="group" data-ai={name} hidden={name === 'your'}>
-        <h3 data-name>{t('The AI')}</h3>
+        <h3 data-name>{t('Hoot’s AI')}</h3>
         <div class="knobs">
           <Choice as="menu" legend={t('Network')} class="first" data-kind>
             {kinds.map((kind) => <label><input type="radio" name={`${name}-kind`} value={kind} checked={kind === chosen} /><span>{t(NETWORKS[kind].name)}</span></label>)}
@@ -83,6 +83,7 @@ const sides = [{ name: 'its', kind: best }, { name: 'your', kind: second }];
 
   const SLIDE = calm ? 1 : 380; // ms for a piece to reach its square
   const PAUSE = 550; // before the AI moves, to let the visitor see
+  const CHEER = 1100; // ms during which Hoot shows what it thinks of a capture
   const SHOWN = 5; // moves in the list
   const LOOSE = 6; // the first moves are drawn among the best ones, so that no two games are the same
   const CLOSE = 0.02;
@@ -129,7 +130,7 @@ const sides = [{ name: 'its', kind: best }, { name: 'your', kind: second }];
     const last = moves.at(-1);
     const played = last === undefined ? '' : `${nameOf(game.history.at(-2)!, last, 1 - turn)}. `;
     const ai = playerOf(turn);
-    write(status, end ? played : ai ? `${played}${t('{name} is thinking…', { name: nameOfAI(ai) })}` : `${played}${t(turn ? 'Your turn, with black.' : 'Your turn, with white.')}`);
+    write(status, end ? played : ai ? `${played}${t('{name} is thinking…', { name: duel ? nameOfAI(ai) : 'Hoot' })}` : `${played}${t(turn ? 'Your turn, with black.' : 'Your turn, with white.')}`);
     write(find('[data-bottom]'), duel ? nameOfAI(ais[1]) : t('You'));
     find<HTMLButtonElement>('[data-back]').disabled = duel || moves.length < (turn === mine ? 2 : 1);
   }
@@ -137,7 +138,7 @@ const sides = [{ name: 'its', kind: best }, { name: 'your', kind: second }];
   // The chances and the best moves, as the last AI that played saw them.
   function showThought() {
     const ai = thought ? thought.kind : (ais[0].kind.value as Thought['kind']);
-    write(find('[data-heading]'), t('What {name} thinks', { name: t(NETWORKS[ai].name) }));
+    write(find('[data-heading]'), t('What {name} thinks', { name: duel ? t(NETWORKS[ai].name) : 'Hoot' }));
     write(find('[data-reads]'), t(NETWORKS[ai].reads));
     write(find('[data-chance]'), percent(!thought ? 0 : (thought.turn === mine ? 1 : -1) * thought.moves[0].value));
     find('[data-moves]').replaceChildren(...(thought?.moves.slice(0, SHOWN) ?? []).map(({ move, value }) => {
@@ -174,6 +175,7 @@ const sides = [{ name: 'its', kind: best }, { name: 'your', kind: second }];
     since = performance.now();
     picked = -1;
     offer([]);
+    cheer = takes ? since + CHEER : 0;
     if (takes) sounds.knock();
     else sounds.roll();
     next();
@@ -183,7 +185,7 @@ const sides = [{ name: 'its', kind: best }, { name: 'your', kind: second }];
     const { end, turn, moves } = game;
     const loser = playerOf(turn);
     const winner = playerOf(1 - turn);
-    const title = end !== 'mate' ? t('It’s a draw') : duel ? t('{name} wins', { name: nameOfAI(winner!) }) : loser ? t('You win!') : t('The AI wins');
+    const title = end !== 'mate' ? t('It’s a draw') : duel ? t('{name} wins', { name: nameOfAI(winner!) }) : loser ? t('You win!') : t('{name} wins', { name: 'Hoot' });
     const why = { mate: 'Checkmate', stalemate: 'Stalemate: no move is left', repetition: 'The same position came three times', material: 'Too few pieces are left to win', fifty: 'Fifty moves without a capture or a pawn' }[end!];
     timer = window.setTimeout(() => {
       sounds[end === 'mate' && !duel && !loser ? 'lost' : 'won']();
@@ -266,7 +268,7 @@ const sides = [{ name: 'its', kind: best }, { name: 'your', kind: second }];
     duel = !duel;
     write(duelButton, duel ? t('Play yourself') : t('Let the AI play'));
     ais[1].group.hidden = !duel;
-    write(ais[0].group.querySelector('[data-name]')!, duel ? t('The AI at the top') : t('The AI'));
+    write(ais[0].group.querySelector('[data-name]')!, duel ? t('The AI at the top') : t('Hoot’s AI'));
     write(ais[1].group.querySelector('[data-name]')!, t('The AI at the bottom'));
     restart();
   });
@@ -282,11 +284,23 @@ const sides = [{ name: 'its', kind: best }, { name: 'your', kind: second }];
   }
   depth.onChange(() => { if (!game.end) next(); });
 
+  // What shows on the face of Hoot, who plays the pieces at the top.
+  let cheer = 0; // when the mood of the last capture ends
+  function moodOf(now: number) {
+    const its = game.turn !== mine;
+    if (game.end === 'mate') return its ? 'sad' : 'happy';
+    if (now < cheer) return its ? 'sad' : 'happy'; // the one who has just taken a piece is not the one about to move
+    return its && !game.end ? 'think' : 'idle';
+  }
+
   if (!view) turnOff(root, status);
   else {
     restart();
+    let before = performance.now();
     requestAnimationFrame(function frame(now) {
       requestAnimationFrame(frame);
+      const elapsed = Math.min(100, now - before);
+      before = now;
       if (!visible.has(canvas)) return;
       const last = game.moves.at(-1);
       const real = (square: number) => (game.turn ? square : square ^ 56); // of the player who has just moved
@@ -302,6 +316,9 @@ const sides = [{ name: 'its', kind: best }, { name: 'your', kind: second }];
         to,
         progress: Math.min(1, (now - since) / SLIDE),
         turned: mine === 1,
+        elapsed,
+        mood: moodOf(now),
+        watched: picked >= 0 ? picked : game.end ? -1 : to,
         tint: (square: number) => ({
           green: square === picked || square === cursor ? 0.9 : heat ? heatAt(square) : square === from || square === to ? 0.3 : 0,
           mark: ends.has(square),
@@ -312,11 +329,11 @@ const sides = [{ name: 'its', kind: best }, { name: 'your', kind: second }];
 </script>
 
 <style>
-  .chess { grid-template: 'field side' auto 'setup setup' auto / minmax(0, min(56rem, max(24rem, 120vh - 15rem), 58vw)) minmax(16rem, 1fr); }
+  .chess { grid-template: 'field side' auto 'setup setup' auto / minmax(0, min(56rem, max(24rem, 110vh - 13.75rem), 58vw)) minmax(16rem, 1fr); }
   .screen { grid-area: field; }
   .side { grid-area: side; }
   .setup { grid-area: setup; }
-  .chess .field { aspect-ratio: 1.2; cursor: pointer; touch-action: manipulation; }
+  .chess .field { aspect-ratio: 1.1; cursor: pointer; touch-action: manipulation; }
   .chess [hidden] { display: none !important; }
   .thought { width: 100%; }
   .thought h3 { font: 700 1.2rem/1.2 var(--display); }

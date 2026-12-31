@@ -1,5 +1,5 @@
-// The rocket and all that it meets, each a single shape with its own colors, about 1 lane wide.
-//   const { rocket, parachute, plane, satellite } = shapes();     to draw with skin()
+// All that the rocket meets, each a single shape with its own colors, about 1 lane wide. The rocket itself is in rocket.js.
+//   const { parachute, plane, satellite } = shapes();     to draw with skin()
 import { AdditiveBlending, BoxGeometry, BufferGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, LatheGeometry, Matrix4, Shape, ShaderMaterial, SphereGeometry, TorusGeometry, Vector2, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { box } from '../parts.js';
@@ -42,47 +42,7 @@ export function shapes() {
   const [white, gray, dark, black, rose, violet, green] = ['--mist', '--steel', '--night', '--ink', '--ember', '--dusk', '--sun'].map(color);
   const pale = white.clone().multiplyScalar(0.72);
 
-  return { rocket: rocket(), parachute: parachute(), plane: plane(), satellite: satellite() };
-
-  function rocket() {
-    const wide = (y) => { // the width of the hull at that height
-      const t = (y - 0.05) / (y > 0.05 ? 1.27 : -1.0);
-      return y > 0.05 ? 0.34 * Math.max(0, 1 - t ** 2.1) ** 0.85 : 0.34 - 0.13 * t ** 1.8;
-    };
-    const hull = Array.from({ length: 61 }, (_, n) => { const y = -0.82 + (n / 60) * 2.14; return [Math.max(0, wide(y)), y]; });
-    const band = (y, high, tint, out = 0.007) => tinted(lathe(Array.from({ length: 5 }, (_, n) => { const at = y - high / 2 + (n / 4) * high; return [wide(at) + (n % 4 ? out : -0.01), at]; })), tint);
-    // Swept back, with a foot to stand on.
-    const fin = (turn) => [
-      tinted(blade([[0.2, -0.34], [0.33, -0.47], [0.56, -0.86], [0.6, -1.14], [0.5, -1.14], [0.42, -0.98], [0.2, -0.8]], 0.055).rotateY(turn), green),
-      tinted(blade([[0.27, -0.5], [0.33, -0.56], [0.5, -0.86], [0.53, -1.0], [0.44, -0.91], [0.27, -0.76]], 0.064).rotateY(turn), green.clone().multiplyScalar(0.55)),
-    ];
-    const rivets = [0.16, -0.13, -0.33, -0.56].flatMap((y) => Array.from({ length: 20 }, (_, n) => {
-      const turn = (n / 20) * 2 * Math.PI;
-      return tinted(new SphereGeometry(0.009, 5, 4).translate(Math.cos(turn) * (wide(y) + 0.001), y, Math.sin(turn) * (wide(y) + 0.001)), gray);
-    }));
-    const seams = Array.from({ length: 8 }, (_, n) => { // between the plates
-      const turn = ((n + 0.5) / 8) * 2 * Math.PI;
-      const at = (y) => [Math.cos(turn) * (wide(y) - 0.001), y, Math.sin(turn) * (wide(y) - 0.001)];
-      return tinted(rod(at(-0.1), at(-0.36), 0.004, 4), gray);
-    });
-    return mergeGeometries([
-      tinted(lathe(hull), (x, y) => (y > 0.88 ? green : y < -0.6 ? pale : white)),
-      band(0.88, 0.035, dark), band(0.02, 0.06, dark), band(-0.45, 0.085, green), band(-0.6, 0.03, dark),
-      tinted(new CylinderGeometry(0.006, 0.014, 0.2, 8).translate(0, 1.38, 0), gray),
-      tinted(new SphereGeometry(0.022, 10, 8).translate(0, 1.48, 0), rose),
-      // The porthole, with a light behind the glass.
-      ...[0, Math.PI].flatMap((turn) => [
-        tinted(new TorusGeometry(0.135, 0.03, 12, 32).rotateX(-0.12).translate(0, 0.43, 0.318).rotateY(turn), gray),
-        tinted(new SphereGeometry(0.13, 24, 8, 0, 2 * Math.PI, 0, Math.PI / 2).scale(1, 0.35, 1).rotateX(Math.PI / 2 - 0.12).translate(0, 0.43, 0.314).rotateY(turn), (x, y) => black.clone().lerp(violet, 0.25 + 2.2 * Math.max(0, y - 0.42))),
-        ...Array.from({ length: 8 }, (_, n) => tinted(new SphereGeometry(0.011, 6, 4).translate(0.135 * Math.cos(n * 0.785), 0.43 + 0.135 * Math.sin(n * 0.785), 0.348 - 0.016 * Math.sin(n * 0.785)).rotateY(turn), dark)),
-      ]),
-      ...rivets, ...seams,
-      // The engine: a bell with rings.
-      tinted(lathe([[0.1, -0.8], [0.1, -0.86], [0.15, -0.93], [0.2, -1.02], [0.225, -1.1], [0.205, -1.1], [0.18, -1.02], [0.08, -0.88]]), (x, y) => (y < -1.06 ? rose.clone().multiplyScalar(0.5) : gray.clone().multiplyScalar(0.7))),
-      ...[-0.92, -1.0].map((y) => tinted(new TorusGeometry(0.15 + (-0.92 - y) * 0.55, 0.009, 6, 32).rotateX(Math.PI / 2).translate(0, y, 0), dark)),
-      ...[0, 1, 2, 3].flatMap((side) => fin((side * Math.PI) / 2)),
-    ]);
-  }
+  return { parachute: parachute(), plane: plane(), satellite: satellite() };
 
   // Twelve panels, full of air, one in two of another color, over a crate. One looks at it from the front.
   function parachute() {
