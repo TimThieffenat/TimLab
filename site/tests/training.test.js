@@ -26,6 +26,21 @@ test('every curve has numbers, and its moments sit on it', () => {
   }
 });
 
+// A file merged by hand once gave the notes of Highway to the curves of Chess.
+test('no game shows the moments of another one', () => {
+  const owner = new Map();
+  for (const [project, build] of Object.entries(measures)) {
+    const folder = new URL(`${project}/`, data);
+    const stages = existsSync(folder) ? readdirSync(folder).sort().map((file) => read(`${project}/${file}`)) : [];
+    for (const { name, moments = [] } of build({ history: historyOf(project), stages })) {
+      if (moments.length < 2) continue; // one sentence can be true of two games, not a whole list
+      const texts = moments.map(({ text }) => text).join(' ');
+      assert.equal(owner.get(texts) ?? project, project, `${project}, ${name}`);
+      owner.set(texts, project);
+    }
+  }
+});
+
 test('a row without a value is left out, not counted as 0', () => {
   const { lines: [line] } = prepare({ points: [[1, null], [2, 4], [3, 6]], moments: [] });
   assert.deepEqual(line, [[2, 5], [3, 5]]);

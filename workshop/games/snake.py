@@ -9,12 +9,9 @@ CHECKPOINTS = [0, 20, 40, 80, 200]  # generations
 EVOLUTION = {
     "pairs": 32, "games": 16, "spread": 0.2, "rate": 0.05, "boards": (8, 8, 8, 12), "short_sight_boards": (8, 12),
 }  # fmt: skip
-# The networks of the website: neurons and options of Game. They play on any board.
-NETWORKS = [
-    (neurons, {"vision": vision})
-    for neurons in ("8", "16", "32", "64", "16x16", "32x32")
-    for vision in (1, 2, 3, 5, 10, 0)
-]
+# The networks of the website: neurons and options of Game. They play on any board. Seeing the whole board, the snake
+# needs no hidden layer: see genes() and shape() in snake_fast.py.
+NETWORKS = [("32", {"vision": vision}) for vision in (1, 2, 3, 5, 10)] + [("0", {"vision": 0})]
 # Other settings to check on the website: publish.py records a game with each.
 RECORDED = [{"size": 8}, {"size": 16, "vision": 2}]
 MOVES = [(0, -1), (1, 0), (0, 1), (-1, 0)]  # up, right, down, left

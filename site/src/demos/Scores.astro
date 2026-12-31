@@ -1,0 +1,127 @@
+---
+// The best scores of games, visitors and AIs in the same ranking (scores.js). Under a game, the board of the current setting;
+// with total, on the page of all the scores, every board that has one.
+import { language } from '../language.js';
+import { BOARDS } from './snake/networks.js';
+import { GAMES } from './scores.js';
+
+const { t, url } = language(Astro);
+const { games, total = false } = Astro.props; // [{ id, title }]
+const courses = { forest: 'Forest', rooftops: 'Rooftops', warehouse: 'Warehouse', canyon: 'Canyon', tower: 'Tower' };
+const units = { bullseye: 'Time, s', snake: 'Apples', flappy: 'Gates passed', highway: 'Distance, km', rocket: 'Altitude, km' };
+const boardsOf = (id) => ({
+  bullseye: Object.entries(courses).map(([course, name]) => [`bullseye ${course}`, t(name)]),
+  snake: BOARDS.map((cells) => [`snake ${cells}`, t('{n} × {n} board', { n: cells })]),
+})[id] ?? [[id, '']];
+const known = games.filter(({ id }) => id in GAMES);
+const Part = total ? 'h3' : 'h2';
+---
+{known.length > 0 && (
+  <section class:list={['scores', { total }]} aria-label={t('Best scores')}>
+    <div class="who">
+      {!total && <h2 id="scores">{t('Best scores')}</h2>}
+      <p set:html={t('The best score of each player and each AI. <span class="you">Green</span> is a player, <span class="ai">white</span> an AI.')} />
+      <label>{t('Your name')} <input type="text" maxlength="16" autocomplete="nickname" placeholder={t('You')} data-name /></label>
+      <p class="small">{t('Scores and names stay in this browser: nothing is sent.')}</p>
+      {!total && <p><a href={url('/scores/')}>{t('All the scores')}</a></p>}
+    </div>
+    <div class="games">
+      {known.map(({ id, title }) => (
+        <div data-kept={id} data-of={GAMES[id].of}>
+          {total && <h2><a href={url(`/projects/${id}/`)}>{title}</a></h2>}
+          <div class="boards">
+            {boardsOf(id).map(([board, name]) => (
+              <article data-board={board} data-digits={{ bullseye: 2, highway: 2, rocket: 1 }[id] ?? 0} hidden>
+                {name && <Part class="name">{name}</Part>}
+                <table>
+                  <thead><tr><th scope="col"><span class="hidden">{t('Place')}</span></th><th scope="col">{t('Player')}</th><th scope="col">{t(units[id])}</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </article>
+            ))}
+          </div>
+          <p data-none>{t('No score yet. Play, or let the AI play.')}</p>
+          {id === 'bullseye' && !total && <p data-random hidden>{t('A random course is new each time, so its times cannot be compared: only the five other courses have a ranking.')}</p>}
+        </div>
+      ))}
+    </div>
+  </section>
+)}
+
+<script>
+  import { number, t } from '../translate.js';
+  import { playerName, ranking, rename } from './scores.js';
+
+  const root = document.querySelector<HTMLElement>('.scores');
+  if (root) {
+    const input = root.querySelector<HTMLInputElement>('[data-name]')!;
+    const cell = (tag: string, text: string) => Object.assign(document.createElement(tag), { textContent: text });
+
+    function show() {
+      for (const game of root!.querySelectorAll<HTMLElement>('[data-kept]')) {
+        const setting = document.querySelector<HTMLInputElement>(`[name="${game.dataset.of}"]:checked`)?.value;
+        const total = root!.classList.contains('total');
+        const wanted = [game.dataset.kept, ...(game.dataset.of ? [setting] : [])].join(' ');
+        let some = false;
+        for (const board of game.querySelectorAll<HTMLElement>('[data-board]')) {
+          const lines = ranking(board.dataset.board!);
+          board.hidden = !lines.length || (!total && board.dataset.board !== wanted);
+          some ||= !board.hidden;
+          board.querySelector('tbody')!.replaceChildren(...lines.map(({ place, name, ai, score }: any) => {
+            const row = document.createElement('tr');
+            if (!ai) row.className = 'you';
+            const values = ai && Object.fromEntries(Object.entries(ai[1] ?? {}).map(([key, value]) => [key, typeof value === 'number' ? number(value) : value]));
+            row.append(cell('td', String(place)), cell('th', ai ? t(ai[0], values) : name || t('You')), cell('td', number(score, Number(board.dataset.digits))));
+            return row;
+          }));
+        }
+        const random = game.querySelector<HTMLElement>('[data-random]');
+        if (random) random.hidden = setting !== 'random';
+        game.querySelector<HTMLElement>('[data-none]')!.hidden = some || (!!random && !random.hidden);
+      }
+    }
+
+    input.value = playerName();
+    input.addEventListener('keydown', (event) => {
+      event.stopPropagation(); // the letters are not for the game
+      if (event.key === 'Enter') input.blur();
+    });
+    input.addEventListener('change', () => rename(input.value.trim()));
+    document.addEventListener('scores', show);
+    document.addEventListener('change', show); // another course, another size of the board
+    show();
+  }
+</script>
+
+<style>
+  .scores { display: grid; grid-template-columns: var(--columns); gap: var(--space-m) var(--gap); padding: var(--space-l) var(--inside); background: var(--ink); color: var(--mist); }
+  .scores :focus-visible { outline-color: var(--mist); }
+  .scores a { color: inherit; }
+  .who { display: grid; gap: 1rem; align-content: start; justify-items: start; }
+  .who p { max-width: 40ch; margin: 0; }
+  .small { font-size: var(--size-small); }
+  .scores :global(.you) { color: var(--sun); font-weight: 700; }
+  .scores :global(.ai) { color: var(--apple); font-weight: 700; }
+  label { display: grid; gap: 0.5rem; font: 700 var(--size-body)/1.3 var(--display); }
+  input { width: 100%; max-width: 14rem; height: 44px; padding: 0 0.75rem; border: 0; border-radius: 0; background: var(--night); color: var(--mist); font: 700 var(--size-body) var(--text); }
+  input::placeholder { color: var(--steel); }
+  .games { display: grid; gap: var(--space-l); min-width: 0; }
+  .boards { display: grid; gap: var(--space-m) var(--gap); }
+  .total .boards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); margin-top: 1rem; }
+  .total .who { position: sticky; top: var(--space-m); align-self: start; }
+  .total h2 { font-size: var(--size-part); }
+  .name { margin-bottom: 0.6rem; font-size: var(--size-lead); }
+  [hidden] { display: none; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  table :global(:is(th, td)) { padding: 0.45rem 0 0.45rem 0.75rem; text-align: right; font-weight: inherit; vertical-align: baseline; }
+  table :global(tr > :first-child) { width: 1.6rem; padding-left: 0; }
+  table :global(tr > :nth-child(2)) { text-align: left; overflow-wrap: anywhere; }
+  table :global(td:last-child) { font-weight: 700; white-space: nowrap; }
+  thead { font-size: var(--size-small); }
+  thead th:last-child { white-space: nowrap; }
+  tbody { border-top: 1px solid var(--steel); }
+  @media (max-width: 48rem) {
+    .scores { grid-template-columns: minmax(0, 1fr); }
+    .total .who { position: static; }
+  }
+</style>

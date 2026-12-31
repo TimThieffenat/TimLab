@@ -4,24 +4,30 @@
 const { max, min, ceil, floor, exp, tanh } = Math;
 
 function convolution({ in_channels: from, out_channels: to, kernel_size: size, stride, padding, weight, bias }) {
-  const weights = Float32Array.from(weight.flat(3)); // filter, channel, row, column
+  // The weights in the order they are read: channel, row, column, filter.
+  const weights = new Float32Array(from * size * size * to);
+  weight.forEach((filter, f) => filter.flat(2).forEach((w, n) => { weights[n * to + f] = w; }));
   return ({ values, rows, columns }) => {
     const [down, across] = [rows, columns].map((side) => floor((side + 2 * padding - size) / stride) + 1);
-    const result = new Float32Array(to * down * across);
-    for (let filter = 0; filter < to; filter++) result.fill(bias[filter], filter * down * across, (filter + 1) * down * across);
-    // One weight at a time over the whole picture: five times faster than one dot at a time.
-    for (let n = 0; n < weights.length; n++) {
-      const [w, x, y] = [weights[n], (n % size) - padding, (floor(n / size) % size) - padding];
-      const channel = floor(n / (size * size)) % from;
-      const filter = floor(n / (size * size * from));
-      const first = max(0, ceil(-x / stride));
-      const last = min(across - 1, floor((columns - 1 - x) / stride));
-      for (let row = max(0, ceil(-y / stride)); row < down && row * stride + y < rows; row++) {
-        let source = (channel * rows + row * stride + y) * columns + first * stride + x;
-        const start = (filter * down + row) * across;
-        for (let at = start + first; at <= start + last; at++, source += stride) result[at] += w * values[source];
+    const sums = new Float32Array(down * across * to); // the filters of a dot side by side
+    for (let n = 0; n < down * across; n++) sums.set(bias, n * to);
+    // Each dot adds its share around it. After the first layer, most of them are dark: they are skipped.
+    for (let n = 0; n < values.length; n++) {
+      const value = values[n];
+      if (!value) continue;
+      const column = (n % columns) + padding;
+      const row = (floor(n / columns) % rows) + padding;
+      const channel = floor(n / (rows * columns));
+      for (let i = max(0, ceil((row - size + 1) / stride)); i < down && i * stride <= row; i++) {
+        for (let j = max(0, ceil((column - size + 1) / stride)); j < across && j * stride <= column; j++) {
+          const at = (i * across + j) * to;
+          const first = ((channel * size + row - i * stride) * size + column - j * stride) * to;
+          for (let f = 0; f < to; f++) sums[at + f] += value * weights[first + f];
+        }
       }
     }
+    const result = new Float32Array(sums.length);
+    for (let n = 0; n < sums.length; n++) result[(n % to) * down * across + floor(n / to)] = sums[n];
     return { values: result, rows: down, columns: across };
   };
 }

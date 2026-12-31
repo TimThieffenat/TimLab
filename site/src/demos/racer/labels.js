@@ -5,10 +5,10 @@ import { eyes } from './game.js';
 export const labels = (rays) => ({
   inputs: [
     ...eyes(rays).map(([x, y]) => {
-      if (Math.abs(y) < 1e-9) return x < 0 ? 'Behind' : 'Ahead';
+      if (Math.abs(y) < 1e-9) return 'Ahead';
       return t(y < 0 ? '{n}° left' : '{n}° right', { n: Math.round((Math.atan2(Math.abs(y), x) * 180) / Math.PI) });
     }),
-    'Speed', ...(rays > 8 ? [] : ['Slide', 'Wheel']),
+    'Speed',
   ],
-  outputs: ['Straight', 'Left', 'Right', 'Brake', 'Brake left', 'Brake right'],
+  outputs: ['Wheel', 'Pedal'],
 });

@@ -7,6 +7,8 @@ import { advance, aim, FAR, FINE, HALF, landings, look } from '../blocks/physics
 const THICK = 0.5;
 const TOUCH = 0.6; // distance from a checkpoint that counts
 const GONE = [0, -1000, 0, 0, -1000, 0]; // too low to be seen
+// The inputs that the network has, among those of the three games of blocks: nothing to carry here, and a target that never moves.
+export const USED = Array.from({ length: 74 }, (_, n) => n).filter((n) => ![4, 7, 8, 37, 38, 39, 40, 41].includes(n));
 
 // The platforms of a course. steps: for each platform after the first one, how much the way turns (tangent of half the
 // angle, right when positive), the hole to jump, half the width of the platform, and the step up or down.
@@ -69,7 +71,8 @@ export class Runner {
     const { seen, dx, dz } = look(this.world, 0, [x, y, z, 0, 0], [next[0], next[2]]);
     this.way = [dx, dz];
     this.around = landings({ ...this.world, boxes: this.ahead }, 0, dx, dz);
-    return [...seen, ...this.around];
+    this.seen = [...seen, ...this.around];
+    return USED.map((n) => this.seen[n]);
   }
 
   // What the block sensed with its last observe(), in 16 directions: { way, at }, at being the spot of the platform it found.

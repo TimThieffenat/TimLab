@@ -1,0 +1,8 @@
+/* The networks at work that mind.js draws, beside Highway and Bullseye, and what their colors mean. */
+.game .mind { display: grid; gap: 1rem; }
+.game .mind canvas { display: block; width: 100%; height: 900px; touch-action: pan-y; }
+.game .legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1.25rem; margin: 0; padding: 0; list-style: none; }
+.game .legend li { display: flex; gap: 0.5rem; align-items: center; }
+.game .legend i { width: 1.4rem; height: 0.9rem; border: 2px solid var(--sun); }
+.game .legend .for { background: var(--sun); }
+.game .legend .against { border-color: var(--mist); background: var(--mist); }

@@ -41,7 +41,6 @@ export default {
   // Its curves
   'Animals found': 'Animaux trouvés',
   'Questions asked': 'Questions posées',
-  'Trees': 'Arbres',
   'No wrong answer': 'Aucune réponse fausse',
   '1 wrong in 20': '1 fausse sur 20',
   '1 wrong in 10': '1 fausse sur 10',

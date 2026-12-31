@@ -74,15 +74,17 @@ export function marks({ output, index, seen, value }, { at, from, way: [dx, dz],
   return extra(thing);
 }
 
-// One choice of the head of Mover, in the order of weigh() in mover/game.js.
-export function choiceMarks({ output, index }, { at, errand, button, cargo, gray }) {
+// What only the network of Mover sees, after landings(): see observe() in mover/game.js.
+export function roomMarks({ index, seen }, { at, target, button, cargo, gray }) {
   const lift = ([x, y, z]) => [x, y + 0.3, z];
-  const [me, spot, goal, green] = [at, errand.slice(2), button, cargo].map(lift);
+  const [me, goal, green, step] = [at, button, cargo, gray ?? at].map(lift);
   const beam = (a, b) => [{ line: [a, b], dot: true }];
-  const here = [{ ring: spot, size: 0.6 }];
-  if (output || index < 5 || index === 24) return here;
-  if (index === 5 || index === 6) return [{ ring: me, size: 0.6 }];
-  if (index < 10) return beam(me, spot);
-  if (index < 20) return beam(spot, index < 15 ? goal : green);
-  return [() => beam(me, goal), () => beam(me, green), () => beam(green, goal), () => [{ ring: gray ? lift(gray) : spot, size: 0.6, lost: !gray }], () => here, () => beam(me, spot), () => beam(spot, goal), () => beam(spot, green)][index - 20]();
+  const here = [{ ring: step, size: 0.6, lost: !gray }];
+  const n = index - 78;
+  if (index === 45) return [{ ring: green, size: 0.6, lost: !seen[45] }];
+  if (n < 3) return beam(me, goal);
+  if (n < 6) return gray ? beam(me, step) : here;
+  if (n === 7) return beam(green, goal);
+  if (n === 8 || n === 9) return gray ? beam(step, n === 8 ? green : goal) : here;
+  return [{ ...beam(me, lift(target))[0], lost: n === 10 && !seen[88] }];
 }

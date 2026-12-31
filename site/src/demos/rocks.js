@@ -6,7 +6,7 @@
 import { BufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter, MathUtils, RepeatWrapping, Vector3, Vector4 } from 'three';
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { color, paint } from './scene.js';
+import { color, inSlices, paint } from './scene.js';
 
 const dice = (a, b = 0) => {
   const value = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
@@ -15,15 +15,23 @@ const dice = (a, b = 0) => {
 
 // Cracked rock that repeats on all sides. Red and green: which way it leans, blue: how high it is.
 let cracks;
-function crackedTexture() {
+export function crackedTexture() {
   if (cracks) return cracks;
   const SIDE = 256;
+  const data = new Uint8Array(4 * SIDE ** 2);
+  cracks = Object.assign(new DataTexture(data, SIDE, SIDE), { wrapS: RepeatWrapping, wrapT: RepeatWrapping, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 4 });
+  inSlices(drawCracks(data, SIDE));
+  return cracks;
+}
+
+function* drawCracks(data, SIDE) {
   const high = new Float32Array(SIDE ** 2);
   for (let [cells, weight] = [4, 0.5]; cells <= 64; cells *= 2, weight *= 0.55) {
     const values = Float32Array.from({ length: cells ** 2 }, (_, n) => dice(n, cells));
     const wide = SIDE / cells;
     const ease = Array.from({ length: wide }, (_, n) => MathUtils.smootherstep(n / wide, 0, 1));
     for (let n = 0; n < high.length; n++) {
+      if (n % (8 * SIDE) === 0) yield;
       const [x, y] = [n % SIDE, Math.floor(n / SIDE)];
       const [a, b] = [Math.floor(x / wide), Math.floor(y / wide)];
       const [c, d] = [(a + 1) % cells, (b + 1) % cells];
@@ -33,14 +41,16 @@ function crackedTexture() {
     }
   }
   // Bent, or the cracks would all be straight.
-  const bent = high.map((_, n) => {
+  const bent = new Float32Array(high.length);
+  for (let n = 0; n < high.length; n++) {
+    if (n % (8 * SIDE) === 0) yield;
     const [x, y] = [(n % SIDE) / SIDE, Math.floor(n / SIDE) / SIDE].map((value) => value * 2 * Math.PI);
     const across = Math.round((x / 2 / Math.PI) * SIDE + 9 * Math.sin(2 * y + x) + 5 * Math.sin(5 * y - 3 * x + 1));
     const down = Math.round((y / 2 / Math.PI) * SIDE + 9 * Math.sin(2 * x - y + 2) + 5 * Math.sin(4 * x + 3 * y));
-    return high[((down + SIDE) % SIDE) * SIDE + ((across + SIDE) % SIDE)];
-  });
-  const data = new Uint8Array(4 * high.length);
+    bent[n] = high[((down + SIDE) % SIDE) * SIDE + ((across + SIDE) % SIDE)];
+  }
   for (let n = 0; n < high.length; n++) {
+    if (n % (8 * SIDE) === 0) yield;
     const [x, y] = [n % SIDE, Math.floor(n / SIDE)];
     const at = (dx, dy) => bent[((y + dy + SIDE) % SIDE) * SIDE + ((x + dx + SIDE) % SIDE)];
     data[4 * n] = 128 + MathUtils.clamp((at(1, 0) - at(-1, 0)) * 500, -127, 127);
@@ -48,8 +58,7 @@ function crackedTexture() {
     data[4 * n + 2] = Math.min(255, bent[n] * 255);
     data[4 * n + 3] = 255;
   }
-  cracks = new DataTexture(data, SIDE, SIDE);
-  return Object.assign(cracks, { wrapS: RepeatWrapping, wrapT: RepeatWrapping, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true });
+  cracks.needsUpdate = true;
 }
 
 // `tile` is the width of the pattern. `depth`: of the cracks. `side`: 1 paints the light that comes from the left, for what is too far
@@ -57,8 +66,9 @@ function crackedTexture() {
 // `around`: for a ground that is seen from inside, with cliffs that face every way; the closer to 1, the more their layers differ in color.
 export function rocky(material, { top, tile, depth = 1, side = 0, above = 1, around = false }) {
   const look = (spot, times) => (around ? `textureGrad(cracks, ${spot}, alongX * ${times.toFixed(1)}, alongY * ${times.toFixed(1)})` : `texture2D(cracks, ${spot})`);
+  crackedTexture();
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { cracks: { value: crackedTexture() }, top: { value: top }, rock: { value: new Vector4(1 / tile, depth, side, 0.1 + 0.6 * above) } });
+    Object.assign(shader.uniforms, { cracks: { value: cracks }, top: { value: top }, rock: { value: new Vector4(1 / tile, depth, side, 0.1 + 0.6 * above) } });
     shader.vertexShader = `attribute vec3 cover;\nvarying vec3 vCover;\nvarying vec3 rockPlace;\nvarying vec3 rockWay;\n${shader.vertexShader
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vCover = cover;

@@ -1,6 +1,6 @@
 ---
 // What the AI of each game is, for someone who knows nothing about AI: the same three questions on every page.
-// Digits, Rocket and Hoot have no rewards: they learn from examples with their answers.
+// Digits, Rocket, Hoot and Bullseye have no rewards: they learn from examples with their answers.
 // The answers come from the training code, workshop/train*.py and workshop/games/: check them there after any change.
 import { language } from '../language.js';
 
@@ -15,36 +15,36 @@ const facts = {
     penalized: 'no points are taken away, but the game ends if it hits a wall or its own body, or goes too long without eating.',
   },
   pong: {
-    is: `${NETWORK} the position of the ball and the paddles into a move: stay, up or down. This one is tiny, with 12 neurons in the middle.`,
-    learns: 'By playing 600 games against itself and its earlier versions. At each move it guesses how the point will end, compares the guess with what happens next, and corrects itself a little. This is called deep Q-learning.',
-    aims: 'Win the point being played.',
-    rewarded: 'one point when the other side misses the ball.',
-    penalized: 'one point lost when it misses the ball itself.',
+    is: `${NETWORK} the position of the ball and the paddles into a move: stay, up or down. This one is as small as it gets: six numbers in, three moves out, and nothing in the middle.`,
+    learns: 'By evolution. 96 copies of the network, each a little different, play 16 games against its earlier versions. The network then moves a little toward the copies that did best, and it starts again, 200 times. This is called an evolution strategy.',
+    aims: 'Win the game, by as many points as it can.',
+    rewarded: 'every point of lead at the end of a game, and three more for a win.',
+    penalized: 'every point behind, and three more for a defeat.',
   },
   racer: {
-    is: `${NETWORK} the distance to the edges of the road into a move: left, right or straight, on the gas or on the brake. Each rival is a different one.`,
-    learns: 'By trial and error, on a new track at each run. It first drives almost at random. At each move it guesses how many points are still to come, compares the guess with what happens next, and corrects itself a little. This is called deep Q-learning.',
-    aims: 'Follow the road to the finish, and fast: a point earned sooner is worth more.',
-    rewarded: 'one point for each new piece of road.',
-    penalized: 'one point lost if it leaves the road or stops moving ahead, and the run ends.',
+    is: `${NETWORK} the distance to the edges of the road into two answers: the wheel and the pedal. That is all there is: two neurons, and nothing in between. The rivals differ in how many lines they see and in how long they trained.`,
+    learns: 'By evolution. It starts from zero, with a car that does not move. 64 copies of the network, each a little different, drive the same 16 random tracks. The network then moves a little toward the copies that did best, and it starts again, 150 times. This is called an evolution strategy.',
+    aims: 'Reach the finish as fast as it can, on tracks it has never seen.',
+    rewarded: 'a big bonus at the finish, much bigger when it gets there fast. Without a finish, the share of the track it drove.',
+    penalized: 'no points are taken away, but leaving the road or stopping for too long ends the run, and with it the chance of the bonus.',
   },
   walker: {
-    is: `${NETWORK} what the body feels into an angle for each hip and knee. There is one for each body and each goal.`,
-    learns: 'By evolution. 128 copies of the network, each a little different, try to walk. The network then moves a little toward the copies that did best, and it starts again, 1,000 times. This is called an evolution strategy.',
-    aims: 'Go as fast as it can without ever falling, or run 100 meters as fast as it can.',
-    rewarded: 'every moment spent on its feet, and more when it goes fast. For the first 400 generations of the endless walk, a walking pace earned the most.',
-    penalized: 'leaning and jerky moves, and in the endless walk, sliding feet and jumps. A fall ends the attempt, so it earns nothing more.',
+    is: `${NETWORK} what the body feels into an angle for each hip and knee. There is one for each shape.`,
+    learns: 'By evolution. 128 copies of the network, each a little different, try to walk. The network then moves a little toward the copies that did best, and it starts again, 800 times. This is called an evolution strategy.',
+    aims: 'Go as fast as it can without ever falling.',
+    rewarded: 'every moment spent on its feet, and more when it goes fast.',
+    penalized: 'leaning, jerky moves, sliding feet and jumps. A fall ends the attempt, so it earns nothing more.',
   },
   flappy: {
-    is: 'One hundred neural networks, one for each bird: small units called neurons, linked together, that turn what the bird sees into a choice, to flap or to wait.',
+    is: 'One hundred neural networks, one for each bird: two small units called neurons that turn what the bird sees into a choice, to flap or to wait.',
     learns: 'By evolution. A bird learns nothing during its life. Those that fly the longest have the most children, which inherit their networks with a few random changes. This is called a genetic algorithm.',
     aims: 'Stay in the air as long as it can.',
-    rewarded: 'every moment of flight, on average over three courses.',
+    rewarded: 'every moment of flight, on average over twelve courses.',
     penalized: 'no points are taken away, but a crash ends the flight, and with it the chance to earn more.',
   },
   parkour: {
-    is: `${NETWORK} what the cube sees around it into a push and a jump. It has 64 neurons, unless you pick another size, and half of them are the mirror image of the others.`,
-    learns: 'First by copying a smaller network that had learned the courses with a checkpoint on every platform. Then by evolution: 160 copies, each a little different, try the same courses, and the network moves a little toward those that did best. This is called an evolution strategy.',
+    is: `${NETWORK} what the cube sees around it into a push and a jump. It has 32 neurons: 16, and their image in a mirror, so that what it learns on the left also works on the right.`,
+    learns: 'First by copying a smaller network that had learned the courses with a checkpoint on every platform. Then by evolution: 160 copies, each a little different, try the same courses, and the network moves a little toward those that did best. At the end, a network half the size copied it, and went on in the same way. This is called an evolution strategy.',
     aims: 'Touch every checkpoint, as fast as it can, without falling into the void.',
     rewarded: 'every meter closer to the next platform, every new platform, and the time left at the end of the course.',
     penalized: 'a fall costs points and ends the attempt, so it earns nothing more.',
@@ -57,8 +57,8 @@ const facts = {
     penalized: 'a thousandth of a point lost at every other step, even when it only bumps into a wall.',
   },
   mover: {
-    is: 'Two neural networks: small units called neurons, linked together. The first one gives a mark to everything the cube could do now: take a block, climb on it, put it down, or go somewhere. The second one gets the best choice done: it pushes, jumps, and moves the block it holds.',
-    learns: 'The second network comes from Parkour, where it learned to reach the finish without any checkpoint. It learns the rooms by imitation, then gets better by evolution, and keeps practicing the courses so that it does not forget its jumps. The first network learns by trial and error, in new rooms drawn at random, easy ones first. At the start it tries anything. When the button is pressed, the good marks spread back to what came before. This is called deep Q-learning.',
+    is: `${NETWORK} what the cube sees into a push, a jump and a grip. It has 32 neurons, and half of them are the mirror image of the others.`,
+    learns: 'It starts from the network of Parkour, which knows how to jump. For a few minutes, it copies my older AI, which needed two networks for the same work. Then it goes on alone, by evolution: 128 copies, each a little different, try the same rooms, and the network moves a little toward those that did best. It also keeps practicing the courses, so that it does not forget its jumps.',
     aims: 'Put the green block on the button, as fast as it can.',
     rewarded: 'only the button, and the sooner the better. No reward for a good idea on the way, such as using a block as a step.',
     penalized: 'no points are taken away, but the reward shrinks as time goes by.',
@@ -82,10 +82,22 @@ const facts = {
   },
   highway: {
     is: 'Two neural networks, one after the other. The first is a convolutional network (CNN), made for pictures: small filters slide over what the camera sees and find the pieces of cars and trucks. The second is a recurrent network (GRU), which has a memory: it receives how close the next vehicle is on each lane, remembers what came before, and turns the wheel.',
-    learns: 'Each one on its own. The CNN learns from pictures with their answers, which the game knows: it compares, and corrects itself a little. The GRU learns by evolution: 192 copies, each a little different, drive on the same roads. The network then moves a little toward the copies that went the furthest, and it starts again.',
-    aims: 'Go as far as possible in the time it is given, so both fast and without a crash.',
+    learns: 'Each one on its own. The CNN learns from pictures with their answers, which the game knows: it compares, and corrects itself a little. The GRU learns by trial and error: 2,048 cars drive at once, and it tries things at random. A decision that took it further than expected becomes more likely, and the others less. This is called PPO, for proximal policy optimization.',
+    aims: 'Go as far as possible before the first crash.',
     rewarded: 'the distance, and nothing else.',
     penalized: 'no points are taken away, but the first crash ends the run.',
+  },
+  bullseye: {
+    is: 'Two neural networks, one after the other. The first is a convolutional network (CNN), made for pictures: small filters slide over what the camera sees and find the targets and the way ahead. The second is a recurrent network (GRU), which has a memory: it remembers what came before, runs, jumps, aims and shoots.',
+    learns: 'Each one on its own, from examples with their answers. The CNN learns from pictures of the game, which knows what is in them. The GRU plays, and at every moment a player that I programmed says what it would have done at the same place. The network compares, and corrects itself a little. This is called imitation learning.',
+    aims: 'Do what the programmed player would do: finish the course fast, hit the red targets in the middle, and spare the green ones.',
+  },
+  chess: {
+    is: 'Five neural networks: small units called neurons, linked together. Each one receives the board in its own way, and gives a single number: how good the position is for the player about to move, from −1 for lost to 1 for won.',
+    learns: 'By playing against itself, 24,000 games for each network. After each game, it compares its opinion of every position with what happened next, and corrects itself a little. This is called temporal difference learning.',
+    aims: 'Guess how the game will end, as early as it can. It then plays the move that leads to the best guess.',
+    rewarded: 'one point for a checkmate, and nothing else: no reward for taking a piece.',
+    penalized: 'one point lost when it is mated. A draw is worth zero.',
   },
   digits: {
     is: 'A convolutional neural network, made for pictures. Small filters slide over the drawing and light up where they find their pattern. A last layer weighs what they found, and gives a score to each digit.',

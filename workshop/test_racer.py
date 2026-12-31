@@ -3,6 +3,11 @@
 import random
 import unittest
 
+import numpy as np
+
+from brain import best_action, new_model
+from evolve import flat
+from games import racer_fast
 from games.racer import FEWEST, MOST, PATIENCE, RAYS, RESPITE, SIZE, Game, Track
 
 
@@ -46,9 +51,8 @@ class RacerTest(unittest.TestCase):
         for rays in RAYS:
             game = Game(random.Random(0).random, rays=rays)
             sight = game.sight()
-            # With more than 8 rays, the one behind, the slide and the wheel are left out.
-            self.assertEqual((len(sight), len(game.observe())), (rays - 1, rays) if rays > 8 else (8, 11))
-            left, front, right = (sight[rays * n // 4 - (rays > 8)] for n in (1, 2, 3))
+            self.assertEqual((len(sight), len(game.observe())), (rays - 1, rays))  # none right behind the car
+            left, front, right = (sight[rays * n // 4 - 1] for n in (1, 2, 3))
             self.assertAlmostEqual(left, right)  # the car starts in the middle of the road
             self.assertGreater(front, 1 / 3)
 
@@ -89,6 +93,27 @@ class RacerTest(unittest.TestCase):
         first = Game(random.Random(0).random)
         again = Game(None, first.track)
         self.assertEqual(first.observe(), again.observe())
+
+    def test_the_compiled_game_drives_the_same(self):
+        rng = np.random.default_rng(0)
+        for seed in range(60):
+            game = Game(random.Random(seed).random, rays=12)
+            model = new_model(game, "0")
+            weights = racer_fast.shape(rng.normal(size=racer_fast.genes({"rays": 12})))
+            for part, values in zip(model.parameters(), (weights[:24].reshape(12, 2), weights[24:])):
+                part.data = values
+            self.assertEqual(flat([part.data for part in model.parameters()]).tolist(), weights.tolist())
+            while not game.done:
+                game.step(best_action(model, game.observe(), game))
+            self.assertEqual(racer_fast.drive(weights, np.array(game.oval), *racer_fast.track(seed)), (game.reached, game.finished, game.steps))
+
+    def test_the_wheel_turns_the_other_way_in_a_mirror(self):
+        rng = np.random.default_rng(0)
+        weights = racer_fast.shape(rng.normal(size=racer_fast.genes({"rays": 12})))
+        seen = rng.random(12)
+        there, back = (weights[:24].reshape(12, 2).T @ side + weights[24:] for side in (seen, [*seen[10::-1], seen[11]]))
+        self.assertAlmostEqual(there[0], -back[0])
+        self.assertAlmostEqual(there[1], back[1])
 
 
 if __name__ == "__main__":

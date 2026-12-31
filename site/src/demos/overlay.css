@@ -1,0 +1,31 @@
+/* What Bullseye and Dogfight lay over their picture: the instruments, the button to start, the settings and the stick for the thumb. */
+.game .picture { position: relative; }
+.game .hud { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.game .screen:has(.victory.open) .hud { display: none; }
+.game .begin {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: grid;
+  gap: 0.35rem;
+  width: fit-content;
+  height: fit-content;
+  padding: 1.1rem 2rem;
+  border: 0;
+  background: var(--sun);
+  color: var(--ink);
+  font: 1.05rem var(--text);
+  cursor: pointer;
+}
+.game .begin b { font: 800 var(--size-section)/1 var(--display); }
+.game .begin:hover { background: var(--mist); }
+.game .controls { position: absolute; bottom: 1rem; display: grid; }
+.game .controls summary { list-style: none; order: 1; }
+.game .controls summary::-webkit-details-marker { display: none; }
+.game .controls > div { display: grid; gap: 1rem; margin-bottom: 0.6rem; padding: 1rem 1.2rem; background: var(--night); text-align: left; }
+.game .thumbs { display: none; }
+@media (pointer: coarse) {
+  .game .thumbs { display: flex; justify-content: space-between; gap: 1rem; margin-top: 0.6rem; }
+  .game .stick { flex: none; width: 8.5rem; height: 8.5rem; display: grid; place-items: center; border-radius: 50%; background: var(--night); touch-action: none; }
+  .game .stick i { width: 3.6rem; height: 3.6rem; border-radius: 50%; background: var(--steel); }
+}

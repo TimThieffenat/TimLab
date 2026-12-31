@@ -1,53 +1,44 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Mover, ROOMS } from '../src/demos/mover/game.js';
+import { namesFor } from '../src/demos/mover/networks.js';
 import { randomRoom } from '../src/demos/mover/random.js';
 import { predict } from '../src/demos/neurotrain.js';
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 const plain = (value) => JSON.parse(JSON.stringify(value)); // -0 and 0 are the same
 
-test('the block is carried exactly as in Python', () => {
-  for (const { room, stretch, errands, slider, boxes } of read('./mover-games.json')) {
+test('it sees and moves exactly as in Python', () => {
+  for (const { room, stretch, seen, outs, slider, boxes } of read('./mover-games.json')) {
     const game = new Mover(ROOMS[room], stretch);
-    errands.forEach(({ count, chosen, view, seen, outs }, n) => {
-      const all = game.choices();
-      assert.equal(all.length, count, `${ROOMS[room].name} ${n}`);
-      assert.deepEqual(plain(game.weigh(all)[chosen]), plain(view.map((value) => value + 0)), `${ROOMS[room].name} ${n}`);
-      game.start(all[chosen]);
-      outs.forEach((out, t) => {
-        const saw = game.observe();
-        if (t % 20 === 0) assert.deepEqual(plain(saw), plain(seen[t / 20].map((value) => value + 0)), `${ROOMS[room].name} ${n} ${t}`);
-        game.step(out);
-      });
+    outs.forEach((out, t) => {
+      const saw = game.observe();
+      if (t % 10 === 0) assert.deepEqual(plain(saw), plain(seen[t / 10].map((value) => value + 0)), `${ROOMS[room].name} ${t}`);
+      game.step(out);
     });
     assert.deepEqual(plain([game.slider, game.world.boxes.slice(game.world.fixed)]), plain([slider, boxes]));
   }
 });
 
-const FOLDER = '../src/data/timelines/mover/';
-for (const file of ['../src/data/timelines/mover.json', ...readdirSync(new URL(FOLDER, import.meta.url)).filter((name) => name.startsWith('parkour-')).map((name) => FOLDER + name)]) {
-  const { version, legs, timeline } = read(file);
-  test(`${version}: it presses the button about as often as the page says`, () => {
-    const last = timeline.at(-1);
-    let seed = 1;
-    const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    last.won.forEach((share, n) => {
-      const { name } = ROOMS[n];
-      let count = 0;
-      for (let i = 0; i < 15; i++) {
-        const game = new Mover(randomRoom(name, rng));
-        while (!game.done) {
-          if (!game.errand) game.think(last.head);
-          game.step(predict(legs, game.observe()));
-        }
-        count += Number(game.won);
-      }
-      assert.ok(Math.abs((100 * count) / 15 - share) < 40, `${name}: ${count} of 15, ${share}%`);
-    });
+test('it presses the button about as often as the page says, and every input has a name', () => {
+  const { won, model } = read('../src/data/timelines/mover.json').at(-1);
+  const { inputs, families } = namesFor(1000);
+  assert.equal(new Set(inputs).size, model.layers[0].in_features);
+  assert.equal(families.reduce((sum, many) => sum + many), inputs.length);
+  let seed = 1;
+  const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  won.forEach((share, n) => {
+    const { name } = ROOMS[n];
+    let count = 0;
+    for (let i = 0; i < 30; i++) {
+      const game = new Mover(randomRoom(name, rng));
+      while (!game.done) game.step(predict(model, game.observe()));
+      count += Number(game.won);
+    }
+    assert.ok(Math.abs((100 * count) / 30 - share) < 25, `${name}: ${count} of 30, ${share}%`);
   });
-}
+});
 
 test('rooms drawn at random can be played: nothing overlaps, and what has to be reached is on a floor', () => {
   let seed = 1;

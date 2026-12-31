@@ -1,7 +1,7 @@
 // Under Pong: where the ball hits decides where it goes, and the AI that learned against itself.
 import { BoxGeometry, Color } from 'three';
-import ai from '../../../data/pong/00600.json';
-import { activations } from '../../../demos/network.js';
+import ai from '../../../data/pong/00200.json';
+import { bestAction } from '../../../demos/neurotrain.js';
 import { PADDLE, Pong, SIZE, STEP_MS } from '../../../demos/pong/game.js';
 import { color } from '../../../demos/scene.js';
 import { balls, copies, high, low } from '../field.js';
@@ -47,21 +47,21 @@ export const selfplay = {
     const { scene } = stage;
     tray(stage);
     const UNIT = 17 / SIZE;
-    const NEURONS = 12;
+    const MOVES = [0, -1, 1]; // stay, up, down: where each one is drawn
     const at = (v) => (v - SIZE / 2) * UNIT;
     const blocks = copies(scene, new BoxGeometry(1, 1, 1), 5, { roughness: 0.7 });
-    const minds = balls(scene, NEURONS * 2, 0.6);
+    const minds = balls(scene, MOVES.length * 2, 0.9);
     const tint = new Color();
     let game = new Pong();
-    let lights = Array(NEURONS * 2).fill(0);
+    let lights = Array(MOVES.length * 2).fill(0);
     let before = [game.x, game.y];
     const play = clock(STEP_MS * 1.3, () => {
       if (game.done) game = new Pong();
       before = [game.x, game.y];
       const { score: [a, b] } = game;
-      const columns = [0, 1].map((player) => activations(ai.model, game.observe(player)));
-      lights = columns.flatMap(([, neurons]) => neurons.map((v) => Math.abs(v) / Math.max(0.001, ...neurons.map(Math.abs))));
-      game.step(columns.map((all) => all.at(-1).indexOf(Math.max(...all.at(-1)))));
+      const chosen = [0, 1].map((player) => bestAction(ai.model, game.observe(player)));
+      lights = chosen.flatMap((action) => MOVES.map((_, move) => Number(move === action)));
+      game.step(chosen);
       if (game.score[0] !== a || game.score[1] !== b) before = [game.x, game.y];
     });
     const shown = [...lights];
@@ -74,8 +74,8 @@ export const selfplay = {
       blocks.done();
       shown.forEach((value, n) => {
         shown[n] = mix(value, lights[n], Math.min(1, elapsed * 9));
-        const side = n < NEURONS ? -1 : 1;
-        minds.put(n, middle + side * (11.5 + (n % 2) * 2), 0.6, middle + (Math.floor((n % NEURONS) / 2) - 2.5) * 2.7, 0.8 + 0.4 * shown[n], tint.copy(high).multiplyScalar(0.45).lerp(sun, shown[n]));
+        const side = n < MOVES.length ? -1 : 1;
+        minds.put(n, middle + side * 12, 0.6, middle + MOVES[n % MOVES.length] * 3.4, 0.8 + 0.4 * shown[n], tint.copy(high).multiplyScalar(0.45).lerp(sun, shown[n]));
       });
       minds.done();
     };

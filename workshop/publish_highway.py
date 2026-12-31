@@ -1,7 +1,7 @@
-"""Writes one stage of the AI of Highway for the website: the eye, the driver, and how far they go together,
-on average. The name is the generation of the driver.
+"""Writes the AI of Highway for the website: the eye, then each stage of the driver, with how far the two go together, on
+average over 384 runs. A stage is named after its training, in hours of driving.
 
-    python3 publish_highway.py <generation> <eye.json> <driver.npz>
+    python3 publish_highway.py <eye.json> <hours> <driver.npz> [<hours> <driver.npz> ...]
 """
 
 import json
@@ -10,24 +10,33 @@ import sys
 import numpy as np
 
 from brain import ROOT, load_model
-from highway_together import together
-from train_highway import whole
+from games.highway import HOLD
+from highway_together import load, together
+
+FOLDER = ROOT.parent / "site" / "src" / "data" / "highway"
 
 
-def write(generation, eye, genome):
-    km, seconds, _ = together(load_model(eye), genome)
-    layers = json.load(open(eye))["layers"]
+def write(name, data):
+    (FOLDER / f"{name}.json").write_text(json.dumps(data, separators=(",", ":")), "utf-8")
+
+
+def measure(eye, driver):
+    """The mean km, seconds and km/h of 384 runs."""
+    km, seconds, _ = (np.concatenate(runs) for runs in zip(*(together(eye, driver, seed) for seed in (7000, 8000, 9000, 21000, 22000, 23000))))
+    return round(float(km.mean()), 2), round(float(seconds.mean()), 1), round(float(km.sum() / seconds.sum() * 3600))
+
+
+if __name__ == "__main__":
+    path, *stages = sys.argv[1:]
+    layers = json.load(open(path))["layers"]
     for layer in layers:
         for key in ("weight", "bias"):
             if key in layer:
                 layer[key] = np.round(layer[key], 4).tolist()
-    gates, outs = whole(genome)
-    model = {"eye": {"layers": layers}, "gates": np.round(gates[0].transpose(0, 2, 1), 4).tolist(), "out": np.round(outs[0], 4).tolist()}
-    path = ROOT.parent / "site" / "src" / "data" / "highway" / f"{generation:04}.json"
-    path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps({"generation": generation, "km": round(float(km.mean()), 2), "seconds": round(float(seconds.mean()), 1), "model": model}, separators=(",", ":")), "utf-8")
-    print(path, path.stat().st_size // 1024, "KB,", round(float(km.mean()), 2), "km")
-
-
-if __name__ == "__main__":
-    write(int(sys.argv[1]), sys.argv[2], np.load(sys.argv[3])["genome"])
+    write("eye", {"layers": layers})
+    for hours, file in zip(stages[::2], stages[1::2]):
+        driver = load(file)
+        km, seconds, _ = measure(load_model(path), driver)
+        write(f"{int(hours):05}", {"hours": int(hours), "km": km, "seconds": seconds, "model": {
+            "gates": np.round(driver[0][0].transpose(0, 2, 1), 4).tolist(), "out": np.round(driver[1][0], 4).tolist(), "hold": HOLD}})
+        print(hours, "hours:", km, "km", seconds, "seconds", flush=True)

@@ -10,7 +10,7 @@
 //   strata    how much the layers of the cliffs differ in color, 1 if not given
 //   cloud     0 to 1, the mist at the bottom, and sea: its height below the lowest floor
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, MathUtils, Mesh, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
-import { plant, solid } from '../parts.js';
+import { nearestFirst, plant, solid } from '../parts.js';
 import { daylight, openness, rocky, stone, stones } from '../rocks.js';
 import { color, driftTexture, paint } from '../scene.js';
 import { dice, erode, noise } from '../sky.js';
@@ -109,7 +109,7 @@ export function buildLand(course, look, seed = 1) {
   const group = new Group();
   const snow = color('--mist').multiplyScalar(0.8);
   const cliffs = rocky(paint(0xffffff, { vertexColors: true, roughness: 0.95, envMapIntensity: 0.6 }), { top: snow, tile: look.tile ?? 5, depth: 1.3, around: look.strata ?? 1 });
-  group.add(Object.assign(solid(shape, cliffs), { castShadow: false })); // its own shade is in `cover`
+  group.add(Object.assign(solid(shape, cliffs), { castShadow: false, renderOrder: look.bank ? 0 : 0.5 })); // its own shade is in `cover`; drawn last where trees and floors hide most of it
 
   const at = (px, pz) => {
     const [column, row] = [clamp(Math.round((px - west) / STEP), 0, columns - 1), clamp(Math.round((pz - north) / STEP), 0, rows - 1)];
@@ -144,7 +144,7 @@ export function buildLand(course, look, seed = 1) {
   const leaves = foliage(0.03);
   for (const [spots, form] of [[pines, pine()], [oaks, oak()], [bushes, bush()]]) for (const close of [true, false]) {
     const some = spots.filter((spot) => Boolean(spot.close) === close);
-    if (some.length) plant(group, form, leaves, some).castShadow = close; // the others are too far for their shadow to be seen
+    if (some.length) nearestFirst(plant(group, form, leaves, some)).castShadow = close; // the others are too far for their shadow to be seen
   }
 
   if (look.wood) { // Grass, thicker here than there

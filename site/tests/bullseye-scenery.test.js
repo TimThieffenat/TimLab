@@ -35,3 +35,17 @@ test('there is a hole wherever the course has a gap, and nowhere else', () => {
   assert.equal(holes(courses.rooftops).length, gaps);
   assert.equal(holes(courses.canyon).length, 0);
 });
+
+test('the nearest trees are drawn first, each with its own place and color', () => {
+  const { group } = buildLand(courses.forest, PLACES.forest.land, 3);
+  const woods = group.children.filter((mesh) => mesh.isInstancedMesh && mesh.material.alphaToCoverage);
+  assert.ok(woods.length > 1);
+  for (const { instanceMatrix, instanceColor, count, onBeforeRender } of woods) {
+    const all = () => Array.from({ length: count }, (_, n) => [...instanceMatrix.array.slice(16 * n, 16 * n + 16), ...instanceColor.array.slice(3 * n, 3 * n + 3)].join());
+    const before = all();
+    onBeforeRender(null, null, { matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 2, -20, 1] } });
+    const far = Array.from({ length: count }, (_, n) => Math.hypot(instanceMatrix.array[16 * n + 12] - 5, instanceMatrix.array[16 * n + 14] + 20));
+    for (let n = 1; n < count; n++) assert.ok(far[n] >= far[n - 1] - 1e-3);
+    assert.deepEqual(all().sort(), before.sort());
+  }
+});

@@ -1,6 +1,6 @@
 ---
 // A sliding cube brings a block to a button. The visitor picks the kind of room, drawn at random, and the point in the training
-// of the head. Two networks work together: the head chooses what to do, the legs do it. See networks.js.
+// of its network. See networks.js.
 import { language } from '../../language.js';
 import Victory from '../Victory.astro';
 import '../game.css';
@@ -8,9 +8,8 @@ import Choice from '../Choice.astro';
 import More from '../More.astro';
 import Speed from '../Speed.astro';
 import { ROOMS } from './game.js';
-import { SIZES, timeline, version } from './networks.js';
+import { timeline } from './networks.js';
 
-const [, size] = version.split('-');
 const { t, number } = language(Astro);
 const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('Stairs'), ledge: t('Ledge'), shelf: t('Shelf'), tower: t('Tower') };
 ---
@@ -37,23 +36,13 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
       <div class="group">
         <h3>{t('The AI')}</h3>
         <div class="knobs">
-          <Choice as="steps" legend={t('Neurons that move it')}>
-            {SIZES.map((value) => <label><input type="radio" name="size" value={value} checked={value === size} /><span>{value.replace('x', ' × ')}</span></label>)}
-          </Choice>
-          <Choice as="steps" legend={t('Training, in rooms')} class="stages first">
-            {timeline.map(({ rooms }, i) => <label><input type="radio" name="stage" value={i} checked={i === timeline.length - 1} /><span>{number(rooms)}</span></label>)}
+          <Choice as="steps" legend={t('Training, in generations')} class="stages first">
+            {timeline.map(({ generations }, i) => <label><input type="radio" name="stage" value={i} checked={i === timeline.length - 1} /><span>{number(generations)}</span></label>)}
           </Choice>
         </div>
-        <p class="about">{t('The network that moves it comes from Parkour, where it learned to reach the finish without any checkpoint. It then learned the walls and the blocks without forgetting its jumps.')}</p>
+        <p class="about">{t('Its network comes from Parkour, where it learned to jump. It then copied my older AI for a few minutes, and went on alone. At 0, it has only copied.')}</p>
       </div>
       <More />
-    </div>
-    <div class="thinking">
-      <div class="mind">
-        <canvas class="map" role="img" aria-label={t('The room as a map, brighter where the first network wants to go')}></canvas>
-        <p><b data-errand></b> <span>{t('The first network gives a mark to everything the cube could do now, and the best mark wins. The brighter the place, the better the mark. Nobody told it what a step is for.')}</span></p>
-      </div>
-      <canvas class="head" role="img" aria-label={t('The first network: what it knows of its choice, and the mark it gives')}></canvas>
     </div>
   </div>
   <div class="side">
@@ -65,7 +54,7 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
     </p>
     <p class="status" data-status role="status"></p>
     <canvas class="network" role="img" aria-label={t('The neural network of the cube, lighting up as it works')}></canvas>
-    <p><span>{t('The second network moves the cube to get it done.')}</span> <Fragment set:html={t('What it sees comes in on the left, and what it does lights up on the right. <span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.')} /></p>
+    <p><span>{t('This one network does everything. Its target is the green block, then the button. The rest is up to it: nobody told it what a step is for.')}</span> <Fragment set:html={t('What it sees comes in on the left, and what it does lights up on the right. <span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.')} /></p>
   </div>
 </section>
 
@@ -74,42 +63,34 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
   import { pickOf } from '../pick.js';
   import { number, t } from '../../translate.js';
   import { runClock } from '../clock.js';
-  import { choiceMarks, marks } from '../blocks/marks.js';
+  import { marks, roomMarks } from '../blocks/marks.js';
   import { createBlocksView } from '../blocks/view.js';
   import { showMarks } from '../marks.js';
   import { createNetworkView } from '../network.js';
   import { predict } from '../neurotrain.js';
   import { createPause, turnOff } from '../page.js';
+  import { blend } from '../parts.js';
   import { watchVisible } from '../scene.js';
   import { createVictory } from '../victory.js';
-  import { CLIMB, GO, Mover, PUT, ROOMS, STEP_MS, TAKE } from './game.js';
-  import { drawMap } from './map.js';
-  import * as latest from './networks.js';
-  import { choice, namesFor } from './networks.js';
+  import { Mover, ROOMS, STEP_MS } from './game.js';
+  import { namesFor, timeline } from './networks.js';
   import { randomRoom, randomStretch } from './random.js';
 
   const REST = 1500; // ms after a miss
   const HIGH = 3; // of the walls that are drawn, in meters
-
-  type Brain = { legs: any; timeline: { rooms: number; won: number[]; head: any }[] };
-  const files = import.meta.glob<Brain>('../../data/timelines/mover/*.json', { import: 'default' });
 
   const root = document.querySelector<HTMLElement>('.mover')!;
   const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const canvas = find<HTMLCanvasElement>('.field');
   const speed = pickOf(find('[data-speed]'));
   const status = find('[data-status]');
-  const picked = (name: string) => find<HTMLInputElement>(`[name=${name}]:checked`).value; // the browser may remember a choice
-  const chosen = (name: string) => Number(picked(name));
+  const chosen = (name: string) => Number(find<HTMLInputElement>(`[name=${name}]:checked`).value); // the browser may remember a choice
   const view = createBlocksView(canvas);
   const visible = watchVisible([canvas]);
   const victory = createVictory(root);
   const networkCanvas = find<HTMLCanvasElement>('.network');
-  const network = createNetworkView(networkCanvas, latest.legs, namesFor(networkCanvas.clientWidth));
-  const map = find<HTMLCanvasElement>('.map');
-  const head = createNetworkView(find('.head'), latest.timeline.at(-1)!.head, choice);
-  let brain: Brain = latest;
-  const stage = () => brain.timeline[chosen('stage')];
+  const stage = () => timeline[chosen('stage')];
+  const network = createNetworkView(networkCanvas, stage().model, namesFor(networkCanvas.clientWidth));
 
   type Look = { at: number[]; way: number[]; holds: boolean; held: number; crates: number[][] };
   let place: ConstructorParameters<typeof Mover>; // the room drawn last, with its stretch
@@ -124,13 +105,11 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
     const [x, y, z, vx, , vz] = game.slider;
     return { at: [x, y, z], way: [vx, vz], holds: game.held >= 0, held: game.held, crates: game.world.falling.map((_, block) => game.where(block)) };
   };
-  let errand: number[]; // the last one
   let at = [0, 0, 0]; // where the block is drawn
-  showMarks(canvas, () => network, (spot: any) => {
-    const [, , x, y, z] = errand;
-    return marks(spot, { at, from: before.at, way: game.way, target: [x, y, z], landings: 46, extra: () => [{ line: [at, [x, y, z]], dot: true }] });
-  });
-  showMarks(canvas, () => head, (spot: any) => choiceMarks(spot, { at, errand, button: game.button, cargo: now.crates[0], gray: now.crates[1] }));
+  showMarks(canvas, () => network, (spot: any) => marks(spot, {
+    at, from: before.at, way: game.way, target: game.target, landings: 46,
+    extra: () => roomMarks(spot, { at, target: game.target, button: game.button, cargo: now.crates[0], gray: now.crates[1] }),
+  }));
   const tell = () => {
     find('[data-delivered]').textContent = String(score[0]);
     find('[data-missed]').textContent = String(score[1]);
@@ -144,23 +123,8 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
     before = now = look();
     wait = 0;
     victory.hide();
-    think();
     network.draw(game.observe());
     tell();
-  }
-
-  function think() {
-    const thought = game.think(stage().head);
-    drawMap(map, game, thought);
-    head.draw(thought.view);
-    errand = game.errand!;
-    const [kind, block] = errand;
-    find('[data-errand]').textContent = t({
-      [TAKE]: block ? 'Take the gray block.' : 'Take the green block.',
-      [CLIMB]: 'Climb on a block.',
-      [PUT]: block ? 'Put the gray block there.' : 'Put the green block there.',
-      [GO]: 'Go there.',
-    }[kind as number]!);
   }
 
   // Another room of the same kind.
@@ -182,10 +146,9 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
       if (wait <= 0) redraw();
       return;
     }
-    if (!game.errand) think();
     const seen = game.observe();
     network.draw(seen);
-    game.step(predict(brain.legs, seen));
+    game.step(predict(stage().model, seen));
     [before, now] = [now, look()];
     if (game.done) {
       score[game.won ? 0 : 1]++;
@@ -203,39 +166,22 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
     tell();
   }
 
-  // Legs of another size.
-  let asked = '';
-  async function load() {
-    const name = `parkour-${picked('size')}`;
-    asked = name;
-    const found: Brain = name === latest.version ? latest : await files[`../../data/timelines/mover/${name}.json`]();
-    if (asked !== name) return; // another one was picked meanwhile
-    brain = found;
-    root.querySelectorAll('[name=stage] + span').forEach((label, n) => (label.textContent = number(brain.timeline[n].rooms)));
-    train();
-  }
-
   // Another point in the training.
   function train() {
-    network.setModel(brain.legs);
-    head.setModel(stage().head);
+    network.setModel(stage().model);
     change();
   }
 
   find('[data-again]').addEventListener('click', restart);
   root.addEventListener('change', ({ target }) => {
-    const { name } = target as HTMLInputElement;
-    if (name === 'stage') train();
-    if (name === 'size') load();
+    if ((target as HTMLInputElement).name === 'stage') train();
   });
   // A click, not a change: the room already chosen can be drawn again.
   for (const room of root.querySelectorAll('[name=room]')) room.addEventListener('click', change);
 
   change();
-  load();
   if (!view) turnOff(root, status);
   else {
-    const between = (a: number[], b: number[], share: number) => a.map((value, n) => value + (b[n] - value) * share);
     runClock({
       stepMs: STEP_MS,
       isPlaying: () => visible.has(canvas) && !pause.on && !victory.open,
@@ -243,10 +189,10 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
       draw(progress, elapsed) {
         if (!visible.has(canvas)) return;
         const share = wait > 0 ? 1 : progress;
-        at = between(before.at, now.at, share);
+        at = blend(before.at, now.at, share);
         view.draw({
-          players: [{ kind: 'runner', at, way: now.way, holds: now.holds, block: now.holds ? between(before.crates[now.held], now.crates[now.held], share) : undefined }],
-          crates: now.crates.map((at, block) => ({ at: between(before.crates[block], at, share), cargo: block === 0 })),
+          players: [{ kind: 'runner', at, way: now.way, holds: now.holds, block: now.holds ? blend(before.crates[now.held], now.crates[now.held], share) : undefined }],
+          crates: now.crates.map((at, block) => ({ at: blend(before.crates[block], at, share), cargo: block === 0 })),
           goal: game.button,
           pressed: game.won,
           elapsed: pause.on ? 0 : elapsed,
@@ -262,20 +208,11 @@ const names = { wall: t('Wall'), step: t('Low step'), gap: t('Gap'), stairs: t('
   .mover .side { justify-items: stretch; max-width: 40rem; }
   .setup { margin-top: 1rem; }
   .about { max-width: 34rem; margin-top: 0.8rem; }
-  .thinking[hidden] { display: none; }
-  .thinking { display: grid; gap: 1.5rem; margin-top: 2rem; }
-  .mind { display: grid; grid-template-columns: 11rem 1fr; gap: 1.5rem; align-items: center; }
-  .mind b { display: block; margin-bottom: 0.4rem; }
-  .map { width: 100%; aspect-ratio: 1; }
-  .head { display: block; width: 100%; height: 27rem; } /* 28 inputs, one per line */
-  .network { display: block; width: 100%; height: 56rem; } /* 78 inputs */
+  .network { display: block; width: 100%; height: 64rem; } /* 89 inputs */
   @media (max-width: 48rem) {
-    /* The score and the settings right under the room, then what the networks think. */
+    /* The score and the settings right under the room, then its network. */
     .mover > div { display: contents; }
     .setup { order: 1; margin-top: 0; }
-    .thinking { order: 2; margin-top: 0; }
-    .network, .network + p { order: 3; }
-    .mind { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-    .map { width: 11rem; }
+    .network, .network + p { order: 2; }
   }
 </style>

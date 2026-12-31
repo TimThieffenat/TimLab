@@ -24,10 +24,12 @@ The AIs were saved at several points of their training, from the first tries to 
 - **Hoot**: think of an animal, and a robot owl finds it with yes or no questions. It is a random forest of 1, 4 or 16 decision trees, all of them on screen, or an XGBoost.
 - **Highway**: a car that drives flat out, passes everyone, jumps and flies a little, for as long as it can. A convolutional network finds the others in the picture of its camera, and a GRU, a network with a memory, drives.
 - **Bullseye**: a first-person shooting course against the clock. Run, jump, hit the red targets near the middle and spare the green ones, on five courses or on random ones, with the ghost of your best run.
+- **Chess**: play against five neural networks that read the board in five different ways, or watch them face each other. They learned alone, by playing against themselves, and a tournament ranks them.
+- **Dogfight**: two fighter planes duel over mountains and lakes. A small network flies each one, trained against a drone, a scripted pilot and its own earlier generations. Watch them, or take the green plane.
 
 ## Other projects
 
-- **[NeuroTrain](https://github.com/TimThieffenat/NeuroTrain)**: my deep learning library in Python, on top of NumPy. It trained the AIs of Snake, Pong, Racer, Walker, Flappy, Maze, Digits, Parkour, Mover, Cat and Mouse, Rocket, Hoot and Highway. Its page explains the models it contains, with an animation for each.
+- **[NeuroTrain](https://github.com/TimThieffenat/NeuroTrain)**: my deep learning library in Python, on top of NumPy. It trained the AIs of Snake, Pong, Racer, Walker, Flappy, Maze, Digits, Parkour, Mover, Cat and Mouse, Rocket, Hoot, Highway, Bullseye, Chess and Dogfight. Its page explains the models it contains, with an animation for each.
 - **RiffFinder** and **RiffFinder Bass**: Android apps for guitarists and bass players. The fretboard and some patterns can be played in the browser.
 - **[MineMaster](https://minemaster.pening.fr/)**: a collectible card game in the browser, inspired by Minecraft, with accounts, trades and battles.
 - **PerfectPitch**: an Android ear-training game, with a round to try.

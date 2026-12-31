@@ -113,7 +113,7 @@ function numberTexture(number) {
 }
 
 // From dark to light, away from the green of the visitor's car.
-export const rivalColor = (shade) => color('--night').lerp(color('--steel'), 0.6).lerp(color('--mist'), shade);
+const rivalColor = (shade) => color('--night').lerp(color('--steel'), 0.6).lerp(color('--mist'), shade);
 
 // Paint on the road or on a banner. What is drawn is kept from one track to the next.
 const drawn = {};
@@ -230,6 +230,7 @@ export function createRacerView(canvas) {
   const { scene, sun, sky, mist, look, render } = stage;
   // Late in the day: a low sun, and long shadows.
   sun.intensity *= 2;
+  sun.color.lerp(color('--ember'), 0.35);
   sun.position.set(SIZE / 2 - 9, 10, SIZE / 2 - 6);
   sky.intensity *= 0.8;
 

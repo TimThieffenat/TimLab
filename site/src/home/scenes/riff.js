@@ -1,8 +1,8 @@
 // RiffFinder and RiffFinder Bass: a small ball hops along the neck and shows which note to play, on which string, at which
 // fret. The note lights up, its string moves, and the next notes wait as rings. The guitar has six strings, the bass four thick ones.
-import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, RepeatWrapping, SphereGeometry, TorusGeometry } from 'three';
+import { BoxGeometry, CylinderGeometry, Group, RepeatWrapping, SphereGeometry, TorusGeometry } from 'three';
 import { color, drawnTexture } from '../../demos/scene.js';
-import { add, ease, mix, paint } from './parts.js';
+import { add, ease, mix, NOTES, paint, sign } from './parts.js';
 
 const SIZE = 16;
 const EDGE = 1.6; // the neck goes on past the edges of the picture
@@ -32,22 +32,6 @@ const NECKS = {
     ],
   },
 };
-const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
-
-// Text drawn flat on something, as `size` of the scene.
-function sign(text, size, tint) {
-  const font = getComputedStyle(document.documentElement).getPropertyValue('--text');
-  const map = drawnTexture(128, (ctx) => {
-    ctx.font = `700 88px ${font}`;
-    ctx.fillStyle = 'white';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, 64, 70);
-  });
-  const plane = new Mesh(new PlaneGeometry(size, size), new MeshBasicMaterial({ map, color: tint, transparent: true, depthWrite: false }));
-  plane.rotation.x = -Math.PI / 2;
-  return plane;
-}
 
 // The grain of wood, along the neck: thin streaks, a few of them darker, and pores.
 const wood = () => {
@@ -131,7 +115,7 @@ function create(stage, { open, thick, wound, frets: [first, last], deep, disc, b
       const body = add(scene, new CylinderGeometry(disc, disc, 0.14, 40), paint(ink, { emissive: sun, emissiveIntensity: 0 }), x, y, z);
       const ring = add(scene, new TorusGeometry(disc, 0.06, 10, 48), paint(steel, { emissive: sun, emissiveIntensity: 0 }), x, y + 0.07, z);
       ring.rotation.x = Math.PI / 2;
-      const name = sign(NAMES[(open[string] + fret) % 12], disc * 1.75, apple);
+      const name = sign(NOTES[(open[string] + fret) % 12], disc * 1.75, apple);
       name.position.set(x, y + 0.08, z);
       scene.add(name);
       places.set(key, { body, ring, name, x, y, z });

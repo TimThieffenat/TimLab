@@ -96,15 +96,15 @@ def hoot():
 
 
 def quick(model):
-    """The best action of a network, without the slower tensors of NeuroTrain."""
+    """What a network answers, without the slower tensors of NeuroTrain."""
     layers = [(np.array(layer["weight"]), np.array(layer["bias"])) for layer in model["layers"] if layer["type"] == "Linear"]
 
-    def act(seen):
+    def answer(seen):
         for n, (weight, bias) in enumerate(layers):
             seen = np.dot(np.maximum(seen, 0) if n else seen, weight) + bias
-        return int(seen.argmax())
+        return seen
 
-    return act
+    return answer
 
 
 def files(project):
@@ -123,7 +123,7 @@ def duel(pair):
     for seed in range(GAMES):
         game = Game(random.Random(seed).random)
         while not game.done:
-            game.step([left(game.observe(0)), right(game.observe(1))])
+            game.step([int(left(game.observe(0)).argmax()), int(right(game.observe(1)).argmax())])
         won += (game.score[0] > game.score[1]) + (game.score[0] == game.score[1]) / 2
     return won
 
@@ -144,14 +144,13 @@ TRACKS = 100
 def race(model):
     from games.racer import Game
 
-    act = quick(model)
-    inputs = len(model["layers"][0]["weight"])
-    lines = 8 if inputs == 11 else inputs  # as raysOf() in site/src/demos/racer/game.js
+    answers = quick(model)
+    lines = len(model["layers"][0]["weight"])  # one input for each, except the one right behind the car, and the speed
     steps = []
     for seed in range(TRACKS):
         game = Game(random.Random(5_000_000 + seed).random, forgiving=True, rays=lines)  # the rules of the website
         while not game.done and game.steps < 1800:  # a minute and a half, as on the website
-            game.step(act(game.observe()))
+            game.step(game.choose(answers(game.observe())))
         steps.append(game.steps if game.finished else None)
     return steps
 

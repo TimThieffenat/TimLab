@@ -39,6 +39,8 @@ test('Hoot, Pong and Racer also have the results of the AIs on the website', () 
     const won = wins[n].reduce((a, b) => a + b, 0) / (wins.length - 1);
     assert.ok(Math.abs(won - stage.score) < 6, `Pong, ${stage.games} games: ${won}, not ${stage.score}`);
   });
+  const runners = readdirSync(new URL('bullseye/', data)).filter((file) => /^\d+\.json$/.test(file)).sort().map((file) => parseInt(file, 10));
+  assert.deepEqual(read('results/bullseye.json').stages.map(({ generation }) => generation), runners, 'run workshop/results_bullseye.mjs');
   assert.deepEqual(read('results/racer.json').map(({ games, score }) => [games, score]), files('racer').map(({ games, score }) => [games, score]));
 });
 

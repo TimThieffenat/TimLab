@@ -5,6 +5,7 @@ ai: ["Two neural networks", "Evolution strategy"]
 kind: AI
 order: 14
 demo: chase
+family: rivals
 drawings: # one for each title below, from src/home/scenes/story/
   - scene: pursuit
     label: "A mouse runs around a square room. A cat follows it, and a line links them."
@@ -24,7 +25,7 @@ Whisk, the cat, and Nibble, the mouse, are two cubes that slide without friction
 
 ## What each one sees
 
-Twenty times a second, 81 numbers tell each cube how it slides, how far the walls are, where a jump could land, where the nearest loose block lies, and where the other one is. Its network answers with seven: two to push, one to jump, one to hold a block, and three to move that block around itself.
+Twenty times a second, 77 numbers tell each cube how it slides, how far the walls are, where a jump could land, where the nearest loose block lies, and where the other one is. Its network has a single layer of 32 neurons, and answers with seven: two to push, one to jump, one to hold a block, and three to move that block around itself.
 
 The cat looks toward the mouse. The mouse has no goal at all: for it, ahead is straight away from the cat. It also knows where the center of the room is, and how long the cat still has to wait. Where to go, and what to do with the blocks, is up to its network.
 
@@ -32,7 +33,7 @@ The cat looks toward the mouse. The mouse has no goal at all: for it, ahead is s
 
 Neither of them starts from zero. The same cube first learned to jump from platform to platform in [Parkour](../parkour/), then to carry blocks in [Mover](../mover/). Every cat and every mouse begins with that network, so in the very first round they already slide, brake and jump.
 
-What they do not know yet is each other. The four numbers about the other one are new, and at first they have no effect.
+They leave behind what only made sense there, like the button and the gray block. For the cat, the target is now the mouse, and it never stops moving. For the mouse, the target is gone. What neither of them knows yet is the other one.
 
 ## A door in its arms
 
@@ -58,8 +59,8 @@ There is a trap. A cat that only meets the mice of today can forget how to catch
 
 ## The balance tips
 
-In the first round, the cats win 84 to 91% of the time. Then the mice wake up. In the training that plays on this page, the score falls to 55% in 40 generations: the cats got better, but the mice much more. After that, the two sides keep pace, and it ends at 60%.
+In the first round, the cats win 81% of the time. Then the mice wake up. After 95 generations, the score is down to 60%: the cats got better, but the mice much more. From there on, the two sides keep pace, and it ends at 58%. That is an average: the cats win 72% of the rounds in the rooms drawn at random, but only 45% in the four rooms of this page.
 
-I trained everything with four sizes of network, from Parkour to this game: 64 neurons, 128, two layers of 32 and two layers of 64. I trained each of them three times, and this page keeps the best of each size. In the end, the cats win between 52 and 63% of the rounds in all twelve. When the twelve play against each other, two layers of 32 come out ahead, although that network is the smallest.
+These networks are also the smallest I have tried that still play this well. Before them, I compared four sizes, up to two layers of 64 neurons, and two layers of 32 came out ahead. A single layer of 32, retrained from the new Mover, does better on both sides: against the same opponents, its cats win 62% of the rounds instead of 58%, and its mice get away 48% of the time instead of 42%. I trained it four times, and this page keeps the best.
 
-And the nooks? They stay almost empty. Left to themselves, the mice use the whole room: they cross about half of the floor in a round, against a quarter when a rule showed them the way. In the four trainings of this page, only one mouse out of twelve still spends most of its time behind a block. The others would rather run.
+And the nooks? They stay almost empty. Left to themselves, the mice use the whole room: they cross about half of the floor in a round, against a quarter when a rule showed them the way. In my four trainings, only two mice out of twelve still spend most of their time behind a block. The others would rather run.

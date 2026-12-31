@@ -49,16 +49,18 @@ def step_all(game, actions):
 
 
 def new_model(game, neurons):
-    """neurons: size of each hidden layer, for example "32" or "32x32"."""
-    sizes = [len(observe_all(game)[0]), *map(int, neurons.split("x"))]
+    """neurons: size of each hidden layer, for example "32" or "32x32", or "0" for none."""
+    sizes = [len(observe_all(game)[0]), *(int(size) for size in neurons.split("x") if size != "0")]
     model = NeuralNetwork()
     for before, after in zip(sizes, sizes[1:]):
         model.add(Linear(before, after)).add(relu)
-    return model.add(Linear(sizes[-1], game.actions))
+    return model.add(Linear(sizes[-1], getattr(game, "outputs", game.actions)))
 
 
-def best_action(model, observation):
-    return int(np.argmax(model(Tensor([observation])).numpy()[0]))
+def best_action(model, observation, game=None):
+    """The action with the highest answer, unless the game reads the answers in its own way, with choose()."""
+    answers = model(Tensor([observation])).numpy()[0]
+    return game.choose(answers) if hasattr(game, "choose") else int(np.argmax(answers))
 
 
 def average_score(Game, model, games=40):

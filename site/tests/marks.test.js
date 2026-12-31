@@ -1,9 +1,9 @@
 // What marks.js shows in each game: every input and every output has its place in it.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { choiceMarks, marks as blockMarks } from '../src/demos/blocks/marks.js';
+import { marks as blockMarks, roomMarks } from '../src/demos/blocks/marks.js';
 import { FAR, look } from '../src/demos/blocks/physics.js';
-import { Chase, SIDE } from '../src/demos/chase/game.js';
+import { Chase, RULES, SIDE } from '../src/demos/chase/game.js';
 import rooms from '../src/demos/chase/rooms.json' with { type: 'json' };
 import { marks as birdMarks } from '../src/demos/flappy/marks.js';
 import { Flock } from '../src/demos/flappy/game.js';
@@ -38,7 +38,7 @@ test('every input and output shows somewhere in its game', () => {
   for (const player of [0, 1]) complete(pong.observe(player), 3, (spot) => pongMarks(spot, player, { ...pong, tops: pong.paddles }));
   const flock = new Flock(1, () => 0.3);
   complete(flock.observe(0), 2, (spot) => birdMarks(spot, [0, flock.y[0], 0], flock.nextGate()));
-  for (const rays of [8, 12, 20, 32]) complete(Array(rays > 8 ? rays : 11).fill(0.5), 6, (spot) => carMarks(spot, eyes(rays), { x: 3, y: 4, angle: 1 }));
+  for (const rays of [12, 20, 32]) complete(Array(rays).fill(0.5), 2, (spot) => carMarks(spot, eyes(rays), { x: 3, y: 4, angle: 1 }));
   const part = { position: { x: 1, y: 1, z: 0.1 }, rotation: { z: 0.2 } };
   for (const count of [2, 4]) {
     const walker = new Walker({ body: 'animal', legs: 'human', count });
@@ -51,12 +51,14 @@ test('and in the games of blocks', () => {
   complete(runner.observe(), 4, (spot) => blockMarks(spot, { at: runner.slider.slice(0, 3), from: runner.slider, way: runner.way, target: runner.course[1] }));
 
   const mover = new Mover(ROOMS.at(-1).cases?.[0] ?? ROOMS.at(-1).rooms?.[0] ?? ROOMS.at(-1));
-  mover.start([0, 0, ...mover.where(0)]);
   const at = mover.slider.slice(0, 3);
-  complete(mover.observe(), 7, (spot) => blockMarks(spot, { at, from: at, way: mover.way, target: mover.where(0), landings: 46, extra: () => [{ line: [at, mover.where(0)] }] }));
-  complete(mover.weigh([mover.errand])[0], 1, (spot) => choiceMarks(spot, { at, errand: mover.errand, button: mover.button, cargo: mover.where(0), gray: undefined }));
+  const seen = mover.observe();
+  for (const gray of [undefined, [1, 0, 1]]) {
+    const extra = (spot) => roomMarks(spot, { at, target: mover.target, button: mover.button, cargo: mover.where(0), gray });
+    complete(seen, 7, (spot) => blockMarks(spot, { at, from: at, way: mover.way, target: mover.target, landings: 46, extra: () => extra(spot) }));
+  }
 
-  const chase = new Chase(Object.values(rooms)[0]);
+  const chase = new Chase(Object.values(rooms)[0], undefined, { ...RULES, rival: true }); // the older versions see more
   for (const side of [0, 1]) {
     const { seen, dx, dz } = chase.observe(side);
     const [from, rival] = [chase.sliders[side], chase.sliders[1 - side]];

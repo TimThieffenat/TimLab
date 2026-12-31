@@ -18,7 +18,7 @@ import { createTargets } from './targets.js';
 import { buildWeapon } from './weapon.js';
 
 export function createBullseyeView(canvas) {
-  const stage = createStage(40, 2048, { bloom: 0.35, daylight: 0.65, vignette: 0.3, dusk: 1 });
+  const stage = createStage(40, 2048, { bloom: 0.35, daylight: 0.65, vignette: 0.3, air: { sun: [-0.6, 0.14, -1], haze: 0.8, clouds: 0, meters: 25, power: 0.6 } });
   if (!stage) return null;
   const { scene, camera, render } = stage;
   const [night, steel, bright, mist] = ['--night', '--steel', '--sun', '--mist'].map(color);

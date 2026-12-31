@@ -5,18 +5,19 @@ ai: ["Neural network", "Evolution strategy"]
 kind: AI
 order: 1
 demo: snake
+family: trials
 drawings: # one for each title below, from src/home/scenes/story/
   - scene: sight
     label: "A circle of lit cells around the head of a snake grows from 1 cell to the whole board."
   - scene: strategy
     label: "A white ball climbs a hill. At each step, twelve copies leave in pairs on opposite sides of it, the higher half light up, and the ball moves toward them."
   - scene: reach
-    label: "Six bars, one for each sight, from 1 cell to the whole board: 69, 84, 88, 88, 122 and 141 apples. The last one reaches the line that marks a full board."
+    label: "Six bars, one for each sight, from 1 cell to the whole board: 75, 74, 88, 87, 121 and 141 apples. The last one reaches the line that marks a full board."
   - scene: trapped
     label: "A snake turns inward in a spiral until no free cell is left around its head."
 ---
 
-Nobody explained the rules to Slink. Choose how far it sees, how big its network is and how long it trained, then watch it play or take its place.
+Nobody explained the rules to Slink. Choose how far it sees and how long it trained, then watch it play or take its place.
 
 ## What it sees
 
@@ -24,13 +25,15 @@ Eighteen numbers. For each of its three moves: whether it is deadly, whether it 
 
 ## Two hundred generations
 
-The neural network is small: one or two hidden layers of 8 to 64 neurons, as you choose, built and trained with [NeuroTrain](../../engine-room/). In each generation, 64 slightly different copies of it play the same 16 games, and it moves toward the ones that did best. Filling the board is worth more than all the apples together, so the copies that win lead the way.
+There are six neural networks, one for each sight, built and trained with [NeuroTrain](../../engine-room/). The one that sees the whole board could hardly be simpler: 19 numbers. Eighteen of them say how much each thing it sees counts for or against turning right, and the last one how much it likes to turn. Turning left uses the same numbers, as in a mirror, and going straight on always scores 0. The move with the highest score wins. With a shorter sight, that is not enough: the five other networks have a hidden layer of 32 neurons.
 
-The training games are on boards of 8 by 8 and 12 by 12, and the network plays on the others without any new training. Each one was trained three times, and only the best is here. The average score under the choices comes from 300 games on a board of 12 by 12.
+In each generation, 64 slightly different copies of a network play the same 16 games, and it moves toward the ones that did best. Filling the board is worth more than all the apples together, so the copies that win lead the way.
+
+The training games are on boards of 8 by 8 and 12 by 12, and the network plays on the others without any new training. Each one was trained at least three times, and only the best is here. The average score under the choices comes from 300 games on a board of 12 by 12.
 
 ## What sight changes
 
-With the whole board in sight, all six networks fill it in about 9 games out of 10 or more, and the best one in about 97 out of 100. With 10 cells, the best ones manage 3 games out of 4. With 5 cells or fewer, a full board is almost unheard of: they stop between 35 and 88 apples out of 141.
+With the whole board in sight, the snake fills it in about 96 games out of 100. With 10 cells, it manages 3 games out of 4. With 5 cells or fewer, a full board is almost unheard of: it stops between 74 and 88 apples out of 141, on average.
 
 ## Why it still loses
 

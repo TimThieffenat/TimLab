@@ -1,10 +1,11 @@
 ---
 title: Mover
 summary: "Bolt the robot cube works out by itself how to carry a block to a button."
-ai: ["Two neural networks", "Reinforcement learning (DQN) and evolution strategy"]
+ai: ["Neural network", "Imitation learning, then evolution strategy"]
 kind: AI
 order: 13
 demo: mover
+family: trials
 drawings: # one for each title below, from src/home/scenes/story/
   - scene: across
     label: "A room seen from above. A white cube takes a green block, climbs with it, and jumps over a gap to put it on a green button."
@@ -16,20 +17,20 @@ drawings: # one for each title below, from src/home/scenes/story/
 
 The floor has no friction at all, so Bolt never stops by itself: to brake or to turn, it has to push the other way. It can also jump, always to the same height, and hold a block, which it moves around itself as it likes. With only that, it has to put the green block on a button, in seven kinds of closed rooms drawn at random each time. Nobody tells it how.
 
-## Sliding with its arms full
+## One network, thirty-two neurons
 
-The job is shared between two networks. This part is about the one that moves. Twenty times a second, 78 numbers tell it how fast it slides, where its target is, how far the walls and the edges are, where the nearest block lies, and where a jump could land in 16 directions. It answers with seven: how much to push, whether to jump, whether to hold on, and where to put its hands.
+Twenty times a second, 89 numbers tell it how fast it slides, where its target is, how far the walls and the edges are, where the blocks and the button lie, and where a jump could land in 16 directions. It answers with seven: how much to push, whether to jump, whether to hold on, and where to put its hands. In between, there is a single layer of 32 neurons.
 
-It does not start from nothing. It comes from [Parkour](../parkour/), where it crossed whole courses with only the finish as a target. In the rooms it learned by imitation at first: it sees only where the errand ends, and copies what an older network does when someone points at the next platform. Then it went on alone, by evolution. All along, it kept practicing the courses, so that it would not forget its jumps.
+Its target is simple: the green block, then the button once it holds that block. Nothing else is written down. It is told how high the highest jump on its way is, and how much lower it would be with the gray block right here. It has to find out by itself what to do with that.
 
 ## A step to climb
 
-A jump reaches 90 centimeters. The ledge and the shelf are at 1.60 meters, and the tower at 2.40. So the cube has to use the gray block as a step, and in the tower, climb on it, take the green block up there, and carry it to a higher platform.
+A jump reaches 90 centimeters. The ledge and the shelf are at 1.60 meters, and the tower at 2.40. So the cube has to use the gray block as a step, and in the tower, climb on it, take the green block up there, and carry it to a higher platform. That means turning its back on its target to fetch another block first.
 
-The first version received the order of the tasks. This one finds it. Another network, the head, looks at everything the cube could do now: take this block, climb here, go there, or put down what it holds in one of 400 places. It gives a mark to each, and the best one wins. For each place, it is told the distance, whether a wall stands on the way, and how high the highest jump would be from there to the button, or from there to the green block. It has to learn by itself what to do with that.
+## Three teachers
 
-## From easy rooms to hard ones
+It does not start from nothing. The first teacher is [Parkour](../parkour/): the network comes from there, and already knows how to slide, brake and jump from platform to platform.
 
-The head learns by trial and error, with the deep Q-learning of [NeuroTrain](../../engine-room/). The only reward comes when the button is pressed, and it shrinks with time. At first it tries anything. Then the good marks spread back, from the last thing it did to the one before, and so on to the start.
+The second one is my older AI. It solved the same rooms with two networks, one that chose what to do and one that did it. For a few minutes, the new network plays, and copies what the older one would do in its place. After that, it solves three rooms out of four, but only one high ledge in five.
 
-It begins with rooms that only have a wall. When it solves 7 out of 10, a new kind joins in: a low step, a gap, stairs, and at last the three kinds with two blocks. Every room is new, so it cannot learn a way by heart. Half of the attempts begin in the middle of the work, because pressing the button by luck from the start is rare.
+The third one is nobody. By evolution, with [NeuroTrain](../../engine-room/), 128 copies of the network, each a little different, play the same rooms, and it moves a little toward those that did best. The only reward is the button, and it shrinks with time. That is when it learns to use the gray block for good. Every room is new, so it cannot learn a way by heart, and all along it keeps practicing the courses of Parkour, so that it does not forget its jumps.

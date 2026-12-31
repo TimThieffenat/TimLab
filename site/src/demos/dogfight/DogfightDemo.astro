@@ -1,0 +1,305 @@
+---
+// Dogfight: two fighter planes over mountains and lakes, each flown by a network or by the visitor. The rules are in game.js,
+// the networks in src/data/timelines/dogfight.json, written by workshop/train_dogfight.py.
+import Choice from '../Choice.astro';
+import More from '../More.astro';
+import '../game.css';
+import '../overlay.css';
+import { language } from '../../language.js';
+import Speed from '../Speed.astro';
+import Victory from '../Victory.astro';
+import Settings from './Settings.astro';
+import Thumbs from './Thumbs.astro';
+import { stages } from './networks.js';
+
+const { t } = language(Astro);
+const pilots = [{ id: 'green', name: 'Green pilot' }, { id: 'white', name: 'White pilot' }];
+---
+<section class="game dogfight" aria-labelledby="dogfight-title">
+  <h2 id="dogfight-title" class="hidden">{t('Fly or watch')}</h2>
+  <div class="play">
+    <div class="head">
+      <p class="figures">
+        <span class="accent">{t('Green pilot')} <b data-score="0">0</b></span>
+        <span>{t('White pilot')} <b data-score="1">0</b></span>
+        <span>{t('Time left')} <b data-time>90</b></span>
+      </p>
+      <div class="buttons">
+        <button type="button" class="button" data-who>{t('Fly the green plane')}</button>
+        <button type="button" class="button" data-watch>{t('Follow the other plane')}</button>
+        <button type="button" class="button" data-full>{t('Full screen')}</button>
+      </div>
+    </div>
+    <div class="screen insight">
+      <div class="picture"> {/* the instruments cover the picture, not the buttons for the thumbs */}
+        <canvas class="field" tabindex="-1" role="img" aria-label={t('Two fighter planes chase each other at sunset above mountains and lakes, seen from behind one of them.')}></canvas>
+        <canvas class="hud" aria-hidden="true"></canvas>
+      </div>
+      <button type="button" class="begin" data-start hidden><b>{t('Take off')}</b><small class="keys">{t('The mouse shows the way. Escape gives it back.')}</small></button>
+      <div data-settings hidden><Settings /></div>
+      <Thumbs />
+      <Victory />
+    </div>
+    <p class="status" data-status role="status"></p>
+    <div class="setup">
+      <div class="group">
+        <h3>{t('The game')}</h3>
+        <div class="buttons">
+          <button type="button" class="button" data-pause>{t('Pause')}</button>
+          <button type="button" class="button" data-again>{t('New duel')}</button>
+        </div>
+        <div class="knobs">
+          <Speed speeds={[1, 2, 4]} />
+        </div>
+      </div>
+      <div class="group">
+        <h3>{t('The AI')}</h3>
+        <div class="knobs">
+          {pilots.map(({ id, name }, n) => (
+            <Choice as="steps" legend={t(`${name}: training, in generations`)} class="first" data-stage={n}>
+              {stages.map((stage: number, i: number) => (
+                <label><input type="radio" name={`dogfight-${id}`} value={i} checked={i === stages.length - 1} /><span>{stage}</span></label>
+              ))}
+            </Choice>
+          ))}
+        </div>
+      </div>
+      <div class="group rules extra">
+        <h3>{t('The rules')}</h3>
+        <ul>
+          <li>{t('Sixteen hits bring a plane down. The gun reaches 700 meters, straight ahead, and jams for a while after 25 rounds in a row.')}</li>
+          <li>{t('Touching the land or the water loses the duel. So does staying more than 5 seconds out of the zone, or above 3,000 meters.')}</li>
+          <li>{t('After 90 seconds, the plane with fewer hits wins.')}</li>
+          <li class="keys">{t('Mouse: show where to go, click to fire. Or the keys, as a stick: S and W for the nose, A and D to roll, Q and E for the rudder, R and F for the throttle, Space to fire, C to look at the rival. Every key can be changed in Settings, before taking off.')}</li>
+          <li class="touch">{t('Left thumb to steer, right thumb for the throttle and the gun.')}</li>
+        </ul>
+      </div>
+      <More />
+    </div>
+    <div class="minds">
+      {pilots.map(({ id }, n) => (
+        <div class:list={['mind', id]}>
+          <canvas class="network" data-network={n} role="img" aria-label={t(`The neural network of the ${id} pilot, lighting up as it flies`)}></canvas>
+        </div>
+      ))}
+    </div>
+    <p class="legend"><Fragment set:html={t('Ten times a second, each network receives 24 numbers: how its own plane flies, how close the ground and the edge of the zone are, the state of its gun, and where the rival is and where it goes. It answers with five: pitch, roll, yaw, throttle and trigger. <span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.')} /></p>
+  </div>
+</section>
+
+<script>
+  import { number, t } from '../../translate.js';
+  import { runClock } from '../clock.js';
+  import { createNetworkView } from '../network.js';
+  import { predict } from '../neurotrain.js';
+  import { createPause, turnOff, write } from '../page.js';
+  import { pickOf } from '../pick.js';
+  import { watchVisible } from '../scene.js';
+  import { createVictory } from '../victory.js';
+  import { createControls } from './controls.js';
+  import { blend } from './frame.js';
+  import { DECIDE, Dogfight, HEALTH, HEALTH_FULL, ROUND, STEP, fly as glide } from './game.js';
+  import { createHud } from './hud.js';
+  import { brainOf, names, stages, wins } from './networks.js';
+  import { createSounds } from './sounds.js';
+  import { createDogfightView } from './view.js';
+
+  const REST = 3000; // ms on the end of a duel before the next one
+  const FAIR = Math.max(0, stages.indexOf(600)); // the white pilot a visitor first meets: the last one wins nearly every duel
+  const CURTAIN = 2500; // ms on the end of the visitor's duel before the victory screen
+  const PILOTS = ['Green pilot', 'White pilot'];
+
+  const root = document.querySelector<HTMLElement>('.dogfight')!;
+  const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+  const canvas = find<HTMLCanvasElement>('.field');
+  const status = find('[data-status]');
+  const begin = find<HTMLButtonElement>('[data-start]');
+  const who = find<HTMLButtonElement>('[data-who]');
+  const watch = find<HTMLButtonElement>('[data-watch]');
+  const speed = pickOf(find('[data-speed]'));
+  const picks = [0, 1].map((n) => pickOf(find(`[data-stage="${n}"]`)));
+  const view = createDogfightView(canvas);
+  const visible = watchVisible([canvas]);
+  const victory = createVictory(root);
+  const pause = createPause(find<HTMLButtonElement>('[data-pause]'));
+  const hud = createHud(find<HTMLCanvasElement>('.hud'));
+  const sounds = createSounds(root);
+  const controls = createControls(root, () => hold(true)); // Escape gave the mouse back
+  const brains = [0, 1].map((n) => brainOf(Number(picks[n].value)));
+  const networks = brains.map((brain, n) => createNetworkView(find<HTMLCanvasElement>(`[data-network="${n}"]`), brain, names));
+  const score = [0, 0];
+  const decided = [[0, 0, 0, 0, -1], [0, 0, 0, 0, -1]]; // what each network last answered
+
+  let next = new Dogfight(Number(location.hash.slice(1)) || 1 + Math.floor(Math.random() * 1e6)); // #25 replays the land and the start of duel 25
+  let game = next;
+  let built: Dogfight | null = null; // the last duel whose land is finished
+  let before = game.planes.map((plane) => plane.slice());
+  let you = -1; // the plane of the visitor, or -1
+  let followed = 0; // the plane that the camera follows
+  let waiting = true; // the visitor has the plane but has not taken off yet
+  let rest = 0; // ms left on the end of a duel
+  let said = ''; // how the duel ended
+  let played = false;
+  let chosen = false; // the visitor picked the white pilot: it is not changed for them anymore
+
+  const active = () => built === game && visible.has(canvas) && !pause.on && !victory.open && !(you >= 0 && waiting);
+
+  function tell() {
+    [0, 1].forEach((n) => write(find(`[data-score="${n}"]`), String(score[n])));
+    write(find('[data-time]'), String(Math.ceil((ROUND - game.steps) * STEP)));
+  }
+
+  // What a network sees and answers, drawn on it.
+  function think(n: number) {
+    const seen = game.observe(n);
+    decided[n] = predict(brains[n], seen);
+    networks[n].draw(seen);
+  }
+
+  function restart() {
+    victory.hide();
+    if (next === game && played) next = new Dogfight(game.seed + 1);
+    played = true; // the very first duel is the one made above
+    game = next;
+    before = game.planes.map((plane) => plane.slice());
+    rest = 0;
+    const mine = game;
+    view?.setGame(mine).then(() => (built = mine));
+    [0, 1].forEach(think);
+    if (you >= 0) controls.start(game.planes[you]);
+    write(status, you < 0 ? t('The green pilot wins {n}% of its duels against this white pilot.', { n: wins[Number(picks[0].value)][Number(picks[1].value)] }) : t('You fly the green plane. Get behind the white one and fire.'));
+    tell();
+  }
+
+  // The visitor has the plane, or waits on the Take off button.
+  function hold(on: boolean) {
+    waiting = on;
+    begin.hidden = find('[data-settings]').hidden = !on || you < 0;
+    controls.show(!on && you >= 0);
+    if (on) sounds.stop();
+  }
+
+  function end() {
+    const { winner, why } = game;
+    if (winner >= 0) score[winner]++;
+    rest = you < 0 ? REST : CURTAIN;
+    next = new Dogfight(game.seed + 1); // its land is built while this duel ends
+    view?.prepare(next);
+    const lost = PILOTS[1 - winner];
+    said = winner < 0 ? (why === 'time' ? 'Time is up: nobody wins.' : 'Both planes are lost: nobody wins.')
+      : why === 'shot' ? `${PILOTS[winner]} shot the other one down.`
+      : why === 'crash' ? `${lost} hit the ground.`
+      : why === 'left' ? `${lost} left the zone.` : `Time is up: ${PILOTS[winner]} took fewer hits.`;
+    write(status, t(said));
+  }
+
+  // The duel of the visitor is over, and the explosion has been seen.
+  function curtain() {
+    hold(true);
+    begin.hidden = find('[data-settings]').hidden = true;
+    victory.show({
+      title: t(game.winner === you ? 'You win!' : game.winner < 0 ? 'Nobody wins' : 'The AI wins'),
+      facts: [[t('Hits on the rival'), String(HEALTH_FULL - game.planes[1 - you][HEALTH])], [t('Hits taken'), String(HEALTH_FULL - game.planes[you][HEALTH])], [t('Time'), `${number(game.steps * STEP, 1)} s`]],
+      note: t(said),
+      button: t('Fly again'),
+      next: () => { restart(); hold(false); },
+    });
+  }
+
+  function step() {
+    if (game.over) {
+      // What is left of the duel flies straight on, for the explosion to be seen.
+      before = game.planes.map((plane) => plane.slice());
+      game.planes.forEach((plane, n) => view?.gone[n] || glide(plane, [0, 0, 0, 0, -1]));
+      rest -= STEP * 1000;
+      if (rest <= 0) (you < 0 ? restart : curtain)();
+      return;
+    }
+    before = game.planes.map((plane) => plane.slice());
+    if (game.steps % DECIDE === 0) [0, 1].forEach((n) => n !== you && think(n));
+    game.step([0, 1].map((n) => (n === you ? controls.read(game.planes[n]) : decided[n])));
+    view?.step();
+    sounds.step(game, you >= 0 ? you : followed);
+    if (game.over) end();
+    tell();
+  }
+
+  function draw(progress: number, elapsed: number) {
+    if (!view || !visible.has(canvas)) return sounds.stop();
+    const planes = before.map((plane, n) => blend(plane, game.planes[n], progress));
+    const me = you >= 0 ? you : followed;
+    const moving = active() && !game.over ? elapsed : 0;
+    const flying = you >= 0 && !waiting;
+    // After the end the camera turns around the plane that lost, and the smoke goes on, behind the victory screen too.
+    const end = game.over && game.winner >= 0 ? planes[1 - game.winner] : null;
+    const shown = !pause.on && (active() || game.over) ? elapsed * Number(speed.value) : 0;
+    view.draw(planes, me, shown, flying ? { aim: controls.aim, looking: controls.looking, yours: true, end } : { end });
+    if (active()) sounds.update(game, planes, me, flying);
+    else sounds.stop();
+    hud.draw({ game, me, plane: planes[me], rival: planes[1 - me], camera: view.camera, elapsed: moving, aim: flying ? controls.aim : null, yours: flying });
+  }
+
+  // The white pilot becomes this stage of the training.
+  function rival(stage: number) {
+    picks[1].value = String(stage);
+    brains[1] = brainOf(stage);
+    networks[1].setModel(brains[1]);
+  }
+
+  function fly(on: boolean) {
+    you = on ? 0 : -1;
+    followed = 0;
+    write(who, t(on ? 'Only watch' : 'Fly the green plane'));
+    watch.hidden = on;
+    speed.disabled = on;
+    root.classList.toggle('playing', on);
+    if (on) speed.value = '1';
+    score.fill(0);
+    if (!chosen) rival(on ? FAIR : stages.length - 1);
+    restart();
+    hold(on);
+    if (on) pause.on = false;
+  }
+
+  who.addEventListener('click', () => fly(you < 0));
+  begin.addEventListener('click', () => hold(false));
+  watch.addEventListener('click', () => {
+    followed = 1 - followed;
+    view?.cut();
+  });
+  find('[data-again]').addEventListener('click', () => {
+    restart();
+    if (you >= 0) hold(true);
+  });
+  find('[data-full]').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : find('.screen').requestFullscreen?.()));
+  picks.forEach((pick, n) => pick.onChange(() => {
+    if (n === 1) chosen = true;
+    brains[n] = brainOf(Number(pick.value));
+    networks[n].setModel(brains[n]);
+    score.fill(0);
+    restart();
+    if (you >= 0) hold(true);
+  }));
+
+  if (!view) turnOff(root, status);
+  else {
+    restart();
+    runClock({ stepMs: STEP * 1000, isPlaying: active, step, draw, speed: () => Number(speed.value) });
+  }
+</script>
+
+<style>
+  .dogfight { grid-template-columns: minmax(0, 1fr); }
+  .play { display: grid; gap: 1rem; min-width: 0; }
+  .play p { margin: 0; }
+  .dogfight .field { height: clamp(20rem, 100vh - 15rem, 54rem); aspect-ratio: auto; touch-action: none; }
+  .field:focus { outline: 0; } /* only there to receive the keys */
+  .dogfight .insight { position: relative; }
+  .screen:fullscreen { display: grid; grid-template-rows: minmax(0, 1fr) auto; background: var(--ink); }
+  .screen:fullscreen .field { height: 100%; }
+  .dogfight [hidden] { display: none; }
+  .status:empty { display: none; }
+  .rules ul { display: grid; gap: 0.6rem; margin: 0; padding-left: 1.1rem; max-width: 70ch; }
+  .minds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 1.5rem; }
+  .network { display: block; width: 100%; height: 34rem; } /* 24 inputs, one per line */
+</style>

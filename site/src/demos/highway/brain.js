@@ -35,7 +35,7 @@ export const createBrain = (canvas, explain) => createMind(canvas, explain, {
   camera: [COLUMNS, ROWS],
   layers: [
     { at: 1, across: 4, many: 8, title: 'CNN, first layer: 8 filters' },
-    { at: 3, across: 8, many: 16, title: 'CNN, second layer: 16 filters' },
+    { at: 3, across: 8, many: 32, title: 'CNN, second layer: 32 filters' },
   ],
   mark, say, inputs: INPUTS, spaces: [4, 8], signed: [8, 9, 12], actions: ACTIONS,
 });

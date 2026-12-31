@@ -2,7 +2,7 @@ Whisk, le chat, et Nibble, la souris, sont deux cubes qui glissent sans friction
 
 ## Ce que chacun voit
 
-Vingt fois par seconde, 81 nombres disent à chaque cube comment il glisse, à quelle distance sont les murs, où un saut pourrait le mener, où se trouve le bloc libre le plus proche, et où est l’autre. Son réseau répond par sept nombres : deux pour pousser, un pour sauter, un pour tenir un bloc, et trois pour déplacer ce bloc autour de lui.
+Vingt fois par seconde, 77 nombres disent à chaque cube comment il glisse, à quelle distance sont les murs, où un saut pourrait le mener, où se trouve le bloc libre le plus proche, et où est l’autre. Son réseau n’a qu’une couche de 32 neurones, et répond par sept nombres : deux pour pousser, un pour sauter, un pour tenir un bloc, et trois pour déplacer ce bloc autour de lui.
 
 Le chat regarde vers la souris. La souris, elle, n’a aucun but : devant, pour elle, c’est tout droit à l’opposé du chat. Elle sait aussi où est le centre de la pièce, et combien de temps le chat doit encore attendre. Où aller, et que faire des blocs, c’est à son réseau de le trouver.
 
@@ -10,7 +10,7 @@ Le chat regarde vers la souris. La souris, elle, n’a aucun but : devant, pour
 
 Aucun des deux ne part de zéro. Le même cube a d’abord appris à sauter de plateforme en plateforme dans [Parkour](../parkour/), puis à porter des blocs dans [Mover](../mover/). Chaque chat et chaque souris commence avec ce réseau : dès la toute première manche, ils savent glisser, freiner et sauter.
 
-Ce qu’ils ne connaissent pas encore, c’est l’autre. Les quatre nombres qui en parlent sont nouveaux, et au début ils n’ont aucun effet.
+Ils laissent derrière eux ce qui n’avait de sens que là-bas, comme le bouton et le bloc gris. Pour le chat, la cible est maintenant la souris, et elle n’arrête pas de bouger. Pour la souris, il n’y a plus de cible. Ce qu’aucun des deux ne connaît encore, c’est l’autre.
 
 ## Une porte dans les bras
 
@@ -36,8 +36,8 @@ Il y a un piège. Un chat qui ne rencontre que les souris du jour peut oublier c
 
 ## La balance penche
 
-À la première manche, les chats gagnent 84 à 91 % du temps. Puis les souris se réveillent. Dans l’entraînement qui joue sur cette page, le score tombe à 55 % en 40 générations : les chats ont progressé, mais les souris bien plus. Ensuite, les deux camps avancent au même rythme, et tout finit à 60 %.
+À la première manche, les chats gagnent 81 % du temps. Puis les souris se réveillent. Après 95 générations, le score est descendu à 60 % : les chats ont progressé, mais les souris bien plus. Ensuite, les deux camps avancent au même rythme, et tout finit à 58 %. C’est une moyenne : les chats gagnent 72 % des manches dans les pièces tirées au hasard, mais seulement 45 % dans les quatre pièces de cette page.
 
-J’ai tout entraîné avec quatre tailles de réseau, de Parkour jusqu’à ce jeu : 64 neurones, 128, deux couches de 32 et deux couches de 64. J’ai entraîné chacune trois fois, et cette page garde le meilleur entraînement de chaque taille. À la fin, les chats gagnent entre 52 et 63 % des manches dans les douze cas. Quand les douze jouent les uns contre les autres, deux couches de 32 passent devant, alors que c’est le plus petit réseau.
+Ces réseaux sont aussi les plus petits que j’aie essayés qui jouent encore aussi bien. Avant eux, j’ai comparé quatre tailles, jusqu’à deux couches de 64 neurones, et deux couches de 32 passaient devant. Une seule couche de 32, réentraînée à partir du nouveau Mover, fait mieux des deux côtés : contre les mêmes adversaires, ses chats gagnent 62 % des manches au lieu de 58 %, et ses souris s’échappent 48 % du temps au lieu de 42 %. Je l’ai entraînée quatre fois, et cette page garde le meilleur entraînement.
 
-Et les niches ? Elles restent presque vides. Livrées à elles-mêmes, les souris se servent de toute la pièce : elles parcourent environ la moitié du sol en une manche, contre un quart quand une règle leur montrait le chemin. Dans les quatre entraînements de cette page, une seule souris sur douze passe encore l’essentiel de son temps derrière un bloc. Les autres préfèrent courir.
+Et les niches ? Elles restent presque vides. Livrées à elles-mêmes, les souris se servent de toute la pièce : elles parcourent environ la moitié du sol en une manche, contre un quart quand une règle leur montrait le chemin. Dans mes quatre entraînements, seulement deux souris sur douze passent encore l’essentiel de leur temps derrière un bloc. Les autres préfèrent courir.

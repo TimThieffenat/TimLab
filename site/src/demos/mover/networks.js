@@ -1,37 +1,25 @@
-// Two networks: the legs, trained by workshop/train_mover_far.py, and the head, at several points of its training by
-// workshop/train_solver.py. These legs play first; those of the other
-// sizes are in src/data/timelines/mover/, one per file.
-import data from '../../data/timelines/mover.json';
+// The network, at several points of its training by workshop/train_mover_one.py.
+import timeline from '../../data/timelines/mover.json' with { type: 'json' };
 
-export const { version, legs, timeline } = data;
-export const SIZES = ['64', '128', '32x32', '64x64'];
+export { timeline };
 const AROUND = ['ahead', 'ahead right', 'right', 'behind right', 'behind', 'behind left', 'left', 'ahead left'];
 // The 16 directions of landings().
 const FINE = Array.from({ length: 16 }, (_, n) => (n % 8 ? `${Math.round((n < 8 ? n : 16 - n) * 22.5)}° ${n < 8 ? 'right' : 'left'}` : n ? 'behind' : 'ahead'));
+// Helps here: how much lower the highest jump would be, to the green block or to the button, with the gray block put down here.
 const INPUTS = [
   'Speed ahead', 'Speed right', 'Speed up', 'On the ground', 'Carries a block', 'Distance', 'Higher or lower', 'Target speed ahead', 'Target speed right',
   'Next one, ahead', 'Next one, right', 'Next platform', 'Its height',
   ...AROUND.flatMap((side) => [`Wall ${side}`, `Its height ${side}`, `Edge ${side}`]),
-  'Block ahead', 'Block right', 'Block near', 'Block height', 'Block free', 'Held ahead', 'Held right', 'Held low', 'Puts it down',
+  'Block ahead', 'Block right', 'Block near', 'Block height', 'Block free', 'Held ahead', 'Held right', 'Held low', 'Holds the green block',
   ...FINE.flatMap((side) => [`Landing ${side}`, `Step up ${side}`]),
+  'Button ahead', 'Button right', 'Button height', 'Gray block ahead', 'Gray block right', 'Gray block height',
+  'Highest jump', 'Jump, block to button', 'Helps here: block', 'Helps here: button', 'Wall on the way',
 ];
 const OUTPUTS = ['Push ahead', 'Push right', 'Jump', 'Hold', 'Block ahead', 'Block right', 'Block up'];
 
 // On a narrow screen, shorter names for the outputs leave some room for the network. Every input keeps its name.
 export const namesFor = (width) => ({
   inputs: INPUTS,
-  families: [5, 4, 4, 24, 5, 4, 32],
+  families: [5, 4, 4, 24, 5, 4, 32, 3, 3, 5],
   outputs: width < 520 ? ['Ahead', 'Side', 'Jump', 'Hold', 'Block ahead', 'Block side', 'Block up'] : OUTPUTS,
 });
-
-// The head: what it knows of one choice, in the order of weigh().
-export const choice = {
-  inputs: [
-    'Take it', 'Climb on it', 'Put it down', 'Go there', 'With the green block', 'Hands empty', 'Holds the green block',
-    'Distance', 'Highest jump', 'Height',
-    ...['button', 'green block'].flatMap((goal) => [`From there to the ${goal}`, `Highest jump to the ${goal}`, `Hole to the ${goal}`, `Height of the ${goal}`, `At the ${goal}`]),
-    'Jump, me to button', 'Jump, me to block', 'Jump, block to button', 'A gray block here', 'Just failed',
-    'Wall on the way', 'Wall to the button', 'Wall to the block',
-  ],
-  outputs: ['Mark'],
-};

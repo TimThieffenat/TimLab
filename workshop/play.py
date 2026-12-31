@@ -60,7 +60,7 @@ def main():
     def choose(game):
         if players == 1:
             if models:
-                return best_action(models[0], game.observe())
+                return best_action(models[0], game.observe(), game)
             if hasattr(game, "action_for_key"):
                 return game.action_for_key(state["key"])
             return game.action_for_keys(held)

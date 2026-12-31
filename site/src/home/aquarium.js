@@ -3,21 +3,20 @@
 import { Group, Vector3 } from 'three';
 import { calm } from '../calm.js';
 import brains from '../data/aquarium.json';
-import snakeAI from '../data/timelines/snake/0-64.json';
+import snakeAI from '../data/timelines/snake/0-0.json';
 import { onRoad, TILE } from '../demos/aquarium/road.js';
 import { BLOCKS, CELL, Room, TICK_MS } from '../demos/aquarium/room.js';
 import { BODY, CRATE, createBlocksView } from '../demos/blocks/view.js';
+import { blend } from '../demos/parts.js';
 import { SIDE } from '../demos/aquarium/game.js';
 import { brainOf, stages } from '../demos/chase/networks.js';
 import { latest } from '../demos/highway/stages.js';
 import { createVapor } from '../demos/highway/vapor.js';
 import { createOwl } from '../demos/hoot/owl.js';
-import { legs } from '../demos/mover/networks.js';
 import { buildCar } from '../demos/racer/view.js';
-import { color, createSparks } from '../demos/scene.js';
+import { color, createSparks, inSlices } from '../demos/scene.js';
 import { along, buildApple, buildBody, buildHead, buildSkin } from '../demos/snake/view.js';
 
-const mix = (a, b, share) => a.map((value, n) => value + (b[n] - value) * share);
 const facing = (x, z) => -Math.atan2(z, x); // of a drawing that looks toward +x
 
 // Zoom, its thrusters and its crashes, as in demos/highway/view.js but seen from above.
@@ -86,7 +85,7 @@ export function aquarium(canvas) {
   const view = createBlocksView(canvas, { floating: true });
   if (!view) return null;
   const last = stages.length - 1;
-  const room = new Room({ owl: brains.bird, cat: brainOf(0, last, 0), mouse: brainOf(1, last, 0), legs, car: latest.model, snake: snakeAI.at(-1).model });
+  const room = new Room({ owl: brains.bird, cat: brainOf(0, last, 0), mouse: brainOf(1, last, 0), legs: brains.legs, car: latest.model, snake: snakeAI.at(-1).model });
   view.setPlace({ blocks: BLOCKS, room: [0, 0, SIDE, SIDE, 3] });
   const { world } = view;
   const moveSnake = buildSnake(world);
@@ -97,9 +96,10 @@ export function aquarium(canvas) {
   world.add(owl.group);
   let [now, wings] = [0, 1];
 
-  for (let n = 0; n < 100; n++) room.tick(); // nobody stands still in the first picture
+  // Nobody stands still in the first picture.
+  inSlices((function* () { for (let n = 0; n < 100; n++) yield room.tick(); })());
 
-  const player = (kind, before, after, share) => ({ kind, at: mix(before, after, share).slice(0, 3), way: [after[3], after[5]], holds: after[7] >= 0 });
+  const player = (kind, before, after, share) => ({ kind, at: blend(before, after, share).slice(0, 3), way: [after[3], after[5]], holds: after[7] >= 0 });
   function draw(progress, elapsed) {
     now += elapsed;
     const { before } = room;
@@ -108,7 +108,7 @@ export function aquarium(canvas) {
     const { robot } = room;
     const crates = robot.crates.map((o, n) => {
       const [from, to] = [before.robot.crates[n], o].map((box) => [box[0] + CRATE / 2, box[1], box[2] + CRATE / 2]);
-      return Math.hypot(...to.map((value, axis) => value - from[axis])) > BODY ? to : mix(from, to, share('robot'));
+      return Math.hypot(...to.map((value, axis) => value - from[axis])) > BODY ? to : blend(from, to, share('robot'));
     });
     view.draw({
       players: [
@@ -120,7 +120,7 @@ export function aquarium(canvas) {
 
     moveZoom(room, share('car'), elapsed);
 
-    const flying = mix(before.owl, room.owl, share('owl'));
+    const flying = blend(before.owl, room.owl, share('owl'));
     owl.group.position.set(flying[0], flying[1] - 0.5, flying[2]);
     owl.group.rotation.y = Math.atan2(flying[5], flying[6]);
     owl.group.rotation.x = 0.35 * Math.min(1, flying[3]);

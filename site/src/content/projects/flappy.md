@@ -5,6 +5,7 @@ ai: ["One neural network per bird", "Genetic algorithm"]
 kind: AI
 order: 8
 demo: flappy
+family: trials
 drawings: # one for each title below, from src/home/scenes/story/
   - scene: gaze
     label: "A bird flies toward a gate. Lines measure how far it is, how high its opening is, and the size of that opening."
@@ -18,7 +19,7 @@ One hundred Hoots take off together, and almost all of them fall before the firs
 
 ## What a bird sees
 
-Five numbers: its own speed, how far the next gate is, whether the opening is above or below, its size, and how it moves. Between them and the only choice it has, to flap or to wait, there are just 4 neurons.
+Five numbers: its own speed, how far the next gate is, whether the opening is above or below, its size, and how it moves. Between them and the only choice it has, to flap or to wait, there are just 2 neurons. Each bird is 18 numbers, and nothing else.
 
 ## How a flock evolves
 

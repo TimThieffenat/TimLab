@@ -31,6 +31,7 @@ SLOWEST, HASTE = 16.0, 4.0  # it never drives slower than anyone else, and that 
 AHEAD, BEHIND = 46.0, 10.0  # where vehicles come and go
 KM_PER_TILE = 0.0035
 HIGH, FIELD = 0.9, (0.7, 0.75)  # the camera: above the wheels, then how wide and how high its picture is, one tile away
+HOLD = 3  # the driver decides once every three steps, 7 times a second
 SEEN, ACTIONS = 17, 7  # steer, gas or brake, jump, then the thrusters: below, behind, sides, front
 
 

@@ -3,6 +3,8 @@
 import Choice from '../Choice.astro';
 import More from '../More.astro';
 import '../game.css';
+import '../overlay.css';
+import '../mind.css';
 import './report.css';
 import { language } from '../../language.js';
 import Victory from '../Victory.astro';
@@ -17,9 +19,21 @@ const letters = lang === 'fr' ? 'Z, Q, S, D' : 'W, A, S, D'; // the same places 
   <h2 class="hidden" id="bullseye-title">Bullseye</h2>
   <div class="play">
     <div class="screen insight">
-      <canvas class="field" tabindex="-1" role="img" aria-label={t('A course at nightfall, seen through the eyes of whoever runs it, with a carbine in hand. Red and green targets rise along the way.')}></canvas>
-      <canvas class="hud" aria-hidden="true"></canvas>
-      <button type="button" class="begin" data-start><b>{t('Play')}</b><small class="keys">{t('The mouse aims. Escape gives it back.')}</small></button>
+      <div class="picture">
+        <canvas class="field" tabindex="-1" role="img" aria-label={t('A course at nightfall, seen through the eyes of whoever runs it, with a carbine in hand. Red and green targets rise along the way.')}></canvas>
+        <canvas class="hud" aria-hidden="true"></canvas>
+        <button type="button" class="begin" data-start><b>{t('Play')}</b><small class="keys">{t('The mouse aims. Escape gives it back.')}</small></button>
+        <details class="controls">
+          <summary>{t('Settings')}</summary>
+          <div>
+            {[['Mouse sensitivity, horizontal', 'bullseye-mouse'], ['Mouse sensitivity, vertical', 'bullseye-mouse-up']].map(([legend, name]) => (
+              <Choice as="steps" legend={t(legend)} data-mouse>
+                {speeds.map((value) => <label><input type="radio" name={name} value={value} checked={value === 1} /><span>{number(value, 1)}</span></label>)}
+              </Choice>
+            ))}
+          </div>
+        </details>
+      </div>
       <div class="thumbs">
         <div class="stick" data-stick role="img" aria-label={t('Slide here to run')}><i></i></div>
         <div class="two">
@@ -51,9 +65,6 @@ const letters = lang === 'fr' ? 'Z, Q, S, D' : 'W, A, S, D'; // the same places 
         <div class="knobs">
           <Choice as="menu" legend={t('Course')} class="first" data-courses>
             {Object.entries(courses).map(([value, label], n) => <label><input type="radio" name="bullseye-course" value={value} checked={!n} /><span>{t(label)}</span></label>)}
-          </Choice>
-          <Choice as="steps" legend={t('Speed of the mouse')} data-mouse>
-            {speeds.map((value) => <label><input type="radio" name="bullseye-mouse" value={value} checked={value === 1} /><span>{number(value, 1)}</span></label>)}
           </Choice>
         </div>
       </div>
@@ -98,8 +109,9 @@ const letters = lang === 'fr' ? 'Z, Q, S, D' : 'W, A, S, D'; // the same places 
   import { number, t } from '../../translate.js';
   import { runClock } from '../clock.js';
   import { holdDirections } from '../keys.js';
-  import { turnOff, write } from '../page.js';
+  import { press, touch, turnOff, write } from '../page.js';
   import { watchVisible } from '../scene.js';
+  import { adopt, save as saveScore } from '../scores.js';
   import { createVictory } from '../victory.js';
   import { createBrain } from './brain.js';
   import { COURSES, lay, randomCourse } from './courses.js';
@@ -125,10 +137,10 @@ const letters = lang === 'fr' ? 'Z, Q, S, D' : 'W, A, S, D'; // the same places 
   const report = createReport(paper);
   const sounds = gameSounds(root);
   const victory = createVictory(root);
-  const phone = matchMedia('(pointer: coarse)').matches;
 
   let name = root.querySelector<HTMLInputElement>('[name=bullseye-course]:checked')?.value ?? 'forest'; // the browser may remember a choice
   let seed = 0; // of the random course
+  let place = name; // where it is, a random one too
   let course: ReturnType<typeof lay>;
   let game: Bullseye;
   let places: number[][] = []; // of this run
@@ -139,13 +151,15 @@ const letters = lang === 'fr' ? 'Z, Q, S, D' : 'W, A, S, D'; // the same places 
   let pressed = 0; // steps during which a press of jump still counts
   let done = 0; // ms since the finish
   let ghosts = true;
-  let mouse = 1;
+  const mouse: Record<string, number> = { 'bullseye-mouse': 1, 'bullseye-mouse-up': 1 }; // sensitivity, across then up and down
   let ai = false; // it plays instead of the visitor
   let model: { eye: object; gates: number[][][]; out: number[][] };
   let driver: ReturnType<typeof createDriver>;
   let thought: ReturnType<typeof driver.drive>;
-  try { mouse = Number(localStorage.getItem('bullseye-mouse')) || 1; } catch { /* the usual speed */ }
-  for (const input of root.querySelectorAll<HTMLInputElement>('[name=bullseye-mouse]')) input.checked = Number(input.value) === mouse;
+  for (const part in mouse) {
+    try { mouse[part] = Number(localStorage.getItem(part)) || 1; } catch { /* the usual speed */ }
+    for (const input of root.querySelectorAll<HTMLInputElement>(`[name=${part}]`)) input.checked = Number(input.value) === mouse[part];
+  }
 
   const key = () => (name === 'random' ? `random ${seed}` : name);
   const seconds = (value: number) => number(value, 2);
@@ -154,6 +168,7 @@ const letters = lang === 'fr' ? 'Z, Q, S, D' : 'W, A, S, D'; // the same places 
     game = new Bullseye(course);
     places = [];
     record = best(key());
+    if (name !== 'random') adopt(`bullseye ${name}`, () => record?.total);
     done = 0;
     victory.hide();
     report.hide();
@@ -166,7 +181,8 @@ const letters = lang === 'fr' ? 'Z, Q, S, D' : 'W, A, S, D'; // the same places 
   function setCourse() {
     if (name === 'random') seed = 1 + Math.floor(Math.random() * 999999);
     course = name === 'random' ? randomCourse(seed) : lay(COURSES[name as keyof typeof COURSES]);
-    view!.setCourse(course, name === 'random' ? Object.keys(COURSES)[seed % 5] : name);
+    place = name === 'random' ? Object.keys(COURSES)[seed % 5] : name;
+    view!.setCourse(course, place);
     find('[data-other]').hidden = name !== 'random';
     restart();
   }
@@ -186,7 +202,7 @@ const letters = lang === 'fr' ? 'Z, Q, S, D' : 'W, A, S, D'; // the same places 
     if (game.done) restart();
     if (ai) return;
     canvas.focus({ preventScroll: true });
-    if (phone) canvas.scrollIntoView({ block: 'nearest' });
+    if (touch) canvas.scrollIntoView({ block: 'nearest' });
     else Promise.resolve(canvas.requestPointerLock()).catch(() => {}); // refused: the mouse aims while its button is down
   }
 
@@ -233,12 +249,13 @@ const letters = lang === 'fr' ? 'Z, Q, S, D' : 'W, A, S, D'; // the same places 
     setCourse();
     play(ai);
   });
-  find('[data-mouse]').addEventListener('change', (event) => {
-    mouse = Number((event.target as HTMLInputElement).value);
-    try { localStorage.setItem('bullseye-mouse', String(mouse)); } catch { /* until the page closes */ }
+  for (const part of root.querySelectorAll('[data-mouse]')) part.addEventListener('change', (event) => {
+    const { name: which, value } = event.target as HTMLInputElement;
+    mouse[which] = Number(value);
+    try { localStorage.setItem(which, value); } catch { /* until the page closes */ }
   });
   const ghostButton = find('[data-ghost]');
-  ghostButton.addEventListener('click', () => ghostButton.setAttribute('aria-pressed', String(ghosts = !ghosts)));
+  ghostButton.addEventListener('click', () => press(ghostButton, (ghosts = !ghosts)));
   const full = find('[data-full]');
   full.hidden = !document.fullscreenEnabled;
   full.addEventListener('click', () => screen.requestFullscreen());
@@ -248,8 +265,8 @@ const letters = lang === 'fr' ? 'Z, Q, S, D' : 'W, A, S, D'; // the same places 
   const TOP = 1.45; // almost straight up
   function look(across: number, down: number) {
     if (!playing || game.done || ai) return;
-    game.yaw -= across;
-    game.pitch = Math.max(-TOP, Math.min(TOP, game.pitch - down));
+    game.yaw -= across * mouse['bullseye-mouse'];
+    game.pitch = Math.max(-TOP, Math.min(TOP, game.pitch - down * mouse['bullseye-mouse-up']));
   }
   function fire() {
     if (!playing || game.done || ai) return;
@@ -262,11 +279,12 @@ const letters = lang === 'fr' ? 'Z, Q, S, D' : 'W, A, S, D'; // the same places 
     sounds.shot();
     if (hit.target?.red) sounds.ring(hit.off <= BULL ? 1 : 0);
     else if (hit.target) sounds.wrong();
+    else if (hit.face >= 0) sounds.impact(hit.far);
   }
-  const RADIANS = 0.0021; // for each dot of the mouse
+  const [ACROSS, DOWN] = [0.0029, 0.0014]; // radians for each dot of the mouse: turning takes wide moves, targets are all about as high
   canvas.addEventListener('pointermove', (event) => {
     if (event.pointerType === 'touch') return;
-    if (locked || event.buttons) look(event.movementX * RADIANS * mouse, event.movementY * RADIANS * mouse);
+    if (locked || event.buttons) look(event.movementX * ACROSS, event.movementY * DOWN);
   });
   canvas.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'mouse' && !event.button) fire();
@@ -283,7 +301,7 @@ const letters = lang === 'fr' ? 'Z, Q, S, D' : 'W, A, S, D'; // the same places 
     const finger = fingers.get(event.pointerId);
     if (!finger) return;
     const [dx, dy] = [event.clientX - finger.x, event.clientY - finger.y];
-    look(dx * 0.0062 * mouse, dy * 0.0062 * mouse);
+    look(dx * 0.0075, dy * 0.0045);
     Object.assign(finger, { x: event.clientX, y: event.clientY, far: finger.far + Math.abs(dx) + Math.abs(dy) });
   });
   canvas.addEventListener('pointerup', (event) => {
@@ -346,8 +364,8 @@ const letters = lang === 'fr' ? 'Z, Q, S, D' : 'W, A, S, D'; // the same places 
     follow(game, places);
     if (game.falls > falls) sounds.lost();
     else if (vy <= 0 && game.vy > 0) sounds.leap();
-    else if (air > 4 && !game.air) sounds.knock();
-    else if (!game.air && Math.hypot(game.vx, game.vz) > 3 && game.steps % 13 === 0) sounds.foot(game.steps % 26 ? 1 : 0);
+    else if (air > 4 && !game.air) sounds.land();
+    else if (!game.air && Math.hypot(game.vx, game.vz) > 3 && game.steps % 13 === 0) sounds.stride(game.steps % 26 ? 1 : 0);
     if (game.targets.filter(({ up }) => up >= 0).length > risen) sounds.rise();
     if (game.done) finish();
   }
@@ -357,6 +375,7 @@ const letters = lang === 'fr' ? 'Z, Q, S, D' : 'W, A, S, D'; // the same places 
     const better = !ai && (before === undefined || game.total < before);
     if (better) save(key(), game.total, places, costs(game));
     write(find('[data-last]'), seconds(game.total));
+    if (name !== 'random') saveScore(`bullseye ${name}`, { score: game.total, ai: ai ? ['AI, {n} rounds of lessons', { n: Number(root.querySelector<HTMLInputElement>('[name=bullseye-stage]:checked')!.value) }] : undefined });
     sounds.won();
     if (document.pointerLockElement === canvas) document.exitPointerLock();
     setTimeout(() => {
@@ -377,6 +396,7 @@ const letters = lang === 'fr' ? 'Z, Q, S, D' : 'W, A, S, D'; // the same places 
   }
 
   function draw(progress: number, elapsed: number) {
+    sounds.air(() => (playing && !game.done ? place : null));
     if (ai && visible.has(mind)) brain.draw();
     if (!visible.has(canvas)) return;
     shown = game.done || !playing ? 1 : progress;
@@ -398,55 +418,27 @@ const letters = lang === 'fr' ? 'Z, Q, S, D' : 'W, A, S, D'; // the same places 
   .play p { margin: 0; }
   .bullseye .field { height: clamp(20rem, 100vh - 15rem, 54rem); aspect-ratio: auto; touch-action: none; cursor: crosshair; }
   .field:focus { outline: 0; } /* only there to receive the keys */
-  .hud { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  .screen:fullscreen .field { height: 100%; }
-  .begin {
-    position: absolute;
-    inset: 0;
-    margin: auto;
-    display: grid;
-    gap: 0.35rem;
-    width: fit-content;
-    height: fit-content;
-    padding: 1.1rem 2rem;
-    border: 0;
-    background: var(--sun);
-    color: var(--ink);
-    font: 1.05rem var(--text);
-    cursor: pointer;
-  }
-  .begin b { font: 800 var(--size-section)/1 var(--display); }
-  .begin:hover { background: var(--mist); }
+  .screen:fullscreen .picture, .screen:fullscreen .field { height: 100%; }
+  .controls { right: 1rem; justify-items: end; }
+  .running .controls, .watching .controls { display: none; }
   .bullseye [hidden] { display: none; }
   .bullseye .figures b { font-size: var(--size-part); font-variant-numeric: tabular-nums; }
   .inside, .under { container-type: inline-size; }
   .inside:has(.report) { margin-top: var(--space-s); }
   .under:not(:has(.report:not([hidden]))) { display: none; }
   .bullseye .insight { position: relative; } /* on a phone, the report is read right under it */
-  .bullseye .screen:has(.victory.open) .hud { display: none; }
   .status:empty { display: none; }
   .rules ul { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; max-width: 60ch; }
   .rules i { display: inline-block; width: 0.95rem; height: 0.95rem; margin-right: 0.6rem; vertical-align: -0.1rem; }
   .rules .red { border-radius: 50%; background: var(--red); }
   .rules .green { background: var(--sun); }
   .bullseye [aria-pressed='false'] { opacity: 0.6; }
-  .thumbs { display: none; }
-  .mind { display: grid; gap: 1rem; }
-  .mind canvas { display: block; width: 100%; height: 900px; touch-action: pan-y; }
   .mind p { min-height: 1.6em; }
-  .legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1.25rem; margin: 0; padding: 0; list-style: none; }
-  .legend li { display: flex; gap: 0.5rem; align-items: center; }
-  .legend i { width: 1.4rem; height: 0.9rem; border: 2px solid var(--sun); }
   .legend .found { border-color: var(--red); border-radius: 50%; width: 0.9rem; }
   .legend .spared { border-radius: 50%; width: 0.9rem; }
-  .legend .for { background: var(--sun); }
-  .legend .against { border-color: var(--mist); background: var(--mist); }
   @media (pointer: coarse) {
-    .thumbs { display: flex; justify-content: space-between; gap: 1rem; margin-top: 0.6rem; }
     .bullseye:not(.running) .thumbs { opacity: 0.45; }
     .watching .thumbs { display: none; }
-    .stick { flex: none; width: 8.5rem; height: 8.5rem; display: grid; place-items: center; border-radius: 50%; background: var(--night); touch-action: none; }
-    .stick i { width: 3.6rem; height: 3.6rem; border-radius: 50%; background: var(--steel); }
     .two { flex: 1; display: grid; gap: 0.6rem; max-width: 14rem; }
     .two button { border: 0; background: var(--night); color: var(--mist); font: 700 1.1rem var(--text); touch-action: none; user-select: none; -webkit-user-select: none; }
     .two button:active { background: var(--sun); color: var(--ink); }

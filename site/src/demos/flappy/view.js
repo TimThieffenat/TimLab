@@ -4,15 +4,15 @@
 //   view.setFlock(shades);                             a new flight; one shade per bird, from 0 (steel) to 1 (green)
 //   view.draw({ before, flock, progress, elapsed, leader, you });
 //   view.birdAt(event, flock);                         the bird under the pointer, or -1
-import { BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, DynamicDrawUsage, Euler, ExtrudeGeometry, Float32BufferAttribute, Group, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector2, Vector3 } from 'three';
+import { BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, DynamicDrawUsage, Euler, Float32BufferAttribute, Group, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, TorusGeometry, Vector2, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { calm } from '../../calm.js';
-import { OUTLINE, widthAt } from '../hoot/owl.js';
+import { feather as plume, OUTLINE, widthAt } from '../hoot/owl.js';
 import { crowd, merged, plant } from '../parts.js';
 import { color, createStage, fill, glow, haze, metal, neon, paint, ray, worn } from '../scene.js';
-import { moon } from '../moon.js';
-import { mountains, stars, sunset } from '../sky.js';
+import { mountains } from '../sky.js';
 import { blades, breeze, bush, feet, foliage, lawn, leaf, oak, pine, tuft } from '../trees.js';
+import { createWater } from '../water.js';
 import { GATE, HEIGHT, MAX_FALL } from './game.js';
 
 const SIZE = 16; // of the stage: only sets how far its lights and shadows reach
@@ -42,15 +42,8 @@ const SCALE = 0.72; // Hoot stands about 1 tall
 const SHOULDER = [0.13 * SCALE, 0.115 * SCALE, 0.215 * SCALE];
 const [PLATE, DARK] = [0.55, 0.22]; // how light its feathers are, next to its shell
 
-// A flat feather that hangs from its top.
-function feather(wide, long, thick, bevelEnabled = true) {
-  const shape = new Shape();
-  shape.moveTo(-wide * 0.42, 0);
-  shape.lineTo(wide * 0.42, 0);
-  shape.bezierCurveTo(wide * 0.62, -long * 0.6, wide * 0.3, -long * 0.9, 0, -long);
-  shape.bezierCurveTo(-wide * 0.3, -long * 0.9, -wide * 0.62, -long * 0.6, -wide * 0.42, 0);
-  return new ExtrudeGeometry(shape, { depth: thick, bevelEnabled, bevelSize: thick * 0.5, bevelThickness: thick * 0.5, bevelSegments: 1, curveSegments: bevelEnabled ? 4 : 3 });
-}
+// A feather of Hoot, with fewer triangles.
+const feather = (wide, long, thick, bevelEnabled = true) => plume(wide, long, thick, { bevelEnabled, bevelSegments: 1, curveSegments: bevelEnabled ? 4 : 3 });
 
 const join = (list) => merged(list).deleteAttribute('uv');
 
@@ -125,23 +118,6 @@ const COATS = {
   eyes: () => new MeshBasicMaterial({ color: color('--sun').multiplyScalar(1.6) }),
 };
 
-// One bird for another scene, facing +x, about 1 long. flap(angle) lifts both wings, in radians.
-export function buildBird(shade) {
-  const { wing, ...rest } = pieces();
-  const bird = new Group();
-  const coat = COATS.shell(shade);
-  for (const [name, shape] of Object.entries(rest)) bird.add(new Mesh(shape, name === 'body' ? coat : COATS[name]()));
-  const wings = [1, -1].map((side) => {
-    const mesh = new Mesh(wing, coat);
-    mesh.position.set(SHOULDER[0], SHOULDER[1], side * SHOULDER[2]);
-    mesh.scale.z = side;
-    return mesh;
-  });
-  bird.add(...wings);
-  bird.traverse((mesh) => { mesh.castShadow = mesh.receiveShadow = true; });
-  return { bird, flap: (angle) => wings.forEach((mesh, n) => { mesh.rotation.x = n ? angle : -angle; }) };
-}
-
 // The forest below. Everything comes back every REPEAT, so it never ends.
 function buildForest() {
   const group = new Group();
@@ -158,9 +134,10 @@ function buildForest() {
     plant(group, geometry, material, spots);
     if (high > 1) trees.push(...spots.map(({ x, z, size }) => [x, z, size]));
   };
-  many(pine(), foliage(0.03), 16, -9, -36, 5.5, 0.5);
+  many(pine(), foliage(0.03), 12, -31, -37, 5.5, 0.5);
+  many(pine(), foliage(0.03), 9, -6, -12, 4.5, 0.5);
   many(pine(), foliage(0.03), 5, -5, -8, 3, 0.4);
-  many(oak(), foliage(0.03), 7, -7, -30, 5, 0.45);
+  many(oak(), foliage(0.03), 4, -7, -11, 4.5, 0.45);
   many(bush(), foliage(0.05), 9, -3.2, -6, 2.6, 0.3);
   many(tuft(), blades(0.12), 700, 4, -13, 0.34, 0.05);
   group.add(feet(trees));
@@ -168,12 +145,10 @@ function buildForest() {
 }
 
 export function createFlappyView(canvas, most) {
-  const stage = createStage(SIZE, 2048, { bloom: 0.35, daylight: 0.6, vignette: 0.35, dusk: 1 });
+  const stage = createStage(SIZE, 2048, { bloom: 0.35, daylight: 0.6, vignette: 0.3, air: { sun: [0.9, 0.12, -1], haze: 0.5, clouds: 0, meters: 70, power: 0.75 } });
   if (!stage) return null;
   const { scene, camera, sky, look, render } = stage;
   const night = color('--night');
-  scene.fog = haze(30, 170);
-  sky.intensity *= 0.6;
   fill(scene, 0.45, [SIZE / 2 - 3, 5, SIZE + 8], [SIZE / 2, 0, SIZE / 2]);
 
   const world = new Group(); // moves back as the birds move forward
@@ -184,10 +159,10 @@ export function createFlappyView(canvas, most) {
     [mountains({ period: RANGE, copies: 3, near: 36, far: 48, height: 6, seed: 3 }), 0.8],
     [mountains({ period: RANGE, copies: 3, near: 42, far: 62, height: 14, seed: 4 }), 0.9],
   ];
-  const pale = moon(2.3);
-  pale.position.set(SIZE / 2 + 9, 8.8, SIZE / 2 - 50);
-  world.add(forest, ...ridges.map(([mesh]) => mesh));
-  scene.add(sunset({ high: 0.14, side: -0.25 }), world, pale, stars(220, 80, 14, 60).translateX(SIZE / 2).translateY(2));
+  const lake = createWater(stage, 5 * REPEAT, { near: -14, far: -29, repeat: REPEAT });
+  lake.position.y = 0.03;
+  world.add(lake, forest, ...ridges.map(([mesh]) => mesh));
+  scene.add(world);
 
   // Gates: a column from the ground, one from the sky, each with a wider end and a line of light around the opening.
   const post = (x, z) => new RoundedBoxGeometry(0.2, COLUMN, 0.2, 2, 0.05).translate(x, 0, z);

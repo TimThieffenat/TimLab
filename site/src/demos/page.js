@@ -25,7 +25,17 @@ export function takeControls(canvas) {
   canvas.scrollIntoView({ block: 'nearest' });
 }
 
-// Without 3D, nothing in the game answers any more, and status says why.
+// A button that stays pressed until it is pressed again.
+export const isOn = (button) => button.getAttribute('aria-pressed') === 'true';
+export const press = (button, on = !isOn(button)) => button.setAttribute('aria-pressed', String(on));
+
+// No mouse, only fingers.
+export const touch = matchMedia('(pointer: coarse)').matches;
+
+// Whether a key pressed on the page is for something else than the game: a shortcut, a field or a button.
+export const elsewhere = (event) => event.ctrlKey || event.metaKey || event.altKey || Boolean(event.target.closest?.('select, input, a, button, summary'));
+
+// Without 3D, nothing in the game answers anymore, and status says why.
 export function turnOff(root, status, text = 'This game needs 3D graphics, which this browser has turned off.') {
   for (const control of root.querySelectorAll('button, select, input')) control.disabled = true;
   status.textContent = t(text);

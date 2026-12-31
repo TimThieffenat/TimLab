@@ -3,6 +3,15 @@ import { BoxGeometry, DynamicDrawUsage, InstancedMesh, Mesh, Object3D } from 'th
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { haloTexture } from './scene.js';
 
+// From one point, or one color, to another: share goes from 0 to 1.
+export const blend = (a, b, share) => a.map((value, n) => value + (b[n] - value) * share);
+
+// From 0, when value is before the first limit, to 1, after the second one, without a sharp turn.
+export function smooth(from, to, value) {
+  const share = Math.min(1, Math.max(0, (value - from) / (to - from)));
+  return share * share * (3 - 2 * share);
+}
+
 export const box = (wide, high, deep, x = 0, y = 0, z = 0) => new BoxGeometry(wide, high, deep).translate(x, y, z);
 
 // Many shapes as a single one: the fewer there are, the quicker they are drawn.
@@ -42,6 +51,26 @@ export function plant(parent, geometry, material, spots, { shadow = false } = {}
     mesh.setMatrixAt(n, pose.matrix);
     if (shade) mesh.setColorAt(n, shade);
   });
+  return mesh;
+}
+
+// For woods: the nearest trees are drawn first, and the graphics card skips what they hide. The picture stays the same.
+export function nearestFirst(mesh) {
+  const [places, shades] = [mesh.instanceMatrix, mesh.instanceColor];
+  const [poses, tints] = [places.array.slice(), shades.array.slice()];
+  const order = Array.from({ length: mesh.count }, (_, n) => n);
+  const away = new Float32Array(mesh.count);
+  let [x, z] = [Infinity, Infinity];
+  mesh.onBeforeRender = (renderer, scene, { matrixWorld: { elements } }) => {
+    if (Math.abs(elements[12] - x) + Math.abs(elements[14] - z) < 2) return; // the order hardly changes in two meters
+    [x, z] = [elements[12], elements[14]];
+    for (let n = 0; n < away.length; n++) away[n] = (poses[16 * n + 12] - x) ** 2 + (poses[16 * n + 14] - z) ** 2;
+    order.sort((a, b) => away[a] - away[b]).forEach((from, to) => {
+      for (let k = 0; k < 16; k++) places.array[16 * to + k] = poses[16 * from + k];
+      for (let k = 0; k < 3; k++) shades.array[3 * to + k] = tints[3 * from + k];
+    });
+    places.needsUpdate = shades.needsUpdate = true;
+  };
   return mesh;
 }
 

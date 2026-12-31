@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { answer, boost, breed, chance, convolve, DEEPEST, descend, drift, growForest, growTree, kMeans, LAND, mainAxis, neighbors, OPTIMIZERS, pool, remember, spreadGroups, roam, WALKERS } from '../src/home/scenes/algorithms.js';
+import { answer, attend, boost, breed, chance, convolve, DEEPEST, descend, drift, growForest, growTree, kMeans, LAND, mainAxis, neighbors, OPTIMIZERS, pool, remember, spreadGroups, roam, WALKERS } from '../src/home/scenes/algorithms.js';
 import { crescents } from '../src/home/scenes/learner.js';
 
 const sample = crescents(110);
@@ -53,6 +53,14 @@ test('a filter answers where its pattern is, and pooling keeps the strongest ans
 test('the memory keeps the last strong signal and ignores weak ones', () => {
   const memories = remember([0.1, 0.9, 0.2, -0.2, -0.9, 0.2]).map(({ memory }) => Math.round(memory));
   assert.deepEqual(memories, [0, 1, 1, 1, -1, -1]);
+});
+
+test('attention listens to the items that match', () => {
+  const [first, second, last] = attend([[1.3], [1.3], [-1.3]], [0.2, 0.6, 1]);
+  assert.deepEqual(first, second);
+  // Computed with Core/attention.py.
+  assert.ok(Math.abs(first.collected - 0.4100433) < 1e-6 && Math.abs(last.collected - 0.9617478) < 1e-6, `${first.collected}, ${last.collected}`);
+  assert.ok(Math.abs(first.weights.reduce((sum, weight) => sum + weight) - 1) < 1e-9);
 });
 
 test('PCA finds the direction of the points', () => {

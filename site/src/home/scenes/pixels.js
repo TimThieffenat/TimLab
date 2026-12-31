@@ -2,9 +2,9 @@
 // the pictures of pictures.js one after another, and under the pointer.
 import { BoxGeometry, Color, InstancedMesh, Object3D, Plane, Raycaster, Vector2, Vector3 } from 'three';
 import pongAI from '../../data/pong/00150.json';
+import snakeAI from '../../data/snake/00200.json';
 import { color } from '../../demos/scene.js';
 import { t } from '../../translate.js';
-import { snakeAI } from '../games.js';
 import { ease, mix, paint } from './parts.js';
 import { COLUMNS, filter, groups, pong, ROWS, snake, timLab } from './pictures.js';
 

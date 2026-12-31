@@ -32,8 +32,8 @@ test('a place on the invisible road is found again', () => {
 
 test('nobody stays stuck in the room', () => {
   const room = new Room({
-    owl: read('../src/data/aquarium.json').bird, legs: read('../src/data/timelines/mover.json').legs,
-    car: read('../src/data/highway/1980.json').model, snake: read('../src/data/timelines/snake/0-64.json').at(-1).model,
+    owl: read('../src/data/aquarium.json').bird, legs: read('../src/data/aquarium.json').legs,
+    car: { eye: read('../src/data/highway/eye.json'), ...read('../src/data/highway/44082.json').model }, snake: read('../src/data/timelines/snake/0-0.json').at(-1).model,
   });
   room.movecat = () => {}; // the cat and the mouse stay out: their networks need the build of the website
   const where = { robot: () => room.robot.slider.slice(0, 3), car: () => onRoad(room.car.car.x, room.car.car.s).slice(0, 2), owl: () => room.owl.slice(0, 3), snake: () => [...room.snake.body[0]] };

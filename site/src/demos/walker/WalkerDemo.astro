@@ -1,10 +1,9 @@
 ---
 // One big track. The visitor builds a walker, then watches it walk with the network trained for that shape, at the
 // point of the training they choose. The files are in src/data/timelines/walker, one per shape.
-import '../controls.css';
+import '../watch.css';
 import { MEASURED } from './game.js';
-import { CHOICES, MODES, RACES, fileOf } from './labels.js';
-import over500 from '../../data/walker/500m.json';
+import { CHOICES, MODES, RACES, fileOf, resultOf } from './labels.js';
 import { language } from '../../language.js';
 import Choice from '../Choice.astro';
 import More from '../More.astro';
@@ -13,8 +12,8 @@ import Victory from '../Victory.astro';
 const { t, number } = language(Astro);
 
 type Snapshot = { generations: number; distance: number; time?: number | null; speed?: number; model: object };
-const files = import.meta.glob<Snapshot[]>('../../data/timelines/walker/**/*.json', { eager: true, import: 'default' });
-const first = files[fileOf({ mode: 'endless', body: 'person', legs: 'human', count: 2 })];
+const files = import.meta.glob<Snapshot[]>('../../data/timelines/walker/*.json', { eager: true, import: 'default' });
+const first = files[fileOf({ body: 'person', legs: 'human', count: 2 })];
 const [bodies, legShapes, counts] = CHOICES.map(({ options }) => options as Record<string, string>);
 
 // The ten best shapes of each mode, each at the point of its training that did best on average. Endless
@@ -23,9 +22,10 @@ const rankings = Object.keys(MODES).map((mode) => {
   const race = RACES[mode];
   const best = [];
   for (const body in bodies) for (const legs in legShapes) for (const count in counts) {
-    const far = mode === '500m' && over500[`${body}-${legs}-${count}`];
-    const tries = (files[fileOf({ mode, body, legs, count })] ?? []).map(({ generations, time, speed }, stage) =>
-      ({ body, legs, count, stage, generations, score: far ? far[stage].time : race ? time : speed }));
+    const tries = (files[fileOf({ body, legs, count })] ?? []).map((snapshot, stage) => {
+      const { time, speed } = resultOf(snapshot, mode);
+      return { body, legs, count, stage, generations: snapshot.generations, score: race ? time : speed };
+    });
     const [top] = tries.filter(({ score }) => score).sort((a, b) => (race ? a.score! - b.score! : b.score! - a.score!));
     if (top) best.push(top);
   }
@@ -33,7 +33,7 @@ const rankings = Object.keys(MODES).map((mode) => {
   return { mode, race, best: best.slice(0, 10) };
 });
 ---
-<section class="walker" aria-labelledby="walker-title">
+<section class="watch walker" aria-labelledby="walker-title">
   <h2 id="walker-title" class="hidden">{t('Build a walker and watch it learn')}</h2>
   <div class="track insight">
     <div class="screen">
@@ -113,20 +113,20 @@ const rankings = Object.keys(MODES).map((mode) => {
   import { showMarks } from '../marks.js';
   import { createNetworkView } from '../network.js';
   import { predict } from '../neurotrain.js';
+  import { createPause } from '../page.js';
+  import { watchVisible } from '../scene.js';
   import { createVictory } from '../victory.js';
-  import over500 from '../../data/walker/500m.json';
   import { MEASURED, STEP_MS, Walker } from './game.js';
-  import { CHOICES, RACES, fileOf, labels } from './labels.js';
+  import { CHOICES, RACES, fileOf, labels, resultOf } from './labels.js';
   import { marks } from './marks.js';
   import { createWalkerView } from './view.js';
 
   type Snapshot = { generations: number; distance: number; time?: number | null; model: any };
-  const files = import.meta.glob<Snapshot[]>('../../data/timelines/walker/**/*.json', { import: 'default' });
+  const files = import.meta.glob<Snapshot[]>('../../data/timelines/walker/*.json', { import: 'default' });
   const REST = 2500 / STEP_MS; // steps between the end of an attempt and the next one
 
   const section = document.querySelector<HTMLElement>('.walker')!;
   const find = <T extends Element>(selector: string) => section.querySelector<T>(selector)!;
-  const pause = find<HTMLButtonElement>('[data-pause]');
   const picked = (name: string) => find<HTMLInputElement>(`[name=${name}]:checked`).value;
   const field = find<HTMLCanvasElement>('.field');
   const view = createWalkerView(field);
@@ -143,8 +143,8 @@ const rankings = Object.keys(MODES).map((mode) => {
   let before: { x: number[]; y: number[] };
   let rest = 0;
   let airborne: number[] = []; // steps since each foot left the ground
-  let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let visible = false;
+  const pause = createPause(find('[data-pause]'));
+  const visible = watchVisible([section]);
   let wanted = '';
   let shown: ReturnType<typeof shape>; // the shape whose networks are loaded: the one picked may still be on its way
 
@@ -202,10 +202,8 @@ const rankings = Object.keys(MODES).map((mode) => {
   }
 
   function showResults() {
-    const { mode, body, legs, count } = shape();
-    const results = mode === '500m' ? over500[`${body}-${legs}-${count}`] : timeline;
     section.querySelectorAll('.stages small').forEach((label, i) => {
-      const { distance, time } = results[i];
+      const { distance, time } = resultOf(timeline[i], picked('mode'));
       const meters = Math.max(0, distance);
       if (time === undefined) label.textContent = `${number(meters / MEASURED, 2)} m/s`;
       else label.textContent = time ? `${number(time, 1)} s` : `${number(meters, 0)} m`;
@@ -254,12 +252,6 @@ const rankings = Object.keys(MODES).map((mode) => {
     restart();
   }
 
-  function setPaused(value: boolean) {
-    paused = value;
-    pause.textContent = paused ? t('Play') : t('Pause');
-  }
-
-  pause.addEventListener('click', () => setPaused(!paused));
   find('[data-new]').addEventListener('click', () => timeline.length && restart());
   find('.stages').addEventListener('change', () => {
     if (!timeline.length) return;
@@ -276,45 +268,26 @@ const rankings = Object.keys(MODES).map((mode) => {
     showShape();
     section.scrollIntoView();
   });
-  new IntersectionObserver(([entry]) => (visible = entry.isIntersecting)).observe(section);
-  setPaused(paused);
   showShape();
   runClock({
     stepMs: STEP_MS,
-    isPlaying: () => visible && !paused && !victory.open && timeline.length > 0,
+    isPlaying: () => visible.has(section) && !pause.on && !victory.open && timeline.length > 0,
     step,
     draw(progress, elapsed) {
-      if (visible && timeline.length) view?.draw({ before, game, progress: game.done ? 1 : progress, elapsed });
+      if (visible.has(section) && timeline.length) view?.draw({ before, game, progress: game.done ? 1 : progress, elapsed });
     },
   });
 </script>
 
 <style>
-  .walker {
-    padding: clamp(1rem, 2.5vw, 2rem) var(--inside) clamp(1.5rem, 3vw, 2.5rem);
-    background: var(--ink);
-    color: var(--mist);
-  }
-  .walker :focus-visible { outline-color: var(--mist); }
-  .walker {
-    display: grid;
-    grid-template: 'track side' auto 'setup side' 1fr / minmax(0, 3fr) minmax(22rem, 2fr);
-    gap: 1rem clamp(1rem, 2.5vw, 2.5rem);
-  }
-  .track { grid-area: track; min-width: 0; }
-  .field { display: block; width: 100%; height: clamp(24rem, 100vh - 15rem, 46rem); }
-  .field[hidden] { display: none; }
   .side { display: flex; flex-direction: column; grid-area: side; gap: 1rem; min-width: 0; }
   .mind { display: flex; flex: 1; flex-direction: column; } /* the network takes the height that is left */
-  .network { display: block; flex: 1 0 20rem; width: 100%; min-height: 20rem; margin-bottom: 0.75rem; }
-  .reading { text-align: center; }
+  .walker .network { margin-top: 0; }
 
-  .setup { grid-area: setup; }
   .pick input:disabled { cursor: default; }
   .pick input:disabled + span { opacity: 0.4; }
 
-  .run, .walker .mode { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-  .walker .button { min-width: 6.75rem; min-height: 44px; text-align: left; background: var(--night); }
+  .walker .mode { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 
   h3 { margin: 0 0 0.25rem; }
   .best { display: grid; gap: 0.4rem; margin: 0.75rem 0 0; padding: 0; list-style: none; counter-reset: rank; }
@@ -340,13 +313,10 @@ const rankings = Object.keys(MODES).map((mode) => {
   .best b { min-width: 6.25rem; font-size: var(--size-lead); color: var(--sun); font-variant-numeric: tabular-nums; }
   .best span { display: flex; flex: 1; flex-wrap: wrap; column-gap: 1rem; align-items: baseline; font-weight: 700; }
 
-  /* One column: the settings come right under the walker, and the network after them. */
   @media (max-width: 48rem) {
-    .walker { display: flex; flex-direction: column; }
     .side { display: contents; }
-    .setup { order: 1; }
     .mind, .ranking { order: 2; }
-    .field { height: 70vw; }
+    .walker .field { height: 70vw; }
   }
   @media (max-width: 34rem) {
     .mode span { font-size: 0.95rem; }

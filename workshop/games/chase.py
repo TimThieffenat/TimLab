@@ -25,12 +25,10 @@ APART = 6.0  # they start at least this far from each other
 SWING = 0.04  # meters per decision, for a block turning around the body: 0.8 m/s. At 2, a mouse always had its block between them, at 0.5 the block was of no use
 VIGOR, FASTEST = 0.6, 5.0  # the cat is heavy: share of its push that it keeps, and its top speed. The mouse goes up to 6
 HANDS = SEEN + 3  # what blocks.py shows to a slider with hands
-SIGHT = HANDS + LANDINGS
-INPUTS, OUTPUTS = SIGHT + 4, 7  # it also sees the other one: ahead, to the right, how close, how high
-SHAPES = ((64, 0), (128, 0), (32, 32), (64, 64))  # neurons in the hidden layers of the networks compared
+INPUTS, HIDDEN, OUTPUTS = HANDS + LANDINGS, 32, 7  # the same as in Mover, without the order to drop a block
 # Inputs and outputs in a mirror that swaps left and right, as in blocks.py: the place of each one, and its sign.
-MIRRORED = np.r_[MIRROR, SEEN:HANDS, [HANDS + 2 * ((16 - ray) % 16) + part for ray in range(16) for part in range(2)], SIGHT:INPUTS]
-FLIPPED, TURNED = np.r_[SIGNS, 1, -1, 1, np.ones(LANDINGS), 1, -1, 1, 1], np.array([1, -1, 1, 1, 1, -1, 1])
+MIRRORED = np.r_[MIRROR, SEEN:HANDS, [HANDS + 2 * ((16 - ray) % 16) + part for ray in range(16) for part in range(2)]]
+FLIPPED, TURNED = np.r_[SIGNS, 1, -1, 1, np.ones(LANDINGS)], np.array([1, -1, 1, 1, 1, -1, 1])
 WALLS = np.array([[-1, -1, -1, 13, 0, 13], [-1, 0, -1, 13, HIGH, 0], [-1, 0, 12, 13, HIGH, 13], [-1, 0, 0, 0, HIGH, 12], [12, 0, 0, 13, HIGH, 12]])
 # Each room: its blocks [x0, y0, z0, x1, y1, z1], then the middle of the bottom of each loose block.
 ROOMS = json.loads((Path(__file__).parent / "chase_rooms.json").read_text(encoding="utf-8"))
@@ -195,28 +193,15 @@ def observe(sliders, boxes, falling, player, clock, seen):
         way = np.sqrt(x * x + z * z) + 1e-9
         seen[5], seen[6] = way / SIDE, max(0, WAIT - clock) / WAIT
         seen[9], seen[10] = (x * dx + z * dz) / way, (z * dx - x * dz) / way
-    landings(s, boxes, dx, dz, seen[HANDS:SIGHT])
-    seen[SIGHT], seen[SIGHT + 1] = (ox * dx + oz * dz) / far, (oz * dx - ox * dz) / far
-    seen[SIGHT + 2], seen[SIGHT + 3] = 1 - min(far, SIDE) / SIDE, max(-2.0, min(2.0, other[1] - s[1]))
+    landings(s, boxes, dx, dz, seen[HANDS:])
     return dx, dz
 
 
 @njit
-def layers(net):
-    """The hidden layers of a network, from the number of its weights. The second one is 0 when there is only one."""
-    for first, second in SHAPES:
-        if len(net) == (INPUTS + 1) * first + (first + 1) * second + ((second or first) + 1) * OUTPUTS:
-            return first, second
-    raise ValueError("Not one of SHAPES")
-
-
-@njit
 def think(net, seen, out):
-    """One or two layers of tanh, then one tanh per output: the network of Mover, with four more inputs."""
+    """A layer of tanh, then one tanh per output: the network of Mover."""
     at, values = 0, seen
-    for size in (*layers(net), OUTPUTS):
-        if not size:
-            continue
+    for size in (HIDDEN, OUTPUTS):
         result = np.zeros(size)
         for j in range(size):
             total = net[at + len(values)]

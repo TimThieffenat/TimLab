@@ -8,11 +8,11 @@ Sept nombres décrivent le corps : son inclinaison et la vitesse à laquelle il
 
 Tous ces réseaux ont été entraînés avec ma propre bibliothèque, [NeuroTrain](../../engine-room/). Les copies vont par deux : ce que l’une ajoute à un poids, l’autre l’enlève. Elles sont ensuite classées de la pire à la meilleure, et seul le classement compte, donc un essai chanceux ne peut pas entraîner tout le réseau avec lui.
 
-Dans le mode sans fin, une chute arrête tout. Pendant les 400 premières générations, la récompense est la plus forte à l’allure de marche, 1,2 mètre par seconde. Un deuxième entraînement de 600 générations paie ensuite de plus en plus la vitesse. Le nombre sous chaque génération est la vitesse moyenne sur 3 minutes, en mètres par seconde, sur 20 essais. Après une chute, il compte comme immobile. Pour entrer au classement, un marcheur doit parcourir 10 000 mètres cinq fois sur cinq.
+Chaque forme a un seul réseau, qui court dans les trois modes. Sa récompense est simple : des points pour chaque instant passé debout, et davantage quand il va vite. Une chute arrête l’essai.
 
-Sur 100 mètres, la récompense augmente avec la vitesse. Le nombre est le temps moyen, ou la distance quand il tombe trop souvent pour arriver.
+Dans le mode sans fin, le nombre sous chaque génération est la vitesse moyenne sur 3 minutes, en mètres par seconde, sur 20 essais. Après une chute, il compte comme immobile. Pour entrer au classement, un marcheur doit parcourir 10 000 mètres cinq fois sur cinq. Dans une course, le nombre est le temps moyen, ou la distance quand il tombe trop souvent pour arriver.
 
-Les 500 mètres sont courus par les mêmes réseaux, sans autre entraînement. Un réseau qui n’a appris qu’une course courte peut encore tomber sur une longue : après le deuxième entraînement, 46 des 52 formes arrivent au moins 9 fois sur 10.
+À la fin de l’entraînement, les 52 formes arrivent aux 100 et aux 500 mètres, et 50 d’entre elles ont un réseau qui parcourt les 10 000 mètres. Les deux autres sont des animaux, à quatre jambes humaines et à six jambes courtes.
 
 ## Un monde simple
 

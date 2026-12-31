@@ -40,6 +40,6 @@ test('the birds of every generation go from the best to the worst', () => {
   for (const { gates, genomes, model } of read('../src/data/timelines/flappy.json')) {
     assert.equal(gates.length, genomes.length);
     assert.deepEqual(gates, [...gates].sort((a, b) => b - a));
-    assert.deepEqual(genomes[0].slice(0, 4), model.layers[0].weight[0]); // the model is the first bird
+    assert.deepEqual(genomes[0].slice(0, model.layers[0].weight[0].length), model.layers[0].weight[0]); // the model is the first bird
   }
 });

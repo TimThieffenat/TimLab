@@ -7,7 +7,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { BODY, buildBodies } from '../blocks/view.js';
 import { discard, plant } from '../parts.js';
 import { color, createStage, drawnTexture, fill, glow, grain, haloTexture, haze, lamplight, lettering, metal, neon, paint, ray } from '../scene.js';
-import { mountains, stars, sunset } from '../sky.js';
+import { mountains } from '../sky.js';
 import { blades, breeze, bush, feet, foliage, lawn, leaf, oak, pine, tuft } from '../trees.js';
 import { createCamera } from './camera.js';
 
@@ -145,7 +145,7 @@ function buildScenery() {
     return mesh;
   };
   const wide = 3 * REPEAT;
-  place(lawn(wide, 60, 3, REPEAT), 0, -0.05, -24);
+  place(lawn(wide, 76, 3, REPEAT), 0, -0.05, -16); // up to behind the camera: a tall picture sees the ground close to it
   const rubber = grain(1, 0.3);
   rubber.repeat.set(wide / 1.25, (2 * LANES) / 1.25);
   place(new Mesh(flat(wide, 2 * LANES), paint(night.clone().lerp(color('--steel'), 0.16), { roughness: 0.95, map: rubber, bumpMap: rubber, bumpScale: 1.5, envMapIntensity: 0.4 })), 0, 0, 0);
@@ -210,13 +210,10 @@ function buildScenery() {
 
 // null without 3D support.
 export function createWalkerView(canvas) {
-  const stage = createStage(FIELD, 2048, { bloom: 0.35, daylight: 0.5, vignette: 0.4, dusk: 1 });
+  const stage = createStage(FIELD, 2048, { bloom: 0.35, daylight: 0.5, vignette: 0.3, air: { sun: [-0.7, 0.12, -1], haze: 0.5, clouds: 0, meters: 70, power: 0.75 } });
   if (!stage) return null;
   const { scene, sun, sky, look, render } = stage;
   const night = color('--night');
-  scene.fog = haze(14, 120);
-  sun.intensity *= 1.3;
-  sky.intensity *= 0.55;
   // What is left of the sun behind the trees draws the edge of whatever stands on the track.
   const rim = new DirectionalLight(color('--ember'), 1.1);
   rim.position.set(FIELD / 2 - 4, 5, -6);
@@ -230,10 +227,8 @@ export function createWalkerView(canvas) {
   world.add(scenery);
   scene.add(
     world,
-    sunset({ high: 0.16, side: 0 }),
     // Far away, they hardly move: they stay around the camera.
     mountains({ period: 60, copies: 2, near: 42, far: 60, height: 12, seed: 2 }).translateX(FIELD / 2).translateY(-EYE),
-    stars(200, 70, 20, 62).translateX(FIELD / 2).translateY(4),
   );
 
   const posts = new Map(); // meter: its sign, kept while it is around

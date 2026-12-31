@@ -3,6 +3,7 @@ import {
   BufferAttribute, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DynamicDrawUsage, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, NearestFilter,
   PlaneGeometry, PointLight, RepeatWrapping, RingGeometry, SphereGeometry, SRGBColorSpace,
 } from 'three';
+import { blend, smooth } from '../parts.js';
 import { color, createSparks, createStage, drawnTexture, glow, paint } from '../scene.js';
 import { SIZE } from './game.js';
 
@@ -47,9 +48,6 @@ function scales(size, across, shade) {
   return { map, bumpMap, bumpScale: 1.2 };
 }
 
-const smooth = (from, to, v) => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
-const mix = (a, b, share) => a.map((v, n) => v + (b[n] - v) * share);
-
 // A point of the path that rounds the corners between cells. s is in cells, 0 being the middle of the first one.
 export function along(path, s) {
   const i = Math.min(Math.round(s), path.length - 1);
@@ -68,7 +66,7 @@ export function buildSkin(snakeColor) {
   const light = new Color(snakeColor);
   const srgb = (value) => value.getRGB({}, SRGBColorSpace);
   const [base, dark, pale] = [light.clone().lerp(color('--ink'), 0.22), color('--ink').lerp(light, 0.16), light.clone().lerp(color('--apple'), 0.55)].map(srgb).map(({ r, g, b }) => [r, g, b]);
-  const marks = (edge) => mix(mix(base, pale, smooth(0.72, 0.8, edge)), dark, smooth(0.84, 0.92, edge)); // edge grows toward the middle of a mark
+  const marks = (edge) => blend(blend(base, pale, smooth(0.72, 0.8, edge)), dark, smooth(0.84, 0.92, edge)); // edge grows toward the middle of a mark
   const skin = shell(0xffffff);
   Object.assign(skin, { roughness: 0.38, metalness: 0.25, clearcoat: 0.5, clearcoatRoughness: 0.3 }, scales(1024, 16, (x, y) => marks(1.38 - 1.75 * Math.abs(x - 7.5 / 16) - 2.9 * Math.abs(y - 0.5))));
   skin.vertexColors = true;

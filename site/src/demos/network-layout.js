@@ -4,26 +4,35 @@
 const FOOT = 40; // under the network: the buttons of the layers
 const HEAD = 48; // above a closer view: the way back
 const ROW = 17; // the least height of a line of text
-const LINE = 34; // the most
+const LINE = 56; // the most
+const SPREAD = 110; // the most between two neurons of a layer, when there are few of them
 const APART = 0.8; // between two families of inputs, in lines
+
+const between = (least, value, most) => Math.max(least, Math.min(most, value));
+
+// The fewer the neurons, the more room for each: blocks and names grow with the height of their line, as much as the width allows.
+export const blockFor = (gap, width) => Math.min(gap * 0.8, between(24, 24 + (gap - 30) * 0.45, between(24, width / 11, 46)));
+export const lettersFor = (gap, width) => Math.max(9, Math.min(gap * 0.94, between(15, 15 + (gap - 34) * 0.2, between(15, width / 26, 21))));
+// So do the links: how much wider than in a network that has hundreds of them.
+export const linkWidth = (sizes) => between(1, Math.sqrt(250 / sizes.slice(1).reduce((all, size, c) => all + size * sizes[c], 0)), 2.5);
 
 // The height of a whole network whose names can all be read: a line each.
 export const heightFor = (inputs, families = [inputs]) => FOOT + 8 + 13 * (inputs + APART * (families.length - 1));
 
 // The columns of the whole network. A big layer is folded into a block, so that each neuron stays visible.
-// families: how many inputs go together, group after group.
-export function whole(sizes, width, height, left, right, families = [sizes[0]]) {
+// families: how many inputs go together, group after group. ample: the width that lets the neurons grow, 0 for none.
+export function whole(sizes, ample, height, left, right, families = [sizes[0]]) {
   const room = height - FOOT - 8;
   const lane = (right - left) / (sizes.length - 1);
   const wanted = lane < 150 ? 13 : 17;
   const folds = sizes.map((size, c) => (c ? Math.max(1, Math.ceil((size * wanted) / room)) : 1)); // each input stays level with its name
   const rows = sizes.map((size, c) => Math.ceil(size / folds[c]));
   const spare = APART * (families.length - 1);
-  const gaps = rows.map((count, c) => Math.min(44, room / (count + (c ? 0 : spare))));
+  const gaps = rows.map((count, c) => Math.min(SPREAD, room / (count + (c ? 0 : spare))));
   const places = sizes.map((size, c) => Array.from({ length: size }, (_, i) => [
     left + lane * c + ((i % folds[c]) - (folds[c] - 1) / 2) * gaps[c],
     4 + room / 2 + (Math.floor(i / folds[c]) - (rows[c] - 1) / 2) * gaps[c],
-    Math.min(24, gaps[c] * 0.8),
+    blockFor(gaps[c], ample),
   ]));
   let first = 0;
   families.forEach((size, n) => {
@@ -63,9 +72,9 @@ export function layerView(sizes, width, height, layer, named) {
     for (let n = 2; n <= count; n++) if (tile(n) > tile(columns)) columns = n;
   }
   const rows = Math.ceil(count / columns);
-  const cell = named ? [Math.min(across / columns, named + 60), Math.min(44, down / rows)] : Array(2).fill(Math.min(120, across / columns, down / rows / 1.25));
+  const cell = named ? [Math.min(across / columns, named + 80), Math.min(LINE, down / rows)] : Array(2).fill(Math.min(120, across / columns, down / rows / 1.25));
   if (!named) cell[1] *= 1.25;
-  const size = named ? Math.min(26, cell[1] * 0.75) : cell[0] * 0.82;
+  const size = named ? blockFor(cell[1], width) : cell[0] * 0.82;
   const [left, top] = [from + (across - cell[0] * columns) / 2, HEAD + (down - cell[1] * rows) / 2];
   const places = sizes.map((all, c) => {
     if (c === layer) {
@@ -98,7 +107,7 @@ export function neuronView(sizes, width, height, { layer, neuron }, weights, x) 
     const shown = strongest(weights[name], Math.floor(room / ROW));
     const gap = Math.min(LINE, room / shown.length);
     const places = away(size, x[name], height);
-    shown.forEach((i, row) => (places[i] = [x[name], HEAD + room / 2 + (row - (shown.length - 1) / 2) * gap, Math.min(18, gap * 0.72)]));
+    shown.forEach((i, row) => (places[i] = [x[name], HEAD + room / 2 + (row - (shown.length - 1) / 2) * gap, Math.min(gap * 0.72, 18 + Math.max(0, gap - 34) * 0.5)]));
     lists[name] = { shown, gap };
     return places;
   };

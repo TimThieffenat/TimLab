@@ -33,7 +33,7 @@ export const CHORDS = [
 const LOWEST = 28; // the open low E of a bass
 
 // Where a slot starts in the bar, from 0 to 1. Swing: the second half of each beat comes late.
-export const slotTime = ({ swing }, slot) => (swing ? (Math.floor(slot / 4) + [0, 1 / 3, 2 / 3, 5 / 6][slot % 4]) / 4 : slot / 16);
+const slotTime = ({ swing }, slot) => (swing ? (Math.floor(slot / 4) + [0, 1 / 3, 2 / 3, 5 / 6][slot % 4]) / 4 : slot / 16);
 
 export function bassNote(symbol, chord, next) {
   const { root, minor } = chord;

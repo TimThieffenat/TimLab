@@ -37,12 +37,15 @@ test('a jump clears a car, and thrusters a truck', () => {
 test('the two networks see and drive as in Python', () => {
   const read = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url)));
   const { stage, seed, first, reads, car, crashed } = read('highway-ai.json');
-  const driver = createDriver(read(`../src/data/highway/${stage}.json`).model);
+  const { model } = read(`../src/data/highway/${stage}.json`);
+  const driver = createDriver({ eye: read('../src/data/highway/eye.json'), ...model });
   const game = new Highway(seed, first);
   for (const read of reads) {
-    const { action, seen } = driver.drive(game);
-    read.forEach((value, n) => assert.ok(Math.abs(value - seen[n]) < 0.01));
-    game.step(action);
+    for (let n = 0; n < model.hold; n++) {
+      const { action, seen } = driver.drive(game);
+      read.forEach((value, at) => assert.ok(Math.abs(value - seen[at]) < 0.01));
+      game.step(action);
+    }
   }
   Object.values(game.car).forEach((value, n) => assert.ok(Math.abs(value - car[n]) < 0.01));
   assert.equal(game.crashed, crashed);

@@ -2,7 +2,7 @@
 const TURN = 0.2; // radius of the loop it makes to turn around in a dead end, in squares
 const DEEP = -0.1; // the middle of this loop, past the middle of the square
 
-const clamp = (value) => Math.max(0, Math.min(1, value));
+export const clamp = (value) => Math.max(0, Math.min(1, value));
 const smooth = (value) => clamp(value) ** 2 * (3 - 2 * clamp(value));
 
 // The loop, for t from 0 to 1: how far past the middle of the square, and how far aside.

@@ -1,0 +1,336 @@
+---
+// Chess against five networks that read the board in five different ways. They come from workshop/train_chess.py, with their
+// ratings, measured by a tournament between them.
+import '../game.css';
+import { language } from '../../language.js';
+import ratings from '../../data/results/chess.json';
+import Choice from '../Choice.astro';
+import More from '../More.astro';
+import Victory from '../Victory.astro';
+import { NETWORKS } from './labels.js';
+
+const { t, number } = language(Astro);
+const kinds = Object.keys(NETWORKS) as (keyof typeof NETWORKS)[];
+const { stages, players } = ratings;
+const eloOf = (kind: string) => players.find((player) => player.kind === kind && player.games === stages.at(-1))!.elo;
+const best = kinds.reduce((a, b) => (eloOf(b) > eloOf(a) ? b : a));
+const second = kinds.filter((kind) => kind !== best).reduce((a, b) => (eloOf(b) > eloOf(a) ? b : a));
+const sides = [{ name: 'its', kind: best }, { name: 'your', kind: second }];
+---
+<section class="game chess" aria-labelledby="chess-title" data-stages={JSON.stringify(stages)}>
+  <h2 id="chess-title" class="hidden">{t('Chess against five neural networks')}</h2>
+  <div class="screen insight">
+    <canvas class="field" tabindex="0" role="application" aria-label={t('A chessboard. Click a piece, then the square where it goes. With the keyboard: the arrows, then Enter.')}></canvas>
+    <Victory />
+  </div>
+  <div class="side">
+    <div class="head">
+      <p class="figures"><span class="accent"><span data-bottom>{t('You')}</span> <b data-chance>50%</b></span></p>
+      <button type="button" class="button" data-duel>{t('Let the AI play')}</button>
+    </div>
+    <p class="status" data-status role="status"></p>
+    <div class="buttons" data-promotion hidden>
+      {[[5, 'Queen'], [4, 'Rook'], [3, 'Bishop'], [2, 'Knight']].map(([piece, name]) => <button type="button" class="button" data-piece={piece}>{t(name as string)}</button>)}
+    </div>
+    <div class="thought">
+      <h3 data-heading>{t('What it thinks')}</h3>
+      <p data-reads></p>
+      <ol data-moves></ol>
+    </div>
+  </div>
+  <div class="setup">
+    <div class="group">
+      <h3>{t('The game')}</h3>
+      <div class="buttons">
+        <button type="button" class="button" data-new>{t('New game')}</button>
+        <button type="button" class="button" data-back>{t('Take back')}</button>
+        <button type="button" class="button extra" data-turn>{t('Switch sides')}</button>
+        <button type="button" class="button extra" data-looks aria-pressed="false">{t('What it looks at')}</button>
+      </div>
+      <Choice legend={t('How far it looks')} data-depth>
+        {[1, 2].map((depth) => <label><input type="radio" name="depth" value={depth} checked={depth === 2} /><span>{t(depth === 1 ? '1 move' : '2 moves')}</span></label>)}
+      </Choice>
+    </div>
+    {sides.map(({ name, kind: chosen }) => (
+      <div class="group" data-ai={name} hidden={name === 'your'}>
+        <h3 data-name>{t('The AI')}</h3>
+        <div class="knobs">
+          <Choice as="menu" legend={t('Network')} class="first" data-kind>
+            {kinds.map((kind) => <label><input type="radio" name={`${name}-kind`} value={kind} checked={kind === chosen} /><span>{t(NETWORKS[kind].name)}</span></label>)}
+          </Choice>
+          <Choice as="steps" legend={t('Training, in games')} class="first" data-stage>
+            {stages.map((games, n) => <label><input type="radio" name={`${name}-stage`} value={games} checked={n === stages.length - 1} /><span>{number(games)}</span></label>)}
+          </Choice>
+        </div>
+      </div>
+    ))}
+    <More />
+  </div>
+</section>
+
+<script>
+  import ratings from '../../data/results/chess.json';
+  import { calm } from '../../calm.js';
+  import { gameSounds } from '../../sounds.js';
+  import { t, number } from '../../translate.js';
+  import { isOn, press, turnOff, write } from '../page.js';
+  import { pickOf } from '../pick.js';
+  import { watchVisible } from '../scene.js';
+  import { createVictory } from '../victory.js';
+  import { Chess, fromOf, promotionOf, toOf } from './game.js';
+  import { nameOf, NETWORKS } from './labels.js';
+  import { createChessView } from './view.js';
+
+  const SLIDE = calm ? 1 : 380; // ms for a piece to reach its square
+  const PAUSE = 550; // before the AI moves, to let the visitor see
+  const SHOWN = 5; // moves in the list
+  const LOOSE = 6; // the first moves are drawn among the best ones, so that no two games are the same
+  const CLOSE = 0.02;
+
+  type Thought = { moves: { move: number; value: number }[]; weight: number[]; kind: keyof typeof NETWORKS; turn: number; before: Int8Array };
+
+  const root = document.querySelector<HTMLElement>('.chess')!;
+  const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+  const canvas = find<HTMLCanvasElement>('.field');
+  const status = find('[data-status]');
+  const looks = find('[data-looks]');
+  const duelButton = find('[data-duel]');
+  const depth = pickOf(find('[data-depth]'));
+  const view = createChessView(canvas);
+  const visible = watchVisible([canvas]);
+  const sounds = gameSounds(root);
+  const victory = createVictory(root);
+  const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+  // its: the opponent. your: plays instead of the visitor once they let the AI play.
+  const ais = ['its', 'your'].map((name) => {
+    const group = find(`[data-ai=${name}]`);
+    return { group, kind: pickOf(group.querySelector('[data-kind]')), stage: pickOf(group.querySelector('[data-stage]')) };
+  });
+
+  let game = new Chess();
+  let mine = 0; // the color at the bottom: the visitor, or the AI that replaces them
+  let duel = false;
+  let picked = -1; // the square of the piece in hand
+  let cursor = -1; // the square under the keyboard
+  let waiting: number[] = []; // the promotions to choose from
+  let thought: Thought | null = null; // the last one of an AI
+  let asked = 0; // the last question sent to the worker: older answers are ignored
+  let timer = 0;
+  let since = -SLIDE; // when the last piece left
+
+  const seen = (square: number) => (game.turn ? square ^ 56 : square); // from the board on screen to the player to move, and back
+  const board = () => Array.from({ length: 64 }, (_, square) => (game.turn ? -game.state[square ^ 56] : game.state[square]));
+  const playerOf = (turn: number) => (turn !== mine ? ais[0] : duel ? ais[1] : null);
+  const nameOfAI = (ai: typeof ais[0]) => t(NETWORKS[ai.kind.value as keyof typeof NETWORKS].name);
+  const percent = (value: number) => t('{n}%', { n: Math.round(50 + 50 * value) });
+
+  function tell() {
+    const { end, moves, turn } = game;
+    const last = moves.at(-1);
+    const played = last === undefined ? '' : `${nameOf(game.history.at(-2)!, last, 1 - turn)}. `;
+    const ai = playerOf(turn);
+    write(status, end ? played : ai ? `${played}${t('{name} is thinking…', { name: nameOfAI(ai) })}` : `${played}${t(turn ? 'Your turn, with black.' : 'Your turn, with white.')}`);
+    write(find('[data-bottom]'), duel ? nameOfAI(ais[1]) : t('You'));
+    find<HTMLButtonElement>('[data-back]').disabled = duel || moves.length < (turn === mine ? 2 : 1);
+  }
+
+  // The chances and the best moves, as the last AI that played saw them.
+  function showThought() {
+    const ai = thought ? thought.kind : (ais[0].kind.value as Thought['kind']);
+    write(find('[data-heading]'), t('What {name} thinks', { name: t(NETWORKS[ai].name) }));
+    write(find('[data-reads]'), t(NETWORKS[ai].reads));
+    write(find('[data-chance]'), percent(!thought ? 0 : (thought.turn === mine ? 1 : -1) * thought.moves[0].value));
+    find('[data-moves]').replaceChildren(...(thought?.moves.slice(0, SHOWN) ?? []).map(({ move, value }) => {
+      const line = document.createElement('li');
+      line.style.setProperty('--share', String((1 + value) / 2));
+      line.append(Object.assign(document.createElement('span'), { textContent: nameOf(thought!.before, move, thought!.turn) }), Object.assign(document.createElement('b'), { textContent: percent(value) }));
+      return line;
+    }));
+  }
+
+  function next() {
+    clearTimeout(timer);
+    asked++;
+    tell();
+    if (game.end) return finish();
+    const ai = playerOf(game.turn);
+    if (!ai) return;
+    const id = asked;
+    timer = window.setTimeout(() => worker.postMessage({ id, kind: ai.kind.value, games: Number(ai.stage.value), history: game.history, depth: Number(depth.value) }), PAUSE);
+  }
+
+  worker.onmessage = ({ data: { id, moves, weight } }) => {
+    if (id !== asked) return;
+    const ai = playerOf(game.turn)!;
+    thought = { moves, weight, kind: ai.kind.value as Thought['kind'], turn: game.turn, before: game.state };
+    const good = game.moves.length < LOOSE ? moves.filter(({ value }: any) => value > moves[0].value - CLOSE) : [moves[0]];
+    showThought();
+    play(good[Math.floor(Math.random() * good.length)].move);
+  };
+
+  function play(move: number) {
+    const takes = game.state[toOf(move)];
+    game.play(move);
+    since = performance.now();
+    picked = -1;
+    offer([]);
+    if (takes) sounds.knock();
+    else sounds.roll();
+    next();
+  }
+
+  function finish() {
+    const { end, turn, moves } = game;
+    const loser = playerOf(turn);
+    const winner = playerOf(1 - turn);
+    const title = end !== 'mate' ? t('It’s a draw') : duel ? t('{name} wins', { name: nameOfAI(winner!) }) : loser ? t('You win!') : t('The AI wins');
+    const why = { mate: 'Checkmate', stalemate: 'Stalemate: no move is left', repetition: 'The same position came three times', material: 'Too few pieces are left to win', fifty: 'Fifty moves without a capture or a pawn' }[end!];
+    timer = window.setTimeout(() => {
+      sounds[end === 'mate' && !duel && !loser ? 'lost' : 'won']();
+      const { kind, stage } = ais[0];
+      const rating = ratings.players.find((player) => player.kind === kind.value && player.games === Number(stage.value))!;
+      victory.show({
+        title,
+        facts: [[t('Moves'), Math.ceil(moves.length / 2)], [t('Rating of {name}', { name: nameOfAI(ais[0]) }), number(rating.elo)]],
+        note: `${t(why)}.`,
+        button: t('New game'),
+        next: restart,
+      });
+    }, SLIDE + 700);
+  }
+
+  function restart() {
+    game = new Chess();
+    thought = null;
+    picked = -1;
+    since = -SLIDE;
+    offer([]);
+    victory.hide();
+    showThought();
+    next();
+  }
+
+  // The four pieces a pawn can become.
+  function offer(moves: number[]) {
+    waiting = moves;
+    find('[data-promotion]').hidden = !moves.length;
+  }
+
+  function touch(square: number) {
+    if (square < 0 || game.end || playerOf(game.turn)) return;
+    const moves = game.legal.filter((move: number) => fromOf(move) === seen(picked) && toOf(move) === seen(square));
+    if (picked >= 0 && moves.length === 1) return play(moves[0]);
+    if (picked >= 0 && moves.length) return offer(moves);
+    offer([]);
+    picked = picked !== square && game.state[seen(square)] > 0 ? square : -1;
+    if (picked >= 0) sounds.turn();
+  }
+
+  canvas.addEventListener('click', ({ clientX, clientY }) => {
+    cursor = -1;
+    touch(view!.squareAt(clientX, clientY));
+  });
+  canvas.addEventListener('keydown', (event) => {
+    const step = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: 8, ArrowDown: -8 } as Record<string, number>)[event.key];
+    if (!step && event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    if (!step) return touch(cursor);
+    if (cursor < 0) return void (cursor = mine ? 51 : 12);
+    const to = cursor + (mine ? -step : step);
+    if (to >= 0 && to < 64 && (Math.abs(step) === 8 || to >> 3 === cursor >> 3)) cursor = to;
+  });
+  for (const button of root.querySelectorAll<HTMLButtonElement>('[data-piece]')) {
+    button.addEventListener('click', () => {
+      play(waiting.find((move) => promotionOf(move) === Number(button.dataset.piece))!);
+      canvas.focus({ preventScroll: true });
+    });
+  }
+
+  find('[data-new]').addEventListener('click', restart);
+  find('[data-back]').addEventListener('click', () => {
+    do game.undo(); while (game.turn !== mine);
+    victory.hide();
+    thought = null;
+    picked = -1;
+    since = -SLIDE;
+    offer([]);
+    showThought();
+    next();
+  });
+  find('[data-turn]').addEventListener('click', () => {
+    mine = 1 - mine;
+    restart();
+  });
+  looks.addEventListener('click', () => press(looks));
+  duelButton.addEventListener('click', () => {
+    duel = !duel;
+    write(duelButton, duel ? t('Play yourself') : t('Let the AI play'));
+    ais[1].group.hidden = !duel;
+    write(ais[0].group.querySelector('[data-name]')!, duel ? t('The AI at the top') : t('The AI'));
+    write(ais[1].group.querySelector('[data-name]')!, t('The AI at the bottom'));
+    restart();
+  });
+  // Another opponent takes over the game where it is.
+  for (const { kind, stage } of ais) {
+    for (const choice of [kind, stage]) {
+      choice.onChange(() => {
+        thought = null;
+        showThought();
+        if (!game.end) next();
+      });
+    }
+  }
+  depth.onChange(() => { if (!game.end) next(); });
+
+  if (!view) turnOff(root, status);
+  else {
+    restart();
+    requestAnimationFrame(function frame(now) {
+      requestAnimationFrame(frame);
+      if (!visible.has(canvas)) return;
+      const last = game.moves.at(-1);
+      const real = (square: number) => (game.turn ? square : square ^ 56); // of the player who has just moved
+      const [from, to] = last === undefined ? [-1, -1] : [real(fromOf(last)), real(toOf(last))];
+      const ends = new Set(picked < 0 ? [] : game.legal.filter((move: number) => fromOf(move) === seen(picked)).map((move: number) => seen(toOf(move))));
+      // What the last AI looked at, when asked for: green where a piece counts the most for it.
+      const heat = isOn(looks) && thought ? thought : null;
+      const most = heat ? Math.max(0.001, ...heat.weight.map(Math.abs)) : 1;
+      const heatAt = (square: number) => Math.abs(heat!.weight[heat!.turn ? square ^ 56 : square]) / most;
+      view.draw({
+        board: board(),
+        from,
+        to,
+        progress: Math.min(1, (now - since) / SLIDE),
+        turned: mine === 1,
+        tint: (square: number) => ({
+          green: square === picked || square === cursor ? 0.9 : heat ? heatAt(square) : square === from || square === to ? 0.3 : 0,
+          mark: ends.has(square),
+        }),
+      });
+    });
+  }
+</script>
+
+<style>
+  .chess { grid-template: 'field side' auto 'setup setup' auto / minmax(0, min(56rem, max(24rem, 120vh - 15rem), 58vw)) minmax(16rem, 1fr); }
+  .screen { grid-area: field; }
+  .side { grid-area: side; }
+  .setup { grid-area: setup; }
+  .chess .field { aspect-ratio: 1.2; cursor: pointer; touch-action: manipulation; }
+  .chess [hidden] { display: none !important; }
+  .thought { width: 100%; }
+  .thought h3 { font: 700 1.2rem/1.2 var(--display); }
+  .thought p { margin-top: 0.5rem; }
+  .thought ol { min-height: 12.5rem; margin: 0.6rem 0 0; padding: 0; list-style: none; }
+  .thought :global(li) { position: relative; display: flex; justify-content: space-between; padding: 0.3rem 0 0.45rem; line-height: 1.3; }
+  .thought :global(li b) { font-variant-numeric: tabular-nums; }
+  .thought :global(li::before), .thought :global(li::after) { content: ''; position: absolute; left: 0; bottom: 0; width: 100%; height: 4px; background: var(--night); }
+  .thought :global(li::after) { background: var(--sun); transform: scaleX(var(--share)); transform-origin: left; }
+  .thought :global(li:first-child) { font-weight: 700; }
+  @media (max-width: 64rem) {
+    .chess { grid-template: 'field' auto 'side' auto 'setup' auto / minmax(0, 1fr); }
+    .side { max-width: none; }
+    .thought ol:empty { min-height: 0; }
+    .screen { justify-self: center; width: min(100%, max(20rem, 100vh - 14rem)); }
+  }
+</style>

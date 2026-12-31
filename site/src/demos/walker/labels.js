@@ -2,7 +2,7 @@ import { t } from '../../translate.js';
 
 // What can be chosen, and the names of what the AI sees and does, in the order of observe() and step() in game.js.
 // The networks are in src/data/timelines/walker: person-human-2.json is a person with two human legs.
-// Those of the races are in the folder 100m: they trained over 100 meters, and also run the 500 meters.
+// The same network runs the three modes, and each file has its results in all of them.
 export const MODES = { endless: 'Endless', '100m': '100 meters', '500m': '500 meters' };
 export const RACES = { '100m': 100, '500m': 500 }; // meters
 export const CHOICES = [
@@ -11,8 +11,9 @@ export const CHOICES = [
   { name: 'count', legend: 'Number of legs', options: { 2: '2', 4: '4', 6: '6', 8: '8' } },
 ];
 
-export const fileOf = ({ mode, body, legs, count }) =>
-  `../../data/timelines/walker/${RACES[mode] ? '100m/' : ''}${body}-${legs}-${count}.json`;
+export const fileOf = ({ body, legs, count }) => `../../data/timelines/walker/${body}-${legs}-${count}.json`;
+// What a network does in a mode: { distance, speed } without end, { distance, time } in a race.
+export const resultOf = (stage, mode) => (RACES[mode] ? stage[mode] : stage);
 
 const each = (count, names) => Array.from({ length: count }, (_, n) => names.map((name) => `${t(name)} ${n + 1}`)).flat();
 

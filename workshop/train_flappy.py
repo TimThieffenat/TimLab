@@ -21,10 +21,10 @@ from games.flappy import ACTIONS, INPUTS, Flock
 from Evolution.genetic import GeneticAlgorithm  # from NeuroTrain, which brain makes importable
 
 BIRDS = 100
-NEURONS = 4
+NEURONS = 2
 STAGES = [0, 10, 20, 50, 100, 200]  # generations shown on the website
-COURSES = 3  # flights that rate a generation, always with new gates: luck on one course is not enough
-MUTATION = 0.2, 0.02  # size of the random changes, at the start and at the end: big ones explore, small ones polish
+COURSES = 12  # flights that rate a generation, always with new gates: luck on one course is not enough
+MUTATION = 0.2, 0.01  # size of the random changes, at the start and at the end: big ones explore, small ones polish
 LAST_GATE = 100  # a flight ends there
 EXAM = 12  # flights that rate a stage, the same for every training
 

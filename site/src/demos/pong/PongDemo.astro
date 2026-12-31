@@ -8,17 +8,15 @@ import Victory from '../Victory.astro';
 
 const { t } = language(Astro);
 
-// Each file in src/data/pong becomes an opponent. Until there is one, a simple bot plays.
-const opponents = Object.entries(import.meta.glob('../../data/pong/*.json', { eager: true, import: 'default' }))
-  .sort(([a], [b]) => a.localeCompare(b))
-  .map(([, checkpoint]) => checkpoint as { games: number; score: number });
+// Each file in src/data/pong becomes an opponent, in the order of their names.
+const opponents = Object.values(import.meta.glob<{ games: number; score: number }>('../../data/pong/*.json', { eager: true, import: 'default' }));
 const easy = Math.floor((opponents.length - 1) / 2);
 ---
 <section class="game pong" aria-labelledby="pong-title">
   <h2 id="pong-title" class="hidden">{t('First to 5 points')}</h2>
-  {opponents.length > 0 && <button type="button" class="button duel" data-duel>{t('Let the AI play')}</button>}
+  <button type="button" class="button duel" data-duel>{t('Let the AI play')}</button>
   <p class="figures left accent"><span><span data-left>{t('You')}</span> <b data-you>0</b></span></p>
-  <p class="figures right"><span><span data-right>{opponents.length ? t('AI') : t('Computer')}</span> <b data-computer>0</b></span></p>
+  <p class="figures right"><span><span data-right>{t('AI')}</span> <b data-computer>0</b></span></p>
   <div class="screen insight">
     <canvas class="field" role="img" aria-label={t('Pong. You play the paddle on the left, or watch two AIs.')}></canvas>
     <Victory />
@@ -32,7 +30,6 @@ const easy = Math.floor((opponents.length - 1) / 2);
         <Speed speeds={[1, 2, 4, 10]} />
       </div>
     </div>
-    {opponents.length > 0 && (
     <div class="group">
       <h3>{t('The AI')}</h3>
       <div class="knobs">
@@ -43,30 +40,25 @@ const easy = Math.floor((opponents.length - 1) / 2);
             ))}
           </Choice>
         </div>
-        <Choice as="steps" legend={t('Training, in games')} class="first" data-opponent>
+        <Choice as="steps" legend={t('Training, in generations')} class="first" data-opponent>
           {opponents.map(({ games, score }, i) => (
             <label title={t('Wins {n}% of its games against the others', { n: Math.round(score) })}><input type="radio" name="right" value={i} checked={i === easy} /><span>{games}</span></label>
           ))}
         </Choice>
       </div>
     </div>
-    )}
     <More />
   </div>
   <div class="mind left">
     <p data-help>{t('First to 5 points')}. <span class="keys">{t('Move with the mouse, or the up and down keys.')}</span><span class="touch">{t('Slide your finger to move.')}</span></p>
-    {opponents.length > 0 && (
-      <div data-stand-in hidden>
-        <canvas class="network" role="img" aria-label={t('The neural network of the left AI, lighting up as it plays')}></canvas>
-      </div>
-    )}
-  </div>
-  {opponents.length > 0 && (
-    <div class="mind right">
-      <canvas class="network" role="img" aria-label={t('The neural network of the right AI, lighting up as it plays')}></canvas>
-      <p set:html={t('What the AI sees comes in on the left, and the move it picks lights up on the right. <span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.')} />
+    <div data-stand-in hidden>
+      <canvas class="network" role="img" aria-label={t('The neural network of the left AI, lighting up as it plays')}></canvas>
     </div>
-  )}
+  </div>
+  <div class="mind right">
+    <canvas class="network" role="img" aria-label={t('The neural network of the right AI, lighting up as it plays')}></canvas>
+    <p set:html={t('What the AI sees comes in on the left, and the move it picks lights up on the right. <span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.')} />
+  </div>
 </section>
 
 <script>
@@ -78,6 +70,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
   import { showMarks } from '../marks.js';
   import { createNetworkView } from '../network.js';
   import { bestAction } from '../neurotrain.js';
+  import { turnOff } from '../page.js';
   import { watchVisible } from '../scene.js';
   import { createVictory } from '../victory.js';
   import { PADDLE, Pong, SIZE } from './game.js';
@@ -94,16 +87,14 @@ const easy = Math.floor((opponents.length - 1) / 2);
   const speed = pickOf(find('[data-speed]'));
   const status = find('[data-status]');
 
-  const models = Object.entries(import.meta.glob('../../data/pong/*.json', { eager: true, import: 'default' }))
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([, checkpoint]) => (checkpoint as any).model);
-  const choice = models.length ? pickOf(find('[data-opponent]')) : null;
-  let model = choice && models[Number(choice.value)];
+  const models = Object.values(import.meta.glob<{ model: any }>('../../data/pong/*.json', { eager: true, import: 'default' })).map(({ model }) => model);
+  const choice = pickOf(find('[data-opponent]'));
+  let model = models[Number(choice.value)];
   const showNetwork = (side: string, shown: any) => createNetworkView(find<HTMLCanvasElement>(`${side} .network`), shown, {
     inputs: ['Ball x', 'Ball y', 'Ball speed x', 'Ball speed y', 'Its paddle', 'Other paddle'],
     outputs: ['Stay', 'Up', 'Down'],
   });
-  const network = model && showNetwork('.right', model);
+  const network = showNetwork('.right', model);
 
   let game = new Pong();
   let before = positions();
@@ -121,12 +112,11 @@ const easy = Math.floor((opponents.length - 1) / 2);
   }
 
   const held = holdDirections(root, () => playing, () => (target = null));
-  const toward = (from: number, to: number, slack: number) => (to < from - slack ? 1 : to > from + slack ? 2 : 0);
 
   // Instead of the visitor, once they let the AI play.
-  const duel = root.querySelector<HTMLButtonElement>('[data-duel]');
-  const leftChoice = models.length ? pickOf(find('[data-left-ai]')) : null;
-  const leftNetwork = leftChoice && showNetwork('.left', models[Number(leftChoice.value)]);
+  const duel = find<HTMLButtonElement>('[data-duel]');
+  const leftChoice = pickOf(find('[data-left-ai]'));
+  const leftNetwork = showNetwork('.left', models[Number(leftChoice.value)]);
   let standIn: any = null;
 
   // The move of an AI, shown on its network.
@@ -136,23 +126,16 @@ const easy = Math.floor((opponents.length - 1) / 2);
     shown.draw(seen, action);
     return action;
   }
-  if (model) think(1, model, network); // not asleep before the game starts
+  think(1, model, network); // not asleep before the game starts
 
   function visitor() {
     if (standIn) return think(0, standIn, leftNetwork);
     if (held.has('up') !== held.has('down')) return held.has('up') ? 1 : 2;
-    return target === null ? 0 : toward(game.paddles[0] + PADDLE / 2, target, 0.3);
-  }
-
-  function opponent() {
-    if (model) return think(1, model, network);
-    // The bot only moves once the ball is in its half.
-    return game.vx > 0 && game.x > SIZE / 2 ? toward(game.paddles[1] + PADDLE / 2, game.y + 0.5, 0.6) : 0;
+    const away = target === null ? 0 : target - game.paddles[0] - PADDLE / 2;
+    return away < -0.3 ? 1 : away > 0.3 ? 2 : 0;
   }
 
   const view = createPongView(canvas);
-  if (!view) status.textContent = t('This game needs 3D graphics, which this browser has turned off.');
-  button.disabled = !view;
   [leftNetwork, network].forEach((one, player) => showMarks(canvas, () => one, (spot: any) => marks(spot, player, shown)));
   const visible = watchVisible([canvas]);
   const sounds = gameSounds(root);
@@ -172,7 +155,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
 
   function step() {
     before = positions();
-    game.step([visitor(), opponent()]);
+    game.step([visitor(), think(1, model, network)]);
     showScore();
     const scored = game.score[0] + game.score[1] !== before.points;
     if (!scored && Math.sign(game.vx) !== Math.sign(before.vx)) {
@@ -195,7 +178,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
     if (!game.done) return;
     setPlaying(false);
     const [you, other] = game.score;
-    const names = standIn ? ['The left AI wins', 'The right AI wins'] : ['You win!', model ? 'The AI wins' : 'The computer wins'];
+    const names = standIn ? ['The left AI wins', 'The right AI wins'] : ['You win!', 'The AI wins'];
     result = () => {
       sounds[standIn || you >= other ? 'won' : 'lost']();
       victory.show({
@@ -257,19 +240,18 @@ const easy = Math.floor((opponents.length - 1) / 2);
     if (!playing) button.textContent = t('Play');
     status.textContent = '';
   }
-  choice?.onChange(() => {
+  choice.onChange(() => {
     model = models[Number(choice.value)];
-    network!.setModel(model);
+    network.setModel(model);
     change();
   });
-  leftChoice?.onChange(() => {
+  leftChoice.onChange(() => {
     standIn = models[Number(leftChoice.value)];
-    leftNetwork!.setModel(standIn);
+    leftNetwork.setModel(standIn);
     change();
   });
-  if (duel) duel.disabled = !view;
-  duel?.addEventListener('click', () => {
-    standIn = standIn ? null : models[Number(leftChoice!.value)];
+  duel.addEventListener('click', () => {
+    standIn = standIn ? null : models[Number(leftChoice.value)];
     duel.textContent = standIn ? t('Play yourself') : t('Let the AI play');
     find('[data-left]').textContent = standIn ? t('Left AI') : t('You');
     find('[data-right]').textContent = standIn ? t('Right AI') : t('AI');
@@ -287,6 +269,7 @@ const easy = Math.floor((opponents.length - 1) / 2);
   canvas.addEventListener('pointerdown', aim);
   addEventListener('pointermove', aim);
 
+  if (!view) turnOff(root, status);
   runClock({ stepMs: STEP_MS, isPlaying: () => playing && !film, step, draw, speed: () => Number(speed.value) });
 </script>
 

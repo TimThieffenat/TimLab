@@ -29,7 +29,7 @@ The site is served from `/TimLab/`, so every internal address goes through `url(
 
 ## Change the home page
 
-The work, studies and contact details are in `site/src/pages/index.astro`. The games that play by themselves are in `site/src/home/games.js`, and the large 3D scenes in `site/src/home/scenes/`, one file each. All of them use the 3D engine of the games, `site/src/demos/scene.js`. The texts of the NeuroTrain page are in `site/src/home/Algorithms.astro`, and its algorithms in `site/src/home/scenes/algorithms.js`.
+The work, studies and contact details are in `site/src/pages/index.astro`. The games that play by themselves are in `site/src/home/games/`, and the large 3D scenes in `site/src/home/scenes/`, one file each. All of them use the 3D engine of the games, `site/src/demos/scene.js`. The texts of the NeuroTrain page are in `site/src/home/Algorithms.astro`, and its algorithms in `site/src/home/scenes/algorithms.js`.
 
 ## The French version
 
@@ -92,22 +92,22 @@ python train.py snake          # train the AI three times and keep the best, abo
 python play.py snake --ai      # watch it play
 python play.py snake --ai 40   # watch it as it was after 40 generations
 python publish.py snake        # send it to the website
-python train.py snake --all    # train every network of the Snake page, about eight hours on 4 cores
+python train.py snake --all    # train the six networks of the Snake page, about two hours on 4 cores
 
 python play.py pong            # two players: W/S (Z/S on AZERTY) and the up/down arrows
-python train.py pong           # train the AI, about two minutes
-python play.py pong --ai 100 600   # the AI after 100 games against the AI after 600
-python train.py racer --all    # train every rival of the Racer page, one to three minutes each
-python train.py racer rays=8 --neurons 16   # or a single one, with its own number of lines and neurons
+python train.py pong --tries 8 # train the AI, about five minutes
+python play.py pong --ai 50 200    # the AI after 50 generations against the AI after 200
+python train.py racer --all --tries 8   # train every rival of the Racer page, about half an hour
+python train.py racer rays=12  # or a single one, with its own number of lines
 python play.py racer           # up accelerates, down brakes, left and right steer
 python -m unittest             # check the rules and what training relies on
 ```
 
-Training writes the networks to `workshop/models/`, and the scores and, except for Snake, the loss along the way to `workshop/history/`. The website only changes when you run `publish.py`. If the scores change, check the numbers quoted in `site/src/content/projects/snake.md`.
+Training writes the networks to `workshop/models/`, and the scores along the way to `workshop/history/`. The website only changes when you run `publish.py`. If the scores change, check the numbers quoted in `site/src/content/projects/snake.md`.
 
 ### Networks of the Snake page
 
-The page reads its choices from the file names in `site/src/data/timelines/snake/`: `<vision>-<neurons>.json`. For example `1-32x32.json` sees 1 cell around its head (0 means the whole board) and has two hidden layers of 32 neurons. The networks are listed in `NETWORKS` in `workshop/games/snake.py`, and all of them train on boards of 8 by 8 and 12 by 12. The board size is only a setting of the page: the same network plays on every board. A choice only shows on the page once there are networks for at least two of its values. Each file is a list of five `{games, score, full, model}` (games are generations here, and full is the percentage of boards filled), one per training step, with the same `games` in every file. `publish.py` writes these files.
+The page has one network for each sight, in `site/src/data/timelines/snake/<vision>-<neurons>.json`. For example `1-32.json` sees 1 cell around its head and has a hidden layer of 32 neurons. `0-0.json` sees the whole board and has no hidden layer: evolution only tunes 19 numbers, and turning left is the mirror image of turning right (`genes` and `shape` in `workshop/games/snake_fast.py`). The networks are listed in `NETWORKS`, both in `workshop/games/snake.py` and in `site/src/demos/snake/networks.js`, and all of them train on boards of 8 by 8 and 12 by 12. The board size is only a setting of the page: the same network plays on every board. Each file is a list of five `{games, score, full, model}` (games are generations here, and full is the percentage of boards filled), one per training step, with the same `games` in every file. `publish.py` writes these files.
 
 `site/src/demos/network.js` draws any network next to a game: the comment at the top of the file shows how.
 
@@ -116,16 +116,12 @@ The page reads its choices from the file names in `site/src/data/timelines/snake
 `games/walker.py` holds the physics and `train_walker.py` the training, which is not the same as for the other games: there are no moves to choose from, but an angle for each joint, and the networks evolve without any gradient, with the evolution strategy of NeuroTrain (`Evolution/strategy.py`). `games/walkers.py` moves 32 walkers forward together, for speed; `test_walker.py` checks that it gives the same numbers as `games/walker.py`.
 
 ```bash
-python train_walker.py endless                  # to never fall: all 52 shapes, about half an hour on 4 cores
-python train_walker.py 100m                     # to be the first at 100 meters
-python train_walker.py 100m person-human-2      # only one shape, a few minutes
-python train_walker.py 100m 5 person-human-2    # trained 5 times, to keep the best
-python train_walker.py faster endless           # second training, from the networks of the first one, to go faster: also with 100m
-python train_walker.py careful endless ball-human-4  # the same, for a shape that falls when it goes fast
-python train_walker.py 500m                     # no training: measures the networks of the 100 meters over 500
+python train_walker.py                     # all 52 shapes, about two hours on 4 cores
+python train_walker.py person-human-2      # only one shape, a few minutes
+python train_walker.py 5 person-human-2    # trained 5 times, to keep the best
 ```
 
-It writes the rewards and distances of the whole training to `history/walker/` (and `100m/`), the networks straight to the website, in `site/src/data/timelines/walker/<body>-<legs>-<count>.json` (in `100m/` for the races), the results of the 100-meter networks over 500 meters in `site/src/data/walker/500m.json`, and the walks replayed by `site/tests/walker.test.js`. Walker has no window in `play.py`: watch it on the website.
+It writes the rewards and distances of the whole training to `history/walker/`, the networks straight to the website, in `site/src/data/timelines/walker/<body>-<legs>-<count>.json` with their results in the three modes, and the walks replayed by `site/tests/walker.test.js`. The networks from before, two per shape and trained in two parts, are kept in `history/walker/two-trainings.json`. Walker has no window in `play.py`: watch it on the website.
 
 After any change to the physics, change `games/walkers.py` and `site/src/demos/walker/game.js` in the same way, then train every shape again.
 
@@ -134,7 +130,7 @@ After any change to the physics, change `games/walkers.py` and `site/src/demos/w
 `games/flappy.py` holds the rules, for a whole flock at once, and `train_flappy.py` the training, with the genetic algorithm of NeuroTrain (`Evolution/genetic.py`).
 
 ```
-python train_flappy.py 24     # trained 24 times, to keep the best: about ten minutes
+python train_flappy.py 24     # trained 24 times, to keep the best: about 40 minutes
 ```
 
 It writes the flocks shown on the website to `site/src/data/timelines/flappy.json`, the scores of every generation to `site/src/data/history/flappy.json`, and the flight replayed by `site/tests/flappy.test.js`. Flappy has no window in `play.py`: watch it on the website.
@@ -179,38 +175,50 @@ python train_parkour_far.py evolve all-taught
 python train_parkour_far.py average all
 python train_parkour_far.py relearn mean-all
 python train_parkour_far.py evolve relearned climb
-SIZES=32x32 python train_parkour_far.py resize climb-00480 copy-32x32      # the same network in another size: 64, 128, 32x32 or 64x64
-SIZES=32x32 python train_parkour_far.py publish_size copy-32x32 size-32x32-00240 240   # to site/src/data/timelines/parkour/32x32.json
+SIZES=32 python train_parkour_far.py resize climb-00480 small      # the final network, half the size, copies it
+SIZES=32 python train_parkour_far.py refine small final            # then goes on with small steps
 ```
 
-Every 20 generations, the network goes to `workshop/history/parkour/`. `publish()` in `train_parkour.py` writes the curve to `site/src/data/history/parkour.json`, then `publish()` in `train_parkour_far.py` writes the chosen stages to `site/src/data/timelines/parkour.json`. The page checks its rules against Python with `site/tests/blocks.test.js` and `site/tests/parkour.test.js`.
+Every 20 generations, the network goes to `workshop/history/parkour/`. `publish()` in `train_parkour.py` writes the curve to `site/src/data/history/parkour.json`, then `publish()` in `train_parkour_far.py`, also with `SIZES=32`, writes the chosen stages to `site/src/data/timelines/parkour.json`, without the inputs that stay at 0 on these courses. The page checks its rules against Python with `site/tests/blocks.test.js` and `site/tests/parkour.test.js`.
 
 After any change to the physics, change `site/src/demos/blocks/physics.js` in the same way.
 
 ### Mover
 
-`games/mover.py` holds the seven rooms (`games/mover_rooms.json`) and their rules, with the same physics as Parkour, and `games/mover_random.py` draws new rooms of each kind. Two networks work together: the legs run an errand (take, climb, put down, go), the head chooses it. The legs start from weights learned on the Parkour courses. `legs.py` reads them in four sizes, all in one row: 64 neurons, 128, 32x32 or 64x64.
+`games/mover.py` holds the seven rooms (`games/mover_rooms.json`) and their rules, with the same physics as Parkour, and `games/mover_random.py` draws new rooms of each kind. A single network of 32 neurons plays. It starts from the Parkour network, copies the older AI for a few minutes, then goes on by evolution:
 
 ```
-python train_mover.py parkour.npy 0                                      # the first legs, one jump at a time
-python train_mover_far.py teach first.npz 64 parkour.npz parkour.npz     # new legs from Parkour, toward targets several jumps away
-python train_mover_far.py evolve taught.npz 64                           # they go on alone, by evolution: 40 minutes to an hour
-python train_solver.py legs.npz 20 "" parkour-64                         # the head, by trial and error: about 10 minutes
+python train_mover_one.py teach parkour.npz 0                          # copies the older AI: about 5 minutes
+python train_mover_one.py evolve history/mover/one-taught-0-00100.npz 0     # goes on alone, saves itself every 10 generations
+python train_mover_one.py measure history/mover/one-0-00500.npz        # 14,000 rooms it never saw, and the courses of Parkour
+python train_mover_one.py publish 0 0 50 200 500                       # these generations go to the website
 ```
 
-The networks go to `workshop/history/mover/`. `publish()` in `train_solver.py` writes one version of the game to `site/src/data/timelines/mover/`; for the one that plays first, `mover.json`, it also writes the rooms, the curve and the games checked by `site/tests/mover.test.js`. `python test_legs.py` checks the four sizes. After a change to the rooms, `python test_mover_rooms.py` checks that each one can still be solved. `python test_blocks.py` checks the hands of the blocks.
+The older AI has two networks: legs that run an errand (take, climb, put down, go), and a head that chooses it. They were trained by `train_mover.py` and `train_mover_far.py` for the legs, `train_solver.py` for the head, and `teach` needs them. All networks go to `workshop/history/mover/`. `legs.py` reads them from one row of weights. `python test_legs.py` checks the sizes. After a change to the rooms, `python test_mover_rooms.py` checks that each one can still be solved. `python test_blocks.py` checks the hands of the blocks. `site/src/demos/mover/game.js` is an exact copy of the rules: `publish` also writes the games that `site/tests/mover.test.js` replays.
 
 ### Cat and Mouse
 
 `games/chase.py` holds the rules and the four rooms (`games/chase_rooms.json`), with the same physics as Parkour. `site/src/demos/chase/game.js` is an exact copy: a change in one must go into the other. The networks start from the legs of Mover, in one row of a `.npy` file:
 
 ```
-python train_chase.py train legs-64.npy 0 64.npy      # one training, with its seed: about an hour and a half on 4 cores
-python train_chase.py train legs-128.npy 0 128.npy    # the size of the networks is that of the legs
-python train_chase.py publish 64.npy 128.npy          # makes them play each other, and writes them for the website, the best one first
+python train_chase.py train legs-32.npy 0 0.npy      # one training, with its seed: about three and a half hours on one core
+python train_chase.py train legs-32.npy 1 1.npy      # another one
+python train_chase.py publish 0.npy 1.npy            # makes them play each other, and writes the best one for the website
 ```
 
-A training is saved every 25 generations, and the same command goes on from there. `publish` looks for the turning points: the networks are kept whenever the share of rounds won by the cats has moved by 15 points since the last one. It prints how much of each change comes from the cats and how much from the mice, and writes `site/src/data/timelines/chase.json`, the other sizes in `chase-sizes/` next to it, and `site/src/data/history/chase.json`. The older versions of the game (`demos/chase/versions.js`) have their networks in `timelines/chase-before/`, which no script writes anymore. `python test_chase.py` checks the rules, and writes the rounds checked by `site/tests/chase.test.js`. After a new training, check the numbers quoted in `site/src/content/projects/chase.md`, `site/src/content/making/chase/` and `site/src/training/measures.js`.
+A training is saved every 5 generations, and the same command goes on from there. `publish` keeps the best of the trainings it is given and looks for the turning points: the networks are kept whenever the share of rounds won by the cats has moved by 15 points since the last one. It prints how much of each change comes from the cats and how much from the mice, and writes `site/src/data/timelines/chase.json` and `site/src/data/history/chase.json`. The older versions of the game (`demos/chase/versions.js`) have their networks in `timelines/chase-before/`, which no script writes anymore. `python test_chase.py` checks the rules, and writes the rounds checked by `site/tests/chase.test.js`. After a new training, check the numbers quoted in `site/src/content/projects/chase.md`, `site/src/content/making/chase/` and `site/src/training/measures.js`.
+
+### Dogfight
+
+`games/dogfight.py` holds the rules: the flight of a plane, the gun, the land drawn from a seed, and what a network sees. `site/src/demos/dogfight/game.js` is an exact copy: a change in one must go into the other. Neither uses sines or cosines, which do not round the same way in Python and in JavaScript.
+
+```
+python train_dogfight.py train 0 0.npy          # one training of 800 generations, with its seed: about half an hour on 4 cores
+python train_dogfight.py more 1 0.npy 0b.npy 200 # 200 more generations for a trained pilot, in small steps, also against the rivals that stay low and high
+python train_dogfight.py publish 0.npy 1.npy    # keeps the best training, and writes it for the website
+```
+
+A training is saved every 25 generations, and the same command goes on from there. `publish` keeps the training that wins most and whose duels against itself have a winner, and writes the stages shown on the page (`STAGES`) to `site/src/data/timelines/dogfight.json`, with the share of duels that each one wins against each other, and the curves to `site/src/data/history/dogfight.json`. `python test_dogfight.py` checks the rules, and writes the duels replayed by `site/tests/dogfight.test.js`. After a new training, check the numbers quoted in `site/src/content/making/dogfight/` and `site/src/training/measures.js`.
 
 ### Rocket
 
@@ -235,22 +243,56 @@ python test_hoot.py
 
 The animals, the questions and their answers are in `workshop/games/animals.py`. It writes the animals and the trees to `site/src/data/hoot/`, the curves to `site/src/data/history/hoot.json`, and the games checked by `site/tests/hoot.test.js`. The site plays with the same rules as the workshop, in `site/src/demos/hoot/forest.js` and `boost.js`: a change in one must go into the other. After a new training, check the numbers quoted in `site/src/content/projects/hoot.md`, `site/src/content/making/hoot/`, their French versions, and `site/src/demos/hoot/HootDemo.astro`.
 
-### Highway
+### Chess
 
-Two networks, trained one after the other. `train_highway_eye.py` trains the CNN on pictures that the game draws, with their answers. `train_highway.py` trains the GRU with the evolution strategy. Drawing a picture at each step would be far too slow, so the GRU learns with the best a camera could tell, then with the mistakes that the CNN really makes.
+`games/chess.py` holds the rules, `chess_networks.py` the five networks and the search, and `train_chess.py` the games they play against themselves.
 
 ```
-python train_highway_eye.py 0 320000                              # the CNN: about 35 minutes on 4 cores
-python train_highway.py 0 600                                     # the GRU: about 30 minutes
-python highway_together.py eye.json driver.npz mistakes.npy       # both together: the real score, and the mistakes of the CNN
-python train_highway.py 1 220 driver.npz mistakes.npy             # it learns to live with them
-python publish_highway.py 1980 eye.json driver.npz                 # one stage for the website, with its score
+python train_chess.py train              # three trainings of each of the five networks: about five hours on four cores
+python train_chess.py train gru cnn      # only these
+python train_chess.py choose             # all these trainings against each other: keeps the best one of each network
+python train_chess.py tournament         # all the stages against each other: writes the ratings and the networks for the website
+python test_chess.py
+```
+
+Every training goes to `workshop/data/chess/`, outside of git, and its curve to `workshop/history/chess/tries/`. The chosen networks go to `workshop/models/chess/`. The tournament writes them to `site/src/data/chess/`, with the ratings in `site/src/data/results/chess.json` and the curves in `site/src/data/history/chess/`. The rating of the opponent that only counts the pieces is set at 1,000, and the others follow. `site/src/demos/chess/game.js` and `networks.js` are exact copies of the rules and of the networks: a change in one must go into the other, and `python test_chess.py` writes the games checked by `site/tests/chess.test.js`. After a new training, check the numbers quoted in `site/src/content/projects/chess.md`, `site/src/content/making/chess/`, their French versions, `site/src/home/AiFacts.astro` and `site/src/training/measures.js`.
+
+### Highway
+
+Two networks, trained one after the other. `train_highway_eye.py` trains the CNN on pictures that the game draws, with their answers. `train_highway_ppo.py` trains the GRU by trial and error (PPO). Drawing a picture for each decision would be far too slow, so the GRU learns with the best a camera could tell, plus the mistakes that the CNN really makes.
+
+```
+python train_highway_ppo.py first 16 none --parts 8 --rate 0.002 --together 4              # the GRU with perfect eyes: 16 minutes on 4 cores
+python train_highway_eye.py 33 1200000 none driver.npz --filters 32 --together 4           # the CNN, on the pictures of that driver: about 45 minutes
+python highway_together.py eye.json driver.npz mistakes.npy                                # both together: the real score, and the mistakes of the CNN
+python train_highway_ppo.py last 100 mistakes.npy --start driver.npz --parts 8 --rate 0.002 --together 4 --least 0.25 --gamma 0.99 --trace 0.95 --entropy 0.006
+python train_highway_ppo.py saver 30 mistakes.npy --start last.npz --cars 1024 --parts 4 --rate 0.0007 --least 0.25 --gamma 0.99 --trace 0.95 --entropy 0.006 --reserve 0.2 --soften 2
+python train_highway_ppo.py far 105 mistakes.npy --start saver.npz --parts 8 --rate 0.0015 --together 4 --least 0.25 --gamma 0.99 --trace 0.95 --entropy 0.006 --reserve 0.1
+python publish_highway.py eye.json 0 start.npz 218 early.npz 1311 driver.npz               # the stages for the website, with their scores
 python test_highway.py
 ```
 
-The GRU has 7 decisions: steer, gas, jump, and the thrusters below, behind, on the sides and in front. The distances are measured by `highway_together.py`, on 64 runs. When a rule changes, the old stages have to be measured and published again. The curve of the page comes from `site/src/data/history/highway.json`.
+The GRU has 7 decisions: steer, gas, jump, and the thrusters below, behind, on the sides and in front. Each decision lasts 3 steps (`HOLD`), 0.15 seconds. `--reserve` makes an empty tank cost a little, so that the car keeps energy for its landings, and `--soften` makes the driver less sure of its habits when it starts again. A stage is named after its training, in hours of driving, all cars added up. When a rule changes, the old stages have to be measured and published again. The curve of the page comes from `site/src/data/history/highway.json`. The first drivers came from an evolution strategy, still in `train_highway.py`.
 
-The networks go to `workshop/history/highway/`, and the stages to `site/src/data/highway/`, listed in `site/src/demos/highway/stages.js`. `game.js`, `camera.js` and `driver.js` of the site are copies of `games/highway.py`, `games/highway_camera.py`, `think()` in `train_highway.py` and `lanes()` in `train_highway_eye.py`: a change in one must go into the other. `test_highway.py` writes the games checked by `site/tests/highway.test.js`. After a new training, check the numbers quoted in `site/src/content/making/highway/`, `site/src/content/projects/highway.md` and their French versions.
+The networks go to `workshop/history/highway/`, and the stages to `site/src/data/highway/`, listed in `site/src/demos/highway/stages.js`. `game.js`, `camera.js` and `driver.js` of the site are copies of `games/highway.py`, `games/highway_camera.py`, `think()` in `train_highway.py`, and `lanes()` in `train_highway_eye.py`: a change in one must go into the other. `test_highway.py` writes the games checked by `site/tests/highway.test.js`. After a new training, check the numbers quoted in `site/src/content/making/highway/`, `site/src/content/projects/highway.md` and their French versions.
+
+### Bullseye
+
+Two networks, as in Highway. `train_bullseye_eye.py` trains the CNN on pictures that the game draws, with their answers. `train_bullseye_copy.py` then teaches the GRU: it plays with what the CNN tells, mistakes included, and learns to answer what a programmed player, `bullseye_teacher.py`, would have done at the same place.
+
+```
+python train_bullseye_eye.py 0 480000                                  # the CNN: about 25 minutes on 4 cores
+python train_bullseye_copy.py 0 80                                     # the GRU, first with perfect information
+python train_bullseye_copy.py 1 100 start.npz eye.json                 # then with the CNN: about one hour
+python bullseye_together.py eye.json runner.npz                        # the real score, on 24 random courses
+python publish_bullseye.py eye.json 0=first.npz 140=middle.npz 240=last.npz
+python test_bullseye.py
+node results_bullseye.mjs                                              # the Results section: about 30 minutes
+```
+
+The networks go to `workshop/history/bullseye/`, and the stages to `site/src/data/bullseye/`. `game.js`, `courses.js`, `camera.js` and `driver.js` of the site are copies of `games/bullseye.py`, `games/bullseye_camera.py`, `games/bullseye_senses.py` and `read()` in `train_bullseye_eye.py`: a change in one must go into the other. `games/bullseye.json` holds the five courses of `courses.js`. `test_bullseye.py` writes the runs checked by `site/tests/bullseye-ai.test.js`. After a new training, check the numbers quoted in `site/src/content/making/bullseye/`, `site/src/training/measures.js` and their French versions.
+
+The hand of the game and the person of the TDK scene come from the free models of [MakeHuman](https://github.com/makehumancommunity/makehuman) (CC0). `glove.py` and `pack_person.py` make `glove.bin` and `person.bin` in `site/src/data/` from its `data` folder. They need `scipy`.
 
 ### Results
 
@@ -270,8 +312,8 @@ Create `workshop/games/<game>.py`, modeled on `snake.py`. `train.py` is the same
 
 - `CHECKPOINTS`: the checkpoints to keep, in games played, starting at 0;
 - `TRAINING`, optional: the training settings to change for this game, among `DEFAULTS` in `train.py`;
-- `EVOLUTION`, optional: trains by evolution (`evolve.py`) instead of deep Q-learning. It also needs `games/<game>_fast.py`, the same rules compiled with Numba, like `snake_fast.py`;
-- `NETWORKS`, optional: the networks the website offers, each with its neurons and the options of `Game`, for `train.py <game> --all`;
+- `EVOLUTION`, optional: trains by evolution (`evolve.py`) instead of deep Q-learning. It also needs `games/<game>_fast.py`, the same rules compiled with Numba, whose `rate` and `measure` say how well networks play: `pong_fast.py` is the shortest. With `genes` and `shape`, like in `racer_fast.py`, evolution tunes fewer numbers than the network has weights;
+- `NETWORKS`, optional: the networks the website offers, each with its neurons (`"0"`: no hidden layer) and the options of `Game`, for `train.py <game> --all`;
 - `RIVALS`, optional: the checkpoints of these networks to publish as opponents;
 - a `Game(rng)` class, where all randomness goes through `rng()`, with:
   - `size`, the side of the grid, and `actions`, the number of possible moves;
@@ -279,6 +321,7 @@ Create `workshop/games/<game>.py`, modeled on `snake.py`. `train.py` is the same
   - `score` and `done`;
   - `observe()`, the list of numbers the AI sees;
   - `step(action)`, which plays a move and returns the reward;
+  - `outputs` and `choose(answers)`, optional: when the answers of the network are not one per move, like the wheel and the pedal of `racer.py`;
   - `action_for_key(key)` and `cells()`, to play in the window. Positions in `cells()` can be fractions.
 
 The 3D engine of the website is `site/src/demos/scene.js`, shared by the games and the home page: the comment at the top shows how to use it. Each game has its own drawing in `view.js`. The screen of a win is the same for all of them: `Victory.astro` next to the canvas, and `victory.js`, whose first comment shows how to use it. `page.js` holds what the pages share, such as the Pause button, and `ink.js` the colors for flat drawings, such as the networks. For a new training, `workshop/trainings.py` runs several of them at once and writes the files of the website.

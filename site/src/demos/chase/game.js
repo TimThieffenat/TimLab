@@ -11,7 +11,7 @@ export const ROUND = 400;
 const [TOUCH, APART, RUN, CLIMB] = [0.05, 6, 5, 0.85];
 // WAIT, VIGOR, FASTEST and SWING of chase.py, if a held block pushes the other one away, and if the mouse is told where to go. Older versions
 // of the game had others: see versions.js.
-export const RULES = { wait: 40, vigor: 0.6, fastest: 5, solid: true, guided: false, swing: 0.04 };
+export const RULES = { wait: 40, vigor: 0.6, fastest: 5, solid: true, guided: false, swing: 0.04, rival: false };
 const GRID = [1, 4.3, 7.7, 11];
 const WALLS = [[-1, -1, -1, 13, 0, 13], [-1, 0, -1, 13, HIGH, 0], [-1, 0, 12, 13, HIGH, 13], [-1, 0, 0, 0, HIGH, 12], [12, 0, 0, 13, HIGH, 12]];
 const EPS = 1e-6;
@@ -93,7 +93,7 @@ export class Chase {
       [seen[9], seen[10]] = [(x * dx + z * dz) / way, (z * dx - x * dz) / way];
     }
     seen.push(...landings(this, player, dx, dz));
-    seen.push((ox * dx + oz * dz) / far, (oz * dx - ox * dz) / far, 1 - min(far, SIDE) / SIDE, max(-2, min(2, other[1] - s[1])));
+    if (this.rules.rival) seen.push((ox * dx + oz * dz) / far, (oz * dx - ox * dz) / far, 1 - min(far, SIDE) / SIDE, max(-2, min(2, other[1] - s[1])));
     return { seen, dx, dz };
   }
 

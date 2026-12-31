@@ -9,7 +9,7 @@ const page = language(Astro);
 const SHADES = [16, 24, 34, 62, 80, 100]; // of shade(), in results.js
 const { t } = page;
 const { project } = Astro.props;
-const files = import.meta.glob('../data/{results,history,hoot,mazes,racer,timelines,walker}/**/*.json', { import: 'default' });
+const files = import.meta.glob('../data/{results,history,hoot,mazes,racer,timelines}/**/*.json', { import: 'default' });
 const data = {
   list: (folder: string) => Object.keys(files).map((path) => path.slice('../data/'.length)).filter((path) => path.startsWith(folder)).sort(),
   read: (path: string) => files[`../data/${path}`](),

@@ -26,9 +26,9 @@ function replay(file, places, rules) {
 
 test('a chase plays exactly as in Python', () => replay('./chase-games.json', rooms, RULES));
 
-test('so does the version where the mouse was told where to go', () => replay('./chase-games-guided.json', rooms, { ...RULES, vigor: 0.75, fastest: 5.5, guided: true, swing: 0 }));
+test('so does the version where the mouse was told where to go', () => replay('./chase-games-guided.json', rooms, { ...RULES, vigor: 0.75, fastest: 5.5, guided: true, swing: 0, rival: true }));
 
-test('so does the first version of the game', () => replay('./chase-games-before.json', before, { wait: 0, vigor: 0.48, fastest: 4.4, solid: false, guided: true, swing: 0 }));
+test('so does the first version of the game', () => replay('./chase-games-before.json', before, { wait: 0, vigor: 0.48, fastest: 4.4, solid: false, guided: true, swing: 0, rival: true }));
 
 test('both start on the floor, far from each other, in every room', () => {
   for (const room of Object.values(rooms)) {

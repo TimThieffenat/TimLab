@@ -10,7 +10,7 @@
 //   mind.show(thought, model);                             at each step: { picture, maps, seen, memory, renewed, action }
 //   mind.draw();
 import { number, t } from '../translate.js';
-import { inks } from './ink.js';
+import { inks, writer } from './ink.js';
 
 const PAST = 60; // steps of memory on screen: three seconds
 const HEAD = 30;
@@ -65,12 +65,7 @@ export function createMind(canvas, explain, { camera: [COLUMNS, ROWS, colors = 1
     spots = [];
   }
 
-  const write = (words, x, y, { size = 15, weight = 500, font = text, align = 'left', shade = mist, max } = {}) => {
-    ctx.font = `${weight} ${size}px ${font}`;
-    ctx.textAlign = align;
-    ctx.fillStyle = shade;
-    ctx.fillText(words, x, y, max);
-  };
+  const write = writer(ctx, text, mist);
   const title = (words, x, y, max) => write(words, x, y - 11, { size: 17, weight: 700, font: display, shade: white, max });
 
   // value(dot, color): from 0 to 1. With a tint, from the gray of the page to its green.

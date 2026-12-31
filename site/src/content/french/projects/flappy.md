@@ -2,7 +2,7 @@ Cent Hoot décollent ensemble, et presque tous tombent avant la première porte.
 
 ## Ce que voit un oiseau
 
-Cinq nombres : sa propre vitesse, la distance de la prochaine porte, si le passage est au-dessus ou en dessous, sa taille, et la façon dont il bouge. Entre eux et le seul choix qu’il ait, battre des ailes ou attendre, il n’y a que 4 neurones.
+Cinq nombres : sa propre vitesse, la distance de la prochaine porte, si le passage est au-dessus ou en dessous, sa taille, et la façon dont il bouge. Entre eux et le seul choix qu’il ait, battre des ailes ou attendre, il n’y a que 2 neurones. Chaque oiseau tient en 18 nombres, et rien d’autre.
 
 ## Comment une nuée évolue
 

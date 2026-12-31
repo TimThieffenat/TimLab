@@ -40,8 +40,7 @@ from brain import (
     win_rates,
 )
 
-from evolve import evolve
-from evolve import quality as evolved_quality
+from evolve import evolve, grade
 
 from Core.loss import mse_loss  # from NeuroTrain, which brain makes importable
 from Core.optimizer import Adam
@@ -167,10 +166,10 @@ def keep_best(name, neurons, options, tries):
 
     lasts = [saved[max(saved)][0] for saved, _ in tries]
     duel = is_duel(module.Game)
-    if hasattr(module, "EVOLUTION"):
-        grades = [evolved_quality(name, last, neurons, options) for last in lasts]
-    elif duel:
+    if duel:
         grades = win_rates(Game, [rebuild(last) for last in lasts]) if len(lasts) > 1 else [0]
+    elif hasattr(module, "EVOLUTION"):
+        grades = [grade(name, last, neurons, options) for last in lasts]
     else:
         grades = [quality(Game, rebuild(last)) for last in lasts]
     best = grades.index(max(grades))
@@ -205,7 +204,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("game")
     parser.add_argument("options", nargs="*", type=option, metavar="option=number", help="for example vision=3")
-    parser.add_argument("--neurons", help="size of each hidden layer, for example 32x32")
+    parser.add_argument("--neurons", help="size of each hidden layer, for example 32x32, or 0 for none")
     parser.add_argument("--all", action="store_true", help="train everything listed in NETWORKS")
     parser.add_argument("--tries", type=int, default=3, help="trainings of each network, to keep the best (3)")
     chosen = parser.parse_args()

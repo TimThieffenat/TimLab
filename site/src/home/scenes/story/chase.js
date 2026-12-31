@@ -23,6 +23,20 @@ function player(scene, body) {
   };
 }
 
+// The tray with the cat and the mouse on it.
+function meet(stage) {
+  tray(stage);
+  const { cat, mouse } = buildBodies();
+  return [cat, mouse].map((body) => player(stage.scene, body));
+}
+
+function loose(scene) {
+  const crate = buildLoose();
+  scene.add(crate);
+  crate.scale.setScalar(BIG);
+  return crate;
+}
+
 function block(scene, wide, high, deep, x, y, z) {
   const mesh = add(scene, new BoxGeometry(wide, high, deep), paint(stone, { roughness: 0.6 }), x, y + high / 2, z);
   mesh.castShadow = mesh.receiveShadow = true;
@@ -33,9 +47,7 @@ export const pursuit = {
   size, light, still: 1.2,
   create(stage) {
     const { scene } = stage;
-    tray(stage);
-    const { cat, mouse } = buildBodies();
-    const [hunter, prey] = [player(scene, cat), player(scene, mouse)];
+    const [hunter, prey] = meet(stage);
     const sight = rod(scene, color('--sun'), 0.14, 1.6);
     // The corners, in the order in which the mouse runs to them. The cat follows, half a side late.
     const corners = [[5, 9.5], [27, 9.5], [27, 22.5], [5, 22.5]];
@@ -61,8 +73,7 @@ export const step = {
     const { scene } = stage;
     tray(stage);
     const climber = player(scene, buildBodies().mouse);
-    const crate = buildLoose();
-    scene.add(crate);
+    const crate = loose(scene);
     const [LEFT, TOP, LOW] = [20, 1.6 * BIG, CRATE * BIG]; // the high block, and the loose one that makes it reachable
     block(scene, 10, TOP, 12, LEFT + 5, 0, middle);
     const edge = add(scene, new BoxGeometry(0.16, 0.16, 12), neon(color('--sun'), 0.9), LEFT, TOP, middle);
@@ -90,11 +101,8 @@ export const door = {
   size, light, still: 4.4,
   create(stage) {
     const { scene } = stage;
-    tray(stage);
-    const { cat, mouse } = buildBodies();
-    const [hunter, prey] = [player(scene, cat), player(scene, mouse)];
-    const crate = buildLoose();
-    scene.add(crate);
+    const [hunter, prey] = meet(stage);
+    const crate = loose(scene);
     const [WIDE, DEEP, WALL, BACK] = [1.3 * BIG, 1.5 * BIG, 1.2, 7.4]; // the nook, at the size of the game, with lower walls to see inside
     block(scene, WALL, 5, DEEP, middle - (WIDE + WALL) / 2, 0, BACK + DEEP / 2);
     block(scene, WALL, 5, DEEP, middle + (WIDE + WALL) / 2, 0, BACK + DEEP / 2);
@@ -123,12 +131,8 @@ export const shield = {
   size, light, still: 1.5,
   create(stage) {
     const { scene } = stage;
-    tray(stage);
-    const { cat, mouse } = buildBodies();
-    const [hunter, prey] = [player(scene, cat), player(scene, mouse)];
-    const crate = buildLoose();
-    scene.add(crate);
-    crate.scale.setScalar(BIG);
+    const [hunter, prey] = meet(stage);
+    const crate = loose(scene);
     const [NEAR, FAR] = [0.8 * BIG, 1.65 * BIG];
     return (seconds) => {
       // The cat goes one way, stops, and tries the other one. The block follows, a little late.
@@ -146,9 +150,7 @@ export const seesaw = {
   size, light, still: 1.4,
   create(stage) {
     const { scene } = stage;
-    tray(stage);
-    const { cat, mouse } = buildBodies();
-    const [left, right] = [player(scene, cat), player(scene, mouse)];
+    const [left, right] = meet(stage);
     const plank = block(scene, 26, 0.5, 6, middle, 2.75, middle);
     const pivot = block(scene, 2.2, 2.2, 6.4, middle, 0.5, middle);
     pivot.rotation.z = Math.PI / 4;

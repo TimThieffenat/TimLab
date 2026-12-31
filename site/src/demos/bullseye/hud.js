@@ -6,6 +6,7 @@
 //                                                     rival: how far the best run was at this moment, in meters, or null
 import { number, t } from '../../translate.js';
 import { inks } from '../ink.js';
+import { createPen } from '../pen.js';
 import { BULL, cost, MISSED, RELOAD, RISE, SPEED, STEP_MS, WRONG } from './game.js';
 
 const RINGS = [BULL, 0.45, 0.72]; // where the rings of the targets end, as in targets.js
@@ -35,8 +36,8 @@ export function aside(game, target, progress = 1) {
 }
 
 export function createHud(canvas) {
-  const ctx = canvas.getContext('2d');
-  const [sun, red, mist, ink, gray, white, text, display] = inks('--sun', '--red', '--mist', '--ink', '--sky', '--apple', '--text', '--display');
+  const { ctx, display, clear, write, figures, lines, disc } = createPen(canvas);
+  const [sun, red, mist, ink, gray, white] = inks('--sun', '--red', '--mist', '--ink', '--sky', '--apple');
   let [w, h, small] = [0, 0, false];
   let message = null; // the last one only: { words, shade, hit, age }  hit: how far from the sight its four strokes start, 0 for none
   let kick = 0; // from 1 just after a shot to 0
@@ -46,66 +47,6 @@ export function createHud(canvas) {
   let missed = 0;
   let seen = new Set(); // the targets that have been on the picture
 
-  function resize() {
-    const dense = Math.min(2, devicePixelRatio || 1);
-    [w, h] = [canvas.clientWidth, canvas.clientHeight];
-    const [wide, high] = [Math.round(w * dense), Math.round(h * dense)];
-    if (canvas.width !== wide || canvas.height !== high) Object.assign(canvas, { width: wide, height: high });
-    const large = Math.max(1, Math.min(1.7, w / 1100, h / 690)); // full screen: everything grows
-    [w, h] = [w / large, h / large];
-    ctx.setTransform(dense * large, 0, 0, dense * large, 0, 0);
-    small = w < 560 || h < 380;
-  }
-
-  // Dark around the light, to be read on snow as well as at night.
-  function write(words, x, y, { size = small ? 14 : 16, font = text, weight = 700, align = 'left', shade = mist } = {}) {
-    ctx.font = `${weight} ${size}px ${font}`;
-    ctx.textAlign = align;
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = ink;
-    ctx.strokeText(words, x, y);
-    ctx.fillStyle = shade;
-    ctx.fillText(words, x, y);
-    return ctx.measureText(words).width;
-  }
-  // Every figure takes the same room, or the time would shake.
-  function figures(words, x, y, size) {
-    ctx.font = `800 ${size}px ${display}`;
-    const wide = Math.max(...[...'0123456789'].map((figure) => ctx.measureText(figure).width));
-    const rooms = [...words].map((letter) => (/\d/.test(letter) ? wide : 0.55 * wide));
-    let left = x - rooms.reduce((sum, room) => sum + room, 0) / 2;
-    [...words].forEach((letter, n) => {
-      write(letter, left + rooms[n] / 2, y, { size, font: display, weight: 800, align: 'center', shade: white });
-      left += rooms[n];
-    });
-  }
-  function lines(paths, wide, shade) {
-    for (const [more, color] of [[2.5, ink], [0, shade]]) {
-      ctx.beginPath();
-      for (const [a, b, c, d] of paths) {
-        const long = Math.hypot(c - a, d - b) || 1;
-        const [u, v] = [((c - a) / long) * (more / 2), ((d - b) / long) * (more / 2)];
-        ctx.moveTo(a - u, b - v);
-        ctx.lineTo(c + u, d + v);
-      }
-      ctx.lineCap = 'butt';
-      ctx.lineWidth = wide + more;
-      ctx.strokeStyle = color;
-      ctx.stroke();
-    }
-  }
-  function disc(x, y, size, shade, edge = 0, around = ink) {
-    ctx.beginPath();
-    ctx.arc(x, y, size, 0, 2 * Math.PI);
-    if (edge) {
-      ctx.lineWidth = 2 * edge;
-      ctx.strokeStyle = around;
-      ctx.stroke();
-    }
-    ctx.fillStyle = shade;
-    ctx.fill();
-  }
   const cross = (x, y, from, to) => [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => [x + a * from, y + b * from, x + a * to, y + b * to]);
 
   const under = () => h / 2 + Math.max(58, 0.2 * h); // where words go: over the floor, or they would hide the next target
@@ -227,8 +168,7 @@ export function createHud(canvas) {
       say(hit.off <= BULL ? t('Bullseye!') : seconds(Math.max(0.1, cost(hit.off))), white, hit.off <= BULL ? 6 : 12);
     },
     draw({ game, progress = 1, elapsed, ghost = null, rival = null }) {
-      resize();
-      ctx.clearRect(0, 0, w, h);
+      ({ w, h, small } = clear());
       if (!w) return;
       if (known !== game) [known, missed, message, last, kick, loose, seen] = [game, 0, null, null, 0, 0, new Set()];
       if (message && (message.age += elapsed) >= STAY) message = null;

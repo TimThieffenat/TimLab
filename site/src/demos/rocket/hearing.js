@@ -8,7 +8,7 @@
 //   hearing.setModel(model); hearing.draw(elapsed);
 // Time stops under the mouse, to look at one moment. A click on a pitch, a cell or an answer looks at it alone.
 import { number, t } from '../../translate.js';
-import { glow, inks, mix, shades } from '../ink.js';
+import { glow, inks, mix, shades, writer } from '../ink.js';
 import { pitches, PITCHES as SIDE, STEP, SURE } from './ear.js';
 import { evidence, pushes, ROWS, sides, tastes, voiceOf, VOICES, written } from './evidence.js';
 
@@ -126,12 +126,7 @@ export function createHearing(canvas, model, explain) {
     ];
   }
 
-  const write = (words, x, y, { size = 15, weight = 500, font = text, align = 'left', shade = mist, max } = {}) => {
-    ctx.font = `${weight} ${size}px ${font}`;
-    ctx.textAlign = align;
-    ctx.fillStyle = shade;
-    ctx.fillText(words, x, y, max);
-  };
+  const write = writer(ctx, text, mist);
   const head = (x, y, title, note, max) => {
     write(title, x, y - 27, { size: 17, weight: 700, font: display, shade: white, max });
     write(note, x, y - 9, { shade: steel, max });

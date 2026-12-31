@@ -7,9 +7,11 @@
 //   left:  { title, text, axes, columns, rows: [{ name, cells }], legend, note, size }   the squares; a cell is { text, share, kind }
 //          axes: [what the rows are, what the columns are]. legend: scales, each one { kinds, from, to }, from one end to the other
 //   right: { title, text, columns, rows: [[name, value...]], note }        the table; a name can be [name, details]
-import { CHOICES, MODES, RACES } from '../demos/walker/labels.js';
+import { CHOICES, MODES, RACES, resultOf } from '../demos/walker/labels.js';
 import { CHECKPOINTS } from '../demos/parkour/labels.js';
+import { NETWORKS } from '../demos/chess/labels.js';
 import { eyes, raysOf } from '../demos/racer/game.js';
+import { NETWORKS as SNAKES, visionOf } from '../demos/snake/networks.js';
 
 const sum = (values) => values.reduce((a, b) => a + b, 0);
 const mean = (values) => sum(values) / values.length;
@@ -132,41 +134,34 @@ const confusion = (project) => async (data, { t, number, lang }) => {
 };
 
 async function snake(data, { t, number }) {
-  const sights = ['1', '2', '3', '5', '10', '0'];
-  const sizes = ['8', '16', '32', '64', '16x16', '32x32'];
-  const nets = await Promise.all(sights.map((sight) => Promise.all(sizes.map((size) => data.read(`timelines/snake/${sight}-${size}.json`)))));
-  const sightName = (sight) => (sight === '0' ? t('The whole board') : t(sight === '1' ? '1 cell' : '{n} cells', { n: sight }));
-  const sizeName = (size) => size.replace('x', ' + ');
   const FULL = 141; // apples on a board of 12 by 12
-  const able = sights.map((_, n) => n).filter((n) => nets[n].some((stages) => stages.some(({ full }) => full > 0)));
+  const nets = await Promise.all(SNAKES.map(async (network) => {
+    const cells = visionOf(network);
+    const stages = await data.read(`timelines/snake/${network}.json`);
+    return { name: cells ? t(cells === 1 ? '1 cell' : '{n} cells', { n: cells }) : t('The whole board'), stages, last: stages.at(-1) };
+  }));
+  const columns = nets[0].stages.map(({ games }) => number(games));
+  const best = nets.reduce((a, b) => (b.last.full > a.last.full ? b : a));
   return {
-    legend: 'Training, in generations',
-    stages: nets[0][0].map(({ games }, stage) => {
-      const all = sights.flatMap((sight, a) => sizes.map((size, b) => ({ sight, size, ...nets[a][b][stage] })));
-      const best = all.reduce((a, b) => (b.full > a.full || (b.full === a.full && b.score > a.score) ? b : a));
-      return {
-        name: number(games),
-        small: t('{n}% full', { n: number(best.full, 1) }),
-        score: t('{n}%', { n: number(best.full, 1) }),
-        text: t('of the boards filled by the best of the {n} networks: {neurons} neurons, sight: {sight}.', { n: all.length, neurons: sizeName(best.size), sight: sightName(best.sight).toLowerCase() }),
-        left: {
-          title: 'Apples eaten',
-          text: t('On average in 300 games, on a board of 12 by 12, where a full board is {n}.', { n: FULL }),
-          axes: [t('How far it sees'), t('Neurons in the hidden layers')],
-          legend: scale(t('{n} apples', { n: 0 }), t('{n} apples', { n: FULL })),
-          columns: sizes.map(sizeName),
-          rows: sights.map((sight, a) => ({ name: sightName(sight), cells: sizes.map((_, b) => good(number(Math.round(nets[a][b][stage].score)), nets[a][b][stage].score / FULL)) })),
-          size: 'words',
-        },
-        right: {
-          title: 'Boards filled',
-          text: t('The share of the same games that end with a full board, the only way to win.'),
-          columns: [t('Neurons'), ...able.map((n) => sightName(sights[n]))],
-          rows: sizes.map((size, b) => [sizeName(size), ...able.map((a) => t('{n}%', { n: number(nets[a][b][stage].full, 1) }))]),
-          note: able.length < sights.length && t('With any other sight, it never fills one.'),
-        },
-      };
-    }),
+    stages: [{
+      score: t('{n}%', { n: number(best.last.full, 1) }),
+      text: t('of its boards filled by the best of the {n} networks. How far it sees: {sight}.', { n: nets.length, sight: best.name.toLowerCase() }),
+      left: {
+        title: 'Apples eaten',
+        text: t('On average in 300 games, on a board of 12 by 12, where a full board is {n}.', { n: FULL }),
+        axes: [t('How far it sees'), t('Training, in generations')],
+        legend: scale(t('{n} apples', { n: 0 }), t('{n} apples', { n: FULL })),
+        columns,
+        rows: nets.map(({ name, stages }) => ({ name, cells: stages.map(({ score }) => good(number(Math.round(score)), score / FULL)) })),
+        size: 'words',
+      },
+      right: {
+        title: 'Boards filled',
+        text: t('The share of the same games that end with a full board, the only way to win.'),
+        columns: [t('How far it sees'), ...columns],
+        rows: nets.map(({ name, stages }) => [name, ...stages.map(({ full }) => t('{n}%', { n: number(full, 1) }))]),
+      },
+    }],
   };
 }
 
@@ -178,11 +173,11 @@ async function pong(data, { t, number }) {
   return {
     stages: [{
       score: t('{n}%', { n: number(won[best], 1) }),
-      text: t('of its games won against the others by the best AI, the one that trained for {n} games.', { n: number(games[best]) }),
+      text: t('of its games won against the others by the best AI, the one that trained for {n} generations.', { n: number(games[best]) }),
       left: {
         title: 'Who beats whom',
-        text: t('Ten versions of the same AI, named after the games they trained for. Each number is the % of games that the row wins against the column, out of 200, half of them on each side.'),
-        axes: [t('AI, in games of training'), t('Its opponent, in games of training')],
+        text: t('Eight versions of the same AI, named after the generations they trained for. Each number is the % of games that the row wins against the column, out of 200, half of them on each side.'),
+        axes: [t('AI, in generations of training'), t('Its opponent, in generations of training')],
         legend: versus(t('Always loses'), t('Always wins')),
         columns: games.map((n) => number(n)),
         rows: wins.map((row, n) => ({ name: number(games[n]), cells: row.map((value) => (value === null ? empty : duel(number(Math.round(value)), value))) })),
@@ -192,7 +187,7 @@ async function pong(data, { t, number }) {
       right: {
         title: 'Ranking',
         text: t('Beaten: how many of the others lose more than half of their games against it.'),
-        columns: [t('Training, in games'), t('Games won'), t('Beaten')],
+        columns: [t('Training, in generations'), t('Games won'), t('Beaten')],
         rows: games.map((_, n) => n).sort((a, b) => won[b] - won[a]).map((n) => [number(games[n]), t('{n}%', { n: number(won[n], 1) }), t('{n} of {all}', { n: wins[n].filter((value) => value > 50).length, all: last })]),
       },
     }],
@@ -204,12 +199,10 @@ async function racer(data, { t, number }) {
   const files = await Promise.all((await data.list('racer/')).map(data.read));
   const tracks = results[0].steps.length;
   const cars = results.map(({ games, steps }, n) => {
-    const { layers } = files[n].model;
-    const hidden = layers.filter(({ type }) => type === 'Linear').slice(0, -1).map((layer) => layer.out_features);
     const arrived = steps.filter(Boolean);
     return {
       steps,
-      name: [t('{n} neurons', { n: hidden.join(' + ') }), t('{lines} lines of sight, {runs} runs', { lines: eyes(raysOf(files[n].model)).length, runs: number(games) })],
+      name: [t('{n} lines of sight', { n: eyes(raysOf(files[n].model)).length }), t('{n} generations', { n: number(games) })],
       arrives: (100 * arrived.length) / tracks,
       time: arrived.length ? mean(arrived) * STEP : Infinity,
     };
@@ -242,14 +235,12 @@ async function racer(data, { t, number }) {
 
 async function walker(data, { t, number }) {
   const [bodies, legs, counts] = CHOICES.map(({ options }) => options);
-  const paths = await data.list('timelines/walker/');
-  const far = await data.read('walker/500m.json');
+  const folder = 'timelines/walker/';
+  const paths = (await data.list(folder)).filter((path) => !path.slice(folder.length).includes('/'));
   const load = async (mode) => {
-    const folder = RACES[mode] ? 'timelines/walker/100m/' : 'timelines/walker/';
-    return Promise.all(paths.filter((path) => path.startsWith(folder) && !path.slice(folder.length).includes('/')).map(async (path) => {
-      const id = path.slice(folder.length, -5);
-      const [body, leg, count] = id.split('-');
-      const stages = (await data.read(path)).map(({ generations, distance, time, speed }, n) => ({ generations, distance, time, speed, ...(mode === '500m' && far[id][n]) }));
+    return Promise.all(paths.map(async (path) => {
+      const [body, leg, count] = path.slice(folder.length, -5).split('-');
+      const stages = (await data.read(path)).map((stage) => ({ generations: stage.generations, ...resultOf(stage, mode) }));
       // As in the top 10 of the game, the best of its stages: a time in a race, a speed otherwise.
       const marks = stages.map(({ time, speed }) => (RACES[mode] ? time : speed)).filter(Boolean);
       const mark = marks.length ? Math[RACES[mode] ? 'min' : 'max'](...marks) : null;
@@ -404,6 +395,44 @@ async function chase(data, { t, number }) {
   };
 }
 
+const places = { forest: 'Forest', rooftops: 'Rooftops', warehouse: 'Warehouse', canyon: 'Canyon', tower: 'Tower', random: 'Random course' };
+
+// Its eyes are the same at every stage: only the one that runs learns.
+async function bullseye(data, { t, number }) {
+  const { runs, table, player, stages } = await data.read('results/bullseye.json');
+  const percent = (value) => t('{n}%', { n: number(Math.round(100 * value)) });
+  const seconds = (value) => t('{n} s', { n: number(value, 1) });
+  const [red, green] = scores(table);
+  return {
+    legend: 'Training, in rounds of lessons',
+    stages: stages.map(({ generation, courses }) => ({
+      name: number(generation),
+      small: t('{n}% finished', { n: number(Math.round(100 * courses.random.finished)) }),
+      score: percent(courses.random.finished),
+      text: t('of the random courses finished, out of {n} it had never seen. On average: {s} seconds, penalties included.', { n: runs, s: number(courses.random.total, 1) }),
+      left: {
+        title: 'What its eyes tell it',
+        text: t('Each number is how many times the CNN gave this answer, in pictures taken along the way by the last stage.'),
+        axes: [t('In the picture'), t('Its answer')],
+        legend: [{ kinds: ['right'], from: t('Right answers: few'), to: t('all') }, { kinds: ['wrong'], from: t('Mistakes: few'), to: t('all') }],
+        columns: ['Red', 'Green', 'Nothing'].map((name) => t(name)),
+        rows: ['Red target', 'Green target', 'No target'].map((name, row) => ({
+          name: t(name),
+          cells: table[row].map((times, given) => ({ text: number(times), share: strength(times, sum(table[row])), kind: times ? (row === given ? 'right' : 'wrong') : 'none' })),
+        })),
+        note: t('It finds {red}% of the red targets and {green}% of the green ones. When it says red, it is right {n}% of the time.', { red: number(red.recall, 1), green: number(green.recall, 1), n: number(red.precision, 1) }),
+        size: 'words',
+      },
+      right: {
+        title: 'Course by course',
+        text: t('Its time on average, penalties included, next to a programmed player that knows the course and sees everything. That one is not an AI. After 80 seconds, a run stops, and what is left counts as very slow.'),
+        columns: [t('Course'), t('Its time'), t('Programmed'), t('Finished'), t('Reds hit')],
+        rows: Object.entries(places).map(([key, name]) => [t(name), seconds(courses[key].total), seconds(player[key].total), percent(courses[key].finished), percent(courses[key].found)]),
+      },
+    })),
+  };
+}
+
 // Several tasks at several stages of the training, with the % done of each: Mover and Parkour.
 const tasks = ({ file, list, stage, done, names, main, title, axes, about, kind, unit }) => async (data, { t, number }) => {
   const timeline = list(await data.read(file));
@@ -433,16 +462,52 @@ const tasks = ({ file, list, stage, done, names, main, title, axes, about, kind,
   };
 };
 
+// Every network against every other, at each stage. points[a][b]: what a took from b, half a point for a draw. The last player
+// only counts the pieces.
+async function chess({ read }, { t, number }) {
+  const { stages, duel: games, points, players } = await read('results/chess.json');
+  const share = (a, b) => (100 * points[a][b]) / games;
+  const percent = (value) => t('{n}%', { n: Math.round(value) });
+  return {
+    legend: 'Training, in games',
+    stages: stages.map((played) => {
+      const five = players.flatMap((player, n) => (player.games === played ? [{ ...player, n, name: t(NETWORKS[player.kind].name) }] : []));
+      const ranked = [...five].sort((a, b) => b.elo - a.elo);
+      return {
+        name: number(played),
+        score: number(ranked[0].elo),
+        text: t('the rating of {name}, the best of the five at this stage.', { name: ranked[0].name }),
+        left: {
+          title: 'One against the other',
+          text: t('The % of points the row takes from the column, over {n} games. A draw is half a point.', { n: games }),
+          axes: [t('Network'), t('Opponent')],
+          columns: five.map(({ name }) => name),
+          rows: five.map((a) => ({ name: a.name, cells: five.map((b) => (a === b ? empty : duel(percent(share(a.n, b.n)), share(a.n, b.n)))) })),
+          legend: versus(t('Always loses'), t('Always wins')),
+          size: 'list',
+        },
+        right: {
+          title: 'The ranking',
+          text: t('The rating works as in chess clubs (Elo): with 400 points more, a player takes ten points for each one it loses. It comes from the games of all the networks, at all their stages.'),
+          columns: [t('Network'), t('Rating'), t('Against the piece counter')],
+          rows: ranked.map(({ name, elo, n }) => [name, number(elo), percent(share(n, players.length))]),
+          note: t('The piece counter is a program that learns nothing: it only adds up what is left on the board, 1 for a pawn and up to 9 for a queen. I set its rating at 1,000.'),
+        },
+      };
+    }),
+  };
+}
+
 export const boards = {
   digits: confusion('digits'),
   rocket: confusion('rocket'),
   hoot: confusion('hoot'),
-  snake, pong, racer, walker, flappy, maze, chase,
+  snake, pong, racer, walker, flappy, maze, chase, bullseye, chess,
   mover: tasks({
-    file: 'timelines/mover.json', list: ({ timeline }) => timeline, stage: 'rooms', done: 'won',
+    file: 'timelines/mover.json', list: (timeline) => timeline, stage: 'generations', done: 'won',
     names: ['Wall', 'Low step', 'Gap', 'Stairs', 'Ledge', 'Shelf', 'Tower'],
     main: 'of the rooms solved at the end of the training, on average over its {n} kinds of rooms.',
-    title: 'Rooms solved', axes: ['Kind of room', 'Training, in rooms'], about: 'The % of rooms where it presses the button. The rooms of the test are new to it.',
+    title: 'Rooms solved', axes: ['Kind of room', 'Training, in generations'], about: 'The % of rooms where it presses the button. The rooms of the test are new to it.',
     kind: 'Room', unit: 'The first stage where it solves half of the rooms, then 9 in 10. A dash: not yet.',
   }),
   parkour: tasks({

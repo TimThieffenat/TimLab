@@ -1,11 +1,11 @@
 ---
-// One big game, played by the visitor or by the AI. The visitor chooses its network: how many neurons, and how long it trained.
+// One big game, played by the visitor or by the AI. The visitor chooses its network: how far it sees, and how long it trained.
 // networks.js explains the files in src/data/timelines/snake that it chooses from.
 import Choice from '../Choice.astro';
 import More from '../More.astro';
 import '../controls.css';
 import { labels } from './labels.js';
-import { BOARDS, CHOICES, describe, optionsOf, TRAINED_ON } from './networks.js';
+import { BOARDS, NETWORKS, TRAINED_ON, visionOf } from './networks.js';
 import { language } from '../../language.js';
 import Victory from '../Victory.astro';
 
@@ -13,10 +13,10 @@ const { t, number } = language(Astro);
 
 type Timeline = { games: number; score: number; full: number }[]; // full: percentage of boards filled
 const files = import.meta.glob<Timeline>('../../data/timelines/snake/*-*.json', { eager: true, import: 'default' });
-const networks = Object.keys(files).map(describe).filter((network) => network !== undefined);
+const timelineOf = (network: string) => files[`../../data/timelines/snake/${network}.json`];
 // The AI that fills the most boards is the one shown first.
-const chosen = networks.reduce((a, b) => (files[b.path].at(-1)!.full > files[a.path].at(-1)!.full ? b : a));
-const last = files[chosen.path].at(-1)!;
+const chosen = NETWORKS.reduce((a, b) => (timelineOf(b).at(-1)!.full > timelineOf(a).at(-1)!.full ? b : a));
+const last = timelineOf(chosen).at(-1)!;
 ---
 <section class="snake" aria-labelledby="snake-title">
   <h2 id="snake-title" class="hidden">{t('Play Snake, or watch the AI you choose')}</h2>
@@ -61,21 +61,16 @@ const last = files[chosen.path].at(-1)!;
     <div class="group">
       <h3>{t('The AI')}</h3>
       <div class="knobs">
-        {CHOICES.map(({ name, legend, say }) => {
-          const options = optionsOf(networks, name);
-          // Nothing to choose from: the control only appears once there are networks for it.
-          return (
-            <Choice as={name === 'layers' ? undefined : 'steps'} legend={t(legend)} class="networks" hidden={options.length < 2}>
-              {options.map((value) => (
-                <label><input type="radio" name={name} value={value} checked={value === chosen[name]} /><span>{say(value, t)}</span></label>
-              ))}
-            </Choice>
-          );
-        })}
+        <Choice as="steps" legend={t('Vision')} class="networks">
+          {NETWORKS.map((network) => {
+            const cells = visionOf(network);
+            return <label><input type="radio" name="network" value={network} checked={network === chosen} /><span>{cells ? t(cells === 1 ? '1 cell' : '{n} cells', { n: cells }) : t('All')}</span></label>;
+          })}
+        </Choice>
         <Choice as="steps" legend={t('Training, in generations')} class="stages first">
-          {files[chosen.path].map(({ games }, i) => (
+          {timelineOf(chosen).map(({ games }, i) => (
             <label>
-              <input type="radio" name="stage" value={i} checked={i === files[chosen.path].length - 1} />
+              <input type="radio" name="stage" value={i} checked={i === timelineOf(chosen).length - 1} />
               <span>{number(games)}</span>
             </label>
           ))}
@@ -88,21 +83,24 @@ const last = files[chosen.path].at(-1)!;
 </section>
 
 <script>
+  import { calm } from '../../calm.js';
   import { gameSounds } from '../../sounds.js';
   import { number, t } from '../../translate.js';
   import { showMarks } from '../marks.js';
   import { createNetworkView } from '../network.js';
   import { bestAction } from '../neurotrain.js';
+  import { createPause } from '../page.js';
+  import { color, watchVisible } from '../scene.js';
+  import { save } from '../scores.js';
   import { createVictory } from '../victory.js';
   import { Snake } from './game.js';
   import { labels } from './labels.js';
   import { marks } from './marks.js';
-  import { CHOICES, closest, describe } from './networks.js';
+  import { visionOf } from './networks.js';
   import { createSnakeView } from './view.js';
 
   type Snapshot = { games: number; score: number; full: number; model: any };
   const files = import.meta.glob<Snapshot[]>('../../data/timelines/snake/*-*.json', { import: 'default' });
-  const networks = Object.keys(files).map(describe).filter((network) => network !== undefined);
 
   const STEP_MS = 110;
   const YOUR_STEP_MS = 170; // slower for a human
@@ -115,10 +113,11 @@ const last = files[chosen.path].at(-1)!;
   const section = document.querySelector<HTMLElement>('.snake')!;
   const find = <T extends Element>(selector: string) => section.querySelector<T>(selector)!;
   const board = find<HTMLCanvasElement>('.board');
-  const pause = find<HTMLButtonElement>('[data-pause]');
+  const pause = createPause(find('[data-pause]'));
   const turnButton = find<HTMLButtonElement>('[data-turn]');
   const picked = (name: string) => find<HTMLInputElement>(`[name=${name}]:checked`).value;
-  const sun = getComputedStyle(document.documentElement).getPropertyValue('--sun').trim();
+  const sun = color('--sun');
+  const visible = watchVisible([section]);
 
   const sounds = gameSounds(section);
   const victory = createVictory(section);
@@ -133,8 +132,6 @@ const last = files[chosen.path].at(-1)!;
   let seenGame = game; // as the network saw it last
   let tail: number[] | null = null; // the cell left at the last move, null if the snake grew
   let food = game.food; // before the last move
-  let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let visible = false;
   let waiting = 0; // time not yet played, in ms
   let moves = 0;
   let ended = 0; // time since the end of the game, in ms
@@ -163,7 +160,7 @@ const last = files[chosen.path].at(-1)!;
   }
 
   function newGame() {
-    game = new Snake(undefined, { size, vision: Number(network.vision) });
+    game = new Snake(undefined, { size, vision: visionOf(network) });
     tail = game.body.at(-1)!;
     food = game.food;
     waiting = ended = moves = 0;
@@ -187,11 +184,18 @@ const last = files[chosen.path].at(-1)!;
   function steer(direction: number) {
     if (victory.open) return;
     if (game.done) newGame();
-    if (paused) setPaused(false);
+    if (pause.on) pause.on = false;
     started = true;
     if (turns.length < 2) turns.push(direction);
     tell();
   }
+
+  // The name of the AI that plays, for the best scores.
+  const who = () => {
+    const n = timeline[Number(picked('stage'))].games;
+    const vision = visionOf(network);
+    return vision ? ['AI, {n} generations, vision {vision}', { n, vision }] : ['AI, {n} generations, sees the whole board', { n }];
+  };
 
   function step() {
     const last = game.body.at(-1)!;
@@ -203,6 +207,7 @@ const last = files[chosen.path].at(-1)!;
     const action = yours ? yourAction() : choice;
     game.step(action);
     moves++;
+    if (game.done) save(`snake ${size}`, { score: game.score, less: moves, ai: yours ? undefined : who() });
     if (game.done) sounds[game.food ? 'crash' : 'won']();
     else if (game.body.length > length) sounds.gain(game.score - 1);
     else if (yours && action) sounds.turn();
@@ -240,20 +245,16 @@ const last = files[chosen.path].at(-1)!;
     if (yours) board.focus({ preventScroll: true });
   }
 
-  let network = closest(networks, Object.fromEntries(CHOICES.map(({ name }) => [name, picked(name)])));
+  let network = picked('network');
 
-  // Files are only downloaded when their network is chosen. changed is the choice the visitor has just made: if no
-  // network has all the choices, the others move to the closest one.
-  async function showNetwork(changed?: string) {
-    const wanted = closest(networks, Object.fromEntries(CHOICES.map(({ name }) => [name, picked(name)])), changed);
-    network = wanted;
-    for (const { name } of CHOICES) find<HTMLInputElement>(`[name=${name}][value="${wanted[name]}"]`).checked = true;
-    const loaded = await files[wanted.path]();
+  // A file is only downloaded when its network is chosen.
+  async function showNetwork(changed = false) {
+    const wanted = network = picked('network');
+    const loaded = await files[`../../data/timelines/snake/${wanted}.json`]();
     if (network !== wanted) return; // another one was chosen meanwhile
     timeline = loaded;
-    section.querySelectorAll('.stages span').forEach((label, i) => (label.textContent = number(timeline[i].games)));
     view ??= createNetworkView(find<HTMLCanvasElement>('.network'), model(), labels);
-    showStage(changed === 'vision');
+    showStage(changed);
   }
 
   let lastFrame = 0;
@@ -261,10 +262,10 @@ const last = files[chosen.path].at(-1)!;
     requestAnimationFrame(frame);
     const elapsed = Math.min(now - lastFrame, 250); // coming back to the tab must not fast-forward
     lastFrame = now;
-    if (!visible || !timeline.length) return;
+    if (!visible.size || !timeline.length) return;
     const stepMs = yours ? YOUR_STEP_MS : STEP_MS / Number(picked('speed'));
-    if (!yours && !paused && game.done && !victory.open && (ended += elapsed) > PAUSE_AFTER_END) newGame();
-    else if (!paused && !game.done && (!yours || started)) {
+    if (!yours && !pause.on && game.done && !victory.open && (ended += elapsed) > PAUSE_AFTER_END) newGame();
+    else if (!pause.on && !game.done && (!yours || started)) {
       // At high speed there are several moves per picture: only the last one is shown.
       const begin = performance.now();
       let show: (() => void) | undefined;
@@ -280,12 +281,6 @@ const last = files[chosen.path].at(-1)!;
     drawBoard?.({ game, tail, food, progress: game.done ? 1 : Math.min(1, waiting / stepMs), vision: game.vision });
   }
 
-  function setPaused(value: boolean) {
-    paused = value;
-    pause.textContent = paused ? t('Play') : t('Pause');
-  }
-  pause.addEventListener('click', () => setPaused(!paused));
-
   turnButton.addEventListener('click', () => {
     yours = !yours;
     turnButton.textContent = yours ? t('Let the AI play') : t('Play yourself');
@@ -294,7 +289,6 @@ const last = files[chosen.path].at(-1)!;
     if (yours) {
       board.focus({ preventScroll: true });
       // The arrow keys no longer scroll the page: the whole board has to be in sight.
-      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
       board.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
     }
     if (timeline.length) newGame();
@@ -302,7 +296,7 @@ const last = files[chosen.path].at(-1)!;
   addEventListener('keydown', (event) => {
     const direction = KEYS[event.key.length === 1 ? event.key.toLowerCase() : event.key];
     const busy = (event.target as Element).matches?.('input') || event.ctrlKey || event.metaKey || event.altKey;
-    if (!yours || !visible || !timeline.length || direction === undefined || busy) return;
+    if (!yours || !visible.size || !timeline.length || direction === undefined || busy) return;
     event.preventDefault(); // no scrolling
     if (!event.repeat) steer(direction);
   });
@@ -327,11 +321,7 @@ const last = files[chosen.path].at(-1)!;
     if (yours) board.focus({ preventScroll: true });
   });
   find('.stages').addEventListener('change', () => timeline.length && showStage());
-  section.querySelectorAll('.networks').forEach((choice) => {
-    choice.addEventListener('change', (event) => showNetwork((event.target as HTMLInputElement).name));
-  });
-  new IntersectionObserver(([entry]) => (visible = entry.isIntersecting)).observe(section);
-  setPaused(paused);
+  find('.networks').addEventListener('change', () => showNetwork(true));
   showNetwork();
   requestAnimationFrame(frame);
 </script>
@@ -342,7 +332,6 @@ const last = files[chosen.path].at(-1)!;
     background: var(--ink);
     color: var(--mist);
   }
-  .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .snake :focus-visible { outline-color: var(--mist); }
   .live {
     --side: min(max(26rem, 100vh - 15rem), 57vw); /* the whole board shows under the title */
@@ -367,7 +356,6 @@ const last = files[chosen.path].at(-1)!;
     padding-top: var(--space-m);
     border-top: 1px solid var(--steel);
   }
-  .networks[hidden] { display: none; }
   .run { display: flex; flex-wrap: wrap; gap: 0.4rem; }
   .average :global(strong) { color: var(--sun); }
   .snake .button { min-height: 44px; text-align: left; background: var(--night); }

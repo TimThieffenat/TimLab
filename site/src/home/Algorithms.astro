@@ -17,7 +17,7 @@ const parts = [
     title: 'Other kinds of networks',
     short: 'Other networks', // in the bar
     gauge: 5,
-    intro: 'Some data has a shape: a picture, or a signal over time.',
+    intro: 'Some data has a shape: a picture, a signal over time, or a list of things that go together.',
     items: [
       {
         name: 'Convolutional network', scene: 'convolution',
@@ -28,6 +28,11 @@ const parts = [
         name: 'Recurrent network (GRU)', scene: 'memory',
         text: 'Made for signals. It reads the signal, in front, one step at a time and carries a memory along, at the back. Gates between the two choose what goes in: here only strong signals open them, and the memory keeps the last one until the next.',
         label: 'A signal is read step by step. A gate opens for strong values only, and a row of bars above keeps the last one.',
+      },
+      {
+        name: 'Self-attention', scene: 'attention',
+        text: 'Made for lists: the words of a sentence, or the pieces on a chessboard. Each item, in front, looks at all the others at once and listens most to those that matter to it. Here, each one listens to its own color, and its answer, at the back, is close to their average. A real network learns what to look for.',
+        label: 'A row of bars in two colors. One after another, each bar gets thick beams from the bars of its own color and thin ones from the others, and an answer grows at the end of the beams.',
       },
     ],
   },
@@ -62,7 +67,7 @@ const parts = [
     items: [
       {
         name: 'Q-learning', scene: 'backward',
-        text: 'A table holds one number for each square and each direction: how good it is to go that way. The only reward is at the exit, in white. At each game, what is known travels a little farther back, until the start knows the way. This is a real training from Maze, one of the games. In Pong and Racer, a network takes the place of the table: that is deep Q-learning.',
+        text: 'A table holds one number for each square and each direction: how good it is to go that way. The only reward is at the exit, in white. At each game, what is known travels a little farther back, until the start knows the way. This is a real training from Maze, one of the games.',
         label: 'Light spreads over the squares of a maze, from the exit back to the start, a little farther at each game.',
       },
     ],

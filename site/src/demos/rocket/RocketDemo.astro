@@ -80,8 +80,9 @@ const { t, number } = language(Astro);
   import { gameSounds } from '../../sounds.js';
   import { number, t } from '../../translate.js';
   import { runClock } from '../clock.js';
-  import { turnOff, write } from '../page.js';
+  import { elsewhere, press, turnOff, write } from '../page.js';
   import { watchVisible } from '../scene.js';
+  import { adopt, record, save } from '../scores.js';
   import { createVictory } from '../victory.js';
   import { createCockpit } from './cockpit.js';
   import { createEar, SURE } from './ear.js';
@@ -113,8 +114,7 @@ const { t, number } = language(Astro);
   let soundAt = 0; // when the microphone last gave any sound at all
   let best = { share: 0, at: 0 }; // the last word it thought of
   let endedAt = 0;
-  let record = 0; // in game height
-  try { record = Number(localStorage.getItem('rocket-record')); } catch { /* a browser that keeps nothing: the record lasts as long as the page */ }
+  adopt('rocket', altitude);
   let zone = '';
   let talked = 0; // until when Hoot answers the last order
 
@@ -146,18 +146,14 @@ const { t, number } = language(Astro);
 
   const NEWS: Record<string, string> = { plane: 'Planes ahead.', space: 'The air ends here. The sky is black.', satellite: 'Satellites ahead. Orbit is close.' };
   const WRECKS: Record<string, string> = { parachute: 'You hit a parachute!', plane: 'You hit a plane!', satellite: 'You hit a satellite!' };
-  const high = (height = game.height) => { const km = altitude(height); return number(km, km < 10 ? 1 : 0); };
+  const high = (km = altitude(game.height)) => number(km, km < 10 ? 1 : 0);
 
   // The end of a flight, won or lost. The button, the space bar and the word “go” all start the next one.
   function showEnd(title: string) {
-    const better = game.height > record;
-    if (better) {
-      record = game.height;
-      try { localStorage.setItem('rocket-record', String(record)); } catch { /* same */ }
-    }
+    const better = save('rocket', { score: altitude(game.height) });
     victory.show({
       title,
-      facts: [[t('Altitude'), `${high()} km`], [t('Record'), `${high(record)} km`]],
+      facts: [[t('Altitude'), `${high()} km`], [t('Record'), `${high(record('rocket'))} km`]],
       note: `${better ? `${t('New record!')} ` : ''}${t('Say “go” to try again.')}`,
       button: t('Play again'),
       next: () => {
@@ -241,7 +237,7 @@ const { t, number } = language(Astro);
     mic = ear = null;
     find('[data-check]').hidden = true;
     find('[data-example]').hidden = false;
-    button.setAttribute('aria-pressed', 'false');
+    press(button, false);
     write(button, t('Turn on the microphone'));
   }
 
@@ -283,7 +279,7 @@ const { t, number } = language(Astro);
       forgetOrders();
       find('[data-example]').hidden = true;
       ear = createEar(stages[stage].model, mic.rate);
-      button.setAttribute('aria-pressed', 'true');
+      press(button, true);
       write(button, t('Turn off the microphone'));
       write(find('[data-last]'), t('Last word heard: none yet.'));
       find('[data-check]').hidden = false;
@@ -319,7 +315,7 @@ const { t, number } = language(Astro);
   const KEYS: Record<string, string> = { Space: 'go', ArrowUp: 'go', KeyW: 'go', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
   addEventListener('keydown', (event) => {
     const word = KEYS[event.code];
-    if (!word || !view || !visible.has(canvas) || event.ctrlKey || event.metaKey || event.altKey || (event.target as Element).closest('select, input, a, button')) return;
+    if (!word || !view || !visible.has(canvas) || elsewhere(event)) return;
     event.preventDefault();
     if (!event.repeat) say(word);
   });

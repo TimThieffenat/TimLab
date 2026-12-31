@@ -41,7 +41,7 @@ test('predict computes Linear then relu, and rejects an unknown layer', () => {
 });
 
 test('each checkpoint plays on the website at the level measured in training', () => {
-  for (const { games, score, model } of read('../src/data/timelines/snake/0-32.json')) {
+  for (const { games, score, model } of read('../src/data/timelines/snake/0-0.json')) {
     let total = 0;
     for (let i = 0; i < 40; i++) {
       const game = new Snake();

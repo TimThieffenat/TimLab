@@ -18,6 +18,7 @@ const WHEEL = 0.34; // how much of its way the wheel turns per step
 const GRASS = 0.7; // share of the speed kept at each step on the grass
 const RESPITE = 30; // steps a forgiving run allows on the grass
 const PATIENCE = 120; // steps allowed without reaching a new tile
+const SURE = 1; // the AI only turns the wheel when its answer goes past this, on one side or the other
 const SHORTCUT = 6; // tiles reached at once by cutting across the grass, at most
 // The AI sees inside an oval around the car, longer toward the front.
 const FRONT = 4;
@@ -25,7 +26,6 @@ const BACK = 0.7;
 const SIDE = 1.2;
 // Possible numbers of rays, with the cosine and sine of the angle between two of them.
 const RAYS = {
-  8: [0.7071067811865476, 0.7071067811865475],
   12: [0.8660254037844387, 0.4999999999999999],
   20: [0.9510565162951535, 0.3090169943749474],
   32: [0.9807852804032304, 0.1950903220161282],
@@ -43,11 +43,12 @@ export function oval(rays) {
   });
 }
 
-// The rays that an AI gets. With more than 8, it drives as well or better without the one right behind it, its slide and
-// its wheel (workshop/games/racer.py).
-export const eyes = (rays) => (rays > 8 ? oval(rays).slice(1) : oval(rays));
-// The number of rays of a network, from its number of inputs.
-export const raysOf = ({ layers: [{ in_features: inputs }] }) => (inputs === 11 ? 8 : inputs);
+// The rays that an AI gets: it drives as well or better without the one right behind it (workshop/games/racer.py).
+export const eyes = (rays) => oval(rays).slice(1);
+// The number of rays of a network: one input for each of its eyes, and one for the speed.
+export const raysOf = ({ layers: [{ in_features: inputs }] }) => inputs;
+// The action of a network that answers with a wheel, from left to right, and a pedal: accelerate above zero, brake below.
+export const choose = ([wheel, pedal]) => (wheel > SURE ? 2 : wheel < -SURE ? 1 : 0) + (pedal > 0 ? 0 : 3);
 
 const minus = (a, b) => [a[0] - b[0], a[1] - b[1]];
 const key = (x, y) => y * SIZE + x;
@@ -178,10 +179,9 @@ export class Racer {
     return this.oval.map((end) => this.look(end));
   }
 
-  // The edge of the road along each ray, then the speed and, with 8 rays, the slide and the wheel.
+  // The edge of the road along each ray, then the speed.
   observe() {
-    const seen = [...this.sight(), (this.speed * DRAG) / ACCELERATION];
-    return this.oval.length > 8 ? seen : [...seen, (this.slide * DRAG) / ACCELERATION, this.wheel];
+    return [...this.sight(), (this.speed * DRAG) / ACCELERATION];
   }
 
   // action: 0 straight on, 1 left, 2 right while accelerating; 3, 4, 5 the same while braking.

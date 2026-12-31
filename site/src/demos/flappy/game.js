@@ -1,7 +1,7 @@
 // Flappy rules, for a whole flock at once: exact copy of workshop/games/flappy.py. Change one and you must change the other.
 
 export const HEIGHT = 10; // from the ground to the ceiling, which stops birds without hurting them
-export const BIRD = 0.3; // half the size of a bird, a square for the rules
+const BIRD = 0.3; // half the size of a bird, a square for the rules
 export const GATE = 0.6; // half the width of a gate
 export const SPACING = 4.5; // between two gates
 const FIRST = 8; // where the first gate stands

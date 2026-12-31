@@ -4,7 +4,7 @@
 //   const loop = new Loop(boxes, s);     boxes: a function that gives those of everyone else, in the room
 //   loop.step(actions);                  as for Highway
 //   onRoad(x, s)                         [x, z, heading x, heading z] in the room
-import { Highway, LONG } from '../highway/game.js';
+import { Highway } from '../highway/game.js';
 import { SIDE } from './game.js';
 
 export const TILE = 0.7; // meters: half of the real speed looks fast enough here
@@ -15,7 +15,7 @@ const CORNER = (4 * STRAIGHT - AROUND * TILE) / (8 - 2 * Math.PI); // radius tha
 const FLAT = STRAIGHT - 2 * CORNER;
 const QUARTER = (AROUND * TILE) / 4;
 const BEHIND = 10;
-const { abs, atan2, floor, hypot, sin, cos, PI } = Math;
+const { abs, atan2, floor, hypot, sin, cos } = Math;
 const turned = ([x, z], times) => (times ? turned([-z, x], times - 1) : [x, z]); // a quarter at a time, around the middle of the room
 
 // The room turns four times around the same quarter of road: a straight line, then a corner.

@@ -9,7 +9,7 @@ from numba import njit
 
 from games.blocks import advance, aim
 from games.chase import (
-    CUBES, FIXED, FLIPPED, INPUTS, MIRRORED, OUTPUTS, ROOMS, SHAPES, SIDE, WAIT, SIGHT, TURNED, caught, observe, random_room, room, shove, start, swing, think, tire, weigh,
+    CUBES, FIXED, FLIPPED, HANDS, HIDDEN, INPUTS, MIRRORED, OUTPUTS, ROOMS, SIDE, WAIT, TURNED, caught, observe, random_room, room, shove, start, swing, think, tire, weigh,
 )  # fmt: skip
 from train_chase import genome_of, whole
 
@@ -117,17 +117,15 @@ class ChaseTest(unittest.TestCase):
             self.assertFalse(caught(rows))
 
     def test_an_earlier_network_starts_unchanged(self):
-        """In a mirror, a cat sees left as right and pushes the other way, and the new inputs change nothing yet."""
-        rng = np.random.default_rng(0)
-        for shape in SHAPES:
-            sizes = [SIGHT + 1, *[size for size in shape if size], OUTPUTS]
-            net = whole(genome_of(rng.normal(0, 0.3, size=sum((a + 1) * b for a, b in zip(sizes, sizes[1:])))), shape)[0]
-            seen, out = rng.normal(size=INPUTS), np.zeros((3, OUTPUTS))
-            think(net, seen, out[0])
-            think(net, seen[MIRRORED] * FLIPPED, out[1])
-            think(net, np.r_[seen[:SIGHT], rng.normal(size=4)], out[2])
-            np.testing.assert_allclose(out[1], out[0] * TURNED, atol=1e-12)
-            np.testing.assert_allclose(out[2], out[0], atol=1e-12)
+        """The same weights, without the order to drop a block. In a mirror, a cat sees left as right and pushes the other way."""
+        net = whole(np.random.default_rng(0).normal(0, 0.3, size=(INPUTS + 1) * HIDDEN // 2 + (HIDDEN // 2 + 1) * OUTPUTS))[0]
+        cut = (INPUTS + 1) * HIDDEN
+        mover = np.concatenate([np.insert(net[:cut].reshape(HIDDEN, INPUTS + 1), HANDS, 9, 1).ravel(), net[cut:]])
+        np.testing.assert_allclose(whole(genome_of(mover))[0], net)
+        seen, out = np.random.default_rng(1).normal(size=INPUTS), np.zeros((2, OUTPUTS))
+        think(net, seen, out[0])
+        think(net, seen[MIRRORED] * FLIPPED, out[1])
+        np.testing.assert_allclose(out[1], out[0] * TURNED, atol=1e-12)
 
 
 if __name__ == "__main__":

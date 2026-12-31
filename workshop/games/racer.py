@@ -21,6 +21,7 @@ WHEEL = 0.34  # how much of its way the wheel turns per step
 GRASS = 0.7  # share of the speed kept at each step on the grass
 RESPITE = 30  # steps a forgiving run allows on the grass
 PATIENCE = 120  # steps allowed without reaching a new tile
+SURE = 1  # the AI only turns the wheel when its answer goes past this, on one side or the other
 SHORTCUT = 6  # tiles reached at once by cutting across the grass, at most
 # The AI sees inside an oval around the car, longer toward the front.
 FRONT = 4.0
@@ -28,20 +29,19 @@ BACK = 0.7
 SIDE = 1.2
 # Possible numbers of rays, with the cosine and sine of the angle between two of them.
 RAYS = {
-    8: (0.7071067811865476, 0.7071067811865475),
     12: (0.8660254037844387, 0.4999999999999999),
     20: (0.9510565162951535, 0.3090169943749474),
     32: (0.9807852804032304, 0.1950903220161282),
 }
-CHECKPOINTS = [0, 100, 150, 200, 300, 500, 1000]  # runs driven
-# Settings of train.py that suit this game.
-TRAINING = {"gamma": 0.95, "exploration": 200, "memory": 200_000, "hold": 3}
+CHECKPOINTS = [0, 10, 20, 30, 40, 60, 100, 150]  # generations
+TRAINING = {"neurons": "0"}  # no hidden layer: what the AI sees goes straight to the wheel and to the pedal
+EVOLUTION = {"pairs": 32, "games": 16, "spread": 0.3, "rate": 0.08, "blank": True}  # settings of evolve.py
 # The networks of the website: neurons and options of Game.
-NETWORKS = [("8", {"rays": 8}), ("16", {"rays": 12}), ("32", {"rays": 20}), ("32x32", {"rays": 32})]
-# The rivals on the website, slowest first: folder in models/racer and games played. The first one leaves the road.
+NETWORKS = [("0", {"rays": 12}), ("0", {"rays": 20}), ("0", {"rays": 32})]
+# The rivals on the website, slowest first: folder in models/racer and generations.
 RIVALS = [
-    ("20-32", 150), ("12-16", 300), ("20-32", 200), ("8-8", 1000), ("32-32x32", 300),
-    ("12-16", 500), ("20-32", 300), ("20-32", 1000), ("12-16", 1000), ("32-32x32", 1000),
+    ("12-0", 10), ("20-0", 20), ("12-0", 40), ("12-0", 30), ("12-0", 60),
+    ("20-0", 60), ("32-0", 60), ("12-0", 150), ("32-0", 150), ("20-0", 150),
 ]  # fmt: skip
 
 
@@ -122,6 +122,7 @@ class Game:
     size = SIZE
     step_ms = 50
     actions = 6
+    outputs = 2  # the wheel, from left to right, and the pedal: accelerate above zero, brake below
 
     def __init__(self, rng, track=None, forgiving=False, rays=20):
         """rng() returns a number in [0, 1). Pass a track to drive it again.
@@ -129,8 +130,7 @@ class Game:
         Leaving the road ends the run at once, unless forgiving: then the grass slows the car, and the run only ends if it
         stays there too long. rays is one of RAYS: how many lines leave the car.
         """
-        # With more than 8 rays, an AI drives as well or better without the one right behind it, its slide and its wheel.
-        self.oval = oval(rays)[1:] if rays > 8 else oval(rays)
+        self.oval = oval(rays)[1:]  # an AI drives as well or better without the one right behind it
         self.track = track or Track(rng)
         self.forgiving = forgiving
         self.reached = 0  # tiles passed
@@ -170,9 +170,8 @@ class Game:
         return [self._look(end) for end in self.oval]
 
     def observe(self):
-        """What the AI sees: the edge of the road along each ray, then its speed and, with 8 rays, its slide and its wheel."""
-        seen = [*self.sight(), self.speed * DRAG / ACCELERATION]
-        return seen if len(self.oval) > 8 else [*seen, self.slide * DRAG / ACCELERATION, self.wheel]
+        """What the AI sees: the edge of the road along each ray, then its speed."""
+        return [*self.sight(), self.speed * DRAG / ACCELERATION]
 
     def step(self, action):
         """action: 0 straight on, 1 left, 2 right while accelerating; 3, 4, 5 the same while braking.
@@ -215,6 +214,12 @@ class Game:
         self.waiting = 0
         self.finished = self.done = self.reached == self.track.length
         return 1.0
+
+    @staticmethod
+    def choose(answers):
+        """The action of a network that answers with a wheel and a pedal."""
+        wheel, pedal = answers
+        return (2 if wheel > SURE else 1 if wheel < -SURE else 0) + (0 if pedal > 0 else 3)
 
     def action_for_keys(self, held, player=0):
         """Up accelerates, down brakes, left and right steer."""

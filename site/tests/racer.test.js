@@ -77,7 +77,7 @@ test('cutting a bend across the grass still counts', () => {
 });
 
 test('every input of the networks has its own name', () => {
-  for (const rays of [8, 12, 20, 32]) {
+  for (const rays of [12, 20, 32]) {
     const { inputs } = labels(rays);
     assert.equal(inputs.length, new Racer(Math.random, undefined, false, rays).observe().length);
     assert.ok(inputs.every(Boolean));

@@ -1,0 +1,25 @@
+@import './controls.css';
+
+/* Layout shared by Walker and Parkour, where one watches: the track and its settings on the left, the network on the right. */
+.watch {
+  display: grid;
+  grid-template: 'track side' auto 'setup side' 1fr / minmax(0, 3fr) minmax(22rem, 2fr);
+  gap: 1rem clamp(1rem, 2.5vw, 2.5rem);
+  padding: clamp(1rem, 2.5vw, 2rem) var(--inside) clamp(1.5rem, 3vw, 2.5rem);
+  background: var(--ink);
+  color: var(--mist);
+}
+.watch :focus-visible { outline-color: var(--mist); }
+.watch .track { grid-area: track; min-width: 0; }
+.watch .field { display: block; width: 100%; height: clamp(24rem, 100vh - 15rem, 46rem); }
+.watch .field[hidden] { display: none; }
+.watch .network { display: block; flex: 1 0 20rem; width: 100%; min-height: 20rem; margin-block: 0.75rem; }
+.watch .reading { text-align: center; }
+.watch .setup { grid-area: setup; }
+.watch .run { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.watch .run .button { min-width: 6.75rem; min-height: 44px; text-align: left; background: var(--night); }
+/* One column: the settings come right under the track, and the network after them. */
+@media (max-width: 48rem) {
+  .watch { display: flex; flex-direction: column; }
+  .watch .setup { order: 1; }
+}

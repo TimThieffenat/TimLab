@@ -5,7 +5,7 @@ import { CylinderGeometry, Group, Mesh, Vector3 } from 'three';
 import { calm } from '../../calm.js';
 import { plant } from '../parts.js';
 import { color, createStage, fill, haze, lettering, overlays, paint } from '../scene.js';
-import { mountains, stars, sunset } from '../sky.js';
+import { mountains } from '../sky.js';
 import { blades, breeze, feet, foliage, lawn, leaf, pine, tuft } from '../trees.js';
 import { createForest } from './forest3d.js';
 import { createOwl } from './owl.js';
@@ -33,15 +33,13 @@ const GROVE = [9, 8, 7, 6].flatMap((count, row) => Array.from({ length: count },
 
 // treesOf(animal): its trees in XGBoost, for setCount('boost'). null without 3D support. label(tree) is what is written above a tree: { text, good }, or nothing.
 export function createHootView(canvas, trees, label, treesOf) {
-  const stage = createStage(FIELD, 2048, { bloom: 0.4, daylight: 0.8, vignette: 0.3, dusk: 1 });
+  const stage = createStage(FIELD, 2048, { bloom: 0.4, daylight: 0.8, vignette: 0.3, air: { sun: [0.75, 0.12, -1], haze: 0.5, clouds: 0, meters: 70, power: 0.7 } });
   if (!stage) return null;
   const { scene, sun, look, render } = stage;
   const [night, bright, mist] = ['--night', '--sun', '--mist'].map(color);
   const world = new Group();
   world.position.y = -EYE;
   scene.add(world);
-  scene.fog = haze(40, 120);
-  sun.intensity *= 1.5;
   fill(scene, 0.8, [FIELD, 6, 26], [FIELD / 2, 0, FIELD / 2]);
 
   world.add(lawn(110, 96, 3).translateX(FIELD / 2).translateZ(-12)); // up to the mountains
@@ -51,9 +49,7 @@ export function createHootView(canvas, trees, label, treesOf) {
   world.add(
     feet(woods.map(({ x, z, size }) => [x, z, size])),
     mountains({ period: 60, copies: 2, near: 38, far: 56, height: 8.5, seed: 5 }).translateX(FIELD / 2),
-    stars(260, 90, 26, 58).translateX(FIELD / 2).translateY(8),
   );
-  scene.add(sunset({ high: 0.13, side: 0.12 }));
 
   const owl = createOwl();
   owl.group.scale.setScalar(2.9);

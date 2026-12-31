@@ -4,11 +4,16 @@ import test from 'node:test';
 globalThis.document ??= { documentElement: null };
 globalThis.getComputedStyle ??= () => ({ getPropertyValue: () => '#888' });
 globalThis.matchMedia ??= () => ({ matches: false });
+const { inSlices } = await import('../src/demos/scene.js');
 const { mountains } = await import('../src/demos/sky.js');
 
-test('the mountains are the same at both ends, so that copies meet, and always the same', () => {
-  const build = () => mountains({ period: 60, copies: 2, near: 42, far: 60, height: 12, seed: 2 }).geometry;
-  const land = build();
+test('the mountains are the same at both ends, so that copies meet, and always the same', async () => {
+  const build = async () => {
+    const { geometry } = mountains({ period: 60, copies: 2, near: 42, far: 60, height: 12, seed: 2 });
+    await inSlices([]); // it takes shape in small steps
+    return geometry;
+  };
+  const land = await build();
   const [places, normals, colors, cover] = ['position', 'normal', 'color', 'cover'].map((name) => land.getAttribute(name));
   const wide = 251; // points from one end to the other
   let top = 0;
@@ -22,5 +27,5 @@ test('the mountains are the same at both ends, so that copies meet, and always t
       for (const axis of axes) assert.equal(list.getComponent(end, axis), list.getComponent(start, axis));
     }
   }
-  assert.deepEqual(build().getAttribute('position').array, places.array);
+  assert.deepEqual((await build()).getAttribute('position').array, places.array);
 });

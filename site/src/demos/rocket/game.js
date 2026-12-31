@@ -16,7 +16,7 @@ const SLIDE = 0.08; // lanes per step
 const NEAR = [0.62, 1]; // closer than this, in lanes and in height, is a crash
 
 // What stands in the way, from the ground up. drift: lanes per row, and fall: how much faster than the scenery it comes down.
-export const ZONES = [
+const ZONES = [
   { kind: 'parachute', rows: 14, most: 2, drift: 0, fall: 0.25 },
   { kind: 'plane', rows: 14, most: 2, drift: 0.35, fall: 0 },
   { kind: 'satellite', rows: 14, most: 3, drift: 0.2, fall: 0 },

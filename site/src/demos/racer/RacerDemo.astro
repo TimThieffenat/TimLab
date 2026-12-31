@@ -8,21 +8,9 @@ import { eyes, raysOf } from './game.js';
 
 const { t, number } = language(Astro);
 
-// Each file in src/data/racer becomes a rival, 10 at most. Until there is one, bots race.
-const trained = Object.entries(import.meta.glob('../../data/racer/*.json', { eager: true, import: 'default' }))
-  .sort(([a], [b]) => a.localeCompare(b))
-  .map(([, checkpoint]) => {
-    const { games, model } = checkpoint as { games: number; model: { layers: { type: string; in_features: number; out_features: number }[] } };
-    const hidden = model.layers.filter(({ type }) => type === 'Linear').slice(0, -1).map((layer) => layer.out_features);
-    return {
-      name: t('{n} neurons', { n: hidden.join(' + ') }),
-      more: t(hidden.length > 1 ? '<span class="wide">{layers} layers, </span>{lines} lines<span class="wide"> of sight</span>, {runs} runs' : '<span class="wide">1 layer, </span>{lines} lines<span class="wide"> of sight</span>, {runs} runs', {
-        layers: hidden.length, lines: eyes(raysOf(model)).length, runs: number(games),
-      }),
-      icon: networkIcon(hidden),
-    };
-  });
-const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot'].map((name) => ({ name: t(name), more: '', icon: '' }));
+// Each file in src/data/racer becomes a rival, 10 at most, in the order of their names.
+const rivals = Object.values(import.meta.glob<{ games: number; model: { layers: { in_features: number }[] } }>('../../data/racer/*.json', { eager: true, import: 'default' }))
+  .map(({ games, model }) => ({ name: t('{n} lines of sight', { n: eyes(raysOf(model)).length }), more: t('{n} generations', { n: number(games) }), icon: networkIcon([]) }));
 ---
 <section class="game racer" aria-labelledby="racer-title">
   <div>
@@ -72,7 +60,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
             <span aria-hidden="true">{t('What AIs see')}</span>
             <button type="button" class="button" data-sight aria-pressed="false" aria-label={t('What AIs see')}>{t('Lines off')}</button>
           </div>
-          {trained.length > 0 && <label class="menu-of"><span>{t('Network of')}</span> <select data-watched><button type="button"><selectedcontent></selectedcontent></button></select></label>}
+          <label class="menu-of"><span>{t('Network of')}</span> <select data-watched><button type="button"><selectedcontent></selectedcontent></button></select></label>
         </div>
       </div>
       <More />
@@ -91,33 +79,32 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
         <span class="accent">{t('Time')} <b data-time>{number(0, 1)}</b></span>
         <span hidden>{t('Best here')} <b data-best></b></span>
       </p>
-      {trained.length > 0 && <button type="button" class="button" data-watch>{t('Let the AI drive')}</button>}
+      <button type="button" class="button" data-watch>{t('Let the AI drive')}</button>
     </div>
     <p class="status" data-status role="status"></p>
     <ul class="times" aria-label={t('Rivals in the race')}>
       {rivals.map(() => <li hidden><span class="number"></span> <output>{t('ready')}</output></li>)}
     </ul>
-    {trained.length > 0 && (
-      <>
-        <canvas class="network" role="img" aria-label={t('The neural network of this rival, lighting up as it drives')}></canvas>
-        <p set:html={t('What this rival sees comes in on the left, and the move it picks lights up on the right. <span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.')} />
-      </>
-    )}
+    <>
+      <canvas class="network" role="img" aria-label={t('The neural network of this rival, lighting up as it drives')}></canvas>
+      <p set:html={t('What this rival sees comes in on the left. Its two neurons are on the right: the wheel turns right when it is <span class="push">green</span> and left when it is <span class="hold">white</span>, and the pedal goes from gas to brake.')} />
+    </>
   </div>
 </section>
 
 <script>
+  import { calm } from '../../calm.js';
   import { gameSounds } from '../../sounds.js';
   import { number, t } from '../../translate.js';
   import { runClock } from '../clock.js';
   import { holdDirections } from '../keys.js';
   import { showMarks } from '../marks.js';
   import { createNetworkView } from '../network.js';
-  import { bestAction } from '../neurotrain.js';
+  import { predict } from '../neurotrain.js';
+  import { isOn, press, touch, turnOff } from '../page.js';
   import { watchVisible } from '../scene.js';
   import { createVictory } from '../victory.js';
-  import { botAction } from './bots.js';
-  import { Racer, raysOf, STEP_MS, TOP_SPEED } from './game.js';
+  import { choose, Racer, raysOf, STEP_MS, TOP_SPEED } from './game.js';
   import { labels } from './labels.js';
   import { marks } from './marks.js';
   import { createRacerView } from './view.js';
@@ -131,11 +118,10 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
 
   const RAYS = 20; // the lines around the visitor's own car
   const sight = find<HTMLButtonElement>('[data-sight]');
-  const seeing = () => sight.getAttribute('aria-pressed') === 'true';
   const newGame = (track?: Racer['track'], rays = RAYS) => new Racer(Math.random, track, true, rays);
   sight.addEventListener('click', () => {
-    sight.setAttribute('aria-pressed', String(!seeing()));
-    sight.textContent = t(seeing() ? 'Lines on' : 'Lines off');
+    press(sight);
+    sight.textContent = t(isOn(sight) ? 'Lines on' : 'Lines off');
   });
   let game = newGame();
   let before = position(game);
@@ -144,27 +130,23 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   let best = Infinity; // steps, on this track
   let action = 0;
 
-  const models = Object.entries(import.meta.glob('../../data/racer/*.json', { eager: true, import: 'default' }))
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([, checkpoint]) => (checkpoint as any).model);
-  const drivers = models.length
-    ? models.map((model) => (car: Racer) => bestAction(model, car.observe()))
-    : [0.06, 0.08, 0.1].map((speed) => (car: Racer) => botAction(car, speed));
+  const models = Object.values(import.meta.glob<{ model: any }>('../../data/racer/*.json', { eager: true, import: 'default' })).map(({ model }) => model);
+  const drivers = models.map((model) => (car: Racer) => choose(predict(model, car.observe())));
   const boxes = [...root.querySelectorAll<HTMLInputElement>('[data-rival]')];
   const outputs = [...root.querySelectorAll<HTMLOutputElement>('.times output')];
-  // The network of one rival in the race. Bots have none.
-  const watched = root.querySelector<HTMLSelectElement>('[data-watched]');
+  // The network of one rival in the race.
+  const watched = find<HTMLSelectElement>('[data-watched]');
   const names: { inputs?: string[]; outputs?: string[] } = {}; // the network view reads them again at each drawing
   const name = (model: any) => Object.assign(names, labels(raysOf(model)));
-  const network = watched && createNetworkView(find<HTMLCanvasElement>('.network'), models.at(-1), name(models.at(-1)));
+  const network = createNetworkView(find<HTMLCanvasElement>('.network'), models.at(-1), name(models.at(-1)));
   function watch() {
-    const rival = rivals.find(({ index }) => index === Number(watched!.value));
+    const rival = rivals.find(({ index }) => index === Number(watched.value));
     if (!rival) return;
     name(models[rival.index]);
-    network!.setModel(models[rival.index]);
-    network!.draw(rival.game.observe(), rival.action);
+    network.setModel(models[rival.index]);
+    network.draw(rival.game.observe());
   }
-  watched?.addEventListener('change', () => {
+  watched.addEventListener('change', () => {
     victory.hide();
     watch();
   });
@@ -183,14 +165,9 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   }
 
   const view = createRacerView(canvas);
-  if (view) view.setTrack(game.track);
-  else status.textContent = t('This game needs 3D graphics, which this browser has turned off.');
-  for (const button of root.querySelectorAll<HTMLButtonElement>('.buttons button, [data-watch]')) button.disabled = !view;
   const visible = watchVisible([canvas]);
   const sounds = gameSounds(root);
   const victory = createVictory(root);
-  // Following the car moves the whole picture: not for people who asked for less motion.
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // The place of each rival on this track. They always drive the same way, so their race can be run in advance.
   const places: number[] = [];
@@ -198,7 +175,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
   const times: number[] = []; // steps, or Infinity for those who leave the road
   function rank() {
     const runs = boxes.map((_, index) => {
-      const car = newGame(game.track, models.length ? raysOf(models[index]) : 20);
+      const car = newGame(game.track, raysOf(models[index]));
       while (!car.done && car.steps < LONGEST) car.step(drivers[index](car));
       times[index] = car.finished ? car.steps : Infinity;
       return { index, car };
@@ -237,11 +214,10 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     });
     find('[data-count]').textContent = String(chosen.length);
     rivals = chosen.map((index) => {
-      const car = newGame(game.track, models.length ? raysOf(models[index]) : 20);
+      const car = newGame(game.track, raysOf(models[index]));
       return { index, game: car, before: position(car), action: 0 };
     });
     view!.setRivals(chosen.map((index) => ({ number: places[index], shade: shadeOf(index) })));
-    if (!watched) return;
     const wanted = watched.value;
     for (const option of [...watched.options]) option.remove();
     for (const index of chosen) {
@@ -276,13 +252,13 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     }
     start.textContent = t('Start again');
     // On a phone the pedals are below the track, which stays at the top of the screen and must not cover them.
-    const touch = matchMedia('(pointer: coarse)').matches && !watching;
+    const pedals = touch && !watching;
     root.classList.toggle('driving', playing); // shows them
-    (touch ? find('.pedals') : canvas).scrollIntoView({ block: touch ? 'end' : 'nearest', behavior: calm ? 'auto' : 'smooth' });
+    (pedals ? find('.pedals') : canvas).scrollIntoView({ block: pedals ? 'end' : 'nearest', behavior: calm ? 'auto' : 'smooth' });
   }
   start.addEventListener('click', go);
-  const watchButton = root.querySelector<HTMLButtonElement>('[data-watch]');
-  watchButton?.addEventListener('click', () => {
+  const watchButton = find<HTMLButtonElement>('[data-watch]');
+  watchButton.addEventListener('click', () => {
     watching = !watching;
     root.classList.toggle('watching', watching);
     watchButton.textContent = watching ? t('Drive yourself') : t('Let the AI drive');
@@ -304,14 +280,15 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
 
   // Another line-up starts a new race.
   for (const box of boxes) {
-    box.disabled = !view;
     box.addEventListener('change', () => {
       run(game.track);
       playing = racing = false;
       start.textContent = t('Play');
     });
   }
-  if (view) {
+  if (!view) turnOff(root, status);
+  else {
+    view.setTrack(game.track);
     rank();
     // Three to begin with, spread over the ranking: a full grid hides the road.
     boxes.forEach((box, index) => (box.checked = [1, 4, 7].includes(places[index])));
@@ -338,7 +315,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
       rival.before = position(car);
       if (car.done) continue;
       rival.action = drivers[rival.index](car);
-      if (watched && rival.index === Number(watched.value)) network!.draw(car.observe(), rival.action);
+      if (rival.index === Number(watched.value)) network.draw(car.observe());
       car.step(rival.action);
       if (watching && car.done && rival === rivals[spied()]) {
         sounds[car.finished ? 'won' : 'crash']();
@@ -371,7 +348,7 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
       return rival && marks(spot, rival.game.oval, { x: car.position.x, y: car.position.z, angle: -car.rotation.y });
     });
   }
-  const spied = () => rivals.findIndex(({ index }) => watched && index === Number(watched.value));
+  const spied = () => rivals.findIndex(({ index }) => index === Number(watched.value));
 
   function follow() {
     const { index, game: car } = rivals[spied()];
@@ -428,7 +405,8 @@ const rivals = trained.length ? trained : ['Careful bot', 'Quick bot', 'Fast bot
     // The visitor's car, and the AI whose network is showing.
     const other = spied() + 1; // 0 when there is none
     const followed = watching ? other : 0;
-    const seen = seeing() ? [...new Set([followed, other])] : [];
+    const seen = isOn(sight) ? [...new Set([followed, other])] : [];
+    // Following the car moves the whole picture: not for people who asked for less motion.
     const close = !calm && (followed ? racing && !rivals[followed - 1].game.done : playing);
     view.draw({ seen, followed, before, game, action, rivals, progress: racing ? progress : 1, close, elapsed });
   }

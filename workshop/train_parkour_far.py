@@ -5,6 +5,8 @@
     python train_parkour_far.py average all              # the average of the kept networks beats each of them
     python train_parkour_far.py relearn mean-all         # learns the spirals again, without losing the rest: 2 minutes
     python train_parkour_far.py evolve relearned climb   # goes on, with smaller steps
+    SIZES=32 python train_parkour_far.py resize climb-00480 small   # a smaller network copies it: 15 minutes
+    SIZES=32 python train_parkour_far.py refine small final         # then goes on with small steps: 30 minutes
 
 The old network is lost when its checkpoint is 2 platforms away: it only sees what is straight ahead. The new one sees where
 it could land in 16 directions, leaves out the platforms where it has already been, and is twice as big. It learns in two
@@ -380,7 +382,7 @@ def relearn(begin, seed=5, rounds=60, many=240, batches=150, kept=600_000, share
     np.savez(KEPT / "relearned.npz", weights=flat(layers))
 
 
-def resize(begin, name, seed=8, rounds=200, many=240, batches=150, kept=900_000):
+def resize(begin, name, seed=8, rounds=800, many=240, batches=200, kept=900_000):
     """Teaches another size of network to do the same as this one of 64 neurons. The new one plays, and copies its answers."""
     rng = np.random.default_rng(seed)
     np.random.seed(seed)
@@ -436,13 +438,22 @@ def evolve(begin, name="all", seed=21, generations=3000, pairs=80, spread=0.025,
         evolution.step(rewards.mean(1))
 
 
+def refine(begin, name):
+    """32 neurons only got better than their copy with smaller steps, on more courses."""
+    evolve(begin, name, seed=71, generations=400, rate=0.005, many=120)
+
+
 def widen(net):
     """A network of train_parkour.py with the inputs and the neurons of this one: the new ones do nothing."""
     first, second = net[:(SEEN + 1) * OLD].reshape(OLD, SEEN + 1), net[(SEEN + 1) * OLD:].reshape(OUTPUTS, OLD + 1)
     return np.c_[first[:, :-1], np.zeros((OLD, LANDINGS)), first[:, -1]], second
 
 
-def layers(*blocks):
+def layers(first, last):
+    """For the website, without what stays at 0 on these courses: the inputs about blocks to carry, and the hand."""
+    used = np.delete(np.arange(INPUTS + 1), UNUSED)
+    assert not first[:, UNUSED].any() and not last[3].any()
+    blocks = first[:, used], last[:3]
     model = NeuralNetwork()
     for block in blocks:
         layer = Linear(block.shape[1] - 1, len(block))
@@ -471,21 +482,5 @@ def publish(old, far, generations):
     NETWORKS.write_text(json.dumps(timeline), encoding="utf-8")
 
 
-
-def publish_size(copied, evolved, generations, seed=8):
-    """Writes another size of network for the website: before resize(), after it, then after these generations of evolve()."""
-    np.random.seed(int(seed))  # the same start as resize()
-    kept = [np.load(KEPT / f"{name}.npz")["weights"] for name in (copied, evolved)]
-    timeline = []
-    for net, stage in zip([flat(half().layers), *kept], [{"generations": 0}, {"generations": 0, "copied": True}, {"generations": int(generations)}]):
-        net = np.round(net, 3)
-        result = measure(net, 1000)
-        print(stage, result.round(3).tolist())
-        timeline.append({**stage, "finished": [round(100 * end) for end in result[:, 0]], "model": layers(*rows(net))})
-    path = NETWORKS.with_suffix("") / f"{'x'.join(map(str, SIZES))}.json"
-    path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps(timeline), encoding="utf-8")
-
-
 if __name__ == "__main__":
-    {"teach": teach, "evolve": evolve, "average": average, "relearn": relearn, "resize": resize, "publish_size": publish_size}[sys.argv[1]](*sys.argv[2:])
+    {"teach": teach, "evolve": evolve, "average": average, "relearn": relearn, "resize": resize, "refine": refine}[sys.argv[1]](*sys.argv[2:])

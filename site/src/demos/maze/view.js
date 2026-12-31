@@ -10,14 +10,13 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { calm } from '../../calm.js';
 import { crowd } from '../parts.js';
 import { color, createSparks, createStage, glow, metal, neon, paint, worn } from '../scene.js';
+import { clamp } from './bend.js';
 import { buildWalker } from './walker.js';
 
 const SIDE = 12; // of the board, whatever the number of squares
 const MOST = 16; // squares on a side
 const WALLS = 2 * MOST * (MOST + 1);
 const REACH = 2.6; // how far the walker sees in the dark, in squares
-
-const clamp = (value) => Math.max(0, Math.min(1, value));
 
 export function createMazeView(canvas) {
   const stage = createStage(SIDE, 2048, { bloom: 0.15, daylight: 0.62 });

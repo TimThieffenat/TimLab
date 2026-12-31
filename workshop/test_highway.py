@@ -39,26 +39,29 @@ def games():
 
 def networks(name):
     """What the networks of the page see and do at the start of a game."""
-    model = json.loads((SITE / "src" / "data" / "highway" / f"{name}.json").read_text("utf-8"))["model"]
+    folder = SITE / "src" / "data" / "highway"
+    model = json.loads((folder / f"{name}.json").read_text("utf-8"))["model"]
+    layers = json.loads((folder / "eye.json").read_text("utf-8"))
     with tempfile.TemporaryDirectory() as folder:
         path = f"{folder}/eye.json"
-        json.dump({"format": "neurotrain-model-v1", "model_type": "NeuralNetwork", "model_class": "NeuralNetwork", **model["eye"]}, open(path, "w"))
+        json.dump({"format": "neurotrain-model-v1", "model_type": "NeuralNetwork", "model_class": "NeuralNetwork", **layers}, open(path, "w"))
         eye = load_model(path)
     gates, out = np.ascontiguousarray(np.array(model["gates"]).transpose(0, 2, 1)), np.array(model["out"])
     cars, traffics, roads = np.zeros((1, 8)), np.zeros((1, VEHICLES, 8)), np.zeros((1, 4))
     memories, pictures, reads = np.zeros((1, len(gates[0, 0]))), np.zeros((1, 3, ROWS, COLUMNS)), []
     begin(cars[0], traffics[0], roads[0], 12345, FIRST)
-    for _ in range(STEPS):
+    hold = model["hold"]
+    for _ in range(STEPS // hold):
         look(cars, traffics, roads, pictures)
         told, seen = eye.forward(Tensor(pictures)).numpy(), np.zeros(SEEN)
         lanes(told[0], seen)
         reads.append(seen[:8].round(6).tolist())
-        drive(gates, out, cars, traffics, roads, memories, told, np.zeros((1, 8)))
+        drive(gates, out, cars, traffics, roads, memories, told, np.zeros((1, 8)), hold)
     return {"seed": 12345, "first": FIRST, "reads": reads, "car": cars[0].round(8).tolist(), "crashed": bool(roads[0, 3])}
 
 
 if __name__ == "__main__":
-    last = sorted((SITE / "src" / "data" / "highway").glob("*.json"))[-1].stem
+    last = sorted((SITE / "src" / "data" / "highway").glob("[0-9]" * 5 + ".json"))[-1].stem
     (SITE / "tests" / "highway-games.json").write_text(json.dumps(list(games())), "utf-8")
     (SITE / "tests" / "highway-ai.json").write_text(json.dumps({"stage": last, **networks(last)}), "utf-8")
     print("written")

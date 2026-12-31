@@ -1,8 +1,8 @@
 ---
-// The TimLab games on the home page, each one playing by itself (games.js).
+// The TimLab games on the home page, each one playing by itself (games/).
 import { language } from '../language.js';
 
-const { projects, Title = 'h3' } = Astro.props;
+const { projects } = Astro.props;
 const { t, url } = language(Astro);
 ---
 <ul class="tiles" style="--narrow: 2">
@@ -11,7 +11,7 @@ const { t, url } = language(Astro);
       <a href={url(`/projects/${id}/`)}>
         <canvas data-game={data.demo} aria-hidden="true"></canvas>
         <div class="cube">
-          <Title>{data.title}</Title>
+          <h3>{data.title}</h3>
           <span>{t(data.summary)}</span>
           {data.ai && <span class="ai">{t(data.ai[0])}<br />{t(data.ai[1])}</span>}
         </div>

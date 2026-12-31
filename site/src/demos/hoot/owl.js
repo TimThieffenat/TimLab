@@ -14,14 +14,14 @@ import { color, metal, neon, paint } from '../scene.js';
 const SPIN = 1100; // ms for the head to go all the way around
 const BLINK = 170; // ms
 
-// A flat feather that hangs from its top: wide, then round at the end.
-function feather(wide, long, thick) {
+// A flat feather that hangs from its top: wide, then round at the end. finish: other options of its edges.
+export function feather(wide, long, thick, finish) {
   const shape = new Shape();
   shape.moveTo(-wide * 0.42, 0);
   shape.lineTo(wide * 0.42, 0);
   shape.bezierCurveTo(wide * 0.62, -long * 0.6, wide * 0.3, -long * 0.9, 0, -long);
   shape.bezierCurveTo(-wide * 0.3, -long * 0.9, -wide * 0.62, -long * 0.6, -wide * 0.42, 0);
-  return new ExtrudeGeometry(shape, { depth: thick, bevelEnabled: true, bevelSize: thick * 0.5, bevelThickness: thick * 0.5, bevelSegments: 2, curveSegments: 10 });
+  return new ExtrudeGeometry(shape, { depth: thick, bevelEnabled: true, bevelSize: thick * 0.5, bevelThickness: thick * 0.5, bevelSegments: 2, curveSegments: 10, ...finish });
 }
 
 // Half the width of the body at each height.

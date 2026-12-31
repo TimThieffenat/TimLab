@@ -161,6 +161,17 @@ export function remember(signals) {
   });
 }
 
+// The attention of NeuroTrain (Core/attention.py) with one head, its weights set by hand: what an item looks for, `query`, and
+// what it is, `key`, are the same list of numbers here. Gives how much each item listens to each other one, and what it collects.
+export function attend(items, values) {
+  return items.map((query) => {
+    const scores = items.map((key) => Math.exp(key.reduce((sum, value, n) => sum + value * query[n], 0) / Math.sqrt(query.length)));
+    const total = scores.reduce((sum, score) => sum + score);
+    const weights = scores.map((score) => score / total);
+    return { weights, collected: weights.reduce((sum, weight, n) => sum + weight * values[n], 0) };
+  });
+}
+
 // PCA in two dimensions: the middle of the points and the angle along which they spread the most.
 export function mainAxis(points) {
   const middle = [0, 1].map((axis) => mean(points.map((point) => point[axis])));

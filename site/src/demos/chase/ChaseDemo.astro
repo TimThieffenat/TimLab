@@ -14,8 +14,6 @@ import { LATEST, VERSIONS } from './versions.js';
 
 const { t } = language(Astro);
 const animals = [{ id: 'cat', name: 'Cat' }, { id: 'mouse', name: 'Mouse' }];
-const names = [...new Set(VERSIONS.map(({ name }) => name))];
-const sizes = VERSIONS.flatMap(({ size }) => size ?? []);
 ---
 <section class="game chase" aria-labelledby="chase-title">
   <h2 id="chase-title" class="hidden">{t('Catch or escape')}</h2>
@@ -47,13 +45,8 @@ const sizes = VERSIONS.flatMap(({ size }) => size ?? []);
         <div class="knobs">
           <Speed speeds={[1, 2, 4, 10]} />
           <Choice as="menu" legend={t('Version')} class="versions">
-            {names.map((name) => (
+            {VERSIONS.map(({ name }) => (
               <label><input type="radio" name="version" value={name} checked={name === LATEST.name} /><span>{t(name)}</span></label>
-            ))}
-          </Choice>
-          <Choice as="steps" legend={t('Neurons')} data-sizes>
-            {sizes.map((size) => (
-              <label><input type="radio" name="size" value={size} checked={size === LATEST.size} /><span>{size.replace('x', ' × ')}</span></label>
             ))}
           </Choice>
           <Choice as="menu" legend={t('Room')} class="rooms">
@@ -93,10 +86,11 @@ const sizes = VERSIONS.flatMap(({ size }) => size ?? []);
       </div>
     ))}
   </div>
-  <p class="legend"><Fragment set:html={t('Each network has 81 inputs and seven outputs: push ahead, push to the right, jump, hold a loose block, and move it around the body. Ahead is toward the mouse for the cat, and away from the cat for the mouse. In the first three versions, ahead was toward a shelter for the mouse. <span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.')} /></p>
+  <p class="legend"><Fragment set:html={t('Each network has 77 inputs, 32 neurons and seven outputs: push ahead, push to the right, jump, hold a loose block, and move it around the body. Ahead is toward the mouse for the cat, and away from the cat for the mouse. In the first three versions, ahead was toward a shelter for the mouse. The older networks are bigger. <span class="push">Green</span> excites the next neuron, <span class="hold">white</span> holds it back.')} /></p>
 </section>
 
 <script>
+  import { calm } from '../../calm.js';
   import { pickOf } from '../pick.js';
   import { gameSounds } from '../../sounds.js';
   import { number, t } from '../../translate.js';
@@ -108,10 +102,11 @@ const sizes = VERSIONS.flatMap(({ size }) => size ?? []);
   import { showMarks } from '../marks.js';
   import { createNetworkView } from '../network.js';
   import { predict } from '../neurotrain.js';
+  import { createPause, takeControls, touch, turnOff } from '../page.js';
   import { watchVisible } from '../scene.js';
   import { createVictory } from '../victory.js';
   import { Chase, ROUND, SIDE, STEP_MS } from './game.js';
-  import { brainOf, catches, FAMILIES, inputsOf, OUTPUTS } from './networks.js';
+  import { brainOf, catches, namesOf } from './networks.js';
   import { drawing, placeOf, snapshot } from './players.js';
   import { LATEST, VERSIONS } from './versions.js';
 
@@ -120,11 +115,10 @@ const sizes = VERSIONS.flatMap(({ size }) => size ?? []);
   const READY = 1200; // ms for the visitor to find their animal
   const BUTTONS: Record<string, string> = { Space: 'jump', ShiftLeft: 'carry', ShiftRight: 'carry' };
 
-  const touch = matchMedia('(pointer: coarse)').matches;
   const root = document.querySelector<HTMLElement>('.chase')!;
   const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const canvas = find<HTMLCanvasElement>('.field');
-  const pause = find<HTMLButtonElement>('[data-pause]');
+  const pauseButton = find<HTMLButtonElement>('[data-pause]');
   const speed = pickOf(find('[data-speed]'));
   const status = find('[data-status]');
   const roles = [...root.querySelectorAll<HTMLButtonElement>('[data-role]')];
@@ -138,7 +132,7 @@ const sizes = VERSIONS.flatMap(({ size }) => size ?? []);
   let version = LATEST;
   let trained = (await version.load()).default;
   const brains = [0, 1].map((side) => brainOf(side, ...picked(side), trained));
-  const names = [0, 1].map((side) => ({ inputs: inputsOf(side, version.rules), outputs: OUTPUTS, families: FAMILIES }));
+  const names = [0, 1].map((side) => namesOf(side, version.rules));
   const networks = brains.map((brain, side) => createNetworkView(find<HTMLCanvasElement>(`[data-network="${side}"]`), brain, names[side]));
   const score = [0, 0];
   const ways = [[1, 0], [1, 0]]; // what is ahead for each one, as it last looked
@@ -148,7 +142,7 @@ const sizes = VERSIONS.flatMap(({ size }) => size ?? []);
     const other = before.sliders[1 - side];
     let target = side ? game.goal : other;
     if (side && !version.rules.guided && !spot.output) {
-      // No target: the center of the room, and the cat, take its place. See inputsOf().
+      // No target: the center of the room, and the cat, take its place. See namesOf().
       if (spot.index === 6) return [{ ring: [other[0], other[1] + 0.4, other[2]], size: 0.65, lost: !spot.value }];
       const center = [5, 9, 10].includes(spot.index);
       target = center ? [SIDE / 2, 0, SIDE / 2] : other;
@@ -168,9 +162,9 @@ const sizes = VERSIONS.flatMap(({ size }) => size ?? []);
   let wait = 0; // ms before the round starts, or before the next one
   let way = [0, 0]; // the last push of the visitor
   let drag: number[] | null = null; // the way a finger or the mouse pushes, from where it went down
-  let paused = !view || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pause = createPause(pauseButton, !view || calm);
 
-  const active = () => visible.has(canvas) && !paused && !victory.open;
+  const active = () => visible.has(canvas) && !pause.on && !victory.open;
   const held = holdDirections(root, () => you >= 0 && active());
   addEventListener('keydown', (event) => {
     const button = BUTTONS[event.code];
@@ -273,12 +267,6 @@ const sizes = VERSIONS.flatMap(({ size }) => size ?? []);
     tell();
   }
 
-  function setPaused(value: boolean) {
-    paused = value;
-    pause.textContent = paused ? t('Play') : t('Pause');
-    if (paused) held.clear();
-  }
-
   function play(side: number) {
     you = side;
     roles.forEach((button, n) => (button.textContent = t(n === you ? 'Only watch' : n ? 'Play the mouse' : 'Play the cat')));
@@ -287,10 +275,9 @@ const sizes = VERSIONS.flatMap(({ size }) => size ?? []);
     root.classList.toggle('playing', you >= 0);
     if (you >= 0) {
       speed.value = '1';
-      setPaused(false);
-      canvas.focus({ preventScroll: true });
-      const touch = matchMedia('(pointer: coarse)').matches;
-      (touch ? find('.hands') : canvas).scrollIntoView({ block: touch ? 'end' : 'nearest' }); // the field, kept at the top of a phone, must not cover them
+      pause.on = false;
+      takeControls(canvas);
+      if (touch) find('.hands').scrollIntoView({ block: 'end' }); // the field, kept at the top of a phone, must not cover them
     }
     change();
   }
@@ -306,23 +293,22 @@ const sizes = VERSIONS.flatMap(({ size }) => size ?? []);
     if (drag) drag = [(event.clientX - from[0]) / 50, (event.clientY - from[1]) / 50]; // the rules cap it at 1
   });
   for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, () => (drag = null));
-  pause.addEventListener('click', () => setPaused(!paused));
+  pauseButton.addEventListener('click', () => pause.on && held.clear());
   find('[data-again]').addEventListener('click', restart);
   function meet(side: number) {
     brains[side] = brainOf(side, ...picked(side), trained);
-    names[side].inputs = inputsOf(side, version.rules);
+    Object.assign(names[side], namesOf(side, version.rules));
     networks[side].setModel(brains[side]);
   }
 
-  // Another version of the game, or networks of another size.
+  // Another version of the game.
   async function travel() {
-    const found = () => VERSIONS.find(({ name, size }) => name === chosen('version') && (!size || size === chosen('size')))!;
+    const found = () => VERSIONS.find(({ name }) => name === chosen('version'))!;
     const wanted = found();
     const loaded = (await wanted.load()).default;
     if (wanted !== found()) return; // another choice was made in the meantime
     [version, trained] = [wanted, loaded];
     find('[data-about]').textContent = t(version.about);
-    find('[data-sizes]').hidden = !version.size;
     for (const field of root.querySelectorAll<HTMLElement>('[data-version]')) field.hidden = VERSIONS[Number(field.dataset.version)] !== version;
     [0, 1].forEach(meet);
     change();
@@ -331,19 +317,15 @@ const sizes = VERSIONS.flatMap(({ size }) => size ?? []);
   root.addEventListener('change', ({ target: input }) => {
     const { name } = input as HTMLInputElement;
     const side = ['cat', 'mouse'].indexOf(name?.split('-')[0]);
-    if (name === 'version' || name === 'size') return void travel();
+    if (name === 'version') return void travel();
     if (side >= 0) meet(side);
     if (side >= 0 || name === 'room') change();
   });
 
-  if (!view) {
-    status.textContent = t('This game needs 3D graphics, which this browser has turned off.');
-    for (const control of root.querySelectorAll<HTMLButtonElement>('button, select, input')) control.disabled = true;
-  }
-  setPaused(paused);
   restart();
-  travel(); // the browser may remember an older version
-  if (view) {
+  await travel(); // the browser may remember an older version
+  if (!view) turnOff(root, status);
+  else {
     runClock({
       stepMs: STEP_MS,
       isPlaying: active,

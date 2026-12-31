@@ -6,7 +6,7 @@ Evolution needs hundreds of thousands of games. test_snake.py checks that both v
 import numpy as np
 from numba import njit
 
-from games.snake import HUNGER
+from games.snake import EVOLUTION, HUNGER, SIZE
 
 # In the order of snake.py: it decides between two paths of the same length.
 AROUND_X, AROUND_Y = np.array([1, -1, 0, 0]), np.array([0, 0, 1, -1])
@@ -179,3 +179,55 @@ def play(weights, layers, size, vision, seed):
             food = place_food(snake, length, taken, np.random.random())
             if food < 0:
                 return score, True, moves
+
+
+# Where each input of Game.observe goes when right and left are swapped.
+MIRROR = np.array([0, 2, 1, 3, 5, 4, 6, 8, 7, 9, 11, 10, 12, 15, 14, 13, 16, 17])
+
+
+def genes(options):
+    """How many numbers evolution tunes. With a short sight, the network has a hidden layer, and every weight is free."""
+    return None if options.get("vision") else len(MIRROR) + 1
+
+
+def shape(numbers):
+    """The weights of a network without a hidden layer: turning left is the mirror image of turning right.
+
+    There is one number for each input, then how much it likes to turn. Going straight on always scores 0.
+    """
+    if len(numbers) != len(MIRROR) + 1:
+        return numbers
+    right, turn = numbers[:-1], numbers[-1]
+    return np.concatenate([np.column_stack([np.zeros(len(right)), right, right[MIRROR]]).ravel(), [0, turn, turn]])
+
+
+def layers_of(neurons):
+    return np.array([*(int(size) for size in neurons.split("x") if size != "0"), len(TURNS)])
+
+
+def rate(genomes, neurons, options, games, past):
+    """The average grade of each copy: the share of the board filled, then a big bonus for filling it all.
+
+    Winning is worth more than all the apples together, and a little more when it is fast.
+    """
+    layers, vision = layers_of(neurons), options.get("vision", 0)
+    boards = EVOLUTION["short_sight_boards" if vision else "boards"]
+
+    def grade(weights):
+        total = 0
+        for i, seed in enumerate(games):
+            size = boards[i % len(boards)]
+            score, finished, moves = play(weights, layers, size, vision, seed)
+            total += score / (size * size - 3) + finished * (1.5 - 0.5 * moves / size**4)
+        return total / len(games)
+
+    return [grade(weights) for weights in genomes]
+
+
+def measure(weights, neurons, options, seeds):
+    """On the usual board: the % of boards filled, and the average score."""
+    played = [play(weights, layers_of(neurons), SIZE, options.get("vision", 0), seed) for seed in seeds]
+    return {
+        "full": 100 * sum(finished for _, finished, _ in played) / len(played),
+        "score": sum(score for score, _, _ in played) / len(played),
+    }

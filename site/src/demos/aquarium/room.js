@@ -44,7 +44,7 @@ function ground(boxes, half = 0.5, off = false) {
   }
 }
 
-// Someone who slides and jumps, with the legs of Mover: it goes to a place, waits a little, then thinks of another one.
+// Someone who slides and jumps, with the legs of an earlier Mover, that can be sent anywhere: it goes to a place, waits a little, then thinks of another one.
 class Wanderer {
   constructor(legs, [x, y, z], others, crates) {
     this.legs = legs;

@@ -7,7 +7,7 @@ const LEARNING_RATE = 0.5;
 const DISCOUNT = 0.98;
 
 // "moves" is the text of a file of data/mazes/, "count" the number of moves in it.
-export function unpack({ moves, count }) {
+function unpack({ moves, count }) {
   const list = new Uint8Array(moves.length * 3);
   for (let n = 0; n < moves.length; n++) {
     const three = LETTERS.indexOf(moves[n]);

@@ -6,7 +6,7 @@
 import {
   AdditiveBlending, BackSide, BufferGeometry, Float32BufferAttribute, Group, MathUtils, Mesh, Points, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial,
 } from 'three';
-import { color, drawnTexture, driftTexture } from '../scene.js';
+import { color, drawnTexture, driftTexture, inSlices } from '../scene.js';
 import { dice, noise } from '../sky.js';
 import { SPACE } from './game.js';
 
@@ -116,35 +116,42 @@ export function deepStars(count, wide, high, away) {
 const banks = [];
 const SIDE = 192;
 function bankTexture(n) {
-  return (banks[n] ??= drawnTexture(SIDE, (ctx) => {
-    const balls = Array.from({ length: 9 }, (_, k) => {
-      const x = (k + 0.5) / 4.5 - 1;
-      return [x * 0.68, -0.3 + (1 - x * x) * 0.55 * dice(k, n), 0.2 + 0.2 * (1 - x * x) * (0.6 + 0.4 * dice(k, n + 9))];
-    });
-    const thick = new Float32Array(SIDE ** 2);
-    for (let at = 0; at < thick.length; at++) {
-      const [x, y] = [((at % SIDE) / SIDE) * 2 - 1, 1 - (Math.floor(at / SIDE) / SIDE) * 2];
-      let field = 0;
-      for (const [a, b, wide] of balls) field += Math.exp(-((x - a) ** 2 + (y - b) ** 2) / (wide * wide * 0.7));
-      let rough = 0;
-      for (let [scale, weight] = [3, 0.5]; scale < 50; scale *= 2, weight *= 0.55) rough += weight * noise((x + 2) * scale + n * 31, (y + 2) * scale, 1e6);
-      thick[at] = Math.max(0, Math.min(1.1, field) + 1.3 * (rough - 0.5) - 0.4) * smoothstep(y, -0.55, -0.2) * smoothstep(1 - Math.abs(x), 0, 0.2) * smoothstep(1 - y, 0, 0.2);
-    }
-    const [violet, rose, mist] = ['--dusk', '--ember', '--mist'].map(color);
-    const [dark, bright] = [violet.clone().multiplyScalar(0.2), rose.clone().lerp(mist, 0.2).multiplyScalar(0.44)];
-    const image = ctx.createImageData(SIDE, SIDE);
-    const tone = dark.clone();
-    for (let at = 0; at < thick.length; at++) {
-      const x = at % SIDE;
-      // Light comes from the upper left: what stands between it and here takes it away.
-      let above = 0;
-      for (let step = 1; step < 9; step++) above += thick[Math.max(0, at - step * 4 * SIDE - Math.min(x, step * 2))] ?? 0;
-      const lump = thick[at] - (thick[Math.max(0, at - 5 * SIDE - 4)] ?? 0) + 0.6 * (thick[at] - (thick[Math.max(0, at - 2 * SIDE - 1)] ?? 0)); // faces the light
-      tone.copy(dark).lerp(bright, Math.min(1, Math.max(0, Math.exp(-above * 0.36) * 0.85 + 0.5 * lump + 0.06)));
-      image.data.set([...tone.clone().convertLinearToSRGB().toArray().map((value) => value * 255), 255 * smoothstep(thick[at], 0, 0.42)], at * 4);
-    }
-    ctx.putImageData(image, 0, 0);
-  }));
+  if (!banks[n]) inSlices(drawBank(banks[n] = drawnTexture(SIDE, () => {}), n));
+  return banks[n];
+}
+
+function* drawBank(texture, n) {
+  const balls = Array.from({ length: 9 }, (_, k) => {
+    const x = (k + 0.5) / 4.5 - 1;
+    return [x * 0.68, -0.3 + (1 - x * x) * 0.55 * dice(k, n), 0.2 + 0.2 * (1 - x * x) * (0.6 + 0.4 * dice(k, n + 9))];
+  });
+  const thick = new Float32Array(SIDE ** 2);
+  for (let at = 0; at < thick.length; at++) {
+    if (at % SIDE === 0) yield;
+    const [x, y] = [((at % SIDE) / SIDE) * 2 - 1, 1 - (Math.floor(at / SIDE) / SIDE) * 2];
+    let field = 0;
+    for (const [a, b, wide] of balls) field += Math.exp(-((x - a) ** 2 + (y - b) ** 2) / (wide * wide * 0.7));
+    let rough = 0;
+    for (let [scale, weight] = [3, 0.5]; scale < 50; scale *= 2, weight *= 0.55) rough += weight * noise((x + 2) * scale + n * 31, (y + 2) * scale, 1e6);
+    thick[at] = Math.max(0, Math.min(1.1, field) + 1.3 * (rough - 0.5) - 0.4) * smoothstep(y, -0.55, -0.2) * smoothstep(1 - Math.abs(x), 0, 0.2) * smoothstep(1 - y, 0, 0.2);
+  }
+  const [violet, rose, mist] = ['--dusk', '--ember', '--mist'].map(color);
+  const [dark, bright] = [violet.clone().multiplyScalar(0.2), rose.clone().lerp(mist, 0.2).multiplyScalar(0.44)];
+  const ctx = texture.image.getContext('2d');
+  const image = ctx.createImageData(SIDE, SIDE);
+  const tone = dark.clone();
+  for (let at = 0; at < thick.length; at++) {
+    if (at % SIDE === 0) yield;
+    const x = at % SIDE;
+    // Light comes from the upper left: what stands between it and here takes it away.
+    let above = 0;
+    for (let step = 1; step < 9; step++) above += thick[Math.max(0, at - step * 4 * SIDE - Math.min(x, step * 2))] ?? 0;
+    const lump = thick[at] - (thick[Math.max(0, at - 5 * SIDE - 4)] ?? 0) + 0.6 * (thick[at] - (thick[Math.max(0, at - 2 * SIDE - 1)] ?? 0)); // faces the light
+    tone.copy(dark).lerp(bright, Math.min(1, Math.max(0, Math.exp(-above * 0.36) * 0.85 + 0.5 * lump + 0.06)));
+    image.data.set([...tone.clone().convertLinearToSRGB().toArray().map((value) => value * 255), 255 * smoothstep(thick[at], 0, 0.42)], at * 4);
+  }
+  ctx.putImageData(image, 0, 0);
+  texture.needsUpdate = true;
 }
 // One puff of smoke, lit from the upper left.
 let smoke;

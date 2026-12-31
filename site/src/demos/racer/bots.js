@@ -1,4 +1,4 @@
-// Drivers that know the track, to race against until AIs are trained. They are not AIs.
+// Drivers that know the track, for the home page. They are not AIs.
 // speed is how fast they dare to enter a bend, in tiles per step.
 export function botAction(game, speed) {
   const { track, reached } = game;

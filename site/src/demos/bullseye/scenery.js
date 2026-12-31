@@ -11,8 +11,8 @@ import { panels, plateBox, span } from '../panels.js';
 import { add, discard, merged, plant } from '../parts.js';
 import { moon } from '../moon.js';
 import { rocky, stone, stones } from '../rocks.js';
-import { color, drawnTexture, glow, haloTexture, haze, lamplight, lettering, metal, neon, paint, worn } from '../scene.js';
-import { dice, noise, stars, sunset } from '../sky.js';
+import { color, drawnTexture, glow, haloTexture, lamplight, lettering, metal, neon, paint, worn } from '../scene.js';
+import { dice, noise } from '../sky.js';
 import { blades, breeze, bush, foliage, leaf, tuft } from '../trees.js';
 import { buildLand } from './land.js';
 import { carved, CONCRETE, CONTAINER, CRATE, FENCE, MACHINE, MASONRY, ROOF, SHEETS } from './surfaces.js';
@@ -25,7 +25,7 @@ const steel = (lines, tone, look) => surface(lines, tone, { metalness: 0.45, rou
 // from: where the light comes from, seen from the player.
 export const PLACES = {
   forest: {
-    from: [-0.75, 1, 0.45], sun: 1.9, fog: [18, 120], sky: 0.3,
+    from: [-0.75, 1, 0.45], sun: 1.9,
     land: { high: 0.5, wide: 7, deep: 0.75, wood: 9, snow: 14, ground: ['--steel', 0.2, '--dusk', 0.06], cloud: 0 },
     lamps: { every: 6.5, high: 2.35, strength: 5 }, ivy: true,
     floor: () => surface(CONCRETE, mix('--night', '--steel', 0.42), { relief: 0.0004 }),
@@ -33,25 +33,25 @@ export const PLACES = {
     crate: () => surface(CRATE, WOOD),
   },
   rooftops: {
-    from: [-0.8, 0.9, -0.5], sun: 1.7, fog: [30, 170], sky: 0.34, city: true, lamps: { every: 6, high: 0.72, strength: 2 },
+    from: [-0.8, 0.9, -0.5], sun: 1.7, city: true, lamps: { every: 6, high: 0.72, strength: 2 },
     floor: () => steel(ROOF, mix('--night', '--steel', 0.24), { relief: 0.0003 }),
     wall: () => surface(CONCRETE, mix('--night', '--steel', 0.4)),
     crate: () => steel(MACHINE, mix('--night', '--steel', 0.62)),
   },
   warehouse: {
-    from: [-0.6, 1, -0.55], sun: 2.1, fog: [25, 140], sky: 0.4, hall: true, numbers: true,
+    from: [-0.6, 1, -0.55], sun: 2.1, hall: true, numbers: true,
     floor: () => surface(CONCRETE, mix('--night', '--steel', 0.4), { roughness: 0.55, relief: 0.0004 }),
     wall: () => steel(SHEETS, mix('--night', '--steel', 0.5), { size: 13 }),
     crate: (order) => (order % 2 ? surface(CRATE, WOOD) : steel(CONTAINER, mix('--night', '--steel', 0.45).lerp(color('--green'), 0.12))),
   },
   canyon: {
-    from: [-0.7, 1, 0.5], sun: 2.1, fog: [20, 130], sky: 0.4, rock: true,
+    from: [-0.7, 1, 0.5], sun: 2.1, rock: true,
     land: { high: 1, wide: 0.7, deep: 0.8, bank: 4.6, ground: ['--steel', 0.34, '--ember', 0.1], tile: 4, cloud: 0, margin: 26 },
     lamps: { every: 10, high: 2.2 },
     crate: () => surface(CRATE, WOOD),
   },
   tower: {
-    from: [-0.8, 0.8, 0.5], sun: 1.7, fog: [30, 190], sky: 0.42, ruins: true,
+    from: [-0.8, 0.8, 0.5], sun: 1.7, ruins: true,
     land: { high: 0.95, wide: 21, deep: 11, drifts: 3.4, snow: 9, strata: 0.2, ground: ['--steel', 0.4, '--dusk', 0], cloud: 0.35, sea: 8.6, margin: 56 },
     lamps: { every: 5, high: 0.75 },
     floor: () => surface(MASONRY, mix('--night', '--steel', 0.62)),
@@ -68,8 +68,7 @@ export function buildScenery(stage, course, name) {
   const { floors, walls, crates } = course;
   const group = new Group();
   scene.add(group);
-  const before = { fog: scene.fog, sky: stage.sky.intensity, sun: sun.intensity };
-  scene.fog = haze(...place.fog);
+  const before = { sky: stage.sky.intensity, sun: sun.intensity };
   stage.sky.intensity *= 0.95;
   sun.intensity *= place.sun;
 
@@ -101,7 +100,6 @@ export function buildScenery(stage, course, name) {
   if (place.hall) buildHall(group, course);
   const flames = place.ruins ? buildRuins(group, course) : [];
   const far = new Group(); // follows the player: it is too far to be reached
-  far.add(sunset({ high: place.sky, side: 0.4 }), stars(150, 260, 120, 170));
   pale ??= moon(8); // where the light comes from, but lower, to be seen between the walls
   pale.position.set(place.from[0], 0.42 * Math.hypot(place.from[0], place.from[2]), place.from[2]).setLength(210);
   pale.lookAt(0, 0, 0);
@@ -135,7 +133,6 @@ export function buildScenery(stage, course, name) {
     dispose() {
       far.remove(pale);
       discard(group);
-      scene.fog = before.fog;
       stage.sky.intensity = before.sky;
       sun.intensity = before.sun;
     },

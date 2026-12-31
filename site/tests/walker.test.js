@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { predict } from '../src/demos/neurotrain.js';
 import { Walker } from '../src/demos/walker/game.js';
-import { CHOICES, MODES, RACES, labels } from '../src/demos/walker/labels.js';
+import { CHOICES, MODES, RACES, labels, resultOf } from '../src/demos/walker/labels.js';
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 const folder = '../src/data/timelines/walker/';
@@ -22,25 +22,22 @@ test('the rules match the Python version exactly', () => {
 
 for (const mode of Object.keys(MODES)) {
   const race = RACES[mode];
-  const over500 = mode === '500m' && read('../src/data/walker/500m.json');
-  const from = race ? `${folder}100m/` : folder;
   test(`every shape has its networks for ${MODES[mode]}, and they go as far as announced`, () => {
     const [bodies, legs, counts] = CHOICES.map(({ options }) => Object.keys(options));
     const names = bodies
       .flatMap((body) => legs.flatMap((leg) => counts.map((count) => `${body}-${leg}-${count}`)))
       .filter((name) => !name.endsWith('8') || name.startsWith('worm')); // only the worm has room for 8 legs
-    const found = readdirSync(new URL(from, import.meta.url)).filter((file) => file.endsWith('.json'));
+    const found = readdirSync(new URL(folder, import.meta.url)).filter((file) => file.endsWith('.json'));
     assert.deepEqual(found.sort(), names.map((name) => `${name}.json`).sort());
-    const stages = read(`${from}${names[0]}.json`).map(({ generations }) => generations);
+    const stages = read(`${folder}${names[0]}.json`).map(({ generations }) => generations);
     let [walked, announced] = [0, 0];
     for (const name of names) {
-      const timeline = read(`${from}${name}.json`);
+      const timeline = read(`${folder}${name}.json`);
       assert.deepEqual(timeline.map(({ generations }) => generations), stages);
       const [body, legs, count] = name.split('-');
       const { inputs, outputs } = labels(Number(count));
       const { model } = timeline.at(-1);
-      const { distance } = (over500 ? over500[name] : timeline).at(-1);
-      if (over500) assert.equal(over500[name].length, stages.length);
+      const { distance } = resultOf(timeline.at(-1), mode);
       assert.equal(model.layers[0].in_features, inputs.length);
       assert.equal(model.layers.at(-2).out_features, outputs.length);
       const game = new Walker({ body, legs, count: Number(count), race });

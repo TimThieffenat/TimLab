@@ -6,11 +6,11 @@
 // Zoom never leaves the middle of the scene: the road comes to it. North, -z, is ahead.
 import { BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, RepeatWrapping, Shape, Vector2, Vector3 } from 'three';
 import { calm } from '../../calm.js';
-import { moon } from '../moon.js';
+import { inks } from '../ink.js';
 import { box, crowd, merged, plant } from '../parts.js';
 import { buildCar } from '../racer/view.js';
-import { color, createSparks, createStage, drawnTexture, fill, glow, haloTexture, haze, lamplight, lettering, metal, neon, paint, ray, worn } from '../scene.js';
-import { mountains, stars, sunset } from '../sky.js';
+import { color, createSparks, createStage, drawnTexture, fill, glow, haloTexture, lamplight, lettering, metal, neon, paint, ray, worn } from '../scene.js';
+import { mountains } from '../sky.js';
 import { createVapor } from './vapor.js';
 import { blades, breeze, bush, feet, foliage, lawn, leaf, oak, pine, tuft } from '../trees.js';
 import { TOP_SPEED, TRUCK_LONG, TRUCK_TALL, VEHICLES } from './game.js';
@@ -186,13 +186,13 @@ function buildGantry() {
   gantry.add(frame, board);
   // The distance already driven, written while the sign is far away.
   let written;
-  const css = getComputedStyle(document.documentElement);
+  const [mist] = inks('--mist');
   function write(text) {
     if (written === text) return;
     written = text;
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, 1024, 256);
-    ctx.strokeStyle = ctx.fillStyle = css.getPropertyValue('--mist');
+    ctx.strokeStyle = ctx.fillStyle = mist;
     ctx.lineWidth = 8;
     ctx.strokeRect(14, 14, 996, 228);
     ctx.font = lettering(128);
@@ -207,11 +207,9 @@ function buildGantry() {
 }
 
 export function createHighwayView(canvas) {
-  const stage = createStage(8, 2048, { bloom: 0.45, daylight: 0.7, vignette: 0.35, dusk: 1 });
+  const stage = createStage(8, 2048, { bloom: 0.45, daylight: 0.7, vignette: 0.3, air: { sun: [-0.3, 0.13, -1], meters: 60, power: 0.7 } });
   if (!stage) return null;
   const { scene, camera, sun, sky, render } = stage;
-  scene.fog = haze(22, 100);
-  sky.intensity *= 0.7;
   camera.far = 200;
   // The shadows cover the road around Zoom and what comes next.
   const reach = 17;
@@ -225,13 +223,9 @@ export function createHighwayView(canvas) {
   const { world, woods } = buildRoadside();
   world.add(feet(woods));
   const { gantry, write } = buildGantry();
-  const pale = moon(2.6);
-  pale.position.set(15, 15, -62);
   scene.add(
-    world, gantry, pale,
-    sunset({ high: 0.2, side: -0.2 }),
+    world, gantry,
     mountains({ period: 60, copies: 4, near: 74, far: 96, height: 13, seed: 6 }),
-    stars(260, 130, 34, 95).translateY(6),
   );
 
   // Zoom, on a base that stays on the road: its shadow tells where it will land.

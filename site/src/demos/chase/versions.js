@@ -5,10 +5,10 @@ import { RULES } from './game.js';
 import before from './rooms-before.json';
 import rooms from './rooms.json';
 
-const FAST = { ...RULES, vigor: 0.75, fastest: 5.5 };
+const RIVAL = { ...RULES, rival: true };
+const FAST = { ...RIVAL, vigor: 0.75, fastest: 5.5 };
 const GUIDED = { ...FAST, guided: true, swing: 0 };
 const SLOW = { ...GUIDED, vigor: 0.48, fastest: 4.4 };
-const BEST = data.layers.join('x');
 export const VERSIONS = [
   {
     name: 'No nooks', rooms: before.noNooks, rules: { ...SLOW, wait: 0, solid: false }, stages: [0, 95, 300],
@@ -40,11 +40,15 @@ export const VERSIONS = [
     load: () => import('../../data/timelines/chase-before/slower-arms.json'),
     about: 'Four times slower again. This time the shield hardly protects, and the cats win four rounds out of five from beginning to end.',
   },
-  // One per size of the networks.
-  ...Object.entries(data.sizes).map(([size, stages]) => ({
-    name: 'Even game', rooms, rules: RULES, size, stages,
-    load: () => (size === BEST ? { default: data } : import(`../../data/timelines/chase-sizes/${size}.json`)),
-    about: 'The game of today, between the last two: arms a little faster, and a cat a little slower.',
-  })),
+  {
+    name: 'Even game', rooms, rules: RIVAL, stages: [0, 40, 300],
+    load: () => import('../../data/timelines/chase-before/two-layers.json'),
+    about: 'Between the last two: arms a little faster, and a cat a little slower. An even game at last, played by networks with two layers of 32 neurons.',
+  },
+  {
+    name: 'One small layer', rooms, rules: RULES, stages: data.stages,
+    load: () => ({ default: data }),
+    about: 'The game of today. The same rules, with a single layer of 32 neurons, and nothing in what it sees is said twice.',
+  },
 ];
-export const LATEST = VERSIONS.find(({ size }) => size === BEST);
+export const LATEST = VERSIONS.at(-1);

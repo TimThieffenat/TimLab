@@ -185,5 +185,6 @@ if __name__ == "__main__":
     net, history = train(int(sys.argv[1]) if len(sys.argv) > 1 else 0)
     HISTORY.mkdir(parents=True, exist_ok=True)
     (HISTORY / "bird.json").write_text(json.dumps(history), encoding="utf-8")
-    (SITE / "src" / "data" / "aquarium.json").write_text(json.dumps({"bird": export(net)}), encoding="utf-8")
+    kept = SITE / "src" / "data" / "aquarium.json"  # the legs of the cube that walks there are in it too
+    kept.write_text(json.dumps(json.loads(kept.read_text(encoding="utf-8")) | {"bird": export(net)}), encoding="utf-8")
     (SITE / "tests" / "aquarium-games.json").write_text(json.dumps(record()), encoding="utf-8")

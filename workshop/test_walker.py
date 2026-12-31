@@ -33,7 +33,7 @@ def test_walkers_that_move_together_match_the_game_to_the_last_bit():
         # More attempts than lanes, so that some take over the column of others.
         nets = rng.normal(0, 0.3, (T.LANES + 9, T.HIDDEN * (8 + 3 * count) + 2 * count * (T.HIDDEN + 1)))
         draws = rng.random((len(nets), 2 * count))
-        _, distances, steps = T.walk(nets, *build(body, legs, count), count, calm(draws), 90, False)
+        _, distances, steps = T.walk(nets, *build(body, legs, count), count, calm(draws), 90)
         assert len(set(steps)) > 1
         expected = [alone(net, body, legs, count, d, 90) for net, d in zip(nets, draws)]
         assert list(zip(distances, steps)) == expected

@@ -12,7 +12,7 @@
 // shows what it hears, what it makes of it, and who listens. network-layout.js says where everything goes.
 import { number, t } from '../translate.js';
 import { glow, inks, mix, shades } from './ink.js';
-import { heightFor, layerView, neuronView, whole } from './network-layout.js';
+import { blockFor, heightFor, layerView, lettersFor, linkWidth, neuronView, whole } from './network-layout.js';
 import { predict } from './neurotrain.js';
 
 const EASE_MS = 160; // light fades in and out instead of flashing at every move
@@ -108,9 +108,12 @@ export function createNetworkView(canvas, model, labels) {
         const top = Math.max(1e-6, ...column.map(Math.abs));
         return column.map((v) => v / (c ? top : Math.max(1, top)));
       }),
-      signals: flow.map((rows) => {
-        const top = largest(rows);
-        return rows.map((row) => row.map((v) => v / top));
+      signals: flow.map((rows, l) => {
+        // Outputs that act at once are as many decisions: the links of each are compared with each other, or a strong one would hide the rest.
+        const alone = chosen === undefined && l === flow.length - 1;
+        const top = alone ? 0 : largest(rows);
+        const tops = rows[0].map((_, j) => top || largest(rows.map((row) => row[j])));
+        return rows.map((row) => row.map((v, j) => v / tops[j]));
       }),
     };
   }
@@ -157,35 +160,43 @@ export function createNetworkView(canvas, model, labels) {
     return Math.max(0, ...words.map((word) => ctx.measureText(word).width));
   };
   const everyName = (layer) => Array.from({ length: sizes[layer] }, (_, i) => nameOf(layer, i));
-  const textSize = (gap) => Math.max(9, Math.min(15, gap * 0.94)); // many names: smaller, so they do not overlap
+  let ample = 0; // the width that lets names and neurons grow: none when the layers would be too close to each other
+  const textSize = (gap) => lettersFor(gap, ample);
+  const beside = (size) => Math.max(18, size / 2 + 9); // from the middle of a neuron to its name
 
   function arrange(w, h) {
     const wanted = [w, h, where?.layer, where?.neuron, labels.inputs, sizes, learning === 1].join();
     if (wanted === shape) return;
     const resized = !places || !shape.startsWith([w, h, ''].join());
     shape = wanted;
+    ample = w;
     if (!where) {
       const room = h - 48;
-      const outputs = measure(everyName(lastLayer()), textSize(room / sizes.at(-1)));
-      const left = measure(everyName(0), textSize(room / sizes[0])) + 24;
-      const beside = w - outputs - 24;
+      const aside = (layer) => measure(everyName(layer), textSize(room / sizes[layer])) + beside(blockFor(room / sizes[layer], ample)) + 6;
+      ample = w;
+      if ((w - aside(0) - aside(lastLayer())) / (sizes.length - 1) < 100) ample = 0;
+      const left = aside(0);
+      const right = w - aside(lastLayer());
       // On a phone, the names of a few outputs go above their neurons, which leaves the room to the network.
-      const above = (beside - left) / (sizes.length - 1) < 60 && room / sizes.at(-1) >= 40;
-      layout = { ...whole(sizes, w, h, left, above ? w - 14 : beside, labels.families), above };
+      const above = (right - left) / (sizes.length - 1) < 60 && room / sizes.at(-1) >= 56; // and a line above the first
+      layout = { ...whole(sizes, ample, h, left, above ? w - 18 : right, labels.families), above };
     } else if (where.neuron === undefined) {
       const named = namesOf(where.layer);
-      layout = layerView(sizes, w, h, where.layer, named ? measure(everyName(where.layer), 15) + 50 : 0);
+      layout = layerView(sizes, w, h, where.layer, named ? measure(everyName(where.layer), textSize(56)) + 60 : 0);
     } else {
       const { layer, neuron } = where;
       // On a phone, the numbers after the neuron leave their place to the names: the color of the links says enough.
       const narrow = w < 440;
-      const side = (c, most, numbers) => (sizes[c] ? Math.min(measure(everyName(c), 14) + 22 + numbers, w * most) : w * 0.12);
-      const x = { before: side(layer - 1, narrow ? 0.47 : 0.38, 50), after: w - side(layer + 1, narrow ? 0.27 : 0.38, narrow ? 0 : 50) };
+      const digits = measure(['−00.00'], closeSize(56)) + 6;
+      const side = (c, most, numbers) => (sizes[c] ? Math.min(measure(everyName(c), closeSize(56)) + 26 + numbers, w * most) : w * 0.12);
+      const x = { before: side(layer - 1, narrow ? 0.47 : 0.38, digits), after: w - side(layer + 1, narrow ? 0.27 : 0.38, narrow ? 0 : digits) };
       x.middle = (x.before + x.after) / 2;
       layout = { narrow, ...neuronView(sizes, w, h, where, { before: to[layer - 1]?.map((row) => row[neuron]), after: to[layer]?.[neuron] }, x) };
     }
     if (resized) places = layout.places;
   }
+
+  const closeSize = (gap) => Math.min(gap * 0.8, Math.max(14, textSize(gap) - 2)); // in the lists around a neuron
 
   // The weights a neuron listens with, one square for each neuron before it: its picture, like the filters of Digits.
   function pictureOf(layer, neuron) {
@@ -212,6 +223,7 @@ export function createNetworkView(canvas, model, labels) {
     const zoomed = where?.neuron !== undefined;
     const only = zoomed ? where : pointed?.neuron !== undefined ? pointed : null;
     if (where && !only) return;
+    const wide = linkWidth(sizes);
     const strands = Array.from({ length: SHADES + 1 }, () => [[], []]);
     weights.forEach((rows, l) => {
       if (only && l !== only.layer && l !== only.layer - 1) return;
@@ -224,7 +236,7 @@ export function createNetworkView(canvas, model, labels) {
         const signal = signals[l][i][j] / most;
         const changing = glow * change[l][i][j];
         const light = Math.max(Math.abs(signal), changing);
-        if (!only && light < 0.12 && Math.abs(weight) / top < 0.4) return;
+        if (!only && light < 0.12 / wide && Math.abs(weight) / top < 0.4 / wide) return;
         strands[Math.round(SHADES * Math.min(1, light))][changing <= Math.abs(signal) && signal < 0 ? 1 : 0].push([places[l][i], places[l + 1][j]]);
       }));
     });
@@ -232,7 +244,7 @@ export function createNetworkView(canvas, model, labels) {
     strands.forEach((pair, n) => pair.forEach((links, against) => {
       if (!links.length) return;
       ctx.strokeStyle = tint.link[against][n];
-      ctx.lineWidth = 0.7 + (zoomed ? 6 : 3) * (n / SHADES) ** 1.5;
+      ctx.lineWidth = 0.7 * wide + (zoomed ? 6 : 3 * wide) * (n / SHADES) ** 1.5;
       ctx.beginPath();
       for (const [a, b] of links) {
         ctx.moveTo(a[0] + a[2] / 2 + 1, a[1]);
@@ -303,13 +315,13 @@ export function createNetworkView(canvas, model, labels) {
     const label = (c, x, align) => everyName(c).forEach((name, i) => {
       const spot = layout.places[c][i];
       const up = above && c;
-      write(name, x, spot[1] - (up ? 23 : 0), { size: textSize(gaps[c]), align, alpha: 0.72 + 0.28 * Math.abs(neurons[c][i]), apart: up });
+      write(name, x, spot[1] - (up ? spot[2] * 0.7 + 10 : 0), { size: textSize(gaps[c]), align, alpha: 0.72 + 0.28 * Math.abs(neurons[c][i]), apart: up });
     });
-    label(0, layout.places[0][0][0] - 18, 'right');
-    label(lastLayer(), above ? w : layout.places.at(-1)[0][0] + 18, above ? 'right' : 'left');
+    label(0, layout.places[0][0][0] - beside(layout.places[0][0][2]), 'right');
+    label(lastLayer(), above ? w : layout.places.at(-1)[0][0] + beside(layout.places.at(-1)[0][2]), above ? 'right' : 'left');
     drawNear(h);
     // The layers, to look at one closer: each button under its layer, or one after the other when they do not all fit there.
-    const names = sizes.map((size, c) => (c && c < lastLayer() ? (lane > 118 ? t('{n} neurons', { n: size }) : String(size)) : layerName(c)));
+    const names = sizes.map((size, c) => (c && c < lastLayer() ? (lane > 104 ? t('{n} neurons', { n: size }) : String(size)) : layerName(c)));
     pen(15, display, 650);
     const wide = names.map((name) => ctx.measureText(name).width + 34);
     const middle = (c) => layout.places[0][0][0] + lane * c;
@@ -368,7 +380,7 @@ export function createNetworkView(canvas, model, labels) {
       if (!namesOf(layer)) return void (size > 26 && write(value, x, y + size / 2 + Math.min(11, size * 0.17), { size: Math.min(14, size * 0.26), align: 'center', alpha: 0.72 + 0.28 * Math.abs(neurons[layer][i]) }));
       const font = textSize(tall * 0.9);
       const from = x + size / 2 + 8;
-      const numbers = measure(['−0.00'], font);
+      const numbers = measure(['−00.00'], font);
       write(value, from, y, { size: font, color: sun });
       write(nameOf(layer, i), from + numbers + 8, y, { size: font, room: wide - size - numbers - 24 });
     });
@@ -382,7 +394,7 @@ export function createNetworkView(canvas, model, labels) {
       if (!layout[name]) return;
       const { shown, gap } = layout[name];
       const [way, align] = name === 'before' ? [-1, 'right'] : [1, 'left'];
-      const size = Math.min(14, gap * 0.8);
+      const size = closeSize(gap);
       const numbers = measure(['−00.00'], size);
       for (const i of shown) {
         const [x, y, side] = layout.places[c][i];

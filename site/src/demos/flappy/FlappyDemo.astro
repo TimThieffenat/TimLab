@@ -73,8 +73,9 @@ const { t, number } = language(Astro);
   import { showMarks } from '../marks.js';
   import { createNetworkView } from '../network.js';
   import { bestAction } from '../neurotrain.js';
-  import { createPause, takeControls, turnOff } from '../page.js';
+  import { createPause, elsewhere, isOn, press, takeControls, turnOff } from '../page.js';
   import { watchVisible } from '../scene.js';
+  import { save } from '../scores.js';
   import { createVictory } from '../victory.js';
   import { Flock, STEP_MS } from './game.js';
   import { marks } from './marks.js';
@@ -118,7 +119,7 @@ const { t, number } = language(Astro);
 
   const remember = () => (before = { x: flock.x, y: [...flock.y], speed: [...flock.speed] });
   const flying = () => flock.alive.slice(0, count).filter(Boolean).length;
-  const evolving = () => evolve.getAttribute('aria-pressed') === 'true';
+  const evolving = () => isOn(evolve);
 
   function follow(bird: number) {
     leader = bird;
@@ -156,7 +157,11 @@ const { t, number } = language(Astro);
     tell();
   }
 
+  // The best bird of this flight, for the best scores.
+  const keepBirds = () => save('flappy', { score: Math.max(...flock.score.slice(0, count)), ai: ['AI, generation {n}', { n: timeline[stage].generation }] });
+
   function choose(next: number) {
+    if (flying()) keepBirds();
     stage = next;
     stages[next].checked = true;
     restart();
@@ -166,6 +171,7 @@ const { t, number } = language(Astro);
   function fell() {
     const beaten = count - flying();
     const gates = flock.score[YOU];
+    save('flappy', { score: gates });
     if (beaten === count) {
       sounds.won();
       victory.show({
@@ -201,7 +207,10 @@ const { t, number } = language(Astro);
     flap = false;
     const [birds, gates] = [flying(), flock.passed];
     flock.step(flaps);
-    if (flying() < birds) sounds.bump(birds - flying());
+    if (flying() < birds) {
+      sounds.bump(birds - flying());
+      if (!flying()) keepBirds();
+    }
     if (flock.passed > gates && flock.alive[playing ? YOU : leader]) sounds.gain(gates);
     if (wasFlying && !flock.alive[YOU]) {
       fell();
@@ -239,7 +248,7 @@ const { t, number } = language(Astro);
 
   addEventListener('keydown', (event) => {
     if (!playing || !visible.has(canvas) || !['Space', 'ArrowUp', 'KeyW'].includes(event.code)) return;
-    if (event.ctrlKey || event.metaKey || event.altKey || (event.target as Element).closest('select, input, a, button')) return;
+    if (elsewhere(event)) return;
     event.preventDefault();
     if (!event.repeat) push();
   });
@@ -265,13 +274,13 @@ const { t, number } = language(Astro);
     restart();
     if (playing) canvas.focus({ preventScroll: true });
   });
-  evolve.addEventListener('click', () => evolve.setAttribute('aria-pressed', String(!evolving())));
+  evolve.addEventListener('click', () => press(evolve));
   find('[data-counts]').addEventListener('change', () => {
     restart();
     if (playing) canvas.focus({ preventScroll: true });
   });
   find('[data-generations]').addEventListener('change', (event) => {
-    evolve.setAttribute('aria-pressed', 'false'); // the visitor wants to see this one
+    press(evolve, false); // the visitor wants to see this one
     choose(Number((event.target as HTMLInputElement).value));
     if (playing) canvas.focus({ preventScroll: true });
   });

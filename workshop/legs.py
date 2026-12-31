@@ -10,10 +10,11 @@ from numba import njit
 from brain import Linear, NeuralNetwork, Tensor  # finds NeuroTrain, so it comes before the next one
 from Core.activation import tanh
 from games.blocks import MIRROR, SIGNS
-from games.mover import OUTPUTS, SEEN
+from games.mover import MORE, OUTPUTS, SEEN
 
 MIRROR = np.r_[MIRROR, 42:46, [46 + 2 * ((16 - ray) % 16) + n for ray in range(16) for n in (0, 1)]]
 SIGNS = np.r_[SIGNS, 1, -1, 1, 1, np.ones(32)]
+MIRRORS, SIGNED = np.r_[MIRROR, SEEN:SEEN + MORE], np.r_[SIGNS, 1, -1, 1, 1, -1, np.ones(6)]  # with what watch() adds
 TURNED = np.array([1, -1, 1, 1, 1, -1, 1])
 
 
@@ -29,8 +30,8 @@ def layers(net, seen=SEEN, outputs=OUTPUTS):
 
 
 @njit
-def neurons(net):
-    deep, wide = layers(net)
+def neurons(net, seen=SEEN):
+    deep, wide = layers(net, seen)
     return deep * wide
 
 
@@ -48,7 +49,7 @@ def layer(net, at, values, result):
 @njit
 def think(net, seen, hidden, out):
     """hidden: neurons(net) values, to write in."""
-    deep, wide = layers(net)
+    deep, wide = layers(net, len(seen))
     at = layer(net, 0, seen, hidden[:wide])
     if deep == 2:
         at = layer(net, at, hidden[:wide], hidden[wide:])
@@ -78,19 +79,19 @@ def adopt(net):
 # What evolves: half of the neurons
 
 
-def half(deep, wide):
-    sizes = [Linear(SEEN, wide // 2), Linear(wide, wide // 2)][:deep]
+def half(deep, wide, seen=SEEN):
+    sizes = [Linear(seen, wide // 2), Linear(wide, wide // 2)][:deep]
     return lambda: NeuralNetwork([*sizes, Linear(wide // 2, OUTPUTS)])
 
 
-def whole(genomes, deep, wide):
+def whole(genomes, deep, wide, seen=SEEN):
     genomes, pairs = np.atleast_2d(genomes), wide // 2
     parts, at = [], 0
-    for before, after in zip([SEEN, wide][:deep] + [pairs], [pairs] * deep + [OUTPUTS]):
+    for before, after in zip([seen, wide][:deep] + [pairs], [pairs] * deep + [OUTPUTS]):
         parts.append(genomes[:, at:at + (before + 1) * after].reshape(-1, before + 1, after).transpose(0, 2, 1))
         at += (before + 1) * after
     first, *middle, end = parts
-    rows = [first, first[:, :, np.r_[MIRROR, SEEN]] * np.r_[SIGNS, 1]]
+    rows = [first, first[:, :, np.r_[MIRRORS[:seen], seen]] * np.r_[SIGNED[:seen], 1]]
     for part in middle:
         rows += [part, part[:, :, np.r_[pairs:wide, :pairs, wide]]]
     end = end.copy()
@@ -99,8 +100,8 @@ def whole(genomes, deep, wide):
     return np.concatenate([part.reshape(len(genomes), -1) for part in rows], 1)
 
 
-def genome(net):
-    *hidden, end = matrices(net)
+def genome(net, seen=SEEN):
+    *hidden, end = matrices(net, seen)
     pairs = len(hidden[0]) // 2
     return np.concatenate([part[:pairs].T.ravel() for part in hidden] + [np.c_[end[:, :pairs], end[:, -1]].T.ravel()])
 
@@ -109,16 +110,17 @@ def genome(net):
 
 
 class Legs:
-    def __init__(self, deep, wide):
+    def __init__(self, deep, wide, seen=SEEN):
+        self.seen = seen
         self.pairs = pairs = wide // 2
         self.deep, self.wide = deep, wide
-        self.first, self.end = Linear(SEEN, pairs), Linear(pairs, OUTPUTS)
+        self.first, self.end = Linear(seen, pairs), Linear(pairs, OUTPUTS)
         self.same, self.other = (Linear(pairs, pairs), Linear(pairs, pairs)) if deep == 2 else (None, None)
         self.parts = [part for part in (self.first, self.same, self.other, self.end) if part]
         self.parameters = [value for part in self.parts for value in (part.weight, part.bias)]
 
     def __call__(self, x):
-        a, b = tanh(self.first(Tensor(x))), tanh(self.first(Tensor(x[:, MIRROR] * SIGNS)))
+        a, b = tanh(self.first(Tensor(x))), tanh(self.first(Tensor(x[:, MIRRORS[:self.seen]] * SIGNED[:self.seen])))
         if self.deep == 2:
             a, b = tanh(self.same(a) + self.other(b)), tanh(self.same(b) + self.other(a))
         return tanh(self.end(a) + self.end(b) * TURNED)
@@ -128,10 +130,10 @@ class Legs:
         if self.deep == 2:
             parts += [self.same.weight.data, self.other.weight.data, self.same.bias.data + self.other.bias.data]
         parts += [self.end.weight.data, self.end.bias.data.ravel() * (1 + TURNED)]  # counted once for each half
-        return whole(np.concatenate([part.ravel() for part in parts]), self.deep, self.wide)[0]
+        return whole(np.concatenate([part.ravel() for part in parts]), self.deep, self.wide, self.seen)[0]
 
     def load(self, net):
-        first, *middle, end = matrices(net)
+        first, *middle, end = matrices(net, self.seen)
         n = self.pairs
         self.set(self.first, first[:n])
         for part in middle:

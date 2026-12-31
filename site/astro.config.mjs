@@ -5,5 +5,6 @@ import { defineConfig } from 'astro/config';
 export default defineConfig({
   site: process.env.SITE_URL || undefined,
   base: process.env.SITE_BASE || '/',
+  vite: { worker: { format: 'es' } }, // the worker of the chess page only loads the networks it plays with
   i18n: { defaultLocale: 'en', locales: ['en', 'fr'] },
 });

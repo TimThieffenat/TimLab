@@ -1,10 +1,9 @@
 // PerfectPitch: a sound rolls in like a landscape, and the piano names it. Each ridge is one frequency of the sound, straight
 // behind its key: the tall one is the note, the smaller ones on its right are its harmonics.
-import { BoxGeometry, BufferAttribute, BufferGeometry, Color, Fog, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
-import { color, drawnTexture } from '../../demos/scene.js';
-import { add, ease, paint } from './parts.js';
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, Fog, LineBasicMaterial, LineSegments, PlaneGeometry } from 'three';
+import { color } from '../../demos/scene.js';
+import { add, ease, NOTES, paint, sign } from './parts.js';
 
-const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const WHITE = [0, 2, 4, 5, 7, 9, 11];
 const KEY = 1.3; // width of a white key
 const KEYS = 19; // white keys: they go on past the edges of the picture
@@ -40,19 +39,6 @@ function keyX(note) {
 // Loudness of a note, `age` seconds after it starts.
 const loudness = (age, length) => (age <= 0 ? 0 : ease(age, 0, 0.12) * Math.exp(-age * 0.4) * (1 - ease(age, length, length + 0.7)));
 
-function sign(text, tint) {
-  const font = getComputedStyle(document.documentElement).getPropertyValue('--text');
-  const map = drawnTexture(128, (ctx) => {
-    ctx.font = `700 92px ${font}`;
-    ctx.fillStyle = 'white';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, 64, 70);
-  });
-  const plane = new Mesh(new PlaneGeometry(0.95, 0.95).rotateX(-Math.PI / 2), new MeshBasicMaterial({ map, color: tint, transparent: true, depthWrite: false }));
-  return plane;
-}
-
 export function create({ scene, sun: lamp, look }) {
   const [ink, night, green, sun, mist] = ['--ink', '--night', '--green', '--sun', '--mist'].map(color);
   scene.background = ink;
@@ -75,7 +61,7 @@ export function create({ scene, sun: lamp, look }) {
   const names = new Map();
   for (const [, note] of SOUNDS) {
     if (names.has(note)) continue;
-    const name = sign(NAMES[note % 12], ink);
+    const name = sign(NOTES[note % 12], 0.95, ink, 92);
     scene.add(name);
     names.set(note, name);
   }

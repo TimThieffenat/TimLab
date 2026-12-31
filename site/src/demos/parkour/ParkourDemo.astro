@@ -1,17 +1,16 @@
 ---
-// One big course. The visitor picks a course, a size of network and a point of its training, then watches the cube jump. The
-// networks of 64 neurons are in src/data/timelines/parkour.json, the other sizes in src/data/timelines/parkour/, one per file.
+// One big course. The visitor picks a course and a point of the training, then watches the cube jump.
 import Choice from '../Choice.astro';
 import More from '../More.astro';
-import '../controls.css';
+import '../watch.css';
 import timeline from '../../data/timelines/parkour.json';
-import { CHECKPOINTS, SIZES, TRACKS } from './labels.js';
+import { CHECKPOINTS, TRACKS } from './labels.js';
 import { language } from '../../language.js';
 import Victory from '../Victory.astro';
 
 const { t, number } = language(Astro);
 ---
-<section class="parkour" aria-labelledby="parkour-title">
+<section class="watch parkour" aria-labelledby="parkour-title">
   <h2 id="parkour-title" class="hidden">{t('Pick a course and watch the cube jump')}</h2>
   <div class="track insight">
     <div class="screen">
@@ -45,10 +44,7 @@ const { t, number } = language(Astro);
     </div>
     <div class="group">
       <h3>{t('The AI')}</h3>
-      <Choice as="steps" legend={t('Neurons')}>
-        {SIZES.map((value, i) => <label><input type="radio" name="size" value={value} checked={i === 0} /><span>{value.replace('x', ' × ')}</span></label>)}
-      </Choice>
-      <Choice as="steps" legend={t('Training, in generations')} class="again stages first" data-stages>
+      <Choice as="steps" legend={t('Training, in generations')} class="again stages first">
         {timeline.map(({ generations, finished }, i) => (
           <label>
             <input type="radio" name="stage" value={i} checked={i === timeline.length - 1} />
@@ -56,15 +52,6 @@ const { t, number } = language(Astro);
           </label>
         ))}
       </Choice>
-      <Choice as="steps" legend={t('Training, in generations')} class="again stages first" data-copies hidden>
-        {['0', t('Copied'), '240'].map((label, i) => (
-          <label>
-            <input type="radio" name="copy" value={i} checked={i === 2} />
-            <span><b>{label}</b><small data-finished></small></span>
-          </label>
-        ))}
-      </Choice>
-      <p class="about" data-about hidden>{t('This size started by copying the network of 64 neurons. Then it trained alone, for 240 generations.')}</p>
     </div>
     <More />
   </div>
@@ -77,7 +64,7 @@ const { t, number } = language(Astro);
 </section>
 
 <script>
-  import first from '../../data/timelines/parkour.json';
+  import timeline from '../../data/timelines/parkour.json';
   import { gameSounds } from '../../sounds.js';
   import { number, t } from '../../translate.js';
   import { STEP_MS } from '../blocks/physics.js';
@@ -87,9 +74,11 @@ const { t, number } = language(Astro);
   import { showMarks } from '../marks.js';
   import { createNetworkView } from '../network.js';
   import { predict } from '../neurotrain.js';
+  import { createPause, isOn, press } from '../page.js';
+  import { watchVisible } from '../scene.js';
   import { createVictory } from '../victory.js';
-  import { blocks, COURSES, randomCourse, Runner } from './game.js';
-  import { CHECKPOINTS, labels, SIZES } from './labels.js';
+  import { blocks, COURSES, randomCourse, Runner, USED } from './game.js';
+  import { CHECKPOINTS, mine } from './labels.js';
 
   const REST = 1500 / STEP_MS; // steps between the end of an attempt and the next one
   const LONGEST = 40_000 / STEP_MS; // a beginner may stand still forever
@@ -97,10 +86,8 @@ const { t, number } = language(Astro);
   const section = document.querySelector<HTMLElement>('.parkour')!;
   const find = <T extends Element>(selector: string) => section.querySelector<T>(selector)!;
   const picked = (name: string) => find<HTMLInputElement>(`[name=${name}]:checked`).value;
-  const pause = find<HTMLButtonElement>('[data-pause]');
   const whole = find<HTMLButtonElement>('[data-whole]');
   const sensors = find<HTMLButtonElement>('[data-sensors]');
-  const on = (button: HTMLButtonElement) => button.getAttribute('aria-pressed') === 'true';
   const field = find<HTMLCanvasElement>('.field');
   const view = createBlocksView(field);
   field.hidden = !view;
@@ -108,19 +95,17 @@ const { t, number } = language(Astro);
 
   const sounds = gameSounds(section);
   const victory = createVictory(section);
-  type Stage = { generations: number; finished: number[]; model: any };
-  const files = import.meta.glob<Stage[]>('../../data/timelines/parkour/*.json', { import: 'default' });
-  let timeline: Stage[] = first;
-  const stages = () => find<HTMLElement>(timeline === first ? '[data-stages]' : '[data-copies]');
-  const model = () => timeline[Number(picked(timeline === first ? 'stage' : 'copy'))].model;
-  const network = createNetworkView(find<HTMLCanvasElement>('.network'), model(), labels);
+  const model = () => timeline[Number(picked('stage'))].model;
+  const network = createNetworkView(find<HTMLCanvasElement>('.network'), model(), mine);
   let game: Runner;
   let before: number[];
   let rest = 0;
-  let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let visible = false;
+  const pause = createPause(find('[data-pause]'));
+  const visible = watchVisible([section]);
   let at = [0, 0, 0]; // where the block is drawn
-  showMarks(field, () => network, (spot: any) => game.course[game.target] && marks(spot, { at, from: before, way: game.way, target: game.course[game.target] }));
+  // marks() counts the inputs as the three games of blocks do.
+  const shared = (spot: any) => (spot.output ? spot : { ...spot, index: USED[spot.index], seen: game.seen });
+  showMarks(field, () => network, (spot: any) => game.course[game.target] && marks(shared(spot), { at, from: before, way: game.way, target: game.course[game.target] }));
 
   function tell() {
     find('[data-reached]').textContent = String(game.farthest);
@@ -138,7 +123,7 @@ const { t, number } = language(Astro);
     before = [...game.slider];
     view?.setPlace({ blocks: blocks(game.course) });
     // How often each network finishes depends on the checkpoints.
-    stages().querySelectorAll('[data-finished]').forEach((share, i) => (share.textContent = t('{n}% finished', { n: number(timeline[i].finished[choice]) })));
+    section.querySelectorAll('[data-finished]').forEach((share, i) => (share.textContent = t('{n}% finished', { n: number(timeline[i].finished[choice]) })));
     network.setModel(model());
     network.draw(game.observe());
     tell();
@@ -168,78 +153,37 @@ const { t, number } = language(Astro);
     tell();
   }
 
-  // Another size of network.
-  async function load() {
-    const size = picked('size');
-    const found = size === SIZES[0] ? first : await files[`../../data/timelines/parkour/${size}.json`]();
-    if (picked('size') !== size) return; // another one was picked meanwhile
-    timeline = found;
-    find<HTMLElement>('[data-stages]').hidden = timeline !== first;
-    find<HTMLElement>('[data-copies]').hidden = find<HTMLElement>('[data-about]').hidden = timeline === first;
-    restart();
-  }
-
-  function setPaused(value: boolean) {
-    paused = value;
-    pause.textContent = t(paused ? 'Play' : 'Pause');
-  }
-
-  pause.addEventListener('click', () => setPaused(!paused));
-  [whole, sensors].forEach((button) => button.addEventListener('click', () => button.setAttribute('aria-pressed', String(!on(button)))));
+  [whole, sensors].forEach((button) => button.addEventListener('click', () => press(button)));
   find('[data-new]').addEventListener('click', restart);
   section.querySelectorAll('.again').forEach((choice) => choice.addEventListener('change', restart));
-  section.querySelectorAll('[name=size]').forEach((size) => size.addEventListener('change', load));
-  new IntersectionObserver(([entry]) => (visible = entry.isIntersecting)).observe(section);
-  setPaused(paused);
   restart();
-  if (picked('size') !== SIZES[0]) load(); // the browser may remember a choice
   runClock({
     stepMs: STEP_MS,
-    isPlaying: () => visible && !paused && !victory.open,
+    isPlaying: () => visible.has(section) && !pause.on && !victory.open,
     step,
     draw(progress, elapsed) {
-      if (!visible) return;
+      if (!visible.has(section)) return;
       const [x, y, z, vx, , vz] = game.slider.map((value, i) => before[i] + (value - before[i]) * (game.done || rest ? 1 : progress));
       at = [x, y, z];
       view?.draw({
         players: [{ kind: 'runner', at, way: [vx, vz] }],
         goal: game.course[game.target]?.slice(0, 3),
         elapsed,
-        whole: on(whole),
-        sensors: on(sensors) && !game.done ? game.sensors(before) : [],
+        whole: isOn(whole),
+        sensors: isOn(sensors) && !game.done ? game.sensors(before) : [],
       });
     },
   });
 </script>
 
 <style>
-  .parkour {
-    display: grid;
-    grid-template: 'track side' auto 'setup side' 1fr / minmax(0, 3fr) minmax(22rem, 2fr);
-    gap: 1rem clamp(1rem, 2.5vw, 2.5rem);
-    padding: clamp(1rem, 2.5vw, 2rem) var(--inside) clamp(1.5rem, 3vw, 2.5rem);
-    background: var(--ink);
-    color: var(--mist);
-  }
-  .parkour :focus-visible { outline-color: var(--mist); }
-  .track { grid-area: track; min-width: 0; }
-  .field { display: block; width: 100%; height: clamp(24rem, 100vh - 15rem, 46rem); }
-  .field[hidden] { display: none; }
   .mind { display: flex; grid-area: side; flex-direction: column; min-width: 0; }
-  .network { display: block; flex: 1 0 20rem; width: 100%; min-height: 20rem; margin-block: 0.75rem; }
-  .reading { text-align: center; }
-
-  .setup { grid-area: setup; }
-  .run { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-  .parkour .button { min-width: 6.75rem; min-height: 44px; text-align: left; background: var(--night); }
 
   @media (max-width: 48rem) {
-    .parkour { display: flex; flex-direction: column; }
     .mind { display: contents; }
-    .setup { order: 1; }
     .network, .reading { order: 2; }
-    .field { height: 80vw; }
-    .network { flex: none; height: 56rem; } /* 74 inputs, one per line, and the neurons in one column */
+    .parkour .field { height: 80vw; }
+    .parkour .network { flex: none; height: 50rem; } /* 66 inputs, one per line, and the neurons in one column */
   }
   /* The longest value takes two lines. */
   @media (max-width: 34rem) {

@@ -3,6 +3,7 @@
 //   victory.show({ title, facts: [[label, value]], note, button, next, auto });
 // button is its text, and next() what it does. With auto, for games that play by themselves, next() also comes after
 // five seconds. The game calls victory.hide() each time it starts again, whatever started it.
+import { calm } from '../calm.js';
 import { bend, LIFE } from '../home/strings.js';
 
 const RINGS = 800; // ms before the string is across the screen, see victory.css
@@ -12,7 +13,6 @@ export function createVictory(section) {
   const find = (name) => box.querySelector(`[data-${name}]`);
   const button = box.querySelector('button');
   const path = box.querySelector('path');
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let next;
   let shown = 0; // which win: an older one must not go on ringing
 

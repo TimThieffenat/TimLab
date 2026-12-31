@@ -1,15 +1,16 @@
 ---
 title: Pong
 summary: "An AI that learned Pong by playing against itself. Take the other paddle."
-ai: ["Neural network", "Reinforcement learning (DQN)"]
+ai: ["Neural network", "Evolution strategy"]
 kind: Game
 order: 5
 demo: pong
+family: rivals
 drawings: # one for each title below, from src/home/scenes/story/
   - scene: angles
     label: "A ball hits a paddle at five different places and leaves at five different angles."
   - scene: selfplay
-    label: "Two paddles play against each other. The twelve neurons of each one light up beside it."
+    label: "Two paddles play against each other. Beside each one, the move it picks lights up: up, stay or down."
 ---
 
 Pong is the game that started them all: two paddles, one ball, first to 5 points.
@@ -22,6 +23,8 @@ Where the ball hits your paddle decides where it goes: the middle sends it back 
 
 Its network lights up live while you play, from what it sees to the move it picks.
 
-You choose how long it trained. At 0 games it knows nothing yet. It learns most of its game in the first 200, so the later stages are close to each other.
+It is as small as a network can be: what it sees goes straight to its three moves, with nothing in between. That makes 21 numbers in all, and each one can be read. The strongest ones say to go up when the ball is above the paddle.
+
+You choose how long it trained. At 0 generations it knows nothing yet. At 50 it hardly ever misses, but it does not attack. From 100 on, it hits the ball with the edge of its paddle to win the point.
 
 You can also let the AI play for you, and watch two stages of the training face each other.

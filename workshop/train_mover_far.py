@@ -176,7 +176,7 @@ def stroll(net, old, course, boxes, begin, last, every, views, wanted):
     s = sliders[0]
     s[0], s[2], s[6], s[7] = begin[0], begin[1], 1.0, -1.0
     seen, narrow, hidden, out, actions = np.zeros(SEEN), np.zeros(INPUTS), np.zeros(neurons(net)), np.zeros(OUTPUTS), np.zeros((1, 4))
-    old_hidden, best = np.zeros(64), np.zeros(4)
+    old_hidden, best = np.zeros(max(0, len(old) - 4) // (INPUTS + 5)), np.zeros(4)
     goal, after = np.zeros(5), np.zeros(2)
     visited = boxes.copy()
     target, total, onward = min(every, last), 0.0, 1

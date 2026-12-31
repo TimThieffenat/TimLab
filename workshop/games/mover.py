@@ -27,6 +27,7 @@ FALL = 0.5  # this far below both ends: the errand is over
 PATIENCE = 200  # decisions before it gives up an errand
 GRID = 20  # the head sees the room as so many squares on each side
 FEATURES = 28
+MORE = 11  # what a single network sees on top of the legs, see watch()
 HIGH = 3.0  # what no jump can do
 VOID = -1.0  # a floor lower than this is no place to go
 CHOICES = 6 + GRID * GRID + GRID * GRID // 4 + 1
@@ -326,3 +327,43 @@ def weigh(s, boxes, button, errands, count, failed, views):
         v[25] = walled(boxes, s[0], s[1], s[2], e[2], e[3], e[4])
         v[26] = walled(boxes, e[2], e[3], e[4], button[0], button[1], button[2])
         v[27] = walled(boxes, e[2], e[3], e[4], cargo[0], cargo[1], cargo[2])
+
+
+# A single network does the work of the head and of the legs. Nobody gives it an errand: its target is the green block, then the
+# button once it holds it. The rest, the gray block above all, is up to it.
+
+
+@njit
+def watch(s, boxes, falling, button, goal, after, seen):
+    """What the single network sees: the same as the legs, then MORE numbers, all at 0 when there is nothing to tell."""
+    held, has, more = int(s[7]), s[7] == FIXED, seen[SEEN:]
+    cargo = np.zeros(3)
+    where(boxes, 0, cargo)
+    goal[0], goal[1], goal[2] = button[0] if has else cargo[0], button[1] if has else cargo[1], button[2] if has else cargo[2]
+    after[0], after[1] = button[0], button[2]
+    dx, dz = look(s, boxes, FIXED, falling, goal, after, seen)
+    seen[45] = 1.0 if has else 0.0
+    landings(s, boxes, dx, dz, seen[46:SEEN])
+    more[:] = 0.0
+    x, z = button[0] - s[0], button[2] - s[2]
+    more[0], more[1], more[2] = (x * dx + z * dz) / 5, (z * dx - x * dz) / 5, button[1] - s[1]
+    rises, up = np.zeros((len(boxes), len(boxes))), np.zeros(2)
+    ways(boxes, held, rises)
+    if has:
+        cargo[0], cargo[1], cargo[2] = s[0], s[1], s[2]
+    ends = under(boxes, held, cargo[0], cargo[1], cargo[2]), under(boxes, held, button[0], button[1], button[2])
+    more[6], more[7] = rises[under(boxes, held, s[0], s[1], s[2], HALF), ends[1 if has else 0]], rises[ends[0], ends[1]]
+    if not has:
+        more[6] = max(more[6], more[7])  # on the whole way: to the green block, then with it to the button
+    more[10] = walled(boxes, s[0], s[1], s[2], goal[0], goal[1], goal[2])
+    if len(boxes) > FIXED + 1:
+        gray = boxes[FIXED + 1]
+        gx, gz = (gray[0] + gray[3]) / 2, (gray[2] + gray[5]) / 2
+        x, z = gx - s[0], gz - s[2]
+        more[3], more[4], more[5] = (x * dx + z * dz) / 5, (z * dx - x * dz) / 5, gray[1] - s[1]
+        if held == FIXED + 1:  # how much lower the highest jump would be, if it let go here
+            floor = under(boxes, held, gx, gray[1], gz)
+            for n in range(2):
+                helped(boxes, held, gx, boxes[floor, 4], gz, rises, ends[n], up)
+                more[8 + n] = rises[floor, ends[n]] - up[0]
+    return dx, dz

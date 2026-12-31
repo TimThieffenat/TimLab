@@ -78,8 +78,8 @@ export const values = {
   },
 };
 
-// Average apples of the best network for each sight, from data/timelines/snake/ (200 generations). A full board is 141.
-const SCORES = [69, 84, 88, 88, 122, 141];
+// Average apples of the network of each sight, from data/timelines/snake/ (200 generations). A full board is 141.
+const SCORES = [75, 74, 88, 87, 121, 141];
 
 export const reach = {
   size, light, still: 6,

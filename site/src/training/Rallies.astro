@@ -27,7 +27,7 @@ function rally(model: any, first: number, second: number) {
   return { hits, path, paddles };
 }
 
-const played = [0, 100, 150, 600].map((games) => {
+const played = [0, 25, 50, 200].map((games) => {
   const { model } = Object.values(files).find((file) => file.games === games)!;
   const all = Array.from({ length: SERVES }, (_, i) => rally(model, i % 2, (i + 0.5) / SERVES));
   return { games, all, average: all.reduce((sum, { hits }) => sum + hits, 0) / SERVES };
@@ -45,12 +45,12 @@ const times = (n: number) => t(n === 1 ? '1 return' : '{n} returns', { n });
 <ul>
   {stages.map(({ games, hits, path, paddles, average }) => (
     <li>
-      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={t('After {n} games of training: {returns} on this serve', { n: games, returns: times(hits) })}>
+      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={t('After {n} generations of training: {returns} on this serve', { n: games, returns: times(hits) })}>
         <polyline points={path.map((point) => point.map(round).join()).join(' ')} />
         {paddles.map((top, player) => <rect x={player * (SIZE - 1) + 0.25} y={top} width="0.5" height={PADDLE} />)}
         <circle cx={round(path.at(-1)![0])} cy={round(path.at(-1)![1])} r="0.5" />
       </svg>
-      <strong>{t('{n} games', { n: games })}</strong>
+      <strong>{t('{n} generations', { n: games })}</strong>
       <span>{t('{returns}, {n} on average', { returns: times(hits), n: number(average, 1) })}</span>
     </li>
   ))}

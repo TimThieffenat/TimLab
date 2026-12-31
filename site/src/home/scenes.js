@@ -1,55 +1,59 @@
-// Everything in 3D on the pages outside the games: the scenes (scenes/) and the small games of the home page (games.js).
+// Everything in 3D on the pages outside the games: the scenes (scenes/) and the small games of the home page (games/).
 // They are drawn by the engine of the website, demos/scene.js.
-import { createStage, watchVisible } from '../demos/scene.js';
-import { games } from './games.js';
-import * as axis from './scenes/axis.js';
-import * as beacons from './scenes/beacons.js';
-import * as birds from './scenes/birds.js';
-import * as boosting from './scenes/boosting.js';
-import * as cards from './scenes/cards.js';
-import * as convolution from './scenes/convolution.js';
-import * as density from './scenes/density.js';
-import * as dropout from './scenes/dropout.js';
-import * as ear from './scenes/ear.js';
-import * as forest from './scenes/forest.js';
-import * as glasses from './scenes/glasses.js';
-import * as landscape from './scenes/landscape.js';
-import * as learning from './scenes/learning.js';
-import * as means from './scenes/means.js';
-import * as memory from './scenes/memory.js';
-import * as neighbors from './scenes/neighbors.js';
-import * as normalization from './scenes/normalization.js';
-import * as pixels from './scenes/pixels.js';
-import { bass, guitar } from './scenes/riff.js';
-import * as steps from './scenes/steps.js';
-import { door, pursuit, seesaw, shield, step } from './scenes/story/chase.js';
-import { centered, filters, misreads } from './scenes/story/digits.js';
-import { evolution, strategy } from './scenes/story/evolution.js';
-import { gates, gaze } from './scenes/story/flappy.js';
-import { backward, elsewhere, night, numbers } from './scenes/story/maze.js';
-import { edges, holes, ice } from './scenes/story/parkour.js';
-import { angles, selfplay } from './scenes/story/pong.js';
-import { across, helped } from './scenes/story/mover.js';
-import { falling, open, quorum } from './scenes/story/hoot.js';
-import { hearing, spoken } from './scenes/story/rocket.js';
-import { drawn, rays, rivals } from './scenes/story/racer.js';
-import { reach, sight, trapped, values } from './scenes/story/snake.js';
-import { feels, rods } from './scenes/story/walker.js';
-import * as tree from './scenes/tree.js';
-import * as tubes from './scenes/tubes.js';
+import { createStage, inSlices, watchVisible } from '../demos/scene.js';
 
+// A page only loads the files of its own scenes: together, they weigh more than three megabytes.
 // Each file exports the size and the light of its stage, `still` (the second shown first, even when paused) and
 // create(stage), which returns update(seconds, elapsed). A scene that is long to build also exports prepare(), a generator
 // that does the heavy work beforehand, in steps of a few milliseconds.
+const several = (load, names) => Object.fromEntries(names.map((name) => [name, () => load().then((file) => file[name])]));
 const scenes = {
-  axis, bass, beacons, birds, boosting, cards, convolution, density, dropout, ear, forest, glasses, guitar,
-  landscape, learning, means, memory, neighbors, normalization, pixels, steps, tree, tubes,
-  across, angles, backward, centered, door, drawn, edges, elsewhere, evolution, falling, feels, filters, gates, gaze, hearing, helped, holes, ice, misreads, night, numbers, open, pursuit, quorum, rays, reach, rivals, rods, seesaw, selfplay, shield, sight, spoken, step, strategy, trapped, values, // under the games
+  attention: () => import('./scenes/attention.js'),
+  axis: () => import('./scenes/axis.js'),
+  beacons: () => import('./scenes/beacons.js'),
+  birds: () => import('./scenes/birds.js'),
+  boosting: () => import('./scenes/boosting.js'),
+  cards: () => import('./scenes/cards.js'),
+  convolution: () => import('./scenes/convolution.js'),
+  density: () => import('./scenes/density.js'),
+  dropout: () => import('./scenes/dropout.js'),
+  ear: () => import('./scenes/ear.js'),
+  forest: () => import('./scenes/forest.js'),
+  glasses: () => import('./scenes/glasses.js'),
+  landscape: () => import('./scenes/landscape.js'),
+  learning: () => import('./scenes/learning.js'),
+  means: () => import('./scenes/means.js'),
+  memory: () => import('./scenes/memory.js'),
+  neighbors: () => import('./scenes/neighbors.js'),
+  normalization: () => import('./scenes/normalization.js'),
+  pixels: () => import('./scenes/pixels.js'),
+  steps: () => import('./scenes/steps.js'),
+  tree: () => import('./scenes/tree.js'),
+  tubes: () => import('./scenes/tubes.js'),
+  // Several in one file: the two necks, and the drawings under each game.
+  ...several(() => import('./scenes/riff.js'), ['bass', 'guitar']),
+  ...several(() => import('./scenes/story/chase.js'), ['door', 'pursuit', 'seesaw', 'shield', 'step']),
+  ...several(() => import('./scenes/story/chess.js'), ['ahead', 'alone', 'looks', 'readings']),
+  ...several(() => import('./scenes/story/digits.js'), ['centered', 'filters', 'misreads']),
+  ...several(() => import('./scenes/story/evolution.js'), ['evolution', 'strategy']),
+  ...several(() => import('./scenes/story/flappy.js'), ['gates', 'gaze']),
+  ...several(() => import('./scenes/story/maze.js'), ['backward', 'elsewhere', 'night', 'numbers']),
+  ...several(() => import('./scenes/story/parkour.js'), ['edges', 'holes', 'ice']),
+  ...several(() => import('./scenes/story/pong.js'), ['angles', 'selfplay']),
+  ...several(() => import('./scenes/story/mover.js'), ['across', 'helped']),
+  ...several(() => import('./scenes/story/hoot.js'), ['falling', 'open', 'quorum']),
+  ...several(() => import('./scenes/story/rocket.js'), ['hearing', 'spoken']),
+  ...several(() => import('./scenes/story/racer.js'), ['drawn', 'rays', 'rivals']),
+  ...several(() => import('./scenes/story/snake.js'), ['reach', 'sight', 'trapped', 'values']),
+  ...several(() => import('./scenes/story/walker.js'), ['feels', 'rods']),
 };
 
+// The small games play by themselves, with the rules and the views of demos/, most of them with their trained AIs. games/pong.js
+// exports pong(canvas), which returns { stepMs, step(), draw(progress, elapsed) }, or null without 3D support.
+const games = import.meta.glob('./games/*.js');
+
 // Both return a function that draws the next image, `elapsed` ms after the last one. Null without 3D support.
-function openScene(canvas) {
-  const { size, light, still, create } = scenes[canvas.dataset.scene];
+function openScene(canvas, { size, light, still, create }) {
   const stage = createStage(size, 1024, light);
   if (!stage) return null;
   const update = create(stage);
@@ -61,19 +65,8 @@ function openScene(canvas) {
   };
 }
 
-// The page answers between the steps.
-async function prepare({ dataset }) {
-  let since = performance.now();
-  for (const waiting of scenes[dataset.scene]?.prepare?.() ?? []) {
-    await waiting; // a file to load
-    if (performance.now() - since < 10) continue;
-    await new Promise((resolve) => setTimeout(resolve));
-    since = performance.now();
-  }
-}
-
-function openGame(canvas) {
-  const game = games[canvas.dataset.game](canvas);
+function openGame(canvas, file) {
+  const game = file[canvas.dataset.game](canvas);
   if (!game) return null;
   let waiting = 0; // time not yet played
   return (elapsed) => {
@@ -86,14 +79,25 @@ export function start(moving) {
   const views = [];
   const waiting = [...document.querySelectorAll('[data-scene], [data-game]')];
   const visible = watchVisible(waiting);
+  const near = watchVisible(waiting, '100%');
+  // The files of this page start loading now, all at once: asked for one by one, each scene would come a moment late.
+  const files = new Map(waiting.map((canvas) => [canvas, canvas.dataset.scene ? scenes[canvas.dataset.scene]() : games[`./games/${canvas.dataset.game}.js`]()]));
+  for (const file of files.values()) file.catch(() => {}); // build() says what is missing
 
-  // Builds the scenes one at a time, those on screen first, so that the page answers in between.
+  // Builds the scenes one at a time, those on screen first, then those that a short scroll would show. The others wait: all
+  // of them at once would keep the page from answering for seconds.
   async function build() {
-    const next = waiting.findIndex((canvas) => visible.has(canvas));
-    const [canvas] = waiting.splice(Math.max(0, next), 1);
-    if (!canvas) return;
-    await prepare(canvas);
-    const draw = (canvas.dataset.scene ? openScene : openGame)(canvas);
+    const next = [visible, near].map((some) => waiting.findIndex((canvas) => some.has(canvas))).find((n) => n >= 0);
+    if (next === undefined) return void (waiting.length && setTimeout(build, 30));
+    const [canvas] = waiting.splice(next, 1);
+    let draw = null;
+    try {
+      const file = await files.get(canvas);
+      if (canvas.dataset.scene) await inSlices(file.prepare?.() ?? []);
+      draw = canvas.dataset.scene ? openScene(canvas, file) : openGame(canvas, file);
+    } catch (error) {
+      console.error(error); // a file that did not arrive must not stop the scenes after it
+    }
     if (draw) views.push({ canvas, draw });
     else canvas.hidden = true; // the text says it all
     setTimeout(build, 30);

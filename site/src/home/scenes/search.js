@@ -11,7 +11,7 @@ const between = (low, high) => low + Math.random() * (high - low);
 export const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 // The two places where two circles cross.
-export function crossings(a, b) {
+function crossings(a, b) {
   const apart = distance(a.from, b.from);
   const along = (apart ** 2 + a.radius ** 2 - b.radius ** 2) / (2 * apart);
   const aside = Math.sqrt(Math.max(0, a.radius ** 2 - along ** 2));

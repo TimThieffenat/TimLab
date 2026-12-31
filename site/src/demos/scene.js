@@ -9,6 +9,8 @@
 // brightest colors. vignette: 0.3 also darkens its corners. dusk: 1 is the light just after sunset: dark, violet in the shade,
 // rose where the sun was, and soft shafts that come down from the top left. mist: 0.5 lays a thin mist on the ground, half
 // opaque where it is thick: stage.mist.set(x, z, seconds) opens it around a point, and makes it drift.
+// air: { sun: [x, y, z] } is for large landscapes, in meters: a low sun, the sky, haze and clouds, see air.js. The shadows of the
+// sun are then only drawn around a point: stage.shade(place, meters). Smoke, flames and lights go in stage.front.
 //
 // Scenes are drawn in 3D by a single renderer, then copied to the canvas of each one:
 // browsers limit how many 3D canvases a page can have.
@@ -24,6 +26,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { calm } from '../calm.js';
+import { AirPass, createAir } from './air.js';
 
 const css = getComputedStyle(document.documentElement);
 export const color = (name) => new Color(css.getPropertyValue(name).trim());
@@ -407,11 +410,32 @@ ShaderChunk.shadowmap_pars_fragment = ShaderChunk.shadowmap_pars_fragment
       shadow += texture(shadowMap, vec3(shadowCoord.xy + at * tile, shadowCoord.z - 0.8 * length(at) * deep));
     }
     shadow /= 6.0;
-  } else { ${plain} }`);
+  }
+  #if NUM_SPOT_LIGHT_SHADOWS > 0 // Windows computes both sides of an if: under the sun alone, this one cost a third of the picture
+  else { ${plain} }
+  #endif`);
 export const softSpot = (light) => (light.shadow.radius = light.shadow.mapSize.x / (2 * Math.tan(light.angle)));
 
 // Drawings in 2D over the picture of a canvas: overlays.set(canvas, [(ctx, camera) => ...]). They are called after each picture.
 export const overlays = new WeakMap();
+
+// Long work for a scene, in a generator that yields every few milliseconds: the page answers in between. It may also yield
+// a promise. Scenes wait for what they asked for before their first picture.
+let slices = Promise.resolve();
+export function inSlices(work) {
+  return (slices = slices.then(async () => {
+    let since = performance.now();
+    let slice = 8;
+    for (const waiting of work) {
+      await waiting;
+      const now = performance.now();
+      if (now - since < slice) continue;
+      await new Promise((resolve) => setTimeout(resolve));
+      since = performance.now();
+      slice = Math.min(50, Math.max(8, since - now)); // as long as the page took, or a slow computer would never finish
+    }
+  }).catch(console.error));
+}
 
 let renderer;
 let reflections;
@@ -455,9 +479,19 @@ async function drawReflections() {
   return generator.fromScene(room, 0.04).texture;
 }
 
+// The same for a scene that has its own sky.
+function skyAround({ dome }) {
+  const around = new Scene();
+  around.add(dome.clone());
+  const generator = new PMREMGenerator(renderer);
+  const target = generator.fromScene(around);
+  generator.dispose();
+  return target;
+}
+
 // A square field of `size` tiles, x to the right and z down, lit from the top left. All colors come from the
 // variables of global.css. null without 3D support.
-export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vignette = 0, dusk = 0, mist = 0, shade = 1 } = {}) {
+export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vignette = 0, dusk = 0, mist = 0, shade = 1, air: weather } = {}) {
   try {
     renderer ??= new WebGLRenderer({ antialias: true, alpha: true });
   } catch {
@@ -482,6 +516,31 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
   sun.shadow.camera.near = 0.1;
   sun.shadow.camera.far = 40;
   scene.add(sun, sun.target);
+  const front = new Scene(); // with air: smoke and lights, drawn after the haze and the clouds, which only know what is solid
+  const air = weather && createAir(weather, color('--dusk'), color('--ember'), driftTexture());
+  if (air) {
+    sun.color.copy(air.light);
+    sun.intensity = 6.5 * daylight * air.power;
+    sky.color.copy(air.uniforms.above.value).lerp(air.uniforms.zenith.value, 0.4);
+    sky.groundColor.copy(air.uniforms.horizon.value).multiplyScalar(0.35);
+    sky.intensity = 3.8 * daylight;
+    if (air.meters > 1) { // seen up close: leaves stay green, and the light comes from a little higher than what is seen, or trees would hide it
+      sun.color.lerp(new Color(1, 1, 1), 0.45);
+      sky.color.lerp(new Color(1, 1, 1).multiplyScalar(0.3 * air.power), 0.3);
+      sun.position.copy(sun.target.position).addScaledVector(new Vector3(air.way.x, Math.max(air.way.y, 0.45), air.way.z).normalize(), 20);
+    }
+    scene.add(air.dome);
+  }
+  function lightAround(place, reach) {
+    if (covered !== reach) {
+      covered = reach;
+      Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach });
+      sun.shadow.camera.updateProjectionMatrix();
+      sun.shadow.radius = shadowDetail / (2 * reach);
+    }
+    sun.target.position.copy(place);
+    sun.position.copy(place).addScaledVector(air.way, 20);
+  }
 
   // Shadows cover the whole field, or only what a camera close to it sees from above: they are sharper then.
   let covered = 0;
@@ -520,8 +579,9 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
   const aimed = new Vector3();
   function aim() {
     const [x, z, width, tilt] = view;
-    if (corners) corners.reach = width * 0.08;
-    cover(view);
+    if (corners) corners.reach = air?.meters === 1 ? 2.5 : width * 0.08;
+    if (air?.meters === 1) lightAround(new Vector3(x, 0, z), 15);
+    else cover(view);
     camera.up.set(0, tilt ? 1 : 0, tilt ? 0 : -1); // straight down, the vertical is no guide
     const distance = width / 2 / camera.aspect / Math.tan(MathUtils.degToRad(camera.fov / 2));
     camera.position.set(x, distance * Math.cos(tilt), z + distance * Math.sin(tilt));
@@ -532,6 +592,7 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
   // Only what is brighter than white spills light.
   let composer;
   let corners;
+  let veil;
   let spill;
   let finish;
   const touches = new Scene(); // one sheet per material of the touches on the picture, to get them ready too
@@ -541,6 +602,8 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
     composer.addPass(new RenderPass(scene, camera));
     corners = new CornersPass(camera, composer.renderTarget2.depthTexture);
     composer.addPass(corners);
+    if (air) composer.addPass((veil = new AirPass(air, camera, composer.renderTarget2.depthTexture)));
+    if (air) composer.addPass(Object.assign(new RenderPass(front, camera), { clear: false }));
     spill = new UnrealBloomPass(new Vector2(1, 1), bloom, 0.6, 1);
     composer.addPass(spill);
     finish = new ShaderPass(FINISH);
@@ -548,7 +611,7 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
     finish.uniforms.corners.value = corners.targets[1].texture;
     finish.uniforms.vignette.value = vignette;
     finish.uniforms.depth.value = shade;
-    finish.uniforms.shafts.value = violet.lerp(rose, 0.3).multiplyScalar(0.09 * dusk);
+    finish.uniforms.shafts.value = violet.lerp(rose, 0.3).multiplyScalar(0.09 * dusk * !air);
     finish.uniforms.mist.value = mist;
     if (mist) {
       finish.uniforms.haze.value = violet.clone().lerp(color('--mist'), 0.1).multiplyScalar(0.95);
@@ -558,7 +621,7 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
       finish.uniforms.eye.value = camera.matrixWorld;
     }
     composer.addPass(finish);
-    for (const material of [corners.look, corners.blend, spill.materialHighPassFilter, ...spill.separableBlurMaterials, spill.compositeMaterial, spill.blendMaterial]) {
+    for (const material of [corners.look, corners.blend, ...(air ? [veil.walk, veil.veil] : []), spill.materialHighPassFilter, ...spill.separableBlurMaterials, spill.compositeMaterial, spill.blendMaterial]) {
       touches.add(new Mesh(new PlaneGeometry().deleteAttribute('normal'), material));
     }
   }
@@ -578,6 +641,7 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
       gap = 16;
       if (composer) corners.enabled = false;
       if (composer) finish.uniforms.depth.value = 0;
+      if (veil) [veil.coarse, drawn] = [3, ''];
     }
     if (gap < 40 || effort < 0.7) return; // some screens stay at 30 images per second to save power
     effort -= 0.15;
@@ -590,9 +654,11 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
   let warmed;
   function warm() {
     return (warmed ??= (async () => {
+      await slices;
       scene.environment = await (reflections ??= drawReflections());
+      if (air) scene.environment = (ownSky = skyAround(air)).texture;
       const target = composer?.renderTarget2 ?? null;
-      await Promise.all([learn(scene, camera, target), learn(touches, camera, target)]);
+      await Promise.all([learn(scene, camera, target), learn(front, camera, target), learn(touches, camera, target)]);
       if (gone) return;
       // A first picture of one pixel sends the shapes and textures now, not when the visitor scrolls to the scene.
       renderer.setViewport(0, 0, 1, 1);
@@ -603,6 +669,7 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
   }
   setTimeout(() => (warming = warming.then(warm)));
 
+  let ownSky; // what shines on metal out there
   const draw = () => (composer ? composer.render() : renderer.render(scene, camera));
 
   function render(canvas) {
@@ -644,27 +711,28 @@ export function createStage(size, shadowDetail, { bloom = 0, daylight = 1, vigne
   // Frees the memory of a scene that will not be drawn again.
   function dispose() {
     gone = true;
-    scene.traverse((part) => {
+    for (const root of [scene, front]) root.traverse((part) => {
       part.geometry?.dispose();
       part.shadow?.dispose();
       if (part.material?.map !== halo) part.material?.map?.dispose();
       part.material?.dispose();
       if (part.isInstancedMesh) part.dispose();
     });
+    ownSky?.dispose();
     for (const pass of composer?.passes ?? []) pass.dispose();
     composer?.dispose();
   }
 
   look(...view);
-  return { scene, camera, sun, sky, mist: finish?.uniforms.open.value, shafts: finish?.uniforms.shafts.value, look, render, dispose };
+  return { scene, front, camera, sun, sky, mist: finish?.uniforms.open.value, shafts: finish?.uniforms.shafts.value, air, shade: lightAround, look, render, dispose };
 }
 
 // Skips the drawing of canvases that are off screen.
-export function watchVisible(canvases) {
+export function watchVisible(canvases, margin = '0%') {
   const visible = new Set();
   const observer = new IntersectionObserver((entries) => {
     for (const { target, isIntersecting } of entries) visible[isIntersecting ? 'add' : 'delete'](target);
-  });
+  }, { rootMargin: `${margin} 0%` });
   for (const canvas of canvases) observer.observe(canvas);
   return visible;
 }

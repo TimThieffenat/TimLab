@@ -15,14 +15,13 @@
 // Above the void, the camera follows the first player. In a room, it comes closer to the action. Neither when whole is true.
 // close: true brings it closer still, for small pictures of a room.
 // createBlocksView(canvas, { floating: true }) draws a room that floats on the page, without the city around it.
-// view.world is the scene, for whoever adds something else to it (home/aquarium.js).
+// view.world is the scene, for whoever adds something else to it (home/games/aquarium.js).
 import { BoxGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, RingGeometry, SphereGeometry, SpotLight, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { createCity, dice } from '../city.js';
 import { panels, plate, plateBox, SLAB, span } from '../panels.js';
 import { add, crowd, merged } from '../parts.js';
 import { color, createStage, drawnTexture, floatingLights, haloTexture, metal, neon, paint, ray, softSpot, worn } from '../scene.js';
-import { sunset } from '../sky.js';
 
 export const BODY = 0.6; // side of a player
 export const CRATE = 0.8; // side of a block to carry
@@ -186,7 +185,7 @@ export function buildLoose(cargo = false) {
 }
 
 export function createBlocksView(canvas, { floating = false } = {}) {
-  const stage = createStage(16, 2048, { bloom: 0.35, daylight: 0.75, vignette: floating ? 0 : 0.3, dusk: 1 });
+  const stage = createStage(16, 2048, { bloom: 0.35, daylight: 0.75, vignette: floating ? 0 : 0.3, ...(floating ? { dusk: 1 } : { air: { sun: [-0.35, 0.14, -1], meters: 40, power: 0.55, abyss: 1, clouds: 0.75, low: -1500, high: -500 } }) });
   if (!stage) return null;
   const { scene, camera, sun, render } = stage;
   Object.assign(camera, { near: 1, far: 200 }).updateProjectionMatrix();
@@ -277,7 +276,7 @@ export function createBlocksView(canvas, { floating = false } = {}) {
   const air = new Group(); // specks of dust, bright in the lamps
   const float = floatingLights(air, 12, 46, mist, 0.07, 0.55);
   if (floating) scene.background = null;
-  else scene.add(air, sunset({ high: 0.5, side: -0.2 }));
+  else scene.add(air);
 
   let tops = [];
   // Light left on the ground by whoever slides, and rings that spread where someone lands or reaches the goal.

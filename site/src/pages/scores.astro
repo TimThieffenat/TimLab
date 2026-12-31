@@ -1,0 +1,21 @@
+---
+// The best scores of all the games that keep some, on one page.
+import { getCollection } from 'astro:content';
+import Scores from '../demos/Scores.astro';
+import '../demos/controls.css';
+import { language } from '../language.js';
+import Page from '../layouts/Page.astro';
+
+const { t } = language(Astro);
+const games = (await getCollection('projects', ({ data }) => data.demo)).sort((a, b) => b.data.order - a.data.order).map(({ id, data }) => ({ id, title: data.title }));
+---
+<Page title={t('Best scores, on TimLab')} description={t('The best scores of the players and the AIs in the games of TimLab.')} section="/sandbox/">
+  <div class="top">
+    <h1>{t('Best scores')}</h1>
+  </div>
+  <Scores games={games} total />
+</Page>
+
+<style>
+  .top { margin-bottom: var(--space-m); }
+</style>

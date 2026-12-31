@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { predict } from '../src/demos/neurotrain.js';
 import { landings } from '../src/demos/blocks/physics.js';
-import { blocks, COURSES, randomCourse, Runner } from '../src/demos/parkour/game.js';
+import { blocks, COURSES, randomCourse, Runner, USED } from '../src/demos/parkour/game.js';
+import { mine } from '../src/demos/parkour/labels.js';
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 const timeline = read('../src/data/timelines/parkour.json');
@@ -59,13 +60,20 @@ test('the trained block finishes the four courses, the beginner does not', () =>
   }
 });
 
-test('every size of network finishes the four courses once trained', () => {
-  for (const [size, neurons] of Object.entries({ 128: [128], '32x32': [32, 32], '64x64': [64, 64] })) {
-    const { model } = read(`../src/data/timelines/parkour/${size}.json`).at(-1);
-    const layers = model.layers.filter(({ type }) => type === 'Linear').map(({ out_features: out }) => out);
-    assert.deepEqual(layers, [...neurons, 4]);
-    for (const [name, course] of Object.entries(COURSES)) {
-      for (const every of [1, 2, 3, 5, 20]) assert.ok(play(model, course, every).finished, `${size}, ${name}, every ${every}`);
-    }
+test('the network has 32 neurons at every stage, and a name for each input and output', () => {
+  for (const { model } of timeline) {
+    const layers = model.layers.filter(({ type }) => type === 'Linear').map((layer) => [layer.in_features, layer.out_features]);
+    assert.deepEqual(layers, [[mine.inputs.length, 32], [32, mine.outputs.length]]);
+  }
+  assert.equal(new Runner(COURSES.line).observe().length, mine.inputs.length);
+  assert.ok(mine.inputs.every(Boolean));
+});
+
+test('the inputs left out are always 0 on a course', () => {
+  const game = new Runner(COURSES.spiral);
+  while (!game.done) {
+    const seen = game.observe();
+    game.seen.forEach((value, n) => assert.ok(USED.includes(n) || value === 0, String(n)));
+    game.step(predict(timeline.at(-1).model, seen));
   }
 });

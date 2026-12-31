@@ -1,0 +1,41 @@
+---
+// The Settings button in a corner of the picture, inside .screen, while nobody flies. controls.js reads and keeps the choices.
+import Choice from '../Choice.astro';
+import { language } from '../../language.js';
+import { ACTIONS, nameOf } from './bindings.js';
+const { t, number, lang } = language(Astro);
+const speeds = [0.4, 0.6, 0.8, 1, 1.3, 1.7, 2.2];
+---
+<details class="controls">
+  <summary class="button">{t('Settings')}</summary>
+  <div>
+    <div class="mouse">
+      {[['Mouse sensitivity, horizontal', 'dogfight-across'], ['Mouse sensitivity, vertical', 'dogfight-upward']].map(([legend, name]) => (
+        <Choice as="steps" legend={t(legend)}>
+          {speeds.map((value) => <label><input type="radio" name={name} value={value} checked={value === 1} /><span>{number(value, 1)}</span></label>)}
+        </Choice>
+      ))}
+    </div>
+    <fieldset class="keys">
+      <legend>{t('Keys')}</legend>
+      {ACTIONS.map(([id, label, code]) => <label><span>{t(label)}</span><button type="button" data-key={id}>{nameOf(code, t, lang)}</button></label>)}
+    </fieldset>
+    <p>{t('Press a button, then the key you want, or click the button again with the mouse button you want.')}</p>
+    <button type="button" class="usual" data-usual>{t('Back to the usual keys')}</button>
+  </div>
+</details>
+
+<style>
+  .controls { left: 1rem; justify-items: start; } /* the radar is on the right */
+  .controls[open] { z-index: 1; } /* above the button to take off */
+  .controls > div { width: min(44rem, 100vw - 5rem); max-height: calc(clamp(20rem, 100vh - 15rem, 54rem) - 5rem); overflow-y: auto; }
+  .mouse, .keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.35rem 1.5rem; margin: 0; padding: 0; border: 0; }
+  .keys legend { padding: 0; margin-bottom: 0.5rem; font: 700 var(--size-body)/1.3 var(--display); }
+  .keys label { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; }
+  .controls div button:is([data-key], .usual) { min-height: 2rem; padding: 0.2rem 0.7rem; border: 0; background: var(--ink); color: var(--mist); font: 700 1rem var(--text); cursor: pointer; }
+  .controls .keys button { min-width: 7.5rem; }
+  .controls div button:is([data-key], .usual):is(:hover, :global(.waiting)) { background: var(--sun); color: var(--ink); }
+  .controls p { margin: 0; }
+  .usual { justify-self: start; }
+  @media (pointer: coarse) { :global(.game) .controls { display: none; } } /* no mouse and no keys on a phone */
+</style>

@@ -3,6 +3,9 @@
 import random
 import unittest
 
+import numpy as np
+
+from games import pong_fast
 from games.pong import MAX_SPEED, MAX_STEPS, PADDLE, SIZE, WIN, Game
 
 
@@ -59,6 +62,15 @@ class PongTest(unittest.TestCase):
         while not game.done:
             game.step([0, 0])
         self.assertEqual((game.steps, game.score), (MAX_STEPS, [0, 0]))
+
+    def test_the_compiled_game_plays_the_same(self):
+        rng = np.random.default_rng(0)
+        for seed in range(30):
+            left, right = rng.normal(size=21), pong_fast.CHASER if seed % 2 else rng.normal(size=21)
+            game = Game(np.random.RandomState(seed).random_sample)
+            while not game.done:
+                game.step([pong_fast.choose(left, np.array(game.observe(0))), pong_fast.choose(right, np.array(game.observe(1)))])
+            self.assertEqual(pong_fast.play(left, right, seed), (*game.score, game.steps))
 
 
 if __name__ == "__main__":

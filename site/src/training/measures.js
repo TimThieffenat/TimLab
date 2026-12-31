@@ -3,66 +3,64 @@
 // { games, loss, score, decisions }, each value being the mean since the row before.
 // A project with several networks has a folder instead, and gets { <file name>: rows }.
 // Digits is written by workshop/train_digits.py: { seen, score, loss }, seen being the digits it has learned from. Rocket, by train_rocket.py, with sounds.
-// Walker is written by workshop/train_walker.py: for each walker and each goal, { reward: one per generation, distance: [generation, meters] }.
-
-const STEP_SECONDS = 0.05;
-const HOLD = 4; // steps each decision of Pong lasts in training
+// Walker is written by workshop/train_walker.py: for each walker, { reward: one per generation, distance: [generation, meters] }. The site also has the distances of the training before.
 
 const linesOf = (networks) => (history, value) => networks.map(([name, file]) => ({ name, points: history[file].map((row) => [row.games, row[value]]) }));
 
-// The networks of Racer, from the smallest to the largest.
-const drivers = linesOf([
-  ['8 neurons, 8 lines of sight', '8-8'],
-  ['16 neurons, 11 lines', '12-16'],
-  ['32 neurons, 19 lines', '20-32'],
-  ['2 × 32 neurons, 31 lines', '32-32x32'],
-]);
+// The networks of Racer.
+const drivers = linesOf([['11 lines of sight', '12-0'], ['19 lines', '20-0'], ['31 lines', '32-0']]);
 // Four of the networks of Snake: the same size, 32 neurons, but they do not see as far.
-const snakes = linesOf([['Sees 1 cell', '1-32'], ['3 cells', '3-32'], ['10 cells', '10-32'], ['The whole board', '0-32']]);
+const snakes = linesOf([['Sees 1 cell', '1-32'], ['3 cells', '3-32'], ['10 cells', '10-32'], ['The whole board', '0-0']]);
+
+// The five networks of Chess.
+const thinkers = (history, valueOf) => [['Squares', 'squares'], ['Switches', 'pieces'], ['CNN', 'cnn'], ['GRU', 'gru'], ['Attention', 'attention']].map(([name, file]) => ({ name, points: history[file].map((row) => [row.games, valueOf(row)]).filter(([, value]) => value !== null) }));
 
 // The three sizes of Maze.
 const mazes = linesOf([['8 × 8 squares', '8'], ['12 × 12', '12'], ['16 × 16', '16']]);
-// The four sizes of Cat and Mouse.
-const hunts = [['64 neurons', '64'], ['128 neurons', '128'], ['2 × 32 neurons', '32x32'], ['2 × 64 neurons', '64x64']];
-// The two goals of Walker.
-const walkers = (goals, pointsOf) => [['Endless', 'endless'], ['100 meters', '100m']].map(([name, goal]) => ({ name, points: pointsOf(goals[goal]) }));
+// The networks of Cat and Mouse: those of today, then three of the sizes tried before, from history/chase-before.json.
+const hunts = [['32 neurons, today', ({ now }) => now], ['2 × 32 neurons', ({ before }) => before[6]?.[0]], ['64 neurons', ({ before }) => before[7]?.[0]], ['128 neurons', ({ before }) => before[8]?.[0]]];
 
 // history: the rows above. stages: the checkpoints of src/data/<project>, { games, score }.
 export const measures = {
   pong: ({ history, stages }) => [
     {
-      name: 'Length of a game',
-      unit: 's',
-      points: history.map(({ games, decisions }) => [games, decisions * HOLD * STEP_SECONDS]),
-      text: 'Playing against itself, the AI wins as much as it loses, so its score says nothing. What shows its progress is how long both sides keep the ball in play.',
+      name: 'Wins against a simple player',
+      xName: 'Generations',
+      unit: '%',
+      reach: 1,
+      points: history.map(({ games, wins }) => [games, wins]),
+      text: 'The opponent is a paddle that follows the ball and does nothing else. It never plays in the training, so it is a fair judge. Each point comes from 50 games.',
       moments: [
-        { at: 50, title: 'Points end at once', text: 'Most moves are still random, to try everything. The ball goes past the paddles almost every time.' },
-        { at: 156, title: 'Everything takes off', text: 'The random moves fade out by game 150, and what it has learned finally shows. Games get more than three times longer.' },
-        { at: 390, title: 'As good as it gets', text: 'Games now last around a minute. More training no longer changes much.' },
+        { at: 10, title: 'Not a single win', text: 'For about twenty generations, the ball goes past it almost every time.' },
+        { at: 46, title: 'It defends, and that is all', text: 'It now returns almost every ball, but straight. Most games run out of time before anyone gets five points.' },
+        { at: 56, title: 'It learns to attack', text: 'In about ten generations, it goes from less than half of its games to nearly all of them. It has found that the edge of the paddle sends the ball back at an angle.' },
+        { at: 140, title: 'Nothing left to learn from this one', text: 'It hardly ever loses to it anymore. It still gets better against its own earlier versions.' },
       ],
     },
     {
-      name: 'Loss',
-      points: history.map(({ games, loss }) => [games, loss]),
-      digits: 3,
+      name: 'Length of a game',
+      xName: 'Generations',
+      unit: 's',
       reach: 1,
-      text: 'The loss measures how wrong the AI is when it predicts how a point will end. Each lesson moves the weights a little to bring it down.',
+      points: history.map(({ games, seconds }) => [games, seconds]),
+      text: 'How long a game against itself lasts. It says two things: a longer game means a better defense, and then a shorter one means a better attack.',
       moments: [
-        { at: 60, title: 'Up is not always bad', text: 'It starts to return the ball and discovers situations it has never seen. Its predictions get worse while its game gets better.' },
-        { at: 150, title: 'The fastest progress', text: 'Rallies are now part of what it knows, and its mistakes shrink quickly.' },
-        { at: 500, title: 'Never zero', text: 'It cannot fully guess what the other side will do, so a small error always remains.' },
+        { at: 2, title: 'Five points in no time', text: 'Neither side can return the ball yet.' },
+        { at: 50, title: 'The longest games', text: 'Neither side misses, and neither side attacks: games stop at the limit of two and a half minutes.' },
+        { at: 110, title: 'Someone wins again', text: 'Both sides now play with angles, so points come faster, even against such a good defense.' },
       ],
     },
     {
       name: 'Wins against its other stages',
+      xName: 'Generations',
       unit: '%',
       points: stages.map(({ games, score }) => [games, score]),
       raw: true,
-      text: 'Ten versions of the AI were saved during training. At the end, each one played all the others, twenty games per pair.',
+      text: 'Eight versions of the AI were saved during training. At the end, each one played all the others, twenty games per pair.',
       moments: [
-        { at: 0, title: 'A beginner', text: 'Before any training, it loses every game.' },
-        { at: 200, title: 'The best of the ten', text: 'With 77% of wins, this early version does better than the later ones.' },
-        { at: 600, title: 'Longer is not always better', text: 'The last version wins 70% of its games. Most of the skill was there by game 200.' },
+        { at: 0, title: 'A beginner', text: 'Before any training, it hardly wins a game.' },
+        { at: 100, title: 'Each one beats the last', text: 'Up to generation 150, every version wins more than the one before it.' },
+        { at: 200, title: 'The last two are close', text: 'The last two versions win almost as often. Face to face, the last one is slightly ahead.' },
       ],
     },
   ],
@@ -72,12 +70,12 @@ export const measures = {
       xName: 'Generations',
       reach: 1,
       lines: snakes(history, 'score'),
-      text: 'How many apples the AI eats in a game, on a board of 12 by 12, where a full board is 141. These four networks have the same size, one layer of 32 neurons. Only their sight differs.',
+      text: 'How many apples the AI eats in a game, on a board of 12 by 12, where a full board is 141. These are four of the six networks, from the shortest sight to the longest.',
       moments: [
         { at: 10, line: 3, title: 'The first apples', text: 'After ten generations, it lives a little longer and eats a few apples.' },
-        { at: 40, line: 3, title: 'It takes off', text: 'By generation 40, the one that sees the whole board averages 136 apples. It took 40,000 games: 64 copies, 16 games each, 40 times.' },
+        { at: 40, line: 3, title: 'It takes off', text: 'By generation 40, the one that sees the whole board averages 139 apples. It took 40,000 games: 64 copies, 16 games each, 40 times.' },
         { at: 52, line: 2, title: 'One step back', text: 'With 10 cells of sight, the score falls from 44 apples to 24. Each generation is judged on only 16 games, so luck can point the wrong way. It recovers within twenty generations.' },
-        { at: 150, line: 0, title: 'A short sight stops early', text: 'With 1 cell of sight, it stays under 40 apples. It cannot see that it is locking itself in, and more training hardly helps.' },
+        { at: 92, line: 0, title: 'A lucky find', text: 'With 1 cell of sight, it goes from 32 apples to 56 in eight generations. Of ten trainings, only this one found the way: the others stopped at 43 apples or fewer.' },
       ],
     },
     {
@@ -88,8 +86,8 @@ export const measures = {
       lines: snakes(history, 'full'),
       text: 'How many games end with a full board, the only way to win. There is no loss here: evolution only needs to know which copies did best. Each point comes from 50 games, so the curves are smoothed.',
       moments: [
-        { at: 30, line: 3, title: 'The first full board', text: 'At generation 30, 1 game out of 50 ends with a full board. From here on, the big reward for winning has something to push.' },
-        { at: 60, line: 3, title: 'From rare to usual', text: 'Thirty generations later, it wins more than 4 games out of 5. The rest of the training goes into the last few.' },
+        { at: 30, line: 3, title: 'The first full boards', text: 'At generation 30, 6 games out of 50 end with a full board. From here on, the big reward for winning has something to push.' },
+        { at: 60, line: 3, title: 'From rare to usual', text: 'Thirty generations later, it wins 3 games out of 4, and by generation 90, almost all of them.' },
         { at: 140, line: 2, title: '10 cells are not quite enough', text: 'It wins 3 games out of 4. What lies beyond its sight still catches it out now and then.' },
         { at: 190, line: 1, title: 'Never once', text: 'With 3 cells of sight or fewer, not one of the test games ends with a full board.' },
       ],
@@ -97,46 +95,45 @@ export const measures = {
   ],
   racer: ({ history }) => [
     {
-      name: 'Road covered',
-      xName: 'Runs',
-      unit: '%',
-      lines: drivers(history, 'score'),
-      text: 'How much of the track the car covers before it leaves the road. Every run is on a new track. The four AIs differ in the size of their network and in how many lines they see the road with.',
+      name: 'Time to finish',
+      xName: 'Generations',
+      unit: 's',
+      raw: true,
+      lines: drivers(history, 'seconds').map(({ name, points }) => ({ name, points: points.slice(5) })),
+      text: 'How long the car takes to reach the finish, on average over 50 tracks. The three AIs have two neurons each and differ only in how many lines they see the road with.',
       moments: [
-        { at: 100, line: 1, title: 'Straight into the grass', text: 'At first most moves are random. The car leaves the road almost at once, and that ends the run.' },
-        { at: 220, line: 2, title: 'It clicks', text: 'In a few dozen runs, 32 neurons go from the first turn to the finish line.' },
-        { at: 400, line: 0, title: 'The small one takes longer', text: 'With 8 neurons and 8 lines, the same progress comes about 200 runs later.' },
-        { at: 900, line: 2, title: 'Not quite 100%', text: 'A few moves stay random until the end of the training, and one bad move in a turn is enough. Without them, all four finish.' },
+        { at: 8, line: 0, title: 'A foot on the brake', text: 'The first drivers that finish never let the speed grow. They are safe, and take half a minute.' },
+        { at: 28, line: 0, title: 'It lets go of the brake', text: 'With 11 lines, the time falls from 29 seconds to 14 in four generations. The two others had found it a few generations earlier.' },
+        { at: 110, line: 2, title: 'The last tenths', text: 'In a hundred generations, it only gains one more second, by cutting closer to the inside of the turns.' },
       ],
     },
     {
-      name: 'Loss',
-      xName: 'Runs',
-      digits: 3,
-      reach: 1,
-      lines: drivers(history, 'loss'),
-      text: 'The loss measures how wrong the AI is when it predicts the points it will still earn on the road.',
+      name: 'Tracks finished',
+      xName: 'Generations',
+      unit: '%',
+      raw: true,
+      lines: drivers(history, 'full'),
+      text: 'How many of 50 tracks the car finishes. There is no loss here: evolution only needs to know which copies drove best.',
       moments: [
-        { at: 250, line: 0, title: 'Easy to predict', text: 'The car goes off the road almost every time. A bad driver is no surprise.' },
-        { at: 400, line: 0, title: 'It drives better, the loss goes up', text: 'It now goes far, so there are many more points to predict, and more room for error. In this kind of training, a rising loss can be good news.' },
-        { at: 900, line: 3, title: 'It settles', text: 'The learning rate falls to almost nothing at the end, and the loss stops moving.' },
+        { at: 1, line: 0, title: 'Off the road', text: 'At the start, the car does not move, and its first tries end in the grass.' },
+        { at: 5, line: 0, title: 'All of them, slowly', text: 'After five generations at most, all three finish every track.' },
+        { at: 27, line: 1, title: 'Speed has a price', text: 'When they start to drive fast, they leave the road again on some tracks. They learn when to brake in a dozen generations.' },
       ],
     },
   ],
-  walker: ({ history: { 'person-human-2': goals } }) => [
+  walker: ({ history: { 'person-human-2': { now, before } } }) => [
     {
       name: 'Distance walked',
       xName: 'Generations',
       unit: 'm',
-      lines: walkers(goals, ({ distance }) => distance),
+      lines: [{ name: 'One training', points: now.distance }, { name: 'Before, in two parts', points: before.distance }],
       raw: true,
-      text: 'How far a person on two human legs gets, on average over 20 attempts. There is one network for each goal: walk for 3 minutes without falling, or cross the line at 100 meters.',
+      text: 'How far a person on two human legs gets in 3 minutes, on average over 20 attempts. The second curve is the network that was here before: for its first 400 generations, a walking pace earned the most, and only then speed.',
       moments: [
-        { at: 50, line: 0, title: 'Falling over', text: 'For a hundred generations, the one that must never fall hardly leaves the starting point.' },
-        { at: 125, line: 0, title: 'It finds its balance', text: 'In 25 generations, it goes from 3 meters to 177. Once it can stay up, every step adds distance.' },
-        { at: 200, line: 0, title: 'One step back', text: 'A new generation is not always better than the last. This one covers 157 meters, and the next ones make up for it.' },
-        { at: 500, line: 0, title: 'A second training', text: 'From generation 400, the reward grows with the speed. The one that must never fall goes from 231 meters to 382 in 25 generations, and to 625 at the end.' },
-        { at: 700, line: 1, title: 'Always there, and faster', text: 'From generation 125, the racer almost always reaches the line, so its curve is flat. But it keeps gaining speed: 43.2 seconds at generation 150, 29.5 at 400 and 28.3 at the end.' },
+        { at: 25, line: 0, title: 'Falling over', text: 'After 25 generations, it still falls on the starting line.' },
+        { at: 50, line: 0, title: 'It finds its balance', text: 'In 25 more generations, it goes from less than a meter to 249. Once it can stay up, every step adds distance.' },
+        { at: 225, line: 0, title: 'A better way to run', text: 'After a flat stretch, it goes from 394 meters to 579 in 25 generations.' },
+        { at: 800, line: 0, title: 'Shorter and faster', text: 'It covers 717 meters after 800 generations. The old network needed 1,000 to reach 625.' },
       ],
     },
     {
@@ -144,13 +141,37 @@ export const measures = {
       xName: 'Generations',
       digits: 2,
       reach: 10,
-      lines: walkers(goals, ({ reward }) => reward.map((value, generation) => [generation, value])),
-      text: 'There is no loss here. At each generation, 128 slightly different copies of the network all try to walk, and the weights move toward the best ones. Each goal has its own reward, so compare the shapes of the two curves, not their heights. They stop at generation 400: the second training counts its points in another way.',
+      points: now.reward.map((value, generation) => [generation, value]),
+      text: 'There is no loss here. At each generation, 128 slightly different copies of the network all try to walk, and the weights move toward the best ones. The reward is an average over the attempt: 2 points for being on its feet, more with speed, less when it leans, jerks or slides.',
       moments: [
-        { at: 25, line: 0, title: 'Nothing to copy yet', text: 'Every copy falls almost at once, so there is little to tell them apart.' },
-        { at: 100, line: 0, title: 'Longer attempts', text: 'From generation 100, attempts last 10 seconds instead of 5. The reward drops at first: it now has to stay up twice as long.' },
-        { at: 350, line: 1, title: 'Slow polishing', text: 'The racer has long been reaching the line. What still grows, little by little, is its speed.' },
+        { at: 10, title: 'Nothing to copy yet', text: 'Every copy falls almost at once, so there is little to tell them apart.' },
+        { at: 55, title: 'Longer attempts', text: 'From generation 50, attempts last 10 seconds instead of 5. The reward drops at first: it now has to stay up twice as long.' },
+        { at: 560, title: 'A whole minute', text: 'The last attempts last a minute. Some shapes only fall that rarely, and shorter attempts did not show it.' },
       ],
+    },
+  ],
+  dogfight: ({ history }) => [
+    {
+      name: 'Duels won',
+      xName: 'Generations',
+      unit: '%',
+      raw: true,
+      lines: [['Against the drone', 'drone'], ['Against the scripted pilot', 'pilot']].map(([name, key]) => ({ name, points: history.map((row) => [row.generation, row[key]]) })),
+      text: 'Every 25 generations, the network flies 200 duels against a drone that circles without shooting, and 200 against a scripted pilot that turns toward it and fires as soon as it can.',
+      moments: [
+        { at: 300, line: 1, title: 'Three hundred quiet generations', text: 'Each round that touches nothing takes a little off its grade. For 300 generations the network flies better and better, loses fewer and fewer planes, and wins almost nothing: it hardly fires.' },
+        { at: 500, line: 1, title: 'It finds its aim', text: 'Between generations 400 and 500 it goes from 30% to 93% of its duels won against the scripted pilot: it has learned to fire from close, when the round has a chance.' },
+        { at: 1200, line: 0, title: 'The drone falls at last', text: 'For 1,150 generations it never shoots down the drone, which circles and never comes at it. Meeting a rival that stays low changes that: from generation 1,175 on, the drone falls every time.' },
+      ],
+    },
+    {
+      name: 'Planes lost without a shot',
+      xName: 'Generations',
+      unit: '%',
+      raw: true,
+      points: history.map((row) => [row.generation, row.lost]),
+      text: 'The share of these duels that the network loses by itself: it hits the ground or the water, or stays out of the zone.',
+      moments: [],
     },
   ],
   flappy: ({ history }) => [
@@ -158,11 +179,11 @@ export const measures = {
       name: 'Gates passed',
       xName: 'Generations',
       lines: [['The whole flock, on average', 'average'], ['The best bird', 'best']].map(([name, key]) => ({ name, points: history.map((row) => [row.generation, row[key]]) })),
-      text: 'How many gates the birds pass before they crash. Each generation has 100 birds and flies three new courses, which stop at 100 gates. There is no loss here: evolution only needs to know who flies the farthest. The curve is smoothed and reads lower than the numbers under the generations above, which come from 12 other flights.',
+      text: 'How many gates the birds pass before they crash. Each generation has 100 birds and flies twelve new courses, which stop at 100 gates. There is no loss here: evolution only needs to know who flies the farthest. The curve is smoothed, and its flights are not the ones that give the numbers under the generations above.',
       moments: [
-        { at: 10, line: 0, title: 'Almost all of them fall', text: 'Ten generations in, a bird passes about two gates on average. The best ones pass ten, and that is enough to choose the parents.' },
-        { at: 40, line: 0, title: 'The good weights spread', text: 'The children of the best birds now fill the flock. In thirty generations, the average has grown about fivefold.' },
-        { at: 88, line: 1, title: 'The end of the course', text: 'For the first time, one bird passes all 100 gates on its three flights. The curve is smoothed, so its peak looks lower.' },
+        { at: 10, line: 0, title: 'Almost all of them fall', text: 'Ten generations in, a bird passes about five gates on average. The best one passes fifteen, and that is enough to choose the parents.' },
+        { at: 30, line: 0, title: 'The good weights spread', text: 'The children of the best birds now fill the flock. In twenty generations, the average has grown about fivefold.' },
+        { at: 131, line: 1, title: 'The end of the course', text: 'For the first time, one bird passes all 100 gates on its twelve flights. The curve is smoothed, so its peak looks lower.' },
         { at: 190, line: 0, title: 'The flock catches up', text: 'The random changes are now almost ten times smaller than at the start, so fewer children crash because of them. The average climbs toward the best bird.' },
       ],
     },
@@ -224,19 +245,18 @@ export const measures = {
   mover: ({ history }) => [
     {
       name: 'Rooms solved',
-      xName: 'Rooms practiced',
+      xName: 'Generations',
       unit: '%',
       raw: true,
       lines: [['The four kinds with one block', 0, 4], ['The three that need a step', 4, 7]].map(([name, from, to]) => ({
         name,
-        points: history.map(({ rooms, won }) => [rooms, won.slice(from, to).reduce((sum, share) => sum + share, 0) / (to - from)]),
+        points: history.map(({ generations, won }) => [generations, won.slice(from, to).reduce((sum, share) => sum + share, 0) / (to - from)]),
       })),
-      text: 'How often the button is pressed in time, in 60 rooms of each kind that it never saw. The network that moves the cube is already trained and does not change: only the one that chooses what to do is learning.',
+      text: 'How often the button is pressed in time, in 60 rooms of each kind that it never saw. The curve begins after the few minutes when it copies the older AI.',
       moments: [
-        { at: 0, line: 0, title: 'It tries anything', text: 'Before any practice, it never presses the button, in any of the seven kinds of rooms.' },
-        { at: 75_000, line: 0, title: 'One block is easy', text: 'Walls, low steps, gaps and stairs: it solves at least 9 out of 10 of each. In the hard rooms, the gray block does not help it much yet.' },
-        { at: 90_000, line: 1, title: 'A block can be a step', text: 'In 15,000 rooms, the score of the hard rooms goes from 27% to 75%. It has found out what the gray block is for.' },
-        { at: 120_000, line: 1, title: 'All seven kinds', text: 'From here on, it presses the button in at least 9 rooms out of 10, whatever the kind.' },
+        { at: 0, line: 0, title: 'What copying gives', text: 'With one block, it already solves 9 rooms out of 10. When it needs a step, a little more than half.' },
+        { at: 30, line: 1, title: 'It masters the shelf', text: 'After 30 generations, it solves the shelf and the tower in more than 9 rooms out of 10. The ledge is at 67%.' },
+        { at: 70, line: 1, title: 'The ledge is the hardest', text: 'It solves 85% of the ledges, up from 22%, and stays about there. When it fails, it has almost always taken the green block first, and it does not let go of it to fetch the gray one.' },
       ],
     },
   ],
@@ -246,12 +266,12 @@ export const measures = {
       xName: 'Generations',
       unit: '%',
       raw: true,
-      lines: hunts.filter(([, size]) => size in history[0].sizes).map(([name, size]) => ({ name, points: history.map(({ generation, sizes }) => [generation, sizes[size]]) })),
+      lines: hunts.map(([name, of]) => ({ name, points: history.map((row) => [row.generation, of(row) ?? null]) })),
       text: 'The share of rounds won by the cats against the mice of the same generation, over 1,800 rounds. The two sides learn at the same time, so a flat curve does not mean that nobody learns.',
       moments: [
-        { at: 0, title: 'Easy for the cats', text: 'Both start with what they learned in Parkour and Mover. The cat has a clear target, and wins 84 to 91% of the rounds.' },
-        { at: 40, line: 2, title: 'The smallest is the quickest', text: 'With two layers of 32, the cats are already down to 55%. They play better than before, but the mice have learned faster.' },
-        { at: 300, line: 3, title: 'Four times the same end', text: 'The cats win 55 to 60% of the rounds, whatever the size.' },
+        { at: 0, title: 'Easy for the cats', text: 'Both start with what they learned in Parkour and Mover. The cat has a clear target, and wins 81 to 90% of the rounds.' },
+        { at: 95, line: 0, title: 'The smallest takes its time', text: 'With a single layer of 32, the cats come down to 60% in 95 generations. With two layers, 40 were enough. They play better than before, but the mice have learned faster.' },
+        { at: 300, line: 0, title: 'Four times the same end', text: 'The cats win 58 to 60% of the rounds, whatever the size.' },
       ],
     },
     {
@@ -260,11 +280,11 @@ export const measures = {
       unit: '%',
       raw: true,
       lines: [['The cats', 'cat'], ['The mice', 'mouse']].map(([name, side]) => ({ name, points: history.map((row) => [row.generation, row[side].reduce((sum, share) => sum + share, 0) / row[side].length]) })),
-      text: 'Here the opponents do not change: networks kept every 50 generations, from the first to the last. If a side rises here, it really plays better. This is the training with two layers of 32 neurons.',
+      text: 'Here the opponents do not change: networks kept every 50 generations, from the first to the last. If a side rises here, it really plays better. This is the training that plays on this page.',
       moments: [
-        { at: 0, line: 1, title: 'Easy prey', text: 'The first mice escape from these cats once in nine rounds.' },
-        { at: 40, line: 1, title: 'They keep an eye on the cat', text: 'The mice now escape 38% of the time, three times as often. The cats have improved too, but less.' },
-        { at: 300, line: 0, title: 'Slow progress', text: 'The cats now win 70% of these rounds, and the mice 44%. Both still improve, much more slowly than at the start.' },
+        { at: 0, line: 1, title: 'Easy prey', text: 'The first mice escape from these cats once in seven rounds.' },
+        { at: 60, line: 1, title: 'They keep an eye on the cat', text: 'The mice now escape 35% of the time, more than twice as often. The cats have improved too, but less.' },
+        { at: 300, line: 0, title: 'Slow progress', text: 'The cats now win 70% of these rounds, and the mice 46%. Both still improve, much more slowly than at the start.' },
       ],
     },
     {
@@ -275,9 +295,9 @@ export const measures = {
       // The versions "Slow arms" and "Slower arms" of src/demos/chase/versions.js, and the game of today between them.
       lines: [['Fast arms, 2 m/s', ({ before }) => before?.[4]], ['Today, 0.8 m/s', ({ now, carried }) => [now, carried]], ['Slow arms, 0.5 m/s', ({ before }) => before?.[5]]]
         .map(([name, of]) => ({ name, points: history.map((row) => [row.generation, of(row)?.[1] ?? null]) })),
-      text: 'How much of the round a mouse holds a block, for three speeds of the arms that turn it. The networks changed too: one layer of 64 neurons with fast and slow arms, two layers of 32 today.',
+      text: 'How much of the round a mouse holds a block, for three speeds of the arms that turn it. The networks changed too: one layer of 64 neurons with fast and slow arms, one of 32 today.',
       moments: [
-        { at: 5, line: 1, title: 'They all try it', text: 'In the very first generations, the mice of today hold a block more than 40% of the time. Then they let go of it more and more, and run.' },
+        { at: 10, line: 1, title: 'They all try it', text: 'After ten generations, the mice of today hold a block 60% of the time. Then they let go of it more and more, and run.' },
         { at: 120, line: 0, title: 'The shield', text: 'With fast arms, the block always gets between the mouse and the cat. The mice hold one four fifths of the time.' },
         { at: 295, line: 2, title: 'A habit without a reward', text: 'With slow arms, the mice hold a block a third of the time, and are still caught four times out of five.' },
       ],
@@ -362,17 +382,60 @@ export const measures = {
   highway: ({ history }) => [
     {
       name: 'Distance before the crash',
-      xName: 'Generations',
+      xName: 'Hours of driving',
       unit: 'km',
       digits: 2,
-      points: history.map(({ generation, km }) => [generation, km]),
+      points: history.map(({ hours, km }) => [hours, km]),
       raw: true,
-      text: 'How far it goes before the crash, on average, over 64 runs with both networks. The rules changed along the way, so every stage drove again under today’s rules, on the same roads. With only 64 runs, luck moves a point by about 0.1 km.',
+      text: 'How far it goes before the crash, on average, over at least 192 runs with both networks. The hours are those of all the cars of the training, added up. Luck moves a point by about 0.1 km.',
       moments: [
-        { at: 380, title: 'It learns to dodge', text: 'In 380 generations, it goes four times as far. It changes lanes in time and jumps over the rows of cars.' },
-        { at: 860, title: 'A long flat stretch', text: 'It was still learning at 150 km/h. At today’s 200 km/h, what it gains there hardly shows.' },
-        { at: 1480, title: 'The side thrusters pay off', text: 'The wheels no longer turn it in the air, so it learns to push itself aside with its thrusters.' },
-        { at: 1980, title: 'More training, same distance', text: 'It now trains at 200 km/h, but the last 500 generations add almost nothing. I kept the one that went the furthest over 192 runs.' },
+        { at: 218, title: 'It learns to jump', text: 'Three minutes of training, or 218 hours of driving: it goes four times as far. It passes, and jumps over the rows of cars.' },
+        { at: 6226, title: 'Always the same trick', text: 'It hardly gets better anymore. It flies until its tank is empty, then lands wherever it can.' },
+        { at: 11141, title: 'A little chance, always', text: 'From 6,226 hours on, a part of chance stays in its steering, so it keeps finding better ways. It goes from 1.5 to 2 km.' },
+        { at: 23648, title: 'Past 2 km', text: 'It goes 2.1 km on average, over 384 runs. The best driver trained by evolution stopped at 1.4 km.' },
+        { at: 44082, title: 'Energy to land', text: 'An empty tank now costs a little during the training. It lands with half its tank and can dodge right away: 3.5 km on average, over 384 runs.' },
+      ],
+    },
+  ],
+  bullseye: ({ history: { eye } }) => [
+    {
+      name: 'Targets found by its eyes',
+      xName: 'Pictures seen',
+      unit: '%',
+      raw: true,
+      lines: [['Green targets', 'green'], ['Red targets', 'red']].map(([name, color]) => ({ name, points: eye.map((row) => [row.pictures, row[color]]) })),
+      text: 'The CNN learns first, alone, on pictures of the game. This is how many of the targets it finds, square by square, in courses it never learns from.',
+      moments: [
+        { at: 32000, line: 1, title: 'Red comes first', text: 'After 32,000 pictures, it already finds 9 red targets out of 10. There are more red ones than green ones to learn from.' },
+        { at: 64000, line: 0, title: 'Two steps back', text: 'It loses a third of the green targets at once, then finds them again. Big corrections sometimes go too far.' },
+        { at: 480000, line: 0, title: 'Good enough to run', text: 'It ends with 97% of the red targets and 93% of the green ones. The second half of the lessons mostly helped with green.' },
+      ],
+    },
+  ],
+  chess: ({ history }) => [
+    {
+      name: 'Points against the piece counter',
+      unit: '%',
+      reach: 1,
+      lines: thinkers(history, ({ score }) => 100 * score),
+      text: 'Every 1,000 games, each network plays 100 games against a fixed opponent that learns nothing and only counts the pieces. A win is one point, a draw half a point.',
+      moments: [
+        { at: 2000, line: 2, title: 'The CNN looks lost', text: 'More than half of its games against itself are draws, and it takes less than one point in ten.' },
+        { at: 5000, line: 3, title: 'The GRU starts fastest', text: 'It already takes almost four points in ten. All the others stay under three.' },
+        { at: 12000, line: 2, title: 'The slowest one passes everyone', text: 'It now takes half of the points, and it keeps climbing to the end.' },
+        { at: 22000, line: 4, title: 'The third training was the good one', text: 'I trained each network three times. The first Attention had fallen back to 30% of the points at this stage. This one is above 40%.' },
+        { at: 24000, line: 0, title: 'One number per square is not enough', text: 'Squares takes about one point in five, no more than after 3,000 games.' },
+      ],
+    },
+    {
+      name: 'Loss',
+      digits: 3,
+      reach: 1,
+      lines: thinkers(history, ({ games, loss }) => (games ? loss : null)), // nothing is learned yet at 0
+      text: 'The loss measures how far the opinion of a network is from what happened next in the game.',
+      moments: [
+        { at: 1000, line: 2, title: 'Easy to be right when nothing happens', text: 'The first games are slow, and most of them end without a winner. Saying “about even” all the time is nearly right.' },
+        { at: 9000, line: 3, title: 'More mistakes, better play', text: 'The loss goes up while the networks get better. They now take sides, attack and lose pieces: there is more to guess, so more ways to be wrong.' },
       ],
     },
   ],
@@ -434,8 +497,8 @@ export function prepare({ points, lines = [{ points }], raw = false, reach, digi
   };
 }
 
-// The color of a line, from 0, the darkest, to 3, the brightest: as far apart as their number allows.
-export const stepOf = (line, count) => Math.round((line * 3) / (count - 1));
+// The color of a line, from 0, the darkest, to 3, the brightest: as far apart as their number allows. The fifth one, 4, is dashed.
+export const stepOf = (line, count) => (count > 4 ? line : Math.round((line * 3) / (count - 1)));
 
 export function say(value, { digits, unit, lang = 'en' }) {
   const text = value.toLocaleString(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits }).replaceAll('\u202f', '\u00a0');

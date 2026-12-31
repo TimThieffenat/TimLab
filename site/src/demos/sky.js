@@ -1,10 +1,8 @@
-// What lies behind the games: the sky of a late sunset, mountains with snow on their tops, and stars.
-//   scene.add(sunset({ high: 0.13, side: -0.3 }));   the violet ends at that height; the sun has set on that side, in radians
+// The mountains behind the games, with snow on their tops. The sky is in air.js.
 //   scene.add(mountains({ period: 60, copies: 3, near: 38, far: 56, height: 12, seed: 1 }));   the same shapes come back every `period`
-//   scene.add(stars(160, 90, 24, 60));                                                       160 of them, over 90 x 24, 60 away
-import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, InstancedMesh, MathUtils, Matrix4, Mesh, Points, PointsMaterial, ShaderMaterial, SphereGeometry, BackSide } from 'three';
+import { BufferAttribute, BufferGeometry, Color, InstancedMesh, MathUtils, Matrix4 } from 'three';
 import { daylight, openness, rocky } from './rocks.js';
-import { color, driftTexture, haloTexture, paint } from './scene.js';
+import { color, inSlices, paint } from './scene.js';
 
 const { lerp, smoothstep, smootherstep } = MathUtils;
 const STEP = 0.24; // between two points of the mountains
@@ -95,17 +93,27 @@ export function* erode(columns, rows, seed, lift) {
 }
 
 export function mountains({ period, copies, near, far, height, seed = 0 }) {
+  const land = new BufferGeometry(); // its shape comes in small steps
+  inSlices(shapeLand(land, { period, near, far, height, seed }));
+  const material = rocky(paint(0xffffff, { vertexColors: true, roughness: 1, envMapIntensity: 0.4 }), { top: color('--mist').multiplyScalar(0.85), tile: period / Math.round(period / 6), side: 1, above: 0, depth: 1.4 });
+  const range = new InstancedMesh(land, material, copies);
+  for (let n = 0; n < copies; n++) range.setMatrixAt(n, new Matrix4().makeTranslation((n - copies / 2) * period, 0, 0));
+  range.frustumCulled = false;
+  return range;
+}
+
+function* shapeLand(land, { period, near, far, height, seed }) {
   const columns = Math.round(period / STEP);
   const rows = Math.round((far - near) / STEP) + 1;
   const cells = Math.round(period / 8);
-  const work = erode(columns, rows, seed, (column, row) => smoothstep(Math.min(row, rows - 1 - row) / (rows / 2), 0, 1)
+  const { x, z, ground } = yield* erode(columns, rows, seed, (column, row) => smoothstep(Math.min(row, rows - 1 - row) / (rows / 2), 0, 1)
     * (0.15 + 2.6 * noise((column / columns) * cells, (row / columns) * cells + 9 * seed, cells) ** 2));
-  let step = work.next();
-  while (!step.done) step = work.next();
-  const { x, z, ground } = step.value;
   // Water makes slopes too smooth: broken rock stands out of them, more on the way up.
   const rough = [84, 210].map((period) => (n) => (1 - Math.abs(2 * noise((x[n] / columns) * period, (z[n] / columns) * period, period) - 1)) ** 2);
-  for (let n = 0; n < ground.length; n++) ground[n] += 0.045 * Math.min(ground[n], 12) * (0.5 * rough[0](n) + 0.5 * rough[1](n) - 0.4);
+  for (let n = 0; n < ground.length; n++) {
+    if (n % columns === 0) yield;
+    ground[n] += 0.045 * Math.min(ground[n], 12) * (0.5 * rough[0](n) + 0.5 * rough[1](n) - 0.4);
+  }
   let top = 0;
   for (const high of ground) top = Math.max(top, high);
   const wide = columns + 1; // the first column comes again at the end
@@ -119,7 +127,7 @@ export function mountains({ period, copies, near, far, height, seed = 0 }) {
     points[3 * n + 2] = -near - z[at] * STEP;
     if (n % wide < columns && n < wide * (rows - 1)) faces.push(n, n + 1, n + wide, n + 1, n + wide + 1, n + wide);
   }
-  const land = new BufferGeometry();
+  yield;
   land.setAttribute('position', new BufferAttribute(points, 3));
   land.setIndex(faces);
   land.computeVertexNormals();
@@ -130,15 +138,18 @@ export function mountains({ period, copies, near, far, height, seed = 0 }) {
     const long = Math.hypot(...sum);
     for (const n of [end, start]) normals.setXYZ(n, ...sum.map((v) => v / long));
   }
-  const [night, green, steel, snow] = ['--night', '--green', '--steel', '--mist'].map(color);
+  yield;
+  const [night, green, steel] = ['--night', '--green', '--steel'].map(color);
   const grass = night.clone().lerp(green, 0.2);
   const rock = night.clone().lerp(steel, 0.16);
   const shade = new Color();
   const colors = new Float32Array(points.length);
   const cover = new Float32Array(3 * wide * rows);
   const open = openness(ground, columns, rows, true, 0.12);
+  yield;
   const light = daylight(ground, columns, rows, true, { high: height / top / STEP, low: 0.75 });
   for (let n = 0; n < wide * rows; n++) {
+    if (n % wide === 0) yield;
     const at = from(n);
     const [high, grain] = [(ground[at] / top) * height, dice(at, 3) - 0.5];
     shade.copy(grass).lerp(rock, smoothstep(high + grain, 2, 5)).toArray(colors, 3 * n);
@@ -147,57 +158,4 @@ export function mountains({ period, copies, near, far, height, seed = 0 }) {
   }
   land.setAttribute('color', new BufferAttribute(colors, 3));
   land.setAttribute('cover', new BufferAttribute(cover, 3));
-  const material = rocky(paint(0xffffff, { vertexColors: true, roughness: 1, envMapIntensity: 0.4 }), { top: snow.multiplyScalar(0.85), tile: period / Math.round(period / 6), side: 1, above: 0, depth: 1.4 });
-  const range = new InstancedMesh(land, material, copies);
-  for (let n = 0; n < copies; n++) range.setMatrixAt(n, new Matrix4().makeTranslation((n - copies / 2) * period, 0, 0));
-  range.frustumCulled = false;
-  return range;
-}
-
-// Drawn after everything solid, only where nothing hides it. It never fades with the distance.
-export function sunset({ high, side = 0 }) {
-  const dome = new Mesh(new SphereGeometry(1, 32, 24), new ShaderMaterial({
-    side: BackSide, depthWrite: false, fog: false,
-    uniforms: {
-      ink: { value: color('--ink') }, violet: { value: color('--dusk') }, rose: { value: color('--ember') },
-      high: { value: high }, side: { value: side }, now: { value: 0 }, drift: { value: driftTexture() },
-    },
-    vertexShader: `varying vec3 way;
-      void main() { way = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position.z = gl_Position.w * 0.99999; }`,
-    fragmentShader: `uniform vec3 ink; uniform vec3 violet; uniform vec3 rose; uniform float high; uniform float side; uniform float now; uniform sampler2D drift;
-      varying vec3 way;
-      void main() {
-        vec3 to = normalize(way);
-        float up = to.y / high; // 0 on the horizon, 1 where the night starts
-        float turn = atan(to.x, -to.z) - side;
-        float near = exp(-turn * turn / 0.3); // to where the sun has set
-        vec3 deep = mix(ink, violet, 0.12);
-        vec3 light = mix(mix(violet, rose, 0.3 + 0.35 * near) * (0.16 + 0.36 * near), violet * 0.24, smoothstep(0.0, 0.8, up));
-        light = mix(light, deep, smoothstep(0.3, 1.25, up));
-        light = mix(light, deep * 0.6, smoothstep(0.1, -0.7, up)); // the void below
-        light += rose * near * 0.2 * exp(-up * up * (up < 0.0 ? 14.0 : 3.5));
-        // Long thin clouds, lit from below by what is left of the sun.
-        float cloud = textureLod(drift, vec2(turn * 5.093 + now, up * 5.5) / 8.0, 0.0).r; // four times around the sky, or a seam shows
-        cloud = smoothstep(0.44, 0.66, cloud) * smoothstep(-0.05, 0.2, up) * smoothstep(1.5, 0.7, up);
-        light = mix(light, mix(violet * 0.2, rose * 0.45, exp(-up * 1.1) * (0.4 + 0.6 * near)), 0.75 * cloud);
-        gl_FragColor = vec4(light, 1.0);
-      }`,
-  }));
-  dome.onBeforeRender = () => { dome.material.uniforms.now.value = performance.now() / 60000; };
-  dome.frustumCulled = false;
-  dome.renderOrder = 1;
-  return dome;
-}
-
-export function stars(count, wide, high, away) {
-  const [places, colors] = [[], []];
-  for (let n = 0; n < count; n++) {
-    places.push((Math.random() - 0.5) * wide, Math.random() * high, -away);
-    const bright = 0.15 + 0.85 * Math.random() ** 3;
-    colors.push(bright, bright, bright);
-  }
-  const sky = new BufferGeometry();
-  sky.setAttribute('position', new Float32BufferAttribute(places, 3));
-  sky.setAttribute('color', new Float32BufferAttribute(colors, 3));
-  return new Points(sky, new PointsMaterial({ map: haloTexture(), color: color('--mist'), vertexColors: true, size: 0.4, transparent: true, depthWrite: false, fog: false }));
 }

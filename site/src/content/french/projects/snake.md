@@ -1,4 +1,4 @@
-Personne n’a expliqué les règles à l’IA de Slink. Choisissez jusqu’où elle voit, la taille de son réseau et la durée de son entraînement, puis regardez-la jouer ou prenez sa place.
+Personne n’a expliqué les règles à l’IA de Slink. Choisissez jusqu’où elle voit et la durée de son entraînement, puis regardez-la jouer ou prenez sa place.
 
 ## Ce qu’elle voit
 
@@ -6,13 +6,15 @@ Dix-huit nombres. Pour chacun de ses trois coups : s’il est mortel, s’il m�
 
 ## Deux cents générations
 
-Le réseau de neurones est petit : une ou deux couches cachées de 8 à 64 neurones, à vous de choisir, construites et entraînées avec [NeuroTrain](../../engine-room/). À chaque génération, 64 copies un peu différentes jouent les mêmes 16 parties, et il se rapproche de celles qui ont le mieux réussi. Remplir le plateau vaut plus que toutes les pommes réunies, donc les copies qui gagnent montrent la voie.
+Il y a six réseaux de neurones, un par distance de vue, construits et entraînés avec [NeuroTrain](../../engine-room/). Celui qui voit tout le plateau peut difficilement être plus simple : 19 nombres. Dix-huit disent combien chaque chose qu’il voit compte pour ou contre un virage à droite, et le dernier à quel point il aime tourner. Pour tourner à gauche, il prend les mêmes nombres, comme dans un miroir, et aller tout droit vaut toujours 0. Le coup qui a la meilleure note gagne. Quand il voit moins loin, cela ne suffit pas : les cinq autres réseaux ont une couche cachée de 32 neurones.
 
-Les parties d’entraînement se jouent sur des plateaux de 8 sur 8 et de 12 sur 12, et le réseau joue sur les autres sans nouvel entraînement. Chacun a été entraîné trois fois, et seul le meilleur est ici. Le score moyen sous les réglages vient de 300 parties sur un plateau de 12 sur 12.
+À chaque génération, 64 copies un peu différentes d’un réseau jouent les mêmes 16 parties, et il se rapproche de celles qui ont le mieux réussi. Remplir le plateau vaut plus que toutes les pommes réunies, donc les copies qui gagnent montrent la voie.
+
+Les parties d’entraînement se jouent sur des plateaux de 8 sur 8 et de 12 sur 12, et le réseau joue sur les autres sans nouvel entraînement. Chacun a été entraîné au moins trois fois, et seul le meilleur est ici. Le score moyen sous les réglages vient de 300 parties sur un plateau de 12 sur 12.
 
 ## Ce que change la vision
 
-Quand ils voient tout le plateau, les six réseaux le remplissent dans environ 9 parties sur 10 ou plus, et le meilleur dans environ 97 sur 100. Avec 10 cases, les meilleurs y arrivent dans 3 parties sur 4. Avec 5 cases ou moins, un plateau plein est presque introuvable : ils s’arrêtent entre 35 et 88 pommes sur 141.
+Quand il voit tout le plateau, le serpent le remplit dans environ 96 parties sur 100. Avec 10 cases, il y arrive dans 3 parties sur 4. Avec 5 cases ou moins, un plateau plein est presque introuvable : il s’arrête entre 74 et 88 pommes sur 141, en moyenne.
 
 ## Pourquoi elle perd encore
 

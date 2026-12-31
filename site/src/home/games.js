@@ -13,6 +13,9 @@ import { Chase, STEP_MS as CHASE_MS } from '../demos/chase/game.js';
 import { brainOf as chaserOf, stages } from '../demos/chase/networks.js';
 import { drawing, placeOf, snapshot } from '../demos/chase/players.js';
 import rooms from '../demos/chase/rooms.json';
+import { Chess, fromOf, toOf } from '../demos/chess/game.js';
+import { createChessView } from '../demos/chess/view.js';
+import chessGame from '../data/chess/shown.json';
 import walkerAI from '../data/timelines/walker/person-human-2.json';
 import digitsAI from '../data/digits/2000000.json';
 import { createReader } from '../demos/digits/cnn.js';
@@ -28,7 +31,7 @@ import { Highway, LONG, STEP_MS as HIGHWAY_MS } from '../demos/highway/game.js';
 import { createHighwayView } from '../demos/highway/view.js';
 import { createMazeView } from '../demos/maze/view.js';
 import { Mover, ROOMS, STEP_MS as MOVER_MS } from '../demos/mover/game.js';
-import { legs as moverLegs, timeline as movers } from '../demos/mover/networks.js';
+import { timeline as movers } from '../demos/mover/networks.js';
 import { bestAction, predict } from '../demos/neurotrain.js';
 import { blocks, COURSES, Runner } from '../demos/parkour/game.js';
 import { PADDLE, Pong } from '../demos/pong/game.js';
@@ -46,9 +49,9 @@ import { createSnakeView } from '../demos/snake/view.js';
 import { STEP_MS as WALKER_MS, Walker } from '../demos/walker/game.js';
 import { createWalkerView } from '../demos/walker/view.js';
 import { aquarium } from './aquarium.js';
+import { mix } from './scenes/parts.js';
 
 const REST = 8; // steps between the end of a game and the next one
-const mix = (a, b, share) => a + (b - a) * share;
 
 function snake(canvas) {
   const view = createSnakeView(canvas, color('--sun'));
@@ -270,8 +273,7 @@ function mover(canvas) {
     stepMs: MOVER_MS,
     step() {
       if (game.done) return ++wait > REST * 3 && restart();
-      if (!game.errand) game.think(movers.at(-1).head);
-      game.step(predict(moverLegs, game.observe()));
+      game.step(predict(movers.at(-1).model, game.observe()));
       [before, now] = [now, look()];
     },
     draw(progress, elapsed) {
@@ -434,4 +436,34 @@ function bullseye(canvas) {
   };
 }
 
-export const games = { aquarium, snake, pong, racer, walker, flappy, maze, digits, parkour, mover, chase, rocket, hoot, highway, bullseye };
+// Chess replays games of the tournament, already chosen when they were played: thinking here would slow the page down.
+function chess(canvas) {
+  const view = createChessView(canvas);
+  if (!view) return null;
+  const { moves } = chessGame;
+  let game, wait;
+  const restart = () => {
+    [game, wait] = [new Chess(), 0];
+  };
+  restart();
+  for (let n = 0; n < 12; n++) game.play(moves[n]); // the first picture already has pieces out
+  return {
+    stepMs: 1100,
+    step() {
+      if (game.moves.length === moves.length) return ++wait > 3 && restart();
+      game.play(moves[game.moves.length]);
+    },
+    draw(progress) {
+      const real = (square) => (game.turn ? square : square ^ 56);
+      const last = game.moves.at(-1);
+      const [from, to] = last === undefined ? [-1, -1] : [real(fromOf(last)), real(toOf(last))];
+      view.draw({
+        board: Array.from({ length: 64 }, (_, square) => (game.turn ? -game.state[square ^ 56] : game.state[square])),
+        from, to, progress: Math.min(1, progress * 2.8 + (wait ? 1 : 0)),
+        tint: (square) => ({ green: square === from || square === to ? 0.3 : 0 }),
+      });
+    },
+  };
+}
+
+export const games = { aquarium, snake, pong, racer, walker, flappy, maze, digits, parkour, mover, chase, rocket, hoot, highway, bullseye, chess };

@@ -5,3 +5,5 @@ Une cible rouge qui vous échappe coûte 3 secondes, une verte touchée aussi. U
 Les cibles vertes changent à chaque partie : connaître le parcours par cœur ne suffit pas, il faut regarder.
 
 Il y a cinq parcours, d’une clairière dans la forêt à une tour dans les montagnes, et un sixième qui n’est jamais le même : l’ordinateur le tire au hasard. Le fantôme de votre meilleure course vous accompagne.
+
+L’IA joue avec moins que vous : une image de 48 points sur 28, 20 fois par seconde, et aucun plan. Un premier réseau, un CNN, y trouve les cibles et le chemin. Un second, un GRU, court, saute, vise et tire, avec une mémoire de 32 nombres.

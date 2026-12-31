@@ -31,7 +31,7 @@ def record_game(Game, model, seed, options):
     turns = []
     while not game.done:
         actions = [
-            best_action(model, view) if rng.random() > 0.02 else rng.randrange(game.actions)
+            best_action(model, view, game) if rng.random() > 0.02 else rng.randrange(game.actions)
             for view in observe_all(game)
         ]
         turn = [actions, step_all(game, actions), observe_all(game)]

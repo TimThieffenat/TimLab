@@ -5,6 +5,7 @@ ai: ["Neural network", "Imitation learning, then evolution strategy"]
 kind: AI
 order: 11
 demo: parkour
+family: trials
 drawings: # one for each title below, from src/home/scenes/story/
   - scene: ice
     label: "A cube slides around four spots. A white line shows its speed and a green one its push: it starts to push the other way long before each turn."
@@ -26,10 +27,12 @@ The network sees everything from the cube, in the direction of the checkpoint: h
 
 The last network also sees where it could land, in 16 directions around it: the Sensors button shows them as lasers. It remembers where it has already been, so those platforms no longer show. Without all that, it is lost as soon as the checkpoint is two platforms away: the network of generation 640 finishes 86% of the courses with a checkpoint on every platform, and two in a thousand with a checkpoint on every other one.
 
-The checkpoint could be anything, even something that moves. That is the idea: this cube will play other games with what it learned here. Some of its inputs stay gray for now, because they wait for objects to carry.
+The checkpoint could be anything, even something that moves. That is the idea: this cube plays other games with what it learned here, [Mover](../mover/) and [Cat and Mouse](../chase/), with a few more inputs for the blocks it carries.
 
 ## Holes from the first try
 
 The network was trained with my own library, [NeuroTrain](../../engine-room/), by an evolution strategy. The courses are drawn at random, so it cannot learn one by heart. Each time it reaches most of the platforms, the holes get wider, the platforms smaller and the turns sharper.
 
 The number under each generation is the share of 1,000 new courses that it finishes with the checkpoints you picked, all at the hardest level: 10 to 20 platforms, and holes of up to 2.4 meters.
+
+This network has 32 neurons: 16, and their image in a mirror, so that what it learns on the left also works on the right. I tried up to four times more, and it did not jump any better. With fewer, it falls more often.
