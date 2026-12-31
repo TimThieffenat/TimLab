@@ -75,7 +75,6 @@ export function createDigitsView(canvas, model) {
   const wires = tiles(new BoxGeometry(1, 0.02, 1), new MeshBasicMaterial(), few * many + many * DIGITS, false);
   const names = Array.from({ length: DIGITS }, (_, digit) => {
     const map = drawnTexture(128, (ctx) => write(ctx, digit));
-    document.fonts?.ready.then(() => { write(map.image.getContext('2d'), digit); map.needsUpdate = true; });
     const name = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
     scene.add(name);
     return name;

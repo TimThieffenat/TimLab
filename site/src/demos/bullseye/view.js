@@ -4,11 +4,11 @@
 //   view.reset(game);                                 a new run on this course
 //   view.fire(hit);                                   what game.shoot() found
 //   view.draw({ game, progress, elapsed, ghost });    ghost: { x, y, z, yaw } of the best run, or null
-import { AdditiveBlending, CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Shape, ShapeGeometry, Vector3 } from 'three';
+import { AdditiveBlending, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Shape, ShapeGeometry, Vector3 } from 'three';
 import { calm } from '../../calm.js';
 import { t } from '../../translate.js';
 import { add, box, discard, merged, plant } from '../parts.js';
-import { color, createStage, lettering, metal, neon } from '../scene.js';
+import { color, createStage, drawnTexture, lettering, metal, neon } from '../scene.js';
 import { buildSoldier } from '../soldier/body.js';
 import { line } from './bot.js';
 import { createEffects } from './effects.js';
@@ -115,15 +115,14 @@ export function createBullseyeView(canvas) {
     ]).concat(box(2 * half - 0.3, 0.76, 0.1, 0, 3.12), box(2 * half, 0.09, 0.2, 0, 3.56), box(2 * half, 0.09, 0.2, 0, 2.7))), metal(night.clone().lerp(steel, 0.3), { roughness: 0.5 }));
     const glows = add(group, merged([-half + 0.17, half - 0.17].map((x) => box(0.02, 2.3, 0.05, x, 1.42)).concat(box(2 * half - 0.4, 0.02, 0.05, 0, 2.65))), neon(bright, 1.6));
     glows.castShadow = false;
-    const board = document.createElement('canvas');
-    [board.width, board.height] = [512, 128];
-    const ctx = board.getContext('2d');
-    ctx.font = lettering(92);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#fff';
-    ctx.fillText(word, 256, 68);
-    const sign = new MeshBasicMaterial({ map: new CanvasTexture(board), color: mist, transparent: true });
+    const board = drawnTexture(512, (ctx) => {
+      ctx.font = lettering(92);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#fff';
+      ctx.fillText(word, 256, 68);
+    }, 128);
+    const sign = new MeshBasicMaterial({ map: board, color: mist, transparent: true });
     for (const side of [0, Math.PI]) group.add(new Mesh(new PlaneGeometry(2.6, 0.65).translate(0, 3.11, 0.055).rotateY(side), sign));
     if (squares) {
       const size = 0.4;

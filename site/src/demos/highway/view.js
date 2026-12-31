@@ -4,15 +4,16 @@
 //   view.keep(game);                                before each step, to move smoothly from one to the next
 //   view.draw({ game, action, progress, elapsed });
 // Zoom never leaves the middle of the scene: the road comes to it. North, -z, is ahead.
-import { BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, RepeatWrapping, Shape, Vector2, Vector3 } from 'three';
+import { BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, Shape, Vector2, Vector3 } from 'three';
 import { calm } from '../../calm.js';
 import { inks } from '../ink.js';
 import { box, crowd, merged, plant } from '../parts.js';
 import { buildCar } from '../racer/view.js';
 import { color, createSparks, createStage, drawnTexture, fill, glow, haloTexture, lamplight, lettering, metal, neon, paint, ray, worn } from '../scene.js';
+import { tar } from '../tar.js';
 import { mountains } from '../sky.js';
 import { createVapor } from './vapor.js';
-import { blades, breeze, bush, feet, foliage, lawn, leaf, oak, pine, tuft } from '../trees.js';
+import { blades, breeze, bush, feet, foliage, lawn, leaf, oak, pine, sward, tuft } from '../trees.js';
 import { TOP_SPEED, TRUCK_LONG, TRUCK_TALL, VEHICLES } from './game.js';
 
 const PERIOD = 32; // the scenery comes back after that many tiles: twenty times the picture of the grass
@@ -67,27 +68,6 @@ const TRUCK = () => {
   };
 };
 
-// Dark asphalt with lighter tracks where the wheels go, once per lane.
-function asphalt() {
-  const texture = drawnTexture(512, (ctx) => {
-    ctx.fillStyle = '#6a6a6a';
-    ctx.fillRect(0, 0, 512, 512);
-    for (let n = 0; n < 14000; n++) {
-      const light = 60 + 110 * Math.random();
-      ctx.fillStyle = `rgb(${light} ${light} ${light} / 0.5)`;
-      ctx.fillRect(Math.random() * 512, Math.random() * 512, 1.6, 1.6);
-    }
-    for (const x of [130, 382]) {
-      const track = ctx.createLinearGradient(x - 70, 0, x + 70, 0);
-      for (const [at, strength] of [[0, 0], [0.5, 0.28], [1, 0]]) track.addColorStop(at, `rgb(20 20 20 / ${strength})`);
-      ctx.fillStyle = track;
-      ctx.fillRect(x - 70, 0, 140, 512);
-    }
-  });
-  texture.wrapS = texture.wrapT = RepeatWrapping;
-  return texture;
-}
-
 // What stands along the road and comes back every PERIOD tiles.
 function buildRoadside() {
   const world = new Group();
@@ -99,14 +79,16 @@ function buildRoadside() {
   grass.rotation.y = Math.PI / 2;
   grass.position.set(0, -0.06, middle);
   grass.receiveShadow = true;
+  // Along each road, from just behind the camera to where it is too small to see.
+  for (const [from, to] of [[OTHER - HALF - 7, OTHER - HALF - 0.8], [OTHER + HALF + 0.8, -HALF - 0.8], [HALF + 0.8, HALF + 7]]) {
+    if (to > from) sward(grass, from, to, { left: middle - PERIOD - 5, right: middle + 45, tall: 0.2 });
+  }
   world.add(grass);
 
-  const map = asphalt();
-  map.repeat.set(2 * HALF, length / 4);
-  const tar = paint(steel.clone().lerp(ink, 0.45), { map, roughness: 0.82 });
+  const asphalt = tar(paint(steel.clone().lerp(ink, 0.5), { roughness: 0.75 }), { stones: 1, patches: 16, wheels: '0.5 - 0.5 * cos(12.566 * tarPlace.x)' });
   const curb = paint(night.clone().lerp(steel, 0.25), { roughness: 0.9 });
   for (const x of [0, OTHER]) {
-    const road = new Mesh(new PlaneGeometry(2 * HALF, length).rotateX(-Math.PI / 2), tar);
+    const road = new Mesh(new PlaneGeometry(2 * HALF, length).rotateX(-Math.PI / 2), asphalt);
     road.position.set(x, 0, middle);
     road.receiveShadow = true;
     const bank = new Mesh(new BoxGeometry(2 * HALF + 0.5, 0.05, length), curb);

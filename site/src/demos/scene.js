@@ -30,7 +30,11 @@ import { SpillPass } from './spill.js';
 const css = getComputedStyle(document.documentElement);
 export const color = (name) => new Color(css.getPropertyValue(name).trim());
 // The letters of the titles, to write on a texture: ctx.font = lettering(92).
-export const lettering = (size, weight = 800) => `${weight} ${size}px ${css.getPropertyValue('--display')}`;
+let written = false; // since the last picture was started
+export function lettering(size, weight = 800) {
+  written = true;
+  return `${weight} ${size}px ${css.getPropertyValue('--display')}`;
+}
 
 export const paint = (value, options) => new MeshStandardMaterial({ color: value, roughness: 0.75, ...options });
 export const metal = (value, options) => paint(value, { metalness: 0.7, roughness: 0.35, ...options });
@@ -52,12 +56,22 @@ export function fill(scene, power, from, to = [0, 0, 0]) {
 // The light of every lamp outside: a little warmer than the night.
 export const lamplight = () => color('--mist').lerp(color('--ember'), 0.3);
 
-// A square picture made with 2D drawing.
-export function drawnTexture(size, drawing) {
+// A picture made with 2D drawing, square unless `high` is given. Drawn again if its letters were not there yet.
+export function drawnTexture(size, drawing, high = size) {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  drawing(canvas.getContext('2d'));
-  return Object.assign(new CanvasTexture(canvas), { anisotropy: 8 }); // sharp on floors seen at an angle
+  Object.assign(canvas, { width: size, height: high });
+  const ctx = canvas.getContext('2d');
+  const texture = Object.assign(new CanvasTexture(canvas), { anisotropy: 8 }); // sharp on floors seen at an angle
+  written = false;
+  drawing(ctx);
+  const letters = written;
+  const font = lettering(20);
+  if (letters && !document.fonts.check(font)) document.fonts.load(font).then(() => {
+    ctx.reset();
+    drawing(ctx);
+    texture.needsUpdate = true;
+  }, () => {}); // no such font today: the letters stay as they are
+  return texture;
 }
 
 let halo;
@@ -80,21 +94,6 @@ export function glow(value, size, opacity = 0.6) {
   return sprite;
 }
 
-// Light and dark grains, so that large surfaces do not look like plastic.
-export function grain(repeat, strength) {
-  const texture = drawnTexture(256, (ctx) => {
-    const image = ctx.createImageData(256, 256);
-    for (let i = 0; i < image.data.length; i += 4) {
-      image.data.fill(255 - Math.random() * 255 * strength, i, i + 3);
-      image.data[i + 3] = 255;
-    }
-    ctx.putImageData(image, 0, 0);
-  });
-  texture.wrapS = texture.wrapT = RepeatWrapping;
-  texture.repeat.set(repeat, repeat);
-  return texture;
-}
-
 // GLSL: bends `normal` as if the surface were `high` tall there, in the units of the scene. high has to come from a texture.
 export const BUMP = `vec3 bumped(vec3 normal, float high) {
   vec3 ahead = dFdx(-vViewPosition), aside = dFdy(-vViewPosition);
@@ -105,7 +104,7 @@ export const BUMP = `vec3 bumped(vec3 normal, float high) {
 
 // GLSL: the same when how steep the surface is comes from a picture. steep: how much it rises along each axis of `place`, which
 // changes smoothly over the shape, times the size of `place`. It never shows the squares of four dots that dFdx(high) leaves.
-const TILTED = `vec3 tilted(vec3 normal, vec3 steep, vec3 place) {
+export const TILTED = `vec3 tilted(vec3 normal, vec3 steep, vec3 place) {
   vec3 ahead = dFdx(-vViewPosition), aside = dFdy(-vViewPosition);
   vec3 a = cross(aside, normal), b = cross(normal, ahead);
   float turn = dot(ahead, a);
@@ -198,6 +197,24 @@ export function worn(material, size, relief = 0.0012) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + 0.8 * (0.5 - stain), 0.1, 1.0);')}`;
   };
   material.customProgramCacheKey = () => `worn ${size} ${relief} ${onBeforeCompile}`;
+  return material;
+}
+
+// Wax, ivory, fruit: light goes in, spreads and comes out a little farther, tinted. The shade starts softly, and the thin edges
+// glow when a lamp stands behind them. inside: the color it takes on the way; deep: how far it goes, 0 to 1.
+export function waxy(material, inside, deep = 0.5) {
+  const { onBeforeCompile } = material;
+  const tint = inside.toArray().map((value) => value.toFixed(3));
+  material.onBeforeCompile = (shader) => {
+    onBeforeCompile(shader);
+    shader.fragmentShader = `vec3 lampLight; // before the shadows: what goes through a thing is in its own shadow\n${shader.fragmentShader
+      .replace('#include <lights_physical_pars_fragment>', ShaderChunk.lights_physical_pars_fragment.replace('directSpecular += glint(', `directDiffuse += lampLight * vec3(${tint}) * BRDF_Lambert(material.diffuseColor)
+        * (saturate((dot(geometryNormal, directLight.direction) + ${deep.toFixed(2)}) / ${(1 + deep).toFixed(2)}) - saturate(dot(geometryNormal, directLight.direction))
+        + 1.5 * pow(saturate(-dot(geometryViewDir, directLight.direction)), 3.0) * (1.0 - abs(dot(geometryNormal, geometryViewDir))));
+      reflectedLight.$&`))
+      .replace('#include <lights_fragment_begin>', ShaderChunk.lights_fragment_begin.replace(/get\w+LightInfo\([^;]*;/g, '$& lampLight = directLight.color;'))}`;
+  };
+  material.customProgramCacheKey = () => `waxy ${tint} ${deep} ${onBeforeCompile}`;
   return material;
 }
 

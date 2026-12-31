@@ -4,7 +4,8 @@ import { calm } from '../../calm.js';
 import { BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, NormalBlending, Object3D, PlaneGeometry, Shape, ShapeGeometry, SpotLight, Sprite, SpriteMaterial, Vector2 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { discard, merged, plant } from '../parts.js';
-import { color, createSparks, createStage, drawnTexture, floatingLights, glow, grain, lettering, metal, neon, paint, worn } from '../scene.js';
+import { color, createSparks, createStage, drawnTexture, floatingLights, glow, lettering, metal, neon, paint, worn } from '../scene.js';
+import { tar } from '../tar.js';
 import { stone, stones } from '../rocks.js';
 import { blades, breeze, bush, feet, foliage, lawn, leaf, oak, patches, pine, tuft } from '../trees.js';
 import { buildCar } from './car.js';
@@ -48,7 +49,7 @@ function middleLine(track) {
 
 // A flat band along the road, from `left` to `right` of its middle. pick returns its color, or null for a gap.
 // fade gives the opacity on both sides, for a band that melts into what is below.
-function band(points, left, right, height, pick, { fade, map } = {}) {
+function band(points, left, right, height, pick, { fade, coat = (material) => material } = {}) {
   const positions = [];
   const colors = [];
   const [first, second] = fade ?? [1, 1];
@@ -68,9 +69,9 @@ function band(points, left, right, height, pick, { fade, map } = {}) {
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 4));
   geometry.setAttribute('uv', new Float32BufferAttribute(positions.flatMap((value, n) => (n % 3 === 1 ? [] : [value])), 2));
   geometry.computeVertexNormals();
-  const mesh = new Mesh(geometry, new MeshStandardMaterial({
-    vertexColors: true, roughness: 0.8, side: DoubleSide, map: map ?? null, bumpMap: map ?? null, bumpScale: 1.5, transparent: Boolean(fade), depthWrite: !fade,
-  }));
+  const mesh = new Mesh(geometry, coat(new MeshStandardMaterial({
+    vertexColors: true, roughness: 0.8, side: DoubleSide, transparent: Boolean(fade), depthWrite: !fade,
+  })));
   mesh.receiveShadow = true;
   return mesh;
 }
@@ -240,7 +241,6 @@ export function createRacerView(canvas) {
 
   const whole = { x: SIZE / 2, z: SIZE / 2, width: SIZE + 1 }; // what the camera shows of the track from far away
   const float = floatingLights(scene, SIZE, 60, color('--sun'), 0.16, 0.8);
-  const tar = grain(1.6, 0.5);
 
   const mine = buildCar(color('--sun'));
   scene.add(mine.car);
@@ -352,7 +352,7 @@ export function createRacerView(canvas) {
     const black = new Color(0x000000);
     const earth = color('--ink').lerp(color('--night'), 0.4);
     const curb = [color('--sun'), color('--steel')];
-    scenery.add(band(line, -ROAD, ROAD, 0.012, () => asphalt, { map: tar }));
+    scenery.add(band(line, -ROAD, ROAD, 0.012, () => asphalt, { coat: tar }));
     for (const side of [-1, 1]) {
       scenery.add(
         // Bare earth next to the road, and the rubber left where most wheels go.

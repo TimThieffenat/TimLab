@@ -11,7 +11,7 @@ import { feather as plume, OUTLINE, widthAt } from '../hoot/owl.js';
 import { crowd, merged, plant } from '../parts.js';
 import { color, createStage, fill, glow, haze, metal, neon, paint, ray, worn } from '../scene.js';
 import { mountains } from '../sky.js';
-import { blades, breeze, bush, feet, foliage, lawn, leaf, oak, pine, tuft } from '../trees.js';
+import { blades, breeze, bush, feet, foliage, lawn, leaf, oak, pine, sward, tuft } from '../trees.js';
 import { createWater } from '../water.js';
 import { GATE, HEIGHT, MAX_FALL } from './game.js';
 
@@ -124,6 +124,7 @@ function buildForest() {
   const trees = [];
   const ground = lawn(5 * REPEAT, 44, 4, REPEAT);
   ground.position.z = -16;
+  sward(ground, 6, 20, { tall: 0.3 });
   group.add(ground);
   const many = (geometry, material, count, near, far, high, dark) => {
     const spots = Array.from({ length: count }, (_, n) => {

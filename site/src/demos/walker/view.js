@@ -6,11 +6,12 @@ import { CapsuleGeometry, CircleGeometry, CylinderGeometry, DirectionalLight, Gr
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { BODY, buildBodies } from '../blocks/view.js';
 import { discard, plant } from '../parts.js';
-import { color, createStage, drawnTexture, fill, glow, grain, haloTexture, haze, lamplight, lettering, metal, neon, paint, ray } from '../scene.js';
+import { color, createStage, drawnTexture, fill, glow, haloTexture, haze, lamplight, lettering, metal, neon, paint, ray } from '../scene.js';
+import { tar } from '../tar.js';
 import { mountains } from '../sky.js';
 import { armor } from '../soldier/armor.js';
 import { buildLeg, buildSoldier } from '../soldier/body.js';
-import { blades, breeze, bush, feet, foliage, lawn, leaf, oak, pine, tuft } from '../trees.js';
+import { blades, breeze, bush, feet, foliage, lawn, leaf, oak, pine, sward, tuft } from '../trees.js';
 import { createCamera } from './camera.js';
 
 const FIELD = 6; // meters seen across a square view
@@ -147,10 +148,11 @@ function buildScenery() {
     return mesh;
   };
   const wide = 3 * REPEAT;
-  place(lawn(wide, 76, 3, REPEAT), 0, -0.05, -16); // up to behind the camera: a tall picture sees the ground close to it
-  const rubber = grain(1, 0.3);
-  rubber.repeat.set(wide / 1.25, (2 * LANES) / 1.25);
-  place(new Mesh(flat(wide, 2 * LANES), paint(night.clone().lerp(color('--steel'), 0.16), { roughness: 0.95, map: rubber, bumpMap: rubber, bumpScale: 1.5, envMapIntensity: 0.4 })), 0, 0, 0);
+  const grass = place(lawn(wide, 76, 3, REPEAT), 0, -0.05, -16); // up to behind the camera: a tall picture sees the ground close to it
+  sward(grass, 16 - 9, 16 - LANES - 0.5);
+  sward(grass, 16 - 26, 16 - 9, { tall: 0.28 });
+  sward(grass, 16 + LANES + 0.35, 16 + LANES + 1.8, { tall: 0.1 });
+  place(new Mesh(flat(wide, 2 * LANES), tar(paint(night.clone().lerp(color('--steel'), 0.24), { roughness: 0.95, envMapIntensity: 0.4 }), { stones: 0.5, patches: 10, joints: 0 })), 0, 0, 0);
   // Lines: one on each side, two between the lanes, and a short one every meter.
   const white = paint(color('--mist').multiplyScalar(0.75), { roughness: 0.9, envMapIntensity: 0.5 });
   for (const [z, width] of [[-LANES, 0.06], [-0.6, 0.03], [0.6, 0.03], [LANES, 0.06]]) place(new Mesh(flat(wide, width), white), 0, 0.004, z);

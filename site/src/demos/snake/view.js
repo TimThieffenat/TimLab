@@ -4,7 +4,7 @@ import {
   PlaneGeometry, PointLight, RepeatWrapping, RingGeometry, SphereGeometry, SRGBColorSpace,
 } from 'three';
 import { blend, smooth } from '../parts.js';
-import { color, createSparks, createStage, drawnTexture, glow, paint } from '../scene.js';
+import { color, createSparks, createStage, drawnTexture, glow, paint, waxy } from '../scene.js';
 import { SIZE } from './game.js';
 
 const RADIUS = 0.37;
@@ -191,9 +191,9 @@ export function buildHead({ skin, marks, light }) {
 // It turns its stem and its leaf to whoever looks from above.
 export function buildApple() {
   const apple = new Group();
-  const fruit = new Mesh(new SphereGeometry(0.33, 24, 16), shell(color('--apple')));
+  const fruit = new Mesh(new SphereGeometry(0.33, 24, 16), waxy(shell(color('--apple')), color('--apple')));
   const stem = new Mesh(new CylinderGeometry(0.025, 0.03, 0.2, 6), paint(color('--ink')));
-  const leaf = new Mesh(new SphereGeometry(0.16, 12, 8), paint(color('--sun')));
+  const leaf = new Mesh(new SphereGeometry(0.16, 12, 8), waxy(paint(color('--sun')), color('--sun')));
   fruit.scale.y = 0.92;
   stem.position.y = 0.36;
   leaf.position.set(0.15, 0.4, -0.03);

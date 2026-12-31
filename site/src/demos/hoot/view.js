@@ -6,7 +6,7 @@ import { calm } from '../../calm.js';
 import { plant } from '../parts.js';
 import { color, createStage, fill, haze, lettering, overlays, paint } from '../scene.js';
 import { mountains } from '../sky.js';
-import { blades, breeze, feet, foliage, lawn, leaf, pine, tuft } from '../trees.js';
+import { blades, breeze, feet, foliage, lawn, leaf, pine, sward, tuft } from '../trees.js';
 import { createForest } from './forest3d.js';
 import { createOwl } from './owl.js';
 
@@ -42,7 +42,9 @@ export function createHootView(canvas, trees, label, treesOf) {
   scene.add(world);
   fill(scene, 0.8, [FIELD, 6, 26], [FIELD / 2, 0, FIELD / 2]);
 
-  world.add(lawn(110, 96, 3).translateX(FIELD / 2).translateZ(-12)); // up to the mountains
+  const grass = lawn(110, 96, 3).translateX(FIELD / 2).translateZ(-12); // up to the mountains
+  sward(grass, 6, 27, { left: -14, tall: 0.24 });
+  world.add(grass);
   const woods = Array.from({ length: 46 }, (_, n) => ({ x: -14 + 44 * ((n + Math.random()) / 46), z: -7 - 14 * Math.random(), size: 4 + 3.5 * Math.random(), turn: n * 2.4, shade: leaf(0.45) }));
   plant(world, pine(), foliage(0.03), woods);
   plant(world, tuft(), blades(0.12), Array.from({ length: 700 }, (_, n) => ({ x: -2 + 20 * Math.random(), z: -4 + 19 * Math.random(), size: 0.12 + 0.2 * Math.random(), turn: n * 2.4, shade: leaf(0.15) })));

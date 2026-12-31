@@ -9,7 +9,7 @@ import { add as addTo, box, crowd, merged, plant } from '../parts.js';
 import { color, createStage, fill, glow, haze, lamplight, metal, neon, paint, ray, worn } from '../scene.js';
 import { moon } from '../moon.js';
 import { mountains } from '../sky.js';
-import { blades, breeze, bush, feet, foliage, lawn, leaf, oak, pine, tuft } from '../trees.js';
+import { blades, breeze, bush, feet, foliage, lawn, leaf, oak, pine, sward, tuft } from '../trees.js';
 import { EDGE, GAP, SPACE, TOP } from './game.js';
 import { fireMaterial, shapes, skin } from './models.js';
 import { buildRocket } from './rocket.js';
@@ -34,6 +34,7 @@ function buildGround() {
   const add = (...piece) => addTo(ground, ...piece);
   const grass = lawn(90, 60, 4);
   grass.position.z = -20;
+  sward(grass, 9, 27, { left: -13, tall: 0.24 });
   ground.add(grass);
   const steel = worn(metal(gray.clone().lerp(night, 0.4), { roughness: 0.5 }), 1.5);
   const lamp = neon(lamplight(), 2.2);

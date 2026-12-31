@@ -12,7 +12,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { calm } from '../../calm.js';
 import { createOwl } from '../hoot/owl.js';
 import { box, crowd, merged } from '../parts.js';
-import { color, createStage, drawnTexture, fill, glow, lamplight, lettering, metal, paint, worn } from '../scene.js';
+import { color, createStage, drawnTexture, fill, glow, lamplight, lettering, metal, paint, waxy, worn } from '../scene.js';
 import { pieceShapes } from './pieces.js';
 
 const SIZE = 9; // the 8 squares, and half a square around them for the letters
@@ -20,7 +20,7 @@ const TILT = 0.84; // enough to see who sits on the other side
 const HOOT = { x: SIZE / 2, z: -1.75, size: 3.3 };
 const MOST = 10; // pieces of one kind: two and eight promoted pawns
 const START = [8, 2, 2, 2, 1, 1]; // pieces of each kind when a game starts
-const TABLE = 12.6; // the light on it, from side to side
+const TABLE = 11.4; // the light on it, from side to side
 const SETTLE = 20; // pictures still drawn once nothing moves
 const SMALL = 0.4; // size of a taken piece
 const ease = (share) => share * share * (3 - 2 * share);
@@ -36,24 +36,21 @@ export function chessSet(scene, { taken = false, sides = 20 } = {}) {
   // A thin line of metal around the squares.
   const line = [0, 1, 2, 3].map((n) => box(8.14, 0.06, 0.035, 0, -0.03, 4.052).rotateY((n * Math.PI) / 2));
   scene.add(new Mesh(merged(line).translate(SIZE / 2, 0, SIZE / 2), metal(steel, { roughness: 0.3 })));
-  const squares = crowd(scene, new RoundedBoxGeometry(0.985, 0.1, 0.985, 1, 0.012).translate(0, -0.05, 0), paint(0xffffff, { roughness: 0.42 }), 64, { tint: night });
+  const squares = crowd(scene, new RoundedBoxGeometry(0.985, 0.1, 0.985, 1, 0.012).translate(0, -0.05, 0), worn(paint(0xffffff, { roughness: 0.42 }), 6, 0.0004), 64, { tint: night });
   const dots = crowd(scene, new CylinderGeometry(0.15, 0.15, 0.02, 32), paint(sun, { roughness: 0.6 }), 64);
-  const materials = [paint(mist.clone().lerp(steel, 0.28), { roughness: 0.36 }), paint(ink.clone().lerp(night, 0.35), { roughness: 0.26, metalness: 0.15 })];
+  const materials = [waxy(paint(mist.clone().lerp(steel, 0.28), { roughness: 0.36 }), mist.clone().lerp(color('--ember'), 0.35), 0.35), paint(ink.clone().lerp(night, 0.35), { roughness: 0.26, metalness: 0.15 })];
   const shapes = pieceShapes(sides).map((build) => build());
   const pieces = materials.map((material) => shapes.map((shape) => crowd(scene, shape, material, MOST, { shadow: true })));
 
   // The names of the columns and rows, on the frame.
   const names = [...'abcdefgh', ...'12345678'].map((letter) => {
-    const write = (ctx) => {
-      ctx.clearRect(0, 0, 64, 64);
+    const map = drawnTexture(64, (ctx) => {
       ctx.fillStyle = `#${steel.getHexString()}`;
       ctx.font = lettering(44, 700);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(letter, 32, 34);
-    };
-    const map = drawnTexture(64, write);
-    document.fonts?.ready.then(() => { write(map.image.getContext('2d')); map.needsUpdate = true; });
+    });
     const name = new Mesh(new PlaneGeometry(0.36, 0.36).rotateX(-Math.PI / 2), new MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
     scene.add(name);
     return name;
@@ -173,7 +170,7 @@ export function createChessView(canvas) {
   const table = new Mesh(new PlaneGeometry(TABLE, TABLE).rotateX(-Math.PI / 2), paint(color('--night').lerp(lamplight(), 0.1), { map: fading, transparent: true, depthWrite: false, roughness: 0.8 }));
   table.position.set(SIZE / 2, -0.38, 2);
   table.receiveShadow = true;
-  const halo = glow(lamplight(), 7, 0.22);
+  const halo = glow(lamplight(), 5.6, 0.22);
   halo.position.set(HOOT.x, 0.8, HOOT.z - 2.5);
   const owl = createOwl();
   owl.group.position.set(HOOT.x, -0.38, HOOT.z);

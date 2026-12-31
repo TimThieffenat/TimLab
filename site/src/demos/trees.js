@@ -7,6 +7,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BUMP, color, drawnTexture, driftTexture, haloTexture, paint } from './scene.js';
+import { plant } from './parts.js';
 
 const gray = (value) => new Color(value, value, value);
 const between = (low, high) => low + Math.random() * (high - low);
@@ -360,6 +361,12 @@ function shortGrass() {
   return turf;
 }
 
+// GLSL: small mounds, from a noise at three sizes. Bare earth where it is low.
+const MOUND = `float broad = texture2D(drift, soil).r;
+        float middle = texture2D(drift, soil.yx * 3.0 + 0.3).r;
+        float small = texture2D(drift, soil * 11.0).r;
+        float mound = 0.5 * broad + 0.3 * middle + 0.2 * small;`;
+
 // A ground of drier and greener patches. size is the width of a patch; repeat brings the same patches back along x.
 export function lawn(width, depth, size, repeat = Infinity) {
   const steps = (length) => Math.min(120, Math.ceil((length / size) * 3));
@@ -376,26 +383,75 @@ export function lawn(width, depth, size, repeat = Infinity) {
     shader.fragmentShader = `uniform sampler2D drift;\nvarying vec2 soil;\n${shader.fragmentShader
       .replace('void main() {', `${BUMP}\nvoid main() {`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float broad = texture2D(drift, soil).r;
-        float middle = texture2D(drift, soil.yx * 3.0 + 0.3).r;
-        float small = texture2D(drift, soil * 11.0).r;
-        float mound = 0.5 * broad + 0.3 * middle + 0.2 * small;
-        float bare = smoothstep(0.47, 0.37, mound);
+        ${MOUND}
+        float bare = smoothstep(0.45, 0.35, mound);
         diffuseColor.rgb *= 0.7 + 1.0 * mound + 0.5 * (small - 0.5);
-        diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.4)) * vec3(1.15, 0.95, 0.78), 0.65 * bare);`)
+        diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.4)) * vec3(1.15, 0.95, 0.78), 0.55 * bare);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal = bumped(normal, ${(0.14 / across / 12).toFixed(4)} * (middle * 0.6 + small * 0.4));`)}`;
   };
   ground.material.customProgramCacheKey = () => `lawn ${across}`;
   const [dry, lush] = [0.2, 0.75].map((share) => color('--night').lerp(color('--green'), share));
+  const shadeAt = (x_, z) => {
+    const x = repeat === Infinity ? x_ : Math.abs((((x_ % repeat) + repeat) % repeat) - repeat / 2) * 2;
+    const [a, b] = [x / size, z / size];
+    return dry.clone().lerp(lush, 0.65 * patches(a, b) + 0.35 * patches(a * 3 + 40, b * 3));
+  };
   const spots = ground.geometry.getAttribute('position');
   const colors = [];
   for (let n = 0; n < spots.count; n++) {
-    const x = repeat === Infinity ? spots.getX(n) : Math.abs((((spots.getX(n) % repeat) + repeat) % repeat) - repeat / 2) * 2;
-    const [a, b] = [x / size, spots.getZ(n) / size];
-    const shade = dry.clone().lerp(lush, 0.65 * patches(a, b) + 0.35 * patches(a * 3 + 40, b * 3));
+    const shade = shadeAt(spots.getX(n), spots.getZ(n));
     colors.push(shade.r, shade.g, shade.b);
   }
   ground.geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
   ground.receiveShadow = true;
+  ground.userData = { across, shadeAt, repeat };
   return ground;
+}
+
+// Real blades on a lawn, where it is seen from close by: from its left to its right, and between two z of its own.
+// tall: in tiles. They are the color of the ground at their foot, and leave the bare earth alone.
+export function sward(ground, from, to, { left = -ground.geometry.parameters.width / 2, right = -left, tall = 0.16 } = {}) {
+  const { across, shadeAt, repeat } = ground.userData;
+  const row = repeat === Infinity ? 1e9 : Math.round(repeat / (3 * tall)); // the same ones come back
+  const gap = repeat === Infinity ? 3 * tall : repeat / row;
+  const spots = [];
+  for (let n = 0; left + n * gap < right; n++) for (let z = from; z < to; z += gap) {
+    const [x, k] = [left + n * gap, n % row];
+    const dice = (m) => { const v = Math.sin(k * 12.9898 + z * 78.233 + m * 37.7) * 43758.5453; return v - Math.floor(v); };
+    const [a, b] = [x + gap * (dice(1) - 0.5), z + gap * (dice(2) - 0.5)];
+    spots.push({ x: a, z: b, size: tall * (0.7 + 0.6 * dice(3)), turn: 7 * dice(4), shade: shadeAt(a, b) });
+  }
+  const material = blades(0.12);
+  const { onBeforeCompile } = material;
+  material.onBeforeCompile = (shader) => {
+    onBeforeCompile(shader);
+    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec2 soil = instanceMatrix[3].xz * ${across.toFixed(5)};
+      ${MOUND}
+      transformed *= smoothstep(0.36, 0.47, mound);`);
+  };
+  material.customProgramCacheKey = () => `sward ${across}`;
+  const mesh = plant(ground, thicket(), material, spots);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+// Thin blades all over a disc 3.6 wide, one triangle each.
+function thicket(count = 34) {
+  const [positions, normals, colors] = [[], [], []];
+  for (let n = 0; n < count; n++) {
+    const [turn, far, lean, tall] = [n * 2.4, 1.8 * Math.sqrt((n + 0.5) / count), between(0, 7), between(0.45, 1)];
+    const [x, z] = [far * Math.cos(turn), far * Math.sin(turn)];
+    const [c, s] = [Math.cos(lean), Math.sin(lean)];
+    positions.push(x - 0.05 * s, 0, z + 0.05 * c, x + 0.05 * s, 0, z - 0.05 * c, x + 0.45 * tall * c, tall, z + 0.45 * tall * s);
+    const light = between(0.8, 1.25);
+    for (const shade of [0.35, 0.35, 1.7]) {
+      normals.push(0.3 * c, 0.95, 0.3 * s);
+      colors.push(shade * light, shade * light, 0.9 * shade * light);
+    }
+  }
+  const geometry = new BufferGeometry();
+  for (const [name, list] of Object.entries({ position: positions, normal: normals, color: colors })) geometry.setAttribute(name, new Float32BufferAttribute(list, 3));
+  geometry.setAttribute('uv', new Float32BufferAttribute(new Float32Array(6 * count), 2));
+  return geometry;
 }
