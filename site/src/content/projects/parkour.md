@@ -5,7 +5,8 @@ ai: ["Neural network", "Imitation learning, then evolution strategy"]
 kind: AI
 order: 11
 demo: parkour
-family: trials
+family: neurons
+parameters: 1122
 drawings: # one for each title below, from src/home/scenes/story/
   - scene: ice
     label: "A cube slides around four spots. A white line shows its speed and a green one its push: it starts to push the other way long before each turn."

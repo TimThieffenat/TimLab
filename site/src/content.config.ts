@@ -15,6 +15,7 @@ const projects = defineCollection({
     link: z.url().optional(),
     demo: z.enum(['snake', 'pong', 'racer', 'walker', 'flappy', 'maze', 'digits', 'parkour', 'mover', 'chase', 'rocket', 'hoot', 'highway', 'bullseye', 'chess', 'dogfight']).optional(), // wire it up in src/pages/projects/[id].astro
     family: z.enum(families.map(({ id }) => id)).optional(), // its category on the Sandbox page; every demo needs one
+    parameters: z.number().optional(), // how many numbers its network learned, those copied by a mirror counted once: the size that sorts its category
     drawings: z.array(z.object({ scene: z.enum(stories), label: z.string() })).optional(), // beside the texts of a game, one per title
   }).refine(({ demo, family }) => !demo || family, 'A project with a demo needs a family, from src/home/families.ts'),
 });

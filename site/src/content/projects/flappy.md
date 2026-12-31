@@ -5,7 +5,8 @@ ai: ["One neural network per bird", "Genetic algorithm"]
 kind: AI
 order: 8
 demo: flappy
-family: trials
+family: neurons
+parameters: 18
 drawings: # one for each title below, from src/home/scenes/story/
   - scene: gaze
     label: "A bird flies toward a gate. Lines measure how far it is, how high its opening is, and the size of that opening."

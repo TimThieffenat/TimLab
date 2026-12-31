@@ -5,7 +5,8 @@ ai: ["Neural network", "Evolution strategy, against itself"]
 kind: AI
 order: 19
 demo: dogfight
-family: rivals
+family: neurons
+parameters: 485
 ---
 
 Two fighter planes meet above mountains and lakes. Sixteen hits bring a plane down, and so does the ground.

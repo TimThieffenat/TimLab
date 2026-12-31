@@ -5,7 +5,8 @@ ai: ["Neural network", "Evolution strategy"]
 kind: Game
 order: 5
 demo: pong
-family: rivals
+family: neurons
+parameters: 21
 drawings: # one for each title below, from src/home/scenes/story/
   - scene: angles
     label: "A ball hits a paddle at five different places and leaves at five different angles."

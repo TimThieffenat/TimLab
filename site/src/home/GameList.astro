@@ -3,7 +3,7 @@
 import { language } from '../language.js';
 
 const { projects } = Astro.props;
-const { t, url } = language(Astro);
+const { t, url, number } = language(Astro);
 ---
 <ul class="tiles" style="--narrow: 2">
   {projects.map(({ id, data }) => (
@@ -13,7 +13,7 @@ const { t, url } = language(Astro);
         <div class="cube">
           <h3>{data.title}</h3>
           <span>{t(data.summary)}</span>
-          {data.ai && <span class="ai">{t(data.ai[0])}<br />{t(data.ai[1])}</span>}
+          {data.ai && <span class="ai">{t(data.ai[0])}<br />{t(data.ai[1])}{data.parameters && <><br />{t('{n} parameters', { n: number(data.parameters) })}</>}</span>}
         </div>
       </a>
     </li>
@@ -23,7 +23,7 @@ const { t, url } = language(Astro);
 <style>
   .tiles { gap: var(--space-m); } /* their skies are the same: without a gap they look like one picture */
   @media (max-width: 34rem) { .tiles { gap: var(--space-s); } }
-  /* What the AI is, then how it learns: the same two lines on every game. */
+  /* What the AI is, how it learns, then its size: the same lines on every game. */
   .ai { color: var(--sun); font-size: var(--size-small); line-height: 1.35; }
   a:is(:hover, :focus-visible) .ai { color: inherit; } /* the tile turns green */
 </style>

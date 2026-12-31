@@ -5,7 +5,8 @@ ai: ["Convolutional neural network (CNN)", "Supervised learning"]
 kind: AI
 order: 10
 demo: digits
-family: senses
+family: cnn
+parameters: 713
 drawings: # one for each title below, from src/home/scenes/story/
   - scene: filters
     label: "Four small squares of 16 numbers. They start as noise, and patterns appear in them as the training goes on."

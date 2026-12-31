@@ -5,7 +5,8 @@ ai: ["Two neural networks", "Evolution strategy"]
 kind: AI
 order: 14
 demo: chase
-family: rivals
+family: neurons
+parameters: 1365
 drawings: # one for each title below, from src/home/scenes/story/
   - scene: pursuit
     label: "A mouse runs around a square room. A cat follows it, and a line links them."

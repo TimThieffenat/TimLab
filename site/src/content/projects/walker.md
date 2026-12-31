@@ -5,7 +5,8 @@ ai: ["Neural network", "Evolution strategy"]
 kind: AI
 order: 7
 demo: walker
-family: trials
+family: neurons
+parameters: 146
 drawings: # one for each title below, from src/home/scenes/story/
   - scene: feels
     label: "A walker whose hips, knees and feet light up as it uses them. A hand turns beside it, to give the beat."

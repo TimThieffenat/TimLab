@@ -5,7 +5,8 @@ ai: ["Neural network", "Evolution strategy"]
 kind: AI
 order: 1
 demo: snake
-family: trials
+family: neurons
+parameters: 19
 drawings: # one for each title below, from src/home/scenes/story/
   - scene: sight
     label: "A circle of lit cells around the head of a snake grows from 1 cell to the whole board."

@@ -5,7 +5,8 @@ ai: ["Neural network", "Evolution strategy"]
 kind: Game
 order: 6
 demo: racer
-family: trials
+family: neurons
+parameters: 14
 drawings: # one for each title below, from src/home/scenes/story/
   - scene: rivals
     label: "Ten cars of different speeds race on the same track."

@@ -5,7 +5,8 @@ ai: ["Neural network", "Imitation learning, then evolution strategy"]
 kind: AI
 order: 13
 demo: mover
-family: trials
+family: neurons
+parameters: 1557
 drawings: # one for each title below, from src/home/scenes/story/
   - scene: across
     label: "A room seen from above. A white cube takes a green block, climbs with it, and jumps over a gap to put it on a green button."

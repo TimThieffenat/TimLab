@@ -1,7 +1,9 @@
-// The categories of the Sandbox page, by kind of AI, in the order of the page. A project picks one with `family`.
+// The categories of the Sandbox page, by kind of model, in the order of the page. A project picks one with `family`:
+// with several networks, the one of the largest or, in Chess, of the best.
 export const families = [
-  { id: 'senses', title: 'AIs that see and hear', text: 'Convolutional and recurrent networks (CNN, GRU), which read images and sounds.' },
-  { id: 'rivals', title: 'AIs that compete', text: 'Neural networks trained by facing one another.' },
-  { id: 'plain', title: 'No neural network', text: 'Decision trees, and a simple table of values.' },
-  { id: 'trials', title: 'AIs that learn by trial and error', text: 'Small neural networks, trained by evolution or by reinforcement learning.' },
+  { id: 'neurons', title: 'Neural networks', text: 'Layers of neurons and nothing more, from the smallest to the largest.' },
+  { id: 'cnn', title: 'CNN', text: 'Convolutional neural networks, made for images, from the smallest to the largest.' },
+  { id: 'rnn', title: 'RNN', text: 'Recurrent neural networks, which have a memory.' },
+  { id: 'trees', title: 'Trees', text: 'Decision trees, one question after another.' },
+  { id: 'other', title: 'Other', text: 'A simple table of values.' },
 ] as const;

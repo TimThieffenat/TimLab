@@ -5,7 +5,8 @@ ai: ["CNN and GRU neural networks", "Imitation learning"]
 kind: Game
 order: 18
 demo: bullseye
-family: senses
+family: cnn
+parameters: 36215
 ---
 
 One number to beat: your time. You run, you jump over the gaps, and targets rise along the way. Every mistake adds seconds.

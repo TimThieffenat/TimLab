@@ -1,5 +1,5 @@
 ---
-// Every game and AI of TimLab, large, each one playing by itself, by kind of AI (home/families.ts). New projects come here on their own.
+// Every game and AI of TimLab, large, each one playing by itself, by kind of model (home/families.ts), the smallest first. New projects come here on their own.
 import { getCollection } from 'astro:content';
 import { families } from '../home/families';
 import GameList from '../home/GameList.astro';
@@ -8,7 +8,7 @@ import { language } from '../language.js';
 import Page from '../layouts/Page.astro';
 
 const { t, url } = language(Astro);
-const lab = (await getCollection('projects', ({ data }) => data.demo)).sort((a, b) => b.data.order - a.data.order);
+const lab = (await getCollection('projects', ({ data }) => data.demo)).sort((a, b) => (a.data.parameters ?? 0) - (b.data.parameters ?? 0));
 ---
 <Page title={t('Sandbox, games and AIs to play with')} description={t('Games made by Tim Thieffenat, and the AIs that learned to play them. Watch them, or take their place.')}>
   <div class="opening" slot="opening">
@@ -23,7 +23,7 @@ const lab = (await getCollection('projects', ({ data }) => data.demo)).sort((a, 
     {families.map(({ id, title, text }) => {
       const games = lab.filter(({ data }) => data.family === id);
       return (
-        <section class:list={{ few: games.length <= 2 }}>
+        <section class:list={{ one: games.length === 1 }}>
           <h2>{t(title)}</h2>
           <p>{t(text)}</p>
           <GameList projects={games} />
@@ -44,10 +44,12 @@ const lab = (await getCollection('projects', ({ data }) => data.demo)).sort((a, 
 
   /* On this page only, the games take the whole width of the screen, with black all around them. */
   .large { margin: 0 calc(-1 * var(--gutter)) calc(-1 * var(--space-xl)); padding: var(--space-l) var(--space-m) var(--space-m); background: var(--ink); color: var(--mist); }
-  .large { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-xl) var(--space-m); }
-  .large section { grid-column: 1 / -1; }
+  .large { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 var(--space-m); }
+  .large section { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid; grid-row: span 3; margin-bottom: var(--space-xl); } /* titles, texts and games line up with the section beside */
   .large section > p { margin-top: var(--space-s); }
-  @media (min-width: 60.01rem) { .large .few { grid-column: auto; } .large .few :global(.tiles) { --across: 2; } } /* two games: half a row, next to another two */
+  .large .one { grid-column: auto; } /* one game: next to the other single ones */
+  .large .one :global(.tiles) { --across: 1; --narrow: 1 !important; }
+  @media (max-width: 64rem) { .large { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .large :global(li:last-child) { grid-column: auto; } /* black on black, a hole at the end does not show */
-  @media (max-width: 34rem) { .large { padding: var(--space-s); } }
+  @media (max-width: 34rem) { .large { column-gap: var(--space-s); padding: var(--space-s); } }
 </style>

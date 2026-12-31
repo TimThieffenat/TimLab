@@ -5,7 +5,7 @@ ai: ["Table of values, no neural network", "Reinforcement learning (Q-learning)"
 kind: AI
 order: 9
 demo: maze
-family: plain
+family: other
 drawings: # one for each title below, from src/home/scenes/story/
   - scene: numbers
     label: "A board of 64 squares. On each one, four columns, one for each direction, grow as the AI learns."

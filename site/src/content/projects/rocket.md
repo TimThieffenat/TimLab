@@ -5,7 +5,8 @@ ai: ["Recurrent neural network (GRU)", "Supervised learning"]
 kind: Game
 order: 15
 demo: rocket
-family: senses
+family: rnn
+parameters: 4836
 drawings: # one for each title below, from src/home/scenes/story/
   - scene: spoken
     label: "Three reliefs rise one after another from left to right: the words go, left and right, with their low pitches in front and their high ones behind."

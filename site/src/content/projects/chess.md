@@ -1,11 +1,12 @@
 ---
 title: Chess
 summary: "Play against five neural networks that read the board in five different ways, or watch them face each other."
-ai: ["Five kinds of neural networks", "Reinforcement learning (self-play)"]
+ai: ["Five kinds of neural networks, the CNN plays best", "Reinforcement learning (self-play)"]
 kind: AI
 order: 19
 demo: chess
-family: rivals
+family: cnn
+parameters: 36897
 drawings: # one for each title below, from src/home/scenes/story/
   - scene: readings
     label: "Five ways to read the same chessboard, one after the other: square by square, one kind of piece at a time, with a small sliding filter, row by row, and a piece that looks at all the others."

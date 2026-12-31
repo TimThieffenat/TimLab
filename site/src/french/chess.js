@@ -2,7 +2,7 @@
 export default {
   Chess: 'Échecs',
   'Play against five neural networks that read the board in five different ways, or watch them face each other.': 'Jouez contre cinq réseaux de neurones qui lisent le plateau de cinq façons, ou regardez-les s’affronter.',
-  'Five kinds of neural networks': 'Cinq sortes de réseaux de neurones',
+  'Five kinds of neural networks, the CNN plays best': 'Cinq sortes de réseaux de neurones, le CNN joue le mieux',
   'Reinforcement learning (self-play)': 'Apprentissage par renforcement (contre soi-même)',
   'Chess against five neural networks': 'Échecs contre cinq réseaux de neurones',
   'A chessboard. Click a piece, then the square where it goes. With the keyboard: the arrows, then Enter.': 'Un échiquier. Cliquez sur une pièce, puis sur la case où elle va. Au clavier\u00a0: les flèches, puis Entrée.',

@@ -5,7 +5,7 @@ ai: ["Random forest or XGBoost, made of decision trees", "Supervised learning"]
 kind: AI
 order: 16
 demo: hoot
-family: plain
+family: trees
 drawings: # one for each title below, from src/home/scenes/story/
   - scene: falling
     label: "A tree loses its leaves one question after the other, until a single lit branch is left. Then its leaves grow back for the next animal."
